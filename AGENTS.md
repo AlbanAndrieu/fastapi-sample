@@ -7,12 +7,12 @@
 - FastAPI owns API, DTO, UI, observer, costs and tests. `nabla-compose` owns TrueNAS, Freebox, secrets, DNS/Cloudflare, Gatus/Prometheus targets; Site Alban owns Next.js.
 - Never mutate `master`, bypass a quality/security gate, reveal credentials, expose LAN, change irreversible state or merge without approval. Use explicit `CODED / TESTED / DEPLOYED / ACCEPTED`; `NOT_RUN`, `DENIED`, `STALE` ≠ `DOWN`.
 - Priority: **H05** (F03/F09 evidence and Cloud/TrueNAS provenance) → H17 (F11 Backstage V2). Active tasks/acceptance belong only in [engineering-roadmap](docs/engineering-roadmap.md), not copied into skills or runbooks.
-- When a defect is deferred, an agent **must not declare work complete** until its owner, blocker and next acceptance proof are recorded in the roadmap.
+- When a **known residual** defect is deferred, an agent **must not declare work complete** until its owner, blocker and next acceptance proof are recorded in the roadmap.
 
 ## Execution and token budget
 
 - `AGENT_EXECUTION_MODE=workstation` only with a real checkout and expressly authorized access. Use worktree-specific `uv`, local tests and read-only bounded probes. **Une worktree Git par agent** and separate `.venv`. Never delete a `QG_LOCKED` quality lock.
-- GitHub-only, Codex or no LAN: default `AGENT_EXECUTION_MODE=offline`. No SSH, private probes, secret inspection or invented runtime proof; mark inaccessible gates `NOT_RUN`.
+- GitHub-only, Codex or no LAN: default `AGENT_EXECUTION_MODE=offline`. No SSH, private probes, secret inspection or invented runtime proof; mark inaccessible gates `NOT_RUN`. `no-GitHub-Actions/no-credit mode` never substitutes for CI or L3.
 - L0: `python3 scripts/agent-task-context.py --task auto`. Only paths/branch/first check, no network. Output limited by `AGENT_CONTEXT_MAX_PATHS` (default 12). Read at most the relevant code + one matching skill + nearest test; read full runbooks only for acceptance.
 - Prefer one coherent change and one targeted L1 test before any broad check. Review bounded *failed* CI job excerpts only, never download entire successful logs repeatedly. Do not spend tokens rereading unchanged roadmap history.
 
@@ -25,7 +25,7 @@
 5. **Batch changes** and converge PR on latest base (`behind=0`, no conflicts); use `--force-with-lease` with exact expected SHA for published-branch rewrites. Inspect all **required** CI/status/review checks on final SHA, fix their root cause. Pending/skipped/stale checks are not green. Never auto-merge. Exceptions for production stability or completed cross-service migration require explicit review; never disable security scanning.
 6. Prove runtime with actual image/SHA, request scope and authorized vantage. If not available, record the acceptance command and state `NOT_RUN` without retrying LAN calls from an offline environment.
 
-## Skill routing (load only one or two relevant)
+### Skill routing
 
 | Work | Skill |
 | --- | --- |
