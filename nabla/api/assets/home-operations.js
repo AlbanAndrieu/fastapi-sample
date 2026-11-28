@@ -202,20 +202,24 @@ function summaryCounts({ total, counts, source, verified, boardState }) {
   if (parts.length === 0) {
     const empty = document.createElement("span");
     empty.className = "op-meter-pending";
-    empty.textContent = total === 0 ? "Aucun service déclaré" : "Répartition indisponible";
+    empty.textContent =
+      total === 0 ? "Aucun service déclaré" : "Répartition indisponible";
     parts.push(empty);
   }
   meter.replaceChildren(...parts);
   meter.setAttribute(
     "aria-label",
-    total + " services · " + accessible.join(", ") +
+    total +
+      " services · " +
+      accessible.join(", ") +
       (historical ? " · historique, non vérifié" : " · instantané vérifié"),
   );
   put(
     "home-fleet-distribution-summary",
     total === 0
       ? "Aucun service déclaré · pas de répartition"
-      : total + " services · " +
+      : total +
+          " services · " +
           (historical
             ? "états historiques ou non confirmés, actualisation en cours"
             : "états observés dans l'instantané public"),
@@ -240,9 +244,15 @@ function clearPublic() {
     empty.className = "op-meter-pending";
     empty.textContent = "Répartition indisponible · aucune preuve récente";
     meter.replaceChildren(empty);
-    meter.setAttribute("aria-label", "Répartition inconnue · aucune preuve récente");
+    meter.setAttribute(
+      "aria-label",
+      "Répartition inconnue · aucune preuve récente",
+    );
   }
-  put("home-fleet-distribution-summary", "Inventaire indisponible · aucun état confirmé");
+  put(
+    "home-fleet-distribution-summary",
+    "Inventaire indisponible · aucun état confirmé",
+  );
   for (const kind of ["ok", "warn", "fail", "scheduled", "unknown"]) {
     put("home-meter-" + kind, "—");
   }

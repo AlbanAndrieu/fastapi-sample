@@ -914,7 +914,6 @@ test("resource heatmap scales columns only against visible rows", () => {
   assert.equal(result.truncated, 1);
 });
 
-
 test("fleet composition counts scheduled separately from unknown and never invents status", () => {
   const states = ["ok", "ok", "warn", "fail", "scheduled", "unknown"];
   for (const boardState of ["fresh", "stale", "pending"]) {
@@ -930,7 +929,10 @@ test("fleet composition counts scheduled separately from unknown and never inven
       })),
     });
     assert.equal(fleet.total, 6);
-    assert.equal(Object.values(fleet.counts).reduce((a, b) => a + b, 0), fleet.total);
+    assert.equal(
+      Object.values(fleet.counts).reduce((a, b) => a + b, 0),
+      fleet.total,
+    );
     if (boardState === "pending") {
       assert.equal(fleet.counts.unknown, 6);
       assert.equal(fleet.counts.scheduled, 0);
