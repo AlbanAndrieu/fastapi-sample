@@ -108,8 +108,13 @@ else
         FIX_PASSES=20
     fi
 fi
-# Ajout du pip user PATH pour détecter prek installé par pip --user
-export PATH="$HOME/.local/bin:$PATH"
+# CI installs prek inside the worktree venv, not the user site. Prefer
+# this exact checkout; retain the pip --user fallback without auto-installing.
+if [[ -x "${ROOT}/.venv/bin/prek" ]]; then
+    export PATH="${ROOT}/.venv/bin:${PATH}"
+elif [[ -x "${HOME}/.local/bin/prek" ]]; then
+    export PATH="${HOME}/.local/bin:${PATH}"
+fi
 # Use one fail-closed Git comparison-base policy across the trois gates.
 # shellcheck source=scripts/ci/quality-git.sh
 source "${SCRIPT_DIR}/ci/quality-git.sh"
