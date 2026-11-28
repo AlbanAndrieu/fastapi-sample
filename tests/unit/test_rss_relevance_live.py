@@ -313,10 +313,40 @@ def test_cli_error_messages_are_safe(monkeypatch):
     from nabla.integrations.freshrss_greader import FreshRSSUnavailable
 
     assert "Dedicated FreshRSS account not configured" in live.safe_cli_failure(
-        live.RSSConfigurationError("Dedicated FreshRSS account not configured")
+        live.RSSConfigurationError("Dedicated FreshRSS account not configured"),
     )
     assert "GReader request refused" in live.safe_cli_failure(
-        FreshRSSUnavailable("GReader request refused")
+        FreshRSSUnavailable("GReader request refused"),
     )
     assert "SECRET_CANARY" not in live.safe_cli_failure(RuntimeError("SECRET_CANARY"))
     assert "unexpected RuntimeError" in live.safe_cli_failure(RuntimeError("SECRET_CANARY"))
+
+
+def test_freshrss_ingress_receipt_uses_approved_read_only_adapter(monkeypatch, capsys):
+    monkeypatch.setattr("nabla.api.runtime_environment.homelab_runtime_detected", lambda: True)
+    reader = AsyncMock(return_value=[{"id": "safe_article", "title": "CVE", "summary": "patch"}])
+    monkeypatch.setattr(live, "recent_public_articles", reader)
+    monkeypatch.setenv("FRESHRSS_RELEVANCE_AUTH", "SECRET_G_READER_CANARY")
+    monkeypatch.setenv("FRESHRSS_RELEVANCE_RUN_APPROVED", "YES")
+    monkeypatch.setattr("sys.argv", ["rss_relevance_live.py", "--probe-freshrss"])
+    assert live.main() == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload == {
+        "articles_received": 1,
+        "published": False,
+        "source": "freshrss_greader",
+        "state": "received",
+    }
+    reader.assert_awaited_once()
+    assert reader.await_args.kwargs["limit"] == 5
+
+
+def test_freshrss_ingress_probe_denies_non_homelab_and_missing_auth(monkeypatch):
+    monkeypatch.setattr("nabla.api.runtime_environment.homelab_runtime_detected", lambda: False)
+    monkeypatch.setenv("FRESHRSS_RELEVANCE_AUTH", "canary")
+    with pytest.raises(live.RSSConfigurationError, match="TrueNAS-only"):
+        __import__("asyncio").run(live.probe_freshrss())
+    monkeypatch.setattr("nabla.api.runtime_environment.homelab_runtime_detected", lambda: True)
+    monkeypatch.delenv("FRESHRSS_RELEVANCE_AUTH", raising=False)
+    with pytest.raises(live.RSSConfigurationError, match="not configured"):
+        __import__("asyncio").run(live.probe_freshrss())

@@ -325,7 +325,7 @@ def preflight_checks() -> dict[str, bool]:
         "freshrss_auth_present": bool(os.getenv("FRESHRSS_RELEVANCE_AUTH", "").strip()),
         "langfuse_keys_present": bool(
             os.getenv("LANGFUSE_PUBLIC_KEY", "").strip() and
-            os.getenv("LANGFUSE_SECRET_KEY", "").strip()
+            os.getenv("LANGFUSE_SECRET_KEY", "").strip(),
         ),
         "langfuse_endpoint_approved": False,
         "litellm_endpoint_approved": False,
@@ -333,14 +333,14 @@ def preflight_checks() -> dict[str, bool]:
         "federation_url_approved": False,
         "federation_secret_present": False,
         "cloudflare_service_pair_complete": bool(
-            os.getenv("FRESHRSS_CF_ACCESS_CLIENT_ID", "").strip()
+            os.getenv("FRESHRSS_CF_ACCESS_CLIENT_ID", "").strip(),
         ) == bool(os.getenv("FRESHRSS_CF_ACCESS_CLIENT_SECRET", "").strip()),
     }
     try:
         _checked_langfuse_host(os.getenv("LANGFUSE_BASE_URL", "").strip())
         checks["langfuse_endpoint_approved"] = True
     except (RSSConfigurationError, ValueError):
-        logging.debug("Langfuse endpoint preflight check failed.", exc_info=True)
+        logger.debug("rss_relevance_preflight=langfuse_endpoint_rejected")
     try:
         settings = get_settings()
     except Exception:
@@ -352,10 +352,10 @@ def preflight_checks() -> dict[str, bool]:
         _checked_litellm_url(settings.litellm_url)
         checks["litellm_endpoint_approved"] = True
     except (RSSConfigurationError, ValueError, TypeError, AttributeError):
-        pass
+        logger.debug("rss_relevance_preflight=litellm_endpoint_rejected")
     key = getattr(settings, "litellm_api_key", None)
     checks["litellm_key_present"] = bool(
-        key.get_secret_value() if hasattr(key, "get_secret_value") else ""
+        key.get_secret_value() if hasattr(key, "get_secret_value") else "",
     )
     checks["federation_url_approved"] = (
         str(getattr(settings, "truenas_federation_cloud_url", "") or "").rstrip("/")
@@ -364,7 +364,7 @@ def preflight_checks() -> dict[str, bool]:
     secret = getattr(settings, "truenas_federation_secret", None)
     checks["federation_secret_present"] = bool(
         hasattr(secret, "get_secret_value")
-        and len(secret.get_secret_value()) >= 32
+        and len(secret.get_secret_value()) >= 32,
     )
     return checks
 
@@ -380,11 +380,38 @@ def safe_cli_failure(exc: Exception) -> str:
     return f"REJECTED [unexpected {type(exc).__name__}]: inspect sanitized stage logs"
 
 
+
+async def probe_freshrss() -> int:
+    """Verify that approved GReader feeds reach TrueNAS; disclose count only."""
+    from nabla.api.runtime_environment import homelab_runtime_detected  # noqa: PLC0415
+
+    if not homelab_runtime_detected():
+        raise RSSConfigurationError("RSS inference is TrueNAS-only")
+    auth = os.getenv("FRESHRSS_RELEVANCE_AUTH", "").strip()
+    if not auth:
+        raise RSSConfigurationError("Dedicated FreshRSS account not configured")
+    logger.info("rss_relevance_stage=freshrss_greader")
+    async with httpx.AsyncClient(
+        timeout=httpx.Timeout(8),
+        follow_redirects=False,
+        trust_env=False,
+    ) as client:
+        articles = await recent_public_articles(
+            client,
+            auth=auth,
+            cf_access_id=os.getenv("FRESHRSS_CF_ACCESS_CLIENT_ID", "").strip(),
+            cf_access_secret=os.getenv("FRESHRSS_CF_ACCESS_CLIENT_SECRET", "").strip(),
+            limit=5,
+        )
+    return len(articles)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Private read-only RSS relevance pilot")
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument("--check", action="store_true", help="Offline configuration contract")
     group.add_argument("--preflight", action="store_true", help="Offline local configuration readiness; prints booleans only")
+    group.add_argument("--probe-freshrss", action="store_true", help="Read-only GReader ingress check; count only")
     group.add_argument("--once", action="store_true", help="One approved TrueNAS read-only run")
     group.add_argument("--publish", action="store_true", help="Classify once and publish opaque matches to Cloud")
     args = parser.parse_args()
@@ -394,18 +421,35 @@ def main() -> int:
     if args.preflight:
         checks = preflight_checks()
         ready = all(checks.values())
-        print(json.dumps({
-            "state": "ready_for_live_validation" if ready else "configuration_incomplete",
-            "checks": checks,
-            "network_checked": False,
-            "articles_classified": False,
-            "published": False,
-        }, sort_keys=True))
+        print(
+            json.dumps(
+                {
+                    "state": "ready_for_live_validation" if ready else "configuration_incomplete",
+                    "checks": checks,
+                    "network_checked": False,
+                    "articles_classified": False,
+                    "published": False,
+                }, sort_keys=True,
+            ),
+        )
         return 0 if ready else 2
     if os.getenv("FRESHRSS_RELEVANCE_RUN_APPROVED") != "YES":
         raise RSSConfigurationError("Explicit read-only RSS run approval required")
     if args.publish and os.getenv("FRESHRSS_RELEVANCE_PUBLISH_APPROVED") != "YES":
         raise RSSConfigurationError("Explicit RSS publication approval required")
+    if args.probe_freshrss:
+        received = asyncio.run(probe_freshrss())
+        print(
+            json.dumps(
+                {
+                    "state": "received" if received else "no_articles",
+                    "articles_received": received,
+                    "source": "freshrss_greader",
+                    "published": False,
+                }, sort_keys=True,
+            ),
+        )
+        return 0 if received else 3
     logger.info("rss_relevance_stage=runtime_and_catalog")
     rows = asyncio.run(run_once())
     if args.publish:

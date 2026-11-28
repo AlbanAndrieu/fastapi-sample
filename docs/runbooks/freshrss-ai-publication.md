@@ -73,3 +73,15 @@ sudo docker exec fastapi-sample /code/.venv/bin/python -m nabla.integrations.rss
 ```
 
 Le CLI conserve l'exécution explicite `FRESHRSS_RELEVANCE_RUN_APPROVED=YES`, ajoute des marqueurs de **phase sans secrets** (catalogue, Langfuse, GReader, LiteLLM, publication), et signale les erreurs codifiées `RSSConfigurationError` / `FreshRSSUnavailable` sans traces, URLs ni réponses brutes. Les autres exceptions ne divulguent que leur type. L'ancienne image qui retourne seulement `REJECTED: RSS relevance pilot could not be verified` nécessite la commande de diagnostic ponctuelle ou un redéploiement de cette correction.
+
+
+### Diagnostic séparé de l'arrivée des flux FreshRSS
+
+Le nouveau mode `--probe-freshrss` appelle uniquement les deux GET GReader approuvés depuis TrueNAS (liste des abonnements et liste de lecture), dans un budget borné : ni Langfuse, ni LiteLLM, ni publication Cloud, ni marquage `read`. Il renvoie uniquement le **nombre (0–5)** d'articles publics réceptionnés et validés, sans titre, flux, URL ou jeton :
+
+```bash
+sudo docker exec -e FRESHRSS_RELEVANCE_RUN_APPROVED=YES fastapi-sample \
+  /code/.venv/bin/python -m nabla.integrations.rss_relevance_live --probe-freshrss
+```
+
+`state=received` confirme la **lecture réelle des flux GReader par TrueNAS**, pas la classification IA ni la publication vers Cloud. `state=no_articles` signifie que la requête a réussi mais n'a retourné aucun article public conforme. Une erreur `FreshRSSUnavailable` implique de vérifier l'authentification technique, la protection Cloudflare Access et l'accès réseau en priorité. Une publication Cloud se confirme séparément par un `--publish` approuvé et `GET https://fastapi-sample.fastapicloud.dev/api/site/rss/v1` avec statut HTTP 200 et items non vides. **Ne pas confondre une réponse 503 et une livraison validée**.
