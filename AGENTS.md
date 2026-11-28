@@ -2,7 +2,7 @@
 
 **Single source of agent policy** for Claude Code, Codex and OpenCode. `CLAUDE.md` loads `@AGENTS.md`. Load just the task-specific skill plus nearest source/tests and the *relevant roadmap row* — not the whole docs tree. Full conditional workflow: [agent playbook](docs/agent-execution-playbook.md).
 
-## Scope, evidence and safety
+## Mission, safety and ownership
 
 - FastAPI owns API, DTO, UI, observer, costs and tests. `nabla-compose` owns TrueNAS, Freebox, secrets, DNS/Cloudflare, Gatus/Prometheus targets; Site Alban owns Next.js.
 - Never mutate `master`, bypass a quality/security gate, reveal credentials, expose LAN, change irreversible state or merge without approval. Use explicit `CODED / TESTED / DEPLOYED / ACCEPTED`; `NOT_RUN`, `DENIED`, `STALE` ≠ `DOWN`.
