@@ -1,3 +1,10 @@
+## [1.46.1](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.46.0...1.46.1) (2026-11-28)
+
+
+### Bug Fixes
+
+* **owner-ui:** TrueNAS Core visible après unlock, guide réseau et sondes LAN réservées à TrueNAS ([#464](https://github.com/AlbanAndrieu/fastapi-sample/issues/464)) ([cf683e1](https://github.com/AlbanAndrieu/fastapi-sample/commit/cf683e1f1abbc7c3222710ca5a82d62dfe6fe035))
+
 # [1.46.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.45.0...1.46.0) (2026-11-28)
 
 
