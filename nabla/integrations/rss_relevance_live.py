@@ -340,7 +340,7 @@ def preflight_checks() -> dict[str, bool]:
         _checked_langfuse_host(os.getenv("LANGFUSE_BASE_URL", "").strip())
         checks["langfuse_endpoint_approved"] = True
     except (RSSConfigurationError, ValueError):
-        pass
+        logging.debug("Langfuse endpoint preflight check failed.", exc_info=True)
     try:
         settings = get_settings()
     except Exception:
