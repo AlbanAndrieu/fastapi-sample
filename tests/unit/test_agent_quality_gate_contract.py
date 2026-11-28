@@ -335,14 +335,15 @@ def test_agent_completion_policy_requires_roadmap_accounting() -> None:
     for skill in (fastapi_cloud_skill, homelab_skill):
         assert "completion gate" in skill.lower()
         assert "docs/engineering-roadmap.md" in skill
-    # Check enduring semantics, not a heading changed during roadmap consolidation.
-    assert "issues/355" in roadmap
-    assert "deux runs master" in roadmap
+    # No duplicate backlog: the canonical roadmap tracks only unfinished
+    # acceptance, and the historical checklist is linked to immutable Git.
+    assert "## P0 —" in roadmap and "## P1 —" in roadmap and "## P2 —" in roadmap
+    assert "H05" in roadmap and "H17" in roadmap
     assert "RoutePolicy" in roadmap
     assert "engineering-backlog.md" in roadmap
-    assert "archive/2026-10-29/engineering-roadmap-before-consolidation.md" in roadmap
-    assert "## P0 — homelab dependency convergence" in backlog
-    assert "scripts/diagnose-local-runtime-dependencies.py" in backlog
+    assert "ACCEPTED" in roadmap
+    assert "64462bf225706dda86ad759b535aa1c9c6e4ff9e" in backlog
+    assert len(backlog.encode("utf-8")) < 4000
     assert "## 2026-09" in incidents  # forensic evidence retained outside roadmap
 
 

@@ -5,27 +5,34 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 
 
-def test_active_roadmap_has_one_owner_per_operational_layer() -> None:
+def test_active_roadmap_is_short_acceptance_backlog_not_legacy_history() -> None:
     text = (ROOT / "docs/engineering-roadmap.md").read_text(encoding="utf-8")
-    assert "Réconciliation mise à jour le 22 novembre 2026" in text
-    assert "H01 → H02 → H04 → H05 → H12 → H13 → H16" in text
-    assert "docs/roadmap-portfolio.md" in text
-    assert "## P0" in text and "## P1" in text and "## P2" in text
-    for item in ("F01", "F02", "F03", "F04", "F05", "F06", "F07", "F08", "F09", "F10", "F11", "F12"):
-        assert item in text
-    for marker in ("NOT_VERIFIED", "issues/355", "deux runs master", "RoutePolicy", "engineering-backlog.md", "archive/2026-10-29/engineering-roadmap-before-consolidation.md"):
+    assert text.startswith("# Roadmap active")
+    assert "28 novembre 2026" in text
+    assert "## P0 —" in text and "## P1 —" in text and "## P2 —" in text
+    assert len(text.encode("utf-8")) < 16000
+    for marker in (
+        "H05",
+        "H17",
+        "F03/F09",
+        "F11",
+        "F16",
+        "F10",
+        "F07",
+        "RoutePolicy",
+        "NOT_RUN",
+        "ACCEPTED",
+        "catalogRevision",
+        "engineering-backlog.md",
+        "runbooks/freshrss-ai-publication.md",
+        "roadmap-portfolio.md",
+        "64462bf225706dda86ad759b535aa1c9c6e4ff9e",
+    ):
         assert marker in text
-    assert "Cloudflare Tunnel et secrets" in text
-    assert "Compose pour les exporters et cibles, FastAPI pour la projection" in text
-    assert "Compose pour DNS/Tunnel/Access" in text
-    assert "H02/G1 → H01 → H05" in text
-    assert "H17" in text and "F11" in text
-    assert "H05/F03+F09 → H17/F11" in text
-    assert text.index("| **P0.1 — H05**") < text.index("| **P0.2 — H17**")
-    p0 = text.split("## P0 —", 1)[1].split("## P1 —", 1)[0]
-    assert p0.index("| **F03 —") < p0.index("| **F09 —") < p0.index("| **F11 —")
-    p1 = text.split("## P1 —", 1)[1].split("## P2 —", 1)[0]
-    assert "| **F09 —" not in p1
+    assert text.index("H05") < text.index("H17")
+    assert text.count("## P0 —") == 1
+    assert text.count("## P1 —") == 1
+    assert text.count("## P2 —") == 1
 
 
 def test_archived_snapshot_is_pinned_to_previous_commit() -> None:

@@ -143,5 +143,6 @@ test("clearPublic also removes screen reader stale state", () => {
     "utf8",
   );
   assert.match(script, /Répartition inconnue · aucune preuve récente/);
-  assert.match(script, /meter\?\.setAttribute\(\s*"aria-label"/);
+  assert.match(script, /if \(meter\) \{/);
+  assert.match(script, /meter\.setAttribute\(\s*"aria-label"/);
 });

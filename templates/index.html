@@ -58,6 +58,10 @@
             <span>Échecs confirmés</span><strong id="home-fail">—</strong
             ><small>Sans confondre panne et télémétrie</small>
           </article>
+          <article class="op-stat op-stat-scheduled">
+            <span>Hors fenêtre</span><strong id="home-scheduled">—</strong
+            ><small>Exécution planifiée, pas une panne</small>
+          </article>
           <article class="op-stat op-stat-unknown">
             <span>Non confirmés</span><strong id="home-unknown">—</strong><small>Preuves absentes ou périmées</small>
           </article>
@@ -70,11 +74,17 @@
           <div class="op-meter" id="home-fleet-meter" role="img" aria-label="Aucune répartition vérifiée">
             <span class="op-meter-pending">En attente des données</span>
           </div>
-          <div class="op-meter-legend">
-            <span><i class="op-dot op-dot-ok"></i> OK</span>
-            <span><i class="op-dot op-dot-warn"></i> Avertissement</span>
-            <span><i class="op-dot op-dot-fail"></i> Échec</span>
-            <span><i class="op-dot op-dot-unknown"></i> Inconnu</span>
+          <p class="op-meter-description" id="home-fleet-distribution-summary" aria-live="polite">
+            En attente d'un inventaire public.
+          </p>
+          <div class="op-meter-legend" aria-label="Effectifs et parts des services par état">
+            <span><i class="op-dot op-dot-ok"></i> OK <strong id="home-meter-ok">—</strong></span>
+            <span><i class="op-dot op-dot-warn"></i> Avertissement <strong id="home-meter-warn">—</strong></span>
+            <span><i class="op-dot op-dot-fail"></i> Échec <strong id="home-meter-fail">—</strong></span>
+            <span
+              ><i class="op-dot op-dot-scheduled"></i> Hors fenêtre <strong id="home-meter-scheduled">—</strong></span
+            >
+            <span><i class="op-dot op-dot-unknown"></i> Inconnu <strong id="home-meter-unknown">—</strong></span>
           </div>
         </div>
       </section>
