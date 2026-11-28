@@ -1,83 +1,38 @@
 # Documentation — FastAPI Sample
 
-La documentation est organisée par **décision** et par **tâche opérateur**.
-Le [README du dépôt](../README.md) reste le point d'entrée développeur.
+**Accès rapide par tâche**. Les pages actives contiennent le contrat et la prochaine action, jamais la transcription des PR. Les snapshots sont accessibles dans Git.
 
 ## Sources de vérité
 
-| Besoin | Document canonique |
+| Question | Document |
 | --- | --- |
-| **Que reste-t-il à faire ?** | [Roadmap d’ingénierie F01–F12 et rattachements H](engineering-roadmap.md) (historique du 13/11 archivé) |
-| **Où sont les gros modules / sujets de code ?** | [Section dette technique de la roadmap](engineering-roadmap.md) ; [analyse inter-dépôts Compose #385](https://github.com/AlbanAndrieu/nabla-compose/pull/385) |
-| **Un symptôme déjà rencontré ?** | [Registre d'incidents](incidents.md) |
-| **Un ancien item non requalifié ?** | [Backlog historique](engineering-backlog.md) |
-| **Sémantique des preuves de santé ?** | [Modèle de diagnostics](platform-service-diagnostics-model.md) |
-| **Architecture de l'interface ?** | [UI et topologie](api-ui-architecture.md) |
-| **Règles sécurité homelab ?** | [Guardrails](homelab-security-roadmap.md) |
-| **RTO/RPO et continuité ?** | [Business Impact Analysis](business-impact-analysis.md) |
-| **Points d'entrée et dashboards ?** | [Entrypoints](entrypoints-and-dashboards.md) |
-| **Affichage des services V2 et provenance ?** | [Réconciliation V2](archive/2026-11-14-catalog-v2-roadmap-alignment.md) et [handoff Site Alban](site-architecture-catalog-handoff.md) |
+| Qu'est-ce qui reste ouvert ? | [Roadmap d'ingénierie active](engineering-roadmap.md) — **une seule** liste de priorités |
+| Un incident déjà rencontré ? | [Registre d'incidents](incidents.md) |
+| État de preuve, public vs OWNER ? | [Modèle de diagnostics](platform-service-diagnostics-model.md) |
+| Architecture des vues et du catalogue ? | [UI et topologie](api-ui-architecture.md), [handoff V2 Site Alban](site-architecture-catalog-handoff.md) |
+| Standards de sécurité / continuité ? | [Guardrails](homelab-security-roadmap.md), [BIA](business-impact-analysis.md) |
+| Agents, tests, scripts ? | [AGENTS.md](../AGENTS.md), [Playbook conditionnel](agent-execution-playbook.md), [scripts](../scripts/README.md) |
 
-**Ordre FastAPI confirmé le 14/11 : H05/F03+F09 puis H17/F11**. Cette priorité applicative n'attend pas les jalons infrastructure H02/G1 et H01.
+## Runbooks opérateur — entrée unique par sujet
 
-La [roadmap infrastructure Compose](https://github.com/AlbanAndrieu/nabla-compose/blob/master/docs/roadmap.md) et les [roadmaps du Site Alban](https://github.com/AlbanAndrieu/nabla-site-alban/blob/master/docs/README.md) restent distinctes : les dépendances sont liées, pas dupliquées.
-
-Le [portefeuille Homelab](https://github.com/AlbanAndrieu/nabla-compose/blob/master/docs/roadmap-portfolio.md) présente les arbitrages inter-dépôts. Le [journal de réconciliation](archive/2026-11-13-roadmap-reconciliation.md) conserve la trace des travaux transférés. Le [bilan V2 du 14/11](archive/2026-11-14-catalog-v2-roadmap-alignment.md) distingue code fusionné, snapshot et recette runtime.
-
-## Runbooks opérateur
-
-| Tâche | Procédure |
+| Situation | Runbook canonique |
 | --- | --- |
-| Loading de `/api?ui_full=1` sur Cloud/TrueNAS | [Diagnostiquer le gel UI](runbooks/fastapi-cloud-api-ui-freeze-20261026.md) |
-| Tests locaux, build Docker, OWNER mobile, recette navigateur | [Validation consolidée Cloud/TrueNAS/OWNER](runbooks/fastapi-truenas-owner-acceptance-20261029.md) |
-| Scrape/metrics, auth 401/403, Prometheus/Akvorado | [Acceptation observabilité](runbooks/fastapi-observability-acceptance.md) |
-| Dépendances locales, cache et sondes | [Rapport de runtime local](local-runtime-dependency-report.md) |
-| pfSense 502 : sémantique de l'observateur FastAPI | [Contrat pfSense](pfsense-webconfigurator-recovery.md) |
-| pfSense : observabilité sécurité | [Diagnostics sécurité](pfsense-security-observability.md) |
-| Cache des sondes extérieures | [Opérations cache](external-probe-cache-operations.md) |
-| Trajet public TrueNAS | [Ingress public](truenas-public-ingress.md) |
-| Cloudflare/Sentry dans l'application | [Observateurs et SDK](cloudflare-sentry-runtime-diagnostics.md) |
-| Contrat réseau Cloudflare | [Réseau FastAPI](fastapi-sample-cloudflare-network-contract.md) |
+| Accueil `/` : répartition des états, cache, mobile, OWNER | [Operations Overview](runbooks/home-operations-transition.md) |
+| Les compteurs de services, sondes et checks ne concordent pas | [Couverture et provenance](runbooks/cloud-probe-evidence-coverage.md) |
+| Session OWNER, navigateur Cloud/TrueNAS et recette sécurisée | [Acceptation OWNER](runbooks/fastapi-truenas-owner-acceptance-20261029.md) |
+| Prometheus, Gatus, accès 401/403 et mesures | [Observabilité](runbooks/fastapi-observability-acceptance.md) |
+| RSS absent, classification IA ou publication HMAC | [FreshRSS → IA → Cloud](runbooks/freshrss-ai-publication.md) |
+| Après retrait de pfSense : Freebox et états retirés | [Freebox edge](runbooks/freebox-edge-cutover-20261121.md) |
+| Endpoint `/api` gelé au réveil Cloud | [Réveil et gel UI](runbooks/fastapi-cloud-api-ui-freeze-20261026.md) |
+| Cache, exposition et entrées réseau | [Sondes externes](external-probe-cache-operations.md), [Ingress TrueNAS](truenas-public-ingress.md) |
 
-La configuration réelle des services, des secrets, du réseau, de
-l'infrastructure Gatus/Prometheus et les déploiements TrueNAS appartiennent
-à [nabla-compose](https://github.com/AlbanAndrieu/nabla-compose).
-FastAPI conserve les clients, diagnostics, DTO et tests.
-Le provisionnement LiteLLM staging est documenté dans
-[le runbook Compose](https://github.com/AlbanAndrieu/nabla-compose/blob/master/docs/runbooks/fastapi-sample-litellm.md).
+Configuration et déploiement TrueNAS, secrets, Freebox et monitoring : [nabla-compose](https://github.com/AlbanAndrieu/nabla-compose), pas ce dépôt. Arbitrage inter-dépôts : [portefeuille Homelab](https://github.com/AlbanAndrieu/nabla-compose/blob/master/docs/roadmap-portfolio.md). Consommation des données dans Next.js : [nabla-site-alban](https://github.com/AlbanAndrieu/nabla-site-alban).
 
-## Agents et contrôles locaux
+## Maintenance de la documentation et des agents
 
-- [Règles de contribution](../AGENTS.md) : priorité des instructions et sécurité.
-- [Scripts et points d'entrée](../scripts/README.md) : un seul lanceur par usage ; pour une modification uniquement documentaire, `just agent-context auto` propose `just docs-links` (tous les Markdown actifs, archives figées exclues ; aucun réseau, aucune CI).
-- [Skill local-first](../.agents/skills/local-first-quality/SKILL.md) :
-  L0 contexte, L1 ciblé, L2 convergence et L3 publication.
-- [Reprise OpenCode d'une PR](../.opencode/commands/continue-pr.md) :
-  portée de changement bornée et preuve au SHA exact.
-
-## Références complémentaires et archives
-
-Les documents de référence restent accessibles :
-[MCP](mcp-integrations.md),
-[monitoring](health-monitoring-environment.md),
-[Kubernetes zero-trust](kubernetes-zero-trust-hardening.md),
-[Cloudflare Tunnel](cloudflare-tunnel-audit.md),
-[Snort WAN](snort-wan-validation.md) et
-[Cashews](cashews-evaluation.md).
-
-Les preuves et décisions anciennes sont conservées, sans statut courant :
-
-- [Roadmap intégrale figée le 13 novembre](archive/2026-11-13/engineering-roadmap-before-reconciliation.md)
-- [Roadmap détaillée du 29 octobre](archive/2026-10-29/engineering-roadmap-before-consolidation.md)
-- [Ancienne roadmap du 24 octobre](archive/2026-10-24/engineering-roadmap.md)
-- [Historique intégral du gel UI d'octobre](archive/2026-10-30/fastapi-cloud-api-ui-freeze-20261026-history.md)
-
-## Règles de maintenance
-
-1. **Une roadmap active** : seulement priorités, critères de fin et blocages.
-2. **Un registre d'incidents** : symptômes datés et preuves attribuées.
-3. **Des runbooks durables** : commandes, ordre d'exécution et résultats attendus.
-4. **Historique archivé** : ne pas effacer les causes ni les procédures utiles.
-5. **Preuves distinctes** : `CODED`, `TESTED`, `DEPLOYED`, `ACCEPTED`.
-6. **Un seul propriétaire par domaine** : liens entre dépôts, sans recopier
-    secrets, catalogues ou configurations d'appliance.
+- **Roadmap** : seulement les prochains travaux, les propriétaires et la preuve de fin ; code fusionné ≠ déployé ≠ accepté.
+- **Runbook** : commandes de diagnostic en lecture seule et résultats attendus, pas de chronologie répétée ni de secret en sortie.
+- **Incident** : événements et déductions datés. Les vieux checklists vivent sous [backlog historique](engineering-backlog.md) ou dans des commits immuables.
+- **Agent** : charger `AGENTS.md`, puis **un skill pertinent**, les sources/tests les plus proches et un seul extrait de roadmap, pas toute la documentation ; routeur `python3 scripts/agent-task-context.py --task auto`.
+- **Validation** : `just ui-quick` ou test ciblé L1, `just docs-links` pour docs, puis gates L2/L3 sur checkout autorisé. Ne jamais marquer un test `NOT_RUN` comme passé.
+- **Archives immuables** : [ancienne roadmap complète](https://github.com/AlbanAndrieu/fastapi-sample/blob/64462bf225706dda86ad759b535aa1c9c6e4ff9e/docs/engineering-roadmap.md), [ancien backlog](https://github.com/AlbanAndrieu/fastapi-sample/blob/64462bf225706dda86ad759b535aa1c9c6e4ff9e/docs/engineering-backlog.md), [ancien runbook d'accueil](https://github.com/AlbanAndrieu/fastapi-sample/blob/64462bf225706dda86ad759b535aa1c9c6e4ff9e/docs/runbooks/home-operations-transition.md).

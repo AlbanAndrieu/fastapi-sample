@@ -87,6 +87,22 @@ class RouterContracts(unittest.TestCase):
         self.assertEqual(result["task"], "ui")
         self.assertEqual(result["firstCheck"], "just ui-quick")
 
+    def test_compact_context_prioritizes_source_over_old_docs(self) -> None:
+        for index in range(20):
+            path = self.repo / "docs" / f"note-{index:02}.md"
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text("# Archived note\\n", encoding="utf-8")
+        ui = self.repo / "nabla/api/assets/status.js"
+        ui.parent.mkdir(parents=True, exist_ok=True)
+        ui.write_text("export const ready = true;\\n", encoding="utf-8")
+        with patch.object(router, "ROOT", self.repo):
+            report = router.context("auto", 2)
+        self.assertEqual(router.DEFAULT_MAX_PATHS, 12)
+        self.assertEqual(report["task"], "ui")
+        self.assertEqual(report["changedCount"], 21)
+        self.assertEqual(report["changedPaths"][0], "nabla/api/assets/status.js")
+        self.assertEqual(report["omittedPaths"], 19)
+
     def test_explicit_cloud_task_never_triggers_network(self) -> None:
         with patch.object(router, "ROOT", self.repo):
             with patch.object(router, "git", wraps=router.git) as mocked:

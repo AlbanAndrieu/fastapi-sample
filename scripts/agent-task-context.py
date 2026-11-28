@@ -33,7 +33,7 @@ SKILLS = {
     "docs": ["local-first-quality"],
     "quality": ["local-first-quality"],
 }
-DEFAULT_MAX_PATHS = 24
+DEFAULT_MAX_PATHS = 12
 EXECUTION_MODES = ("offline", "workstation")
 
 
@@ -122,6 +122,25 @@ def inferred_task(paths: list[str]) -> str:
     return "quality"
 
 
+def prioritized_paths(paths: list[str], task: str) -> list[str]:
+    """Show relevant sources/tests before documentation; preserve full count."""
+    if task == "docs":
+        return paths
+
+    def rank(path: str) -> tuple[int, str]:
+        if path.startswith(("nabla/api/assets/", "nabla/integrations/", "nabla/api/")):
+            return 0, path
+        if path.startswith(("tests/js/", "tests/unit/", "tests/")):
+            return 1, path
+        if path.startswith("scripts/"):
+            return 2, path
+        if path.startswith(("docs/", ".agents/")):
+            return 4, path
+        return 3, path
+
+    return sorted(paths, key=rank)
+
+
 def context(task: str, limit: int) -> dict[str, object]:
     valid_repo, _ = git("rev-parse", "--is-inside-work-tree")
     if not valid_repo:
@@ -131,6 +150,7 @@ def context(task: str, limit: int) -> dict[str, object]:
     base, base_state = base_ref()
     paths = changed_paths(base, base_state)
     selected = inferred_task(paths) if task == "auto" else task
+    ordered_paths = prioritized_paths(paths, selected)
     # No hostname/IP-based LAN detection: an explicit opt-in is required.
     mode = execution_mode()
     return {
@@ -144,7 +164,7 @@ def context(task: str, limit: int) -> dict[str, object]:
         "prState": "NOT_CHECKED",
         "task": selected,
         "changedCount": len(paths),
-        "changedPaths": paths[:limit],
+        "changedPaths": ordered_paths[:limit],
         "omittedPaths": max(0, len(paths) - limit),
         "skills": SKILLS[selected],
         "firstCheck": CHECKS[selected],
