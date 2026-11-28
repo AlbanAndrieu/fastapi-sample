@@ -10,6 +10,7 @@ from pydantic import SecretStr
 from redis.exceptions import RedisError
 
 from nabla.api.site_architecture_catalog import SiteArchitectureCatalogV2, SiteV2Entity, SiteV2Metadata
+from nabla.integrations.freshrss_greader import FreshRSSUnavailable
 from nabla.integrations import rss_relevance_live as live
 
 
@@ -314,8 +315,6 @@ def test_preflight_handles_absent_credentials_without_network(monkeypatch, capsy
 
 
 def test_cli_error_messages_are_safe(monkeypatch):
-    from nabla.integrations.freshrss_greader import FreshRSSUnavailable
-
     assert "Dedicated FreshRSS account not configured" in live.safe_cli_failure(
         live.RSSConfigurationError("Dedicated FreshRSS account not configured"),
     )
