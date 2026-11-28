@@ -324,8 +324,7 @@ def preflight_checks() -> dict[str, bool]:
         "truenas_runtime": homelab_runtime_detected(),
         "freshrss_auth_present": bool(os.getenv("FRESHRSS_RELEVANCE_AUTH", "").strip()),
         "langfuse_keys_present": bool(
-            os.getenv("LANGFUSE_PUBLIC_KEY", "").strip() and
-            os.getenv("LANGFUSE_SECRET_KEY", "").strip(),
+            os.getenv("LANGFUSE_PUBLIC_KEY", "").strip() and os.getenv("LANGFUSE_SECRET_KEY", "").strip(),
         ),
         "langfuse_endpoint_approved": False,
         "litellm_endpoint_approved": False,
