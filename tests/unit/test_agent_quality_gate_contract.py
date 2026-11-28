@@ -342,7 +342,7 @@ def test_agent_completion_policy_requires_roadmap_accounting() -> None:
     assert "RoutePolicy" in roadmap
     assert "engineering-backlog.md" in roadmap
     assert "ACCEPTED" in roadmap
-    assert "f1870d62aac1c78aee80bf637cad22b4b879b975" in backlog
+    assert "64462bf225706dda86ad759b535aa1c9c6e4ff9e" in backlog
     assert len(backlog.encode("utf-8")) < 4000
     assert "## 2026-09" in incidents  # forensic evidence retained outside roadmap
 

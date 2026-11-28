@@ -15,7 +15,7 @@ def test_active_roadmap_is_short_acceptance_backlog_not_legacy_history() -> None
         "H05", "H17", "F03/F09", "F11", "F16", "F10", "F07",
         "RoutePolicy", "NOT_RUN", "ACCEPTED", "catalogRevision",
         "engineering-backlog.md", "runbooks/freshrss-ai-publication.md",
-        "roadmap-portfolio.md", "f1870d62aac1c78aee80bf637cad22b4b879b975",
+        "roadmap-portfolio.md", "64462bf225706dda86ad759b535aa1c9c6e4ff9e",
     ):
         assert marker in text
     assert text.index("H05") < text.index("H17")
