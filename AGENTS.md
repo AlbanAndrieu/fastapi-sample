@@ -16,13 +16,13 @@
 - L0: `python3 scripts/agent-task-context.py --task auto`. Only paths/branch/first check, no network. Output limited by `AGENT_CONTEXT_MAX_PATHS` (default 12). Read at most the relevant code + one matching skill + nearest test; read full runbooks only for acceptance.
 - Prefer one coherent change and one targeted L1 test before any broad check. Review bounded *failed* CI job excerpts only, never download entire successful logs repeatedly. Do not spend tokens rereading unchanged roadmap history.
 
-## PR coordination and mandatory execution protocol
+## Mandatory execution protocol
 
-1. Inspect open PR ownership and `master`/HEAD first; **reuse compatible PRs**. If the PR is closed/merged or unrelated, use a separate reviewed branch. Preserve other agents' changes.
-2. Worktree sync and exact HEAD/base; rank changed paths and load task-specific skill. No side effects merely from discovery.
+1. **Reuse an existing compatible open PR**. Inspect open PR ownership and `master`/HEAD first. If closed/merged or unrelated, use a separate reviewed branch. Preserve other agents' changes.
+2. **Synchronize before editing**: worktree sync and exact HEAD/base, rank changed paths and load task-specific skill. No side effects merely from discovery.
 3. L1 first: `just ui-quick` or targeted pytest / `just docs-links` for docs. For exhaustive local failures: `QUALITY_PYTEST_MAXFAIL=0 QUALITY_LOG_TAIL=80 bash scripts/agent-quality-gate.sh --fix`.
 4. L2 on workstation: `bash scripts/agent-quality-gate.sh --fix`, review the formatter diff. L3 after a clean commit: `bash scripts/agent-publish.sh`. Offline GitHub-only: L2/L3 `NOT_RUN`; avoid claiming CI gates as local L3.
-5. Converge PR on latest base (`behind=0`, no conflicts); safe exact expected-SHA lease for published-branch rewrites. Inspect all **required** CI/status/review checks on the final SHA, fix their root cause. Pending/skipped/stale checks are not green; no force merge, no disabled security scanning.
+5. **Batch changes** and converge PR on latest base (`behind=0`, no conflicts); use `--force-with-lease` with exact expected SHA for published-branch rewrites. Inspect all **required** CI/status/review checks on final SHA, fix their root cause. Pending/skipped/stale checks are not green. Never auto-merge. Exceptions for production stability or completed cross-service migration require explicit review; never disable security scanning.
 6. Prove runtime with actual image/SHA, request scope and authorized vantage. If not available, record the acceptance command and state `NOT_RUN` without retrying LAN calls from an offline environment.
 
 ## Skill routing (load only one or two relevant)
