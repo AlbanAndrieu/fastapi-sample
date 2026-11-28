@@ -1,6 +1,6 @@
 # fastapi-sample — Agent Guide
 
-**Single source of agent policy**. `CLAUDE.md` loads `@AGENTS.md`. Load just the task-specific skill plus nearest source/tests and the *relevant roadmap row* — not the whole docs tree. Full conditional workflow: [agent playbook](docs/agent-execution-playbook.md).
+**Single source of agent policy** for Claude Code, Codex and OpenCode. `CLAUDE.md` loads `@AGENTS.md`. Load just the task-specific skill plus nearest source/tests and the *relevant roadmap row* — not the whole docs tree. Full conditional workflow: [agent playbook](docs/agent-execution-playbook.md).
 
 ## Scope, evidence and safety
 
