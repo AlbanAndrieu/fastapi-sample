@@ -1,3 +1,12 @@
+## [1.46.2](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.46.1...1.46.2) (2026-11-28)
+
+
+### Bug Fixes
+
+* **ci:** normalize RSS ingress diagnostics formatting after [#464](https://github.com/AlbanAndrieu/fastapi-sample/issues/464) merge ([#466](https://github.com/AlbanAndrieu/fastapi-sample/issues/466)) ([94bda0a](https://github.com/AlbanAndrieu/fastapi-sample/commit/94bda0ad8a7eba8da68b3fcbe0588eea3b6eb5a5))
+* **quality-gate:** detect prek installed via pip user (~/.local/bin/prek) [skip ci] ([#465](https://github.com/AlbanAndrieu/fastapi-sample/issues/465)) ([f1870d6](https://github.com/AlbanAndrieu/fastapi-sample/commit/f1870d62aac1c78aee80bf637cad22b4b879b975))
+* **ui:** afficher la répartition des services et consolider roadmap, agents et runbooks ([#467](https://github.com/AlbanAndrieu/fastapi-sample/issues/467)) ([0a93063](https://github.com/AlbanAndrieu/fastapi-sample/commit/0a9306378def8f603aca69fce5eedad633c86e09))
+
 ## [1.46.1](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.46.0...1.46.1) (2026-11-28)
 
 
