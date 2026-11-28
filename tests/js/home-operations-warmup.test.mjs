@@ -26,9 +26,11 @@ function browserNode(id) {
     style: {},
     textContent: "",
     classList: { contains: () => false },
-    replaceChildren() {},
-    append() {},
-    setAttribute() {},
+    children: [],
+    attributes: {},
+    replaceChildren(...children) { this.children = children; },
+    append(...children) { this.children.push(...children); },
+    setAttribute(name, value) { this.attributes[name] = value; },
     addEventListener() {},
   };
 }
@@ -88,6 +90,11 @@ test("cold Cloud page retries pending automatically without clicking Actualiser"
     assert.equal(get("home-services").textContent, "2");
     assert.equal(get("home-unknown").textContent, "2");
     assert.equal(get("home-ok").textContent, "0");
+    assert.equal(get("home-scheduled").textContent, "0");
+    assert.equal(get("home-fleet-meter").children.length, 1);
+    assert.equal(get("home-fleet-meter").children[0].className, "op-meter-segment op-meter-segment-unknown");
+    assert.equal(get("home-fleet-meter").children[0].style.flexBasis, "100.0000%");
+    assert.equal(get("home-meter-unknown").textContent, "2 · 100.0 %");
     const retry = timers.find((timer) => !timer.cleared && timer.ms === 2000);
     assert.ok(retry, "Pending response must schedule another read in two seconds");
     const cached = Array.from(session.values()).join("");
@@ -100,6 +107,11 @@ test("cold Cloud page retries pending automatically without clicking Actualiser"
     assert.equal(get("home-ok").textContent, "1");
     assert.equal(get("home-fail").textContent, "1");
     assert.equal(get("home-unknown").textContent, "0");
+    assert.equal(get("home-fleet-meter").children.length, 2);
+    assert.equal(get("home-fleet-meter").children[0].style.flexBasis, "50.0000%");
+    assert.equal(get("home-fleet-meter").children[1].style.flexBasis, "50.0000%");
+    assert.equal(get("home-fleet-meter").attributes["aria-label"].includes("instantané vérifié"), true);
+    assert.equal(get("home-meter-fail").textContent, "1 · 50.0 %");
     assert.deepEqual(calls, [
       "/api/ui/services", "/api/ui/session",
       "/api/ui/services", "/api/ui/session",

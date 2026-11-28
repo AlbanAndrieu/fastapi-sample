@@ -159,6 +159,7 @@ function summaryCounts({ total, counts, source, verified, boardState }) {
     "home-ok": counts.ok,
     "home-warn": counts.warn,
     "home-fail": counts.fail,
+    "home-scheduled": counts.scheduled,
     "home-unknown": counts.unknown,
   }))
     put(field, value);
@@ -172,24 +173,52 @@ function summaryCounts({ total, counts, source, verified, boardState }) {
   );
   const meter = element("home-fleet-meter");
   if (!meter) return;
-  meter.dataset.historical = boardState === "historical" ? "true" : "false";
+  // The meter and cards derive from the same public DTO. Never infer
+  // availability from a cache or an OWNER-only health-board response.
+  const historical = verified !== true;
+  meter.dataset.historical = historical ? "true" : "false";
+  const labels = {
+    ok: "OK",
+    warn: "Avertissement",
+    fail: "Échec",
+    scheduled: "Hors fenêtre",
+    unknown: "Inconnu",
+  };
   const parts = [];
-  for (const kind of ["ok", "warn", "fail", "unknown", "scheduled"]) {
+  const accessible = [];
+  for (const [kind, label] of Object.entries(labels)) {
+    const amount = counts[kind];
+    const share = total > 0 ? (100 * amount) / total : 0;
+    put("home-meter-" + kind, amount + " · " + share.toFixed(1) + " %");
+    accessible.push(label + " " + amount + " (" + share.toFixed(1) + " %)");
+    if (amount === 0 || total === 0) continue;
     const item = document.createElement("span");
     item.className = "op-meter-segment op-meter-segment-" + kind;
-    item.style.width =
-      (total > 0 ? (100 * counts[kind]) / total : 0).toFixed(2) + "%";
-    item.title = kind + ": " + counts[kind];
+    item.style.flexBasis = share.toFixed(4) + "%";
+    item.title = label + " : " + amount + " / " + total;
+    item.setAttribute("aria-hidden", "true");
     parts.push(item);
+  }
+  if (parts.length === 0) {
+    const empty = document.createElement("span");
+    empty.className = "op-meter-pending";
+    empty.textContent = total === 0 ? "Aucun service déclaré" : "Répartition indisponible";
+    parts.push(empty);
   }
   meter.replaceChildren(...parts);
   meter.setAttribute(
     "aria-label",
-    total +
-      " services ; " +
-      Object.entries(counts)
-        .map(([kind, value]) => kind + " " + value)
-        .join(", "),
+    total + " services · " + accessible.join(", ") +
+      (historical ? " · historique, non vérifié" : " · instantané vérifié"),
+  );
+  put(
+    "home-fleet-distribution-summary",
+    total === 0
+      ? "Aucun service déclaré · pas de répartition"
+      : total + " services · " +
+          (historical
+            ? "états historiques ou non confirmés, actualisation en cours"
+            : "états observés dans l'instantané public"),
   );
 }
 
@@ -199,17 +228,24 @@ function clearPublic() {
     "home-ok",
     "home-warn",
     "home-fail",
+    "home-scheduled",
     "home-unknown",
   ])
     put(name, "—");
   put("home-fleet-source", "Catalogue indisponible · aucune preuve");
   const meter = element("home-fleet-meter");
-  if (meter) meter.dataset.historical = "false";
-  meter?.replaceChildren();
-  meter?.setAttribute(
-    "aria-label",
-    "Répartition inconnue · aucune preuve récente",
-  );
+  if (meter) {
+    meter.dataset.historical = "true";
+    const empty = document.createElement("span");
+    empty.className = "op-meter-pending";
+    empty.textContent = "Répartition indisponible · aucune preuve récente";
+    meter.replaceChildren(empty);
+    meter.setAttribute("aria-label", "Répartition inconnue · aucune preuve récente");
+  }
+  put("home-fleet-distribution-summary", "Inventaire indisponible · aucun état confirmé");
+  for (const kind of ["ok", "warn", "fail", "scheduled", "unknown"]) {
+    put("home-meter-" + kind, "—");
+  }
 }
 
 function metric(id, value, digits, suffix = "") {

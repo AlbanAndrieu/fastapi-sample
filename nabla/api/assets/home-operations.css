@@ -169,7 +169,7 @@ button {
 }
 .op-stat-grid {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 10px;
 }
 .op-stat-grid-3 {
@@ -241,17 +241,29 @@ button {
   color: #8190a2;
 }
 .op-meter {
-  height: 15px;
-  border-radius: 4px;
+  min-height: 23px;
+  border: 1px solid #49566b;
+  border-radius: 6px;
   overflow: hidden;
   display: flex;
   background: #202a36;
   align-items: stretch;
 }
 .op-meter-segment {
+  flex: 0 0 auto;
   min-width: 0;
   display: block;
-  height: 100%;
+  min-height: 21px;
+}
+.op-meter-segment + .op-meter-segment {
+  border-left: 1px solid #111927;
+}
+.op-meter-description {
+  margin: 10px 0 0;
+  color: #a7b6c8;
+  font-size: 12px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
 }
 .op-meter-segment-ok {
   background: #50c89c;
@@ -285,6 +297,12 @@ button {
   display: inline-flex;
   align-items: center;
   gap: 7px;
+}
+.op-meter-legend strong {
+  color: #e1e9f4;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 .op-dot {
   width: 7px;
@@ -735,4 +753,7 @@ button {
 /* Public historical counts must never look like currently green probes. */
 #home-fleet-meter[data-historical="true"] .op-meter-segment {
   background: #758295;
+}
+.op-stat-scheduled {
+  border-color: #51416f;
 }
