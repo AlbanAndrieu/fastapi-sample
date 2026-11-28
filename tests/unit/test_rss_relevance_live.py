@@ -296,8 +296,12 @@ def test_preflight_handles_absent_credentials_without_network(monkeypatch, capsy
         ),
     )
     for name in (
-        "FRESHRSS_RELEVANCE_AUTH", "LANGFUSE_PUBLIC_KEY", "LANGFUSE_SECRET_KEY",
-        "LANGFUSE_BASE_URL", "FRESHRSS_CF_ACCESS_CLIENT_ID", "FRESHRSS_CF_ACCESS_CLIENT_SECRET",
+        "FRESHRSS_RELEVANCE_AUTH",
+        "LANGFUSE_PUBLIC_KEY",
+        "LANGFUSE_SECRET_KEY",
+        "LANGFUSE_BASE_URL",
+        "FRESHRSS_CF_ACCESS_CLIENT_ID",
+        "FRESHRSS_CF_ACCESS_CLIENT_SECRET",
     ):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setattr("sys.argv", ["rss_relevance_live.py", "--preflight"])

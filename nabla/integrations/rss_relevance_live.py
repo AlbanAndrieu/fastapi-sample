@@ -334,7 +334,8 @@ def preflight_checks() -> dict[str, bool]:
         "federation_secret_present": False,
         "cloudflare_service_pair_complete": bool(
             os.getenv("FRESHRSS_CF_ACCESS_CLIENT_ID", "").strip(),
-        ) == bool(os.getenv("FRESHRSS_CF_ACCESS_CLIENT_SECRET", "").strip()),
+        )
+        == bool(os.getenv("FRESHRSS_CF_ACCESS_CLIENT_SECRET", "").strip()),
     }
     try:
         _checked_langfuse_host(os.getenv("LANGFUSE_BASE_URL", "").strip())
@@ -357,14 +358,10 @@ def preflight_checks() -> dict[str, bool]:
     checks["litellm_key_present"] = bool(
         key.get_secret_value() if hasattr(key, "get_secret_value") else "",
     )
-    checks["federation_url_approved"] = (
-        str(getattr(settings, "truenas_federation_cloud_url", "") or "").rstrip("/")
-        == "https://fastapi-sample.fastapicloud.dev"
-    )
+    checks["federation_url_approved"] = str(getattr(settings, "truenas_federation_cloud_url", "") or "").rstrip("/") == "https://fastapi-sample.fastapicloud.dev"
     secret = getattr(settings, "truenas_federation_secret", None)
     checks["federation_secret_present"] = bool(
-        hasattr(secret, "get_secret_value")
-        and len(secret.get_secret_value()) >= 32,
+        hasattr(secret, "get_secret_value") and len(secret.get_secret_value()) >= 32,
     )
     return checks
 
@@ -378,7 +375,6 @@ def safe_cli_failure(exc: Exception) -> str:
     if isinstance(exc, TimeoutError):
         return "REJECTED [timeout]: RSS pipeline deadline exceeded"
     return f"REJECTED [unexpected {type(exc).__name__}]: inspect sanitized stage logs"
-
 
 
 async def probe_freshrss() -> int:
@@ -429,7 +425,8 @@ def main() -> int:
                     "network_checked": False,
                     "articles_classified": False,
                     "published": False,
-                }, sort_keys=True,
+                },
+                sort_keys=True,
             ),
         )
         return 0 if ready else 2
@@ -446,7 +443,8 @@ def main() -> int:
                     "articles_received": received,
                     "source": "freshrss_greader",
                     "published": False,
-                }, sort_keys=True,
+                },
+                sort_keys=True,
             ),
         )
         return 0 if received else 3
