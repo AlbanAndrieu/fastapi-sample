@@ -330,7 +330,7 @@ def preflight_checks() -> dict[str, bool]:
         "litellm_endpoint_approved": False,
         "litellm_key_present": False,
         "federation_url_approved": False,
-        "federation_secret_present": False,
+        "federation_hmac_configured": False,
         "cloudflare_service_pair_complete": bool(
             os.getenv("FRESHRSS_CF_ACCESS_CLIENT_ID", "").strip(),
         )
@@ -359,7 +359,7 @@ def preflight_checks() -> dict[str, bool]:
     )
     checks["federation_url_approved"] = str(getattr(settings, "truenas_federation_cloud_url", "") or "").rstrip("/") == "https://fastapi-sample.fastapicloud.dev"
     secret = getattr(settings, "truenas_federation_secret", None)
-    checks["federation_secret_present"] = bool(
+    checks["federation_hmac_configured"] = bool(
         hasattr(secret, "get_secret_value") and len(secret.get_secret_value()) >= 32,
     )
     return checks
