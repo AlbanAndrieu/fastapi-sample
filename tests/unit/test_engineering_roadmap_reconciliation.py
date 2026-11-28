@@ -34,6 +34,7 @@ def test_active_roadmap_is_short_acceptance_backlog_not_legacy_history() -> None
     assert text.count("## P1 —") == 1
     assert text.count("## P2 —") == 1
 
+
 def test_archived_snapshot_is_pinned_to_previous_commit() -> None:
     archive = (ROOT / "docs/archive/2026-11-13-roadmap-reconciliation.md").read_text(encoding="utf-8")
     assert "dd44c23c9ad365d06ef60b6b326633769b3f2311" in archive
