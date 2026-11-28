@@ -25,16 +25,16 @@ sudo docker exec fastapi-sample /code/.venv/bin/python -m nabla.integrations.rss
 
 # GET GReader approuvés ; ne divulgue que articles_received (<= 5)
 sudo docker exec -e FRESHRSS_RELEVANCE_RUN_APPROVED=YES fastapi-sample \
- /code/.venv/bin/python -m nabla.integrations.rss_relevance_live --probe-freshrss
+  /code/.venv/bin/python -m nabla.integrations.rss_relevance_live --probe-freshrss
 
 # Classification réelle, ne publie rien ; attention à ne pas relayer les titres
 sudo docker exec -e FRESHRSS_RELEVANCE_RUN_APPROVED=YES fastapi-sample \
- /code/.venv/bin/python -m nabla.integrations.rss_relevance_live --once
+  /code/.venv/bin/python -m nabla.integrations.rss_relevance_live --once
 
 # Seulement après acceptation de la classification et du coût IA
 sudo docker exec -e FRESHRSS_RELEVANCE_RUN_APPROVED=YES \
- -e FRESHRSS_RELEVANCE_PUBLISH_APPROVED=YES fastapi-sample \
- /code/.venv/bin/python -m nabla.integrations.rss_relevance_live --publish
+  -e FRESHRSS_RELEVANCE_PUBLISH_APPROVED=YES fastapi-sample \
+  /code/.venv/bin/python -m nabla.integrations.rss_relevance_live --publish
 
 curl -i --max-time 10 https://fastapi-sample.fastapicloud.dev/api/site/rss/v1
 ```

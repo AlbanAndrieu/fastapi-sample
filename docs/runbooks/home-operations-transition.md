@@ -27,7 +27,7 @@ Exemple de lecture **sans secret** sur Cloud (le résultat HTTP seul n'est pas u
 ```bash
 curl -fsS --max-time 10 https://fastapi-sample.fastapicloud.dev/api/ui/services |
 jq '{boardState, catalogRevision, total:(.services|length),
-     counts:(.services|group_by(.state)|map({state:.[0].state,count:length}))}'
+    counts:(.services|group_by(.state)|map({state:.[0].state,count:length}))}'
 ```
 
 ## Recette OWNER — TrueNAS
