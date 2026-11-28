@@ -23,7 +23,7 @@
 | **F05/F12/F13/F14** | DNS/Access, états attendus, fenêtre nocturne, pfSense retiré et Freebox active | Contrôles de sécurité refusés ou retirés en gris/rose ; `scheduled` distinct de `fail`, aucune sonde pfSense active et aucune URL LAN en public. [Transition Freebox](runbooks/freebox-edge-cutover-20261121.md) |
 | **H13 · F10** | ZAP, Nuclei, Trivy et remontée DefectDojo | Artefacts datés, vulnérabilités catégorisées, accès secrets minimaux, aucune confusion entre `not executed` et `clean` |
 | **F08** | Démarrage, pression mémoire / I/O et durée des contrôles | Prometheus `nabla_startup_phase_duration_seconds`, latences et journal datés du runtime ; changements de workers après vérification |
-| **F15/F17/F18** | GitHub App et approbations, edge Freebox, intégrations Slack/MCP | Autorisations explicites, HMAC / scopes vérifiés et tests négatifs ; ne pas activer les chemins d'écriture sans recette |
+| **F15/F17/F18** | GitHub App et approbations, edge Freebox, intégrations Slack/MCP. MCP Open WebUI (`search_alban_profile`, `search_bababou`, `triage_homelab_rss`, `searxng` via LiteLLM) **DEPLOYED** le 28/11 sur Sample TrueNAS 1.46.0 ; `triage_homelab_rss` répond 503 tant que l'owner n'a pas posé `FRESHRSS_RELEVANCE_AUTH` (compte GReader dédié, [runbook RSS](runbooks/freshrss-ai-publication.md)) | Autorisations explicites, HMAC / scopes vérifiés et tests négatifs ; ne pas activer les chemins d'écriture sans recette. Open WebUI : « qui est Alban ? », une question juridique sur Bababou et « trie mes flux RSS » répondent avec leurs sources et URL |
 
 ## P2 — Architecture et dette résiduelle
 
