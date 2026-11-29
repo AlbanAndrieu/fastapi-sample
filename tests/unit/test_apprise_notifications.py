@@ -178,7 +178,7 @@ async def test_http_transport_never_sends_slack_url_to_apprise(
         recorded.append(request)
         if request.method == "GET":
             return httpx.Response(
-                200, json={"stateless_enabled": True, "degraded": False}
+                200, json={"stateless_enabled": True, "degraded": False},
             )
         assert request.url.path == "/notify"
         assert b'"urls"' not in request.content
