@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 import pytest
+from fastapi import FastAPI
 from pydantic import ValidationError
+
+from nabla.api.health_routes import _register_homelab_catalog_routes
 
 from nabla.api.homelab_declared import (
     RuntimeServiceCatalogV2,
@@ -33,6 +36,14 @@ def _profiled_service(profiles: list[str]) -> dict[str, object]:
         "composeService": "wazuh-forwarder",
         "composeProfiles": profiles,
     }
+
+
+def test_removed_declared_services_endpoint_is_not_registered() -> None:
+    app = FastAPI()
+    _register_homelab_catalog_routes(app)
+    paths = {route.path for route in app.routes}
+    assert "/api/site/catalog/v2" in paths
+    assert "/api/homelab/declared-services" not in paths
 
 
 def test_runtime_catalog_is_v2_without_v1_schema_or_operator_graph_metadata() -> None:
