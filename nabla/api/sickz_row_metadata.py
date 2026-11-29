@@ -10,6 +10,20 @@ from nabla.api.sickz_pfsense import pfsense_canonical_href
 from nabla.config_settings import _ALBANDRIEU_PUBLIC_DOMAIN_SUFFIX
 
 _ALBANDRIEU_COM = f".{_ALBANDRIEU_PUBLIC_DOMAIN_SUFFIX}"
+# Canonical UI names for public hostnames. Exact-host matches only: stable
+# service IDs and actual probe URLs are never rewritten.
+_CANONICAL_SERVICE_LABELS = {
+    "login.albandrieu.com": "Login Honeypot (Project Honey Pot)",
+    "immich.albandrieu.com": "Immich",
+    "reactive.albandrieu.com": "Reactive Resume",
+    "netbootxyz.albandrieu.com": "Netboot.xyz",
+    "open-speed-test.albandrieu.com": "OpenSpeedTest",
+    "speedtest.albandrieu.com": "Speedtest Tracker",
+}
+# Retirement is an operator lifecycle decision, not a failed probe. This
+# compatibility hint covers older packaged Backstage snapshots until a fresh
+# catalogRevision carrying the retired label reaches the observer.
+_RETIRED_HOSTS = frozenset({"openarchiver.albandrieu.com"})
 _ICON_FILENAME_RE = re.compile(
     r"^[a-z0-9][a-z0-9._-]*\.svg\Z",
     re.IGNORECASE,
@@ -128,7 +142,15 @@ def row_ui_metadata(
         urls,
         homelab_name_by_tunnel,
     )
-    display = catalog_name if catalog_name else _display_label(urls)
+    hosts = {
+        (urlparse(raw.strip()).hostname or "").lower()
+        for raw in urls
+    }
+    preferred = next(
+        (label for host, label in _CANONICAL_SERVICE_LABELS.items() if host in hosts),
+        None,
+    )
+    display = preferred or catalog_name or _display_label(urls)
     icon_src = _homelab_icon_src_for_urls(urls, homelab_icon_by_tunnel)
     base: dict[str, Any] = {
         "display_label": display,
@@ -136,8 +158,8 @@ def row_ui_metadata(
         "tunnel_url": href,
         "icon_filename": _icon_filename(urls),
     }
-    if catalog_name:
-        base["name"] = catalog_name
+    if catalog_name or preferred:
+        base["name"] = display
     if icon_src:
         base["icon_src"] = icon_src
     if homelab_policy_by_tunnel:
@@ -148,4 +170,7 @@ def row_ui_metadata(
             if policy:
                 base.update(policy)
                 break
+    if hosts & _RETIRED_HOSTS or base.get("lifecycle_state") == "retired":
+        base["lifecycle_state"] = "retired"
+        base["operational_state"] = "retired"
     return base
