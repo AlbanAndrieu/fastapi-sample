@@ -508,6 +508,7 @@ async def _refresh(request: Request) -> None:
     # alter probe evidence or health states.
     try:
         from nabla.api.apprise_notifications import notify_snapshot
+
         await notify_snapshot(snapshot)
     except Exception:
         logger.warning("apprise notification dispatch failed (snapshot retained)")
