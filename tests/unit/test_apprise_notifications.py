@@ -57,7 +57,8 @@ def _snapshot(*rows: dict, **flags: object) -> dict:
 
 
 def test_disabled_and_cloud_are_fail_closed(
-    monkeypatch: pytest.MonkeyPatch, configured: None,
+    monkeypatch: pytest.MonkeyPatch,
+    configured: None,
 ) -> None:
     assert alerts.configured() is True
     monkeypatch.setenv("FASTAPICLOUD_DEPLOYMENT_ID", "cloud-instance")
@@ -94,7 +95,11 @@ def test_unconfirmed_or_intentionally_inactive_never_alerts(row: dict) -> None:
 
 def test_runtime_only_is_accepted_when_true_nas_fresh() -> None:
     row = _row(
-        "redis", "fail", direct_state=None, runtime_reachable=True, runtime_state="STOPPED",
+        "redis",
+        "fail",
+        direct_state=None,
+        runtime_reachable=True,
+        runtime_state="STOPPED",
     )
     assert alerts._observed_state(row) == "down"
     row["runtime_state"] = "RUNNING"
@@ -130,7 +135,8 @@ async def test_state_transitions_deduplicated_and_recovery_only_after_down(
 
 @pytest.mark.asyncio
 async def test_failed_delivery_does_not_consume_transition(
-    monkeypatch: pytest.MonkeyPatch, configured: None,
+    monkeypatch: pytest.MonkeyPatch,
+    configured: None,
 ) -> None:
     redis = FakeRedis()
     calls = 0
@@ -150,7 +156,8 @@ async def test_failed_delivery_does_not_consume_transition(
 
 @pytest.mark.asyncio
 async def test_missing_redis_and_stale_homelab_do_not_send(
-    monkeypatch: pytest.MonkeyPatch, configured: None,
+    monkeypatch: pytest.MonkeyPatch,
+    configured: None,
 ) -> None:
     monkeypatch.setattr(alerts, "resolve_redis_client", lambda: None)
     failed = _row("redis", "fail")
@@ -161,14 +168,17 @@ async def test_missing_redis_and_stale_homelab_do_not_send(
 
 @pytest.mark.asyncio
 async def test_http_transport_never_sends_slack_url_to_apprise(
-    monkeypatch: pytest.MonkeyPatch, configured: None,
+    monkeypatch: pytest.MonkeyPatch,
+    configured: None,
 ) -> None:
     recorded: list[httpx.Request] = []
 
     def responder(request: httpx.Request) -> httpx.Response:
         recorded.append(request)
         if request.method == "GET":
-            return httpx.Response(200, json={"stateless_enabled": True, "degraded": False})
+            return httpx.Response(
+                200, json={"stateless_enabled": True, "degraded": False}
+            )
         assert request.url.path == "/notify"
         assert b'"urls"' not in request.content
         assert b'"type":"failure"' in request.content
@@ -188,7 +198,8 @@ async def test_http_transport_never_sends_slack_url_to_apprise(
 
 @pytest.mark.asyncio
 async def test_partial_auth_fails_without_anonymous_fallback(
-    monkeypatch: pytest.MonkeyPatch, configured: None,
+    monkeypatch: pytest.MonkeyPatch,
+    configured: None,
 ) -> None:
     monkeypatch.setenv("FASTAPI_APPRISE_USERNAME", "operator")
     monkeypatch.delenv("FASTAPI_APPRISE_PASSWORD", raising=False)
