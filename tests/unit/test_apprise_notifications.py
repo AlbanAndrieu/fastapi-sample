@@ -70,19 +70,21 @@ def test_disabled_and_cloud_are_fail_closed(monkeypatch: pytest.MonkeyPatch, con
     assert alerts.configured() is False
 
 
-@pytest.mark.parametrize("row", [
-    _row("redis", "unknown"),
-    _row("redis", "warn"),
-    _row("redis", "fail", lifecycle_state="retired"),
-    _row("redis", "fail", lifecycle="disabled"),
-    _row("redis", "fail", not_deployed=True),
-    _row("redis", "fail", skipped=True),
-    _row("redis", "fail", runtime_stale=True),
-    _row("redis", "fail", direct_probe_stale=True),
-    _row("redis", "fail", observation_stale=True),
-    _row("redis", "fail", direct_state=None),
-    _row("redis", "scheduled", schedule="night"),
-])
+@pytest.mark.parametrize(
+    "row", [
+        _row("redis", "unknown"),
+        _row("redis", "warn"),
+        _row("redis", "fail", lifecycle_state="retired"),
+        _row("redis", "fail", lifecycle="disabled"),
+        _row("redis", "fail", not_deployed=True),
+        _row("redis", "fail", skipped=True),
+        _row("redis", "fail", runtime_stale=True),
+        _row("redis", "fail", direct_probe_stale=True),
+        _row("redis", "fail", observation_stale=True),
+        _row("redis", "fail", direct_state=None),
+        _row("redis", "scheduled", schedule="night"),
+    ],
+)
 def test_unconfirmed_or_intentionally_inactive_never_alerts(row: dict) -> None:
     assert alerts._observed_state(row) is None
 
