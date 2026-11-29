@@ -75,10 +75,10 @@ def test_retired_lifecycle_from_catalog_is_carried_without_changing_probe_url() 
                             "visibility": "lan",
                             "protocol": "HTTPS",
                             "hostnames": ["example.albandrieu.com"],
-                        }
-                    ]
+                        },
+                    ],
                 },
-            }
+            },
         ]
     }
     groups, names, policies = sickz_targets(routes_from_catalog(source))
