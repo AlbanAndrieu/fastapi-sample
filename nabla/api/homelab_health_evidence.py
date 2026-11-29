@@ -18,7 +18,7 @@ from nabla.api.homelab_performance import (
 )
 from nabla.api.homelab_runtime import fetch_truenas_runtime, runtime_snapshot_from_health_api
 from nabla.api.homelab_runtime_models import ObservedApp, ObservedContainer, TrueNASRuntimeSnapshot
-from nabla.api.homelab_status_sources import apply_status_sources, prometheus_up_by_job, status_sources
+from nabla.api.homelab_status_sources import apply_status_sources, prometheus_values, status_sources
 from nabla.api.homelab_service_health import build_reconciled_service_health, mark_not_deployed, mark_scheduled_off_window, observation_clock
 from nabla.api.homelab_topology import fetch_homelab_topology
 from nabla.api.pfsense_dns_observer import observe_pfsense_dns_posture
@@ -493,13 +493,12 @@ async def _append_status_source_evidence(
     *,
     runtime: TrueNASRuntimeSnapshot | None,
 ) -> list[dict[str, Any]]:
-    """Catalog ``albandrieu.com/status-source``: Prometheus ``up`` jobs and TrueNAS runtime."""
+    """Catalog ``albandrieu.com/status-source``: Prometheus (``up``, CrowdSec LAPI pulls) and TrueNAS runtime."""
     sources = status_sources(await _optional_catalog_source())
     if not sources:
         return rows
-    jobs = {source["target"] for source in sources.values() if source["kind"] == "prometheus"}
-    up = await prometheus_up_by_job(jobs)
-    return apply_status_sources(rows, sources, up=up, runtime=runtime)
+    values = await prometheus_values(sources)
+    return apply_status_sources(rows, sources, values=values, runtime=runtime)
 
 
 async def reconcile_homelab_health_payload(

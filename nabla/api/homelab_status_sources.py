@@ -3,6 +3,8 @@
 nabla-compose annotates such entities with ``albandrieu.com/status-source``:
 
 - ``prometheus:<job>``: ``up{job="<job>"}`` (every target up = ok, any down = fail);
+- ``crowdsec-bouncer:<name>``: the bouncer pulled the CrowdSec LAPI in the last 15 min
+  (``cs_lapi_bouncer_requests_total``), e.g. a Cloudflare Worker bouncer with no local endpoint;
 - ``truenas-app:<app>``: TrueNAS App state from the runtime snapshot;
 - ``truenas:docker``: the TrueNAS App runtime (Docker) runs at least one App;
 - ``job``: scheduled or on-demand job, idle between runs, never counted as unconfirmed.
@@ -27,7 +29,7 @@ from nabla.settings.observability import HomelabPrometheusSettings
 logger = logging.getLogger(__name__)
 
 STATUS_SOURCE_ANNOTATION = "albandrieu.com/status-source"
-_SOURCE_RE = re.compile(r"^(?:(prometheus|truenas-app):([A-Za-z0-9_.-]{1,80})|truenas:docker|job)$")
+_SOURCE_RE = re.compile(r"^(?:(prometheus|crowdsec-bouncer|truenas-app):([A-Za-z0-9_.-]{1,80})|truenas:docker|job)$")
 
 
 def status_sources(raw_catalog: dict[str, Any] | None) -> dict[str, dict[str, str]]:
@@ -51,15 +53,26 @@ def status_sources(raw_catalog: dict[str, Any] | None) -> dict[str, dict[str, st
     return result
 
 
-async def prometheus_up_by_job(
-    jobs: set[str],
+_PROMETHEUS_KINDS = {
+    # kind -> (label, PromQL template); names are validated by _SOURCE_RE ([A-Za-z0-9_.-]).
+    "prometheus": ("job", 'min by (job) (up{{job=~"{selector}"}})'),
+    "crowdsec-bouncer": ("bouncer", 'sum by (bouncer) (increase(cs_lapi_bouncer_requests_total{{bouncer=~"{selector}"}}[15m]))'),
+}
+
+
+async def prometheus_values(
+    sources: dict[str, dict[str, str]],
     *,
     settings: HomelabPrometheusSettings | None = None,
     client: httpx.AsyncClient | None = None,
 ) -> dict[str, float]:
-    """Lowest ``up`` value per job in one query; empty when Prometheus is absent or failing."""
+    """``"<kind>:<target>" -> value`` with one fixed query per kind; empty when Prometheus fails."""
+    wanted: dict[str, set[str]] = {}
+    for source in sources.values():
+        if source["kind"] in _PROMETHEUS_KINDS:
+            wanted.setdefault(source["kind"], set()).add(source["target"])
     effective = settings or HomelabPrometheusSettings()
-    if not jobs or not effective.configured:
+    if not wanted or not effective.configured:
         return {}
     owns_client = client is None
     query_client = client or httpx.AsyncClient(
@@ -69,38 +82,42 @@ async def prometheus_up_by_job(
         follow_redirects=False,
         trust_env=False,
     )
-    # Job names are validated by _SOURCE_RE ([A-Za-z0-9_.-]); escape the regex dot.
-    selector = "|".join(sorted(re.escape(job) for job in jobs))
+    values: dict[str, float] = {}
     try:
-        samples = await query_vector(query_client, f'min by (job) (up{{job=~"{selector}"}})')
+        for kind, targets in sorted(wanted.items()):
+            label, template = _PROMETHEUS_KINDS[kind]
+            # Only "." is special among [A-Za-z0-9_.-]; PromQL strings need the backslash doubled.
+            selector = "|".join(sorted(target.replace(".", "\\\\.") for target in targets))
+            for sample in await query_vector(query_client, template.format(selector=selector)):
+                target = (sample.get("metric") or {}).get(label)
+                value = sample_value(sample)
+                if target in targets and value is not None:
+                    values[f"{kind}:{target}"] = value
     except (httpx.HTTPError, ValueError) as exc:
         logger.warning("status-source prometheus query failed exception_type=%s", type(exc).__name__)
         return {}
     finally:
         if owns_client:
             await query_client.aclose()
-    values: dict[str, float] = {}
-    for sample in samples:
-        job = (sample.get("metric") or {}).get("job")
-        value = sample_value(sample)
-        if job in jobs and value is not None:
-            values[job] = value
     return values
 
 
 def _source_state(
     source: dict[str, str],
     *,
-    up: dict[str, float],
+    values: dict[str, float],
     runtime: TrueNASRuntimeSnapshot | None,
 ) -> tuple[str, str, str | None, bool] | None:
     """(state, evidence, observed_at, stale) or None when the source gave no answer."""
     kind, target = source["kind"], source["target"]
-    if kind == "prometheus":
-        if target not in up:
+    if kind in _PROMETHEUS_KINDS:
+        value = values.get(f"{kind}:{target}")
+        if value is None:
             return None
         now = datetime.now(timezone.utc).isoformat()
-        return ("ok" if up[target] >= 1 else "fail"), f"prometheus up{{job={target}}}={up[target]:g}", now, False
+        if kind == "prometheus":
+            return ("ok" if value >= 1 else "fail"), f"prometheus up{{job={target}}}={value:g}", now, False
+        return ("ok" if value > 0 else "fail"), f"crowdsec LAPI pulls by {target} in 15m={value:.0f}", now, False
     if runtime is None or not runtime.reachable:
         return None
     if kind == "truenas-app":
@@ -118,7 +135,7 @@ def apply_status_sources(
     rows: list[dict[str, Any]],
     sources: dict[str, dict[str, str]],
     *,
-    up: dict[str, float],
+    values: dict[str, float],
     runtime: TrueNASRuntimeSnapshot | None,
 ) -> list[dict[str, Any]]:
     """Fill or add rows for catalog-declared sources, leaving probed rows untouched."""
@@ -136,7 +153,7 @@ def apply_status_sources(
         if source["kind"] == "job":
             update: dict[str, Any] = {"state": "unknown", "not_deployed": True, "lifecycle": "job"}
         else:
-            answer = _source_state(source, up=up, runtime=runtime)
+            answer = _source_state(source, values=values, runtime=runtime)
             if answer is None:
                 continue
             state, evidence, observed_at, stale = answer
