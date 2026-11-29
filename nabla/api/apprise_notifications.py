@@ -3,6 +3,7 @@
 No user-controlled URLs, no public API route and no Slack credentials in payloads.
 A Redis state machine suppresses repeated alerts across worker processes.
 """
+
 from __future__ import annotations
 
 import argparse
