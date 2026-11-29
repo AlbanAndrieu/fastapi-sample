@@ -35,6 +35,23 @@ L'exemple n'est qu'une forme : les relations référencées doivent réellement 
 
 Le DTO serveur exclut explicitement les annotations, les descriptions privées, les URLs, IP, ports, preuves et secrets. Il conserve uniquement les identités, types, provenance portable Git, tags, deux labels de criticité, et les relations vers des références canoniques existantes. Les métadonnées **opérateur complètes** restent sur les routes OWNER avec vérification du CIDR.
 
+### Santé V2 : observations distinctes
+
+`GET /api/site/health/v2` conserve `services[{entityRef,state}]` et ajoute un tableau
+`observations[{entityRef,state,source,freshness,ageSeconds}]` (âge facultatif).
+Sur Cloud, la lecture est passive : tableau FastAPI en cache, relais TrueNAS signé
+et révisionné, cache des sondes HTTP publiques. Aucun nouveau cycle de sondes privées.
+
+- Une preuve de tableau encore valide prime ; sinon un relais TrueNAS frais
+  (âge de la sonde + durée depuis le relais, inférieur à 900 s) remplit UNKNOWN.
+- Le relais expiré est historique jusqu'à sa TTL, jamais un verdict courant.
+- Une observation HTTP publique décrit uniquement l'accessibilité externe ;
+  elle ne transforme pas un service inconnu en service opérationnel.
+- L'identité est liée à la même révision ; le protocole historique du relais
+  ne permet un rapprochement par nom que lorsqu'il est unique. Les IDs/refs
+  explicites et ambigus ne sont jamais réattribués à un autre service.
+- Les données brutes, adresses, URL, secrets et détails OWNER sont exclus.
+
 ## Source d'autorité et disponibilité
 
 Le fournisseur est `https://raw.githubusercontent.com/AlbanAndrieu/nabla-compose/master/catalog/generated/entities.json`, fichier généré en PR Compose #265 (en attente sur `master`). `HOMELAB_CATALOG_V2_URL` peut pointer **temporairement** vers la branche de PR #265 pour une recette contrôlée, mais le schéma, le domaine, le dépôt et le chemin restent fixés ; les redirections HTTP et proxys ambiants sont refusés. Une fois #265 fusionnée, utiliser `master`. Aucun recours à `homelab-services.json`, `public/homelab-services.json` ou à une conversion v1 → v2. Cache uniquement des succès v2 vérifiés, max 300 s ; erreur upstream, source 404, schéma/empreinte/relations incohérents → HTTP 503 `no-store`. La disponibilité technique tant que #265 n'est pas fusionnée est donc volontairement **non assurée**.

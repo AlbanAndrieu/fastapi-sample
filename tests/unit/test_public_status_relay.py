@@ -123,6 +123,9 @@ async def test_read_states_is_revision_bound_and_expiring(monkeypatch):
     states, age = await relay.read_states(REVISION)
     assert states == {"gatus": "ok"}
     assert 0 <= age < relay.FRESH_SECONDS
+    observations, _ = await relay.read_observations(REVISION)
+    assert observations["gatus"][0] == "ok"
+    assert 2 <= observations["gatus"][1] < relay.FRESH_SECONDS
     assert await relay.read_states("sha256:" + "a" * 64) == ({}, 0.0)
     relay._received = None
 

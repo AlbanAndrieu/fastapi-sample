@@ -269,6 +269,14 @@ def last_known_public_states(revision: str) -> dict[str, str]:
     return {ref: status for ref, (observed, status) in _samples.items() if MAX_AGE_SECONDS <= now - observed < LAST_KNOWN_SECONDS}
 
 
+def public_observation_ages(revision: str) -> dict[str, int]:
+    """Age of the same bounded, cached public HTTP observations."""
+    if revision != _revision:
+        return {}
+    now = time.time()
+    return {ref: int(now - observed) for ref, (observed, _status) in _samples.items() if 0 <= now - observed < LAST_KNOWN_SECONDS}
+
+
 def reset_light_public_checks() -> None:
     """Isolated test seam; do not reuse prior samples or run a background poller."""
     global _revision, _hydrated, _next_at, _cursor, _task
