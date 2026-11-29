@@ -14,7 +14,6 @@ import pyroscope
 from fastapi import FastAPI, HTTPException, Query, Request, Response, status
 from fastapi.responses import JSONResponse
 
-from nabla.api.homelab_declared import DeclaredServiceCatalog
 from nabla.api.homelab_runtime import TrueNASRuntimeSnapshot
 from nabla.api.homelab_topology import HomelabTopology
 from nabla.api.owner_ui_session import owner_ui_authenticated
@@ -116,19 +115,6 @@ def _register_homelab_catalog_routes(app: FastAPI) -> None:
     """Register declared catalog, topology and runtime inventory routes."""
     _register_site_catalog_routes(app)
     _register_site_status_routes(app)
-
-    @app.get(
-        "/api/homelab/declared-services",
-        response_model=DeclaredServiceCatalog,
-        response_model_exclude_none=True,
-        tags=["Homelab"],
-        summary="Code-owned declared homelab services",
-    )
-    async def get_declared_homelab_services() -> DeclaredServiceCatalog:
-        """Expose the service inventory generated from nabla-compose x-nabla metadata."""
-        from nabla.api.homelab_declared import fetch_declared_service_catalog
-
-        return await fetch_declared_service_catalog()
 
     @app.get(
         "/api/public-topology",
