@@ -27,10 +27,12 @@ logger = logging.getLogger(__name__)
 _ENV_ENABLED = "FASTAPI_APPRISE_NOTIFY_ENABLED"
 _ENV_URL = "FASTAPI_APPRISE_NOTIFY_URL"
 _ENV_WATCH = "FASTAPI_APPRISE_ALERT_SERVICE_IDS"
-_ALLOWED_URLS = frozenset({
-    "http://apprise:8000/notify",
-    "http://172.17.0.24:38080/notify",
-})
+_ALLOWED_URLS = frozenset(
+    {
+        "http://apprise:8000/notify",
+        "http://172.17.0.24:38080/notify",
+    },
+)
 _ID = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?\Z")
 _REDIS_PREFIX = "fastapi:alerts:apprise:v1:"
 _STATE_TTL = 7 * 86400
@@ -79,7 +81,9 @@ async def check_status() -> bool:
         return False
     try:
         async with httpx.AsyncClient(
-            timeout=2.5, trust_env=False, follow_redirects=False,
+            timeout=2.5,
+            trust_env=False,
+            follow_redirects=False,
         ) as client:
             response = await client.get(
                 os.environ[_ENV_URL].replace("/notify", "/status"),
@@ -92,17 +96,22 @@ async def check_status() -> bool:
             body = response.json()
         except ValueError:
             return response.text.strip() == "OK"
-        return (
-            isinstance(body, dict)
-            and body.get("degraded") is not True
-            and body.get("stateless_enabled") is True
-        )
+        if not isinstance(body, dict):
+            return False
+        if "stateless_enabled" in body or "degraded" in body:
+            return body.get("degraded") is not True and body.get("stateless_enabled") is True
+        # Current Apprise API (no stateless_enabled key) reports health as status.details == ["OK"].
+        status = body.get("status")
+        return isinstance(status, dict) and status.get("details") == ["OK"]
     except (httpx.HTTPError, ValueError, OSError):
         return False
 
 
 async def send_notification(
-    title: str, message: str, *, level: str = "failure",
+    title: str,
+    message: str,
+    *,
+    level: str = "failure",
 ) -> bool:
     """Send only fixed, bounded text; destination Slack URL stays on Apprise."""
     if not configured() or level not in {"failure", "success", "warning", "info"}:
@@ -116,10 +125,14 @@ async def send_notification(
     }
     try:
         async with httpx.AsyncClient(
-            timeout=3.0, trust_env=False, follow_redirects=False,
+            timeout=3.0,
+            trust_env=False,
+            follow_redirects=False,
         ) as client:
             response = await client.post(
-                os.environ[_ENV_URL], json=payload, auth=_auth(),
+                os.environ[_ENV_URL],
+                json=payload,
+                auth=_auth(),
             )
         if not 200 <= response.status_code < 300:
             return False
@@ -129,7 +142,8 @@ async def send_notification(
             return True  # Apprise API v1 can return non-JSON success.
         if isinstance(result, dict):
             if result.get("success") is False or result.get("status") in {
-                "error", "failed",
+                "error",
+                "failed",
             }:
                 return False
         return True
@@ -147,12 +161,7 @@ def _observed_state(row: dict[str, Any]) -> str | None:
         return None
     if row.get("schedule") == "night" and row.get("state") == "scheduled":
         return None
-    if (
-        row.get("runtime_stale")
-        or row.get("observation_stale")
-        or row.get("direct_probe_stale")
-        or row.get("internal_probe_stale")
-    ):
+    if row.get("runtime_stale") or row.get("observation_stale") or row.get("direct_probe_stale") or row.get("internal_probe_stale"):
         return None
     state = row.get("effective_state") or row.get("state")
     runtime = str(row.get("runtime_state") or "").upper()
@@ -179,44 +188,68 @@ async def _release_lock(redis: Any, lock_key: str, token: str) -> None:
         logger.warning("apprise state lock release failed")
 
 
+def _watched_states(snapshot: dict[str, Any], watch: tuple[str, ...]) -> dict[str, list[str | None]]:
+    """Observed states of watched services from a complete, reconciled snapshot."""
+    homelab = snapshot.get("homelab")
+    if not isinstance(homelab, dict) or homelab.get("timed_out") or homelab.get("reconciled") is False:
+        return {}
+    rows = homelab.get("services")
+    if not isinstance(rows, list):
+        return {}
+    by_id: dict[str, list[str | None]] = {}
+    for row in rows:
+        if isinstance(row, dict) and isinstance(row.get("id"), str) and row["id"] in watch:
+            by_id.setdefault(row["id"], []).append(_observed_state(row))
+    return by_id
+
+
+async def _notify_transition(redis: Any, service_id: str, current: str, *, may_send: bool) -> bool:
+    """Send one transition and record it; True only when Apprise confirmed delivery."""
+    state_key = f"{_REDIS_PREFIX}state:{service_id}"
+    previous = await redis.get(state_key)
+    if isinstance(previous, bytes):
+        previous = previous.decode("ascii", "ignore")
+    if previous == current:
+        return False
+    if previous is None and current == "up":
+        # First healthy reading establishes a baseline, not a recovery.
+        await redis.set(state_key, "up", ex=_STATE_TTL)
+        return False
+    if not may_send:
+        return False
+    is_down = current == "down"
+    ok = await send_notification(
+        f"Nabla · {'DOWN' if is_down else 'RECOVERED'} · {service_id}",
+        f"Service: {service_id}\nState: {'confirmed failure' if is_down else 'recovered'}\nSource: FastAPI Sample homelab probes\nDashboard: https://fastapi-sample.albandrieu.com/api",
+        level="failure" if is_down else "success",
+    )
+    if ok:
+        await redis.set(state_key, current, ex=_STATE_TTL)
+    else:
+        logger.warning("apprise delivery unconfirmed service_id=%s", service_id)
+    return ok
+
+
 async def notify_snapshot(snapshot: dict[str, Any]) -> int:
     """Deliver up to three state transitions after the cache refresh completed.
 
     Redis state is changed only after Apprise acknowledges delivery. Missing
     Redis means no notifications, never an alert storm or a false success.
     """
-    if not configured():
+    watch = watched_ids() if configured() else ()
+    by_id = _watched_states(snapshot, watch) if watch else {}
+    if not by_id:
         return 0
-    watch = watched_ids()
-    if not watch:
-        return 0
-    homelab = snapshot.get("homelab")
-    if not isinstance(homelab, dict) or homelab.get("timed_out") or homelab.get("reconciled") is False:
-        return 0
-    rows = homelab.get("services")
-    if not isinstance(rows, list):
-        return 0
-    by_id: dict[str, list[str | None]] = {}
-    for row in rows:
-        if not isinstance(row, dict):
-            continue
-        service_id = row.get("id")
-        if isinstance(service_id, str) and service_id in watch:
-            by_id.setdefault(service_id, []).append(_observed_state(row))
-
     redis = resolve_redis_client()
     if redis is None:
         logger.warning("apprise skipped: Redis state store is unavailable")
         return 0
     delivered = 0
     for service_id in watch:
-        states = by_id.get(service_id)
-        if not states:
-            continue
-        current = "down" if "down" in states else ("up" if all(state == "up" for state in states) else None)
+        states = by_id.get(service_id) or []
+        current = "down" if "down" in states else ("up" if states and all(state == "up" for state in states) else None)
         if current is None:
             continue
-        state_key = f"{_REDIS_PREFIX}state:{service_id}"
         lock_key = f"{_REDIS_PREFIX}lock:{service_id}"
         token = secrets.token_hex(16)
         try:
@@ -227,28 +260,8 @@ async def notify_snapshot(snapshot: dict[str, Any]) -> int:
         if not locked:
             continue
         try:
-            previous = await redis.get(state_key)
-            if isinstance(previous, bytes):
-                previous = previous.decode("ascii", "ignore")
-            if previous == current:
-                continue
-            if previous is None and current == "up":
-                # First healthy reading establishes a baseline, not a recovery.
-                await redis.set(state_key, "up", ex=_STATE_TTL)
-                continue
-            if delivered >= _MAX_NOTIFICATIONS_PER_REFRESH:
-                continue
-            is_down = current == "down"
-            ok = await send_notification(
-                f"Nabla · {'DOWN' if is_down else 'RECOVERED'} · {service_id}",
-                f"Service: {service_id}\nState: {'confirmed failure' if is_down else 'recovered'}\nSource: FastAPI Sample homelab probes\nDashboard: https://fastapi-sample.albandrieu.com/api",
-                level="failure" if is_down else "success",
-            )
-            if ok:
-                await redis.set(state_key, current, ex=_STATE_TTL)
-                delivered += 1
-            else:
-                logger.warning("apprise delivery unconfirmed service_id=%s", service_id)
+            may_send = delivered < _MAX_NOTIFICATIONS_PER_REFRESH
+            delivered += int(await _notify_transition(redis, service_id, current, may_send=may_send))
         except Exception:
             logger.warning(
                 "apprise notification state handling failed service_id=%s",

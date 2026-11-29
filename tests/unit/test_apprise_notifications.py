@@ -199,6 +199,32 @@ async def test_http_transport_never_sends_slack_url_to_apprise(
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("details", "expected"),
+    [(["OK"], True), (["CONFIG_PERMISSION_ISSUE"], False)],
+)
+async def test_status_accepts_current_apprise_payload(
+    monkeypatch: pytest.MonkeyPatch,
+    configured: None,
+    details: list[str],
+    expected: bool,
+) -> None:
+    # Shape returned by the running Apprise API: no stateless_enabled/degraded keys.
+    payload = {
+        "config_lock": False,
+        "stateful_enabled": False,
+        "status": {"persistent_storage": True, "can_write_config": False, "details": details},
+    }
+    real_client = httpx.AsyncClient
+
+    def fake_client(*_args: object, **_kwargs: object) -> httpx.AsyncClient:
+        return real_client(transport=httpx.MockTransport(lambda _req: httpx.Response(200, json=payload)))
+
+    monkeypatch.setattr(alerts.httpx, "AsyncClient", fake_client)
+    assert await alerts.check_status() is expected
+
+
+@pytest.mark.asyncio
 async def test_partial_auth_fails_without_anonymous_fallback(
     monkeypatch: pytest.MonkeyPatch,
     configured: None,
