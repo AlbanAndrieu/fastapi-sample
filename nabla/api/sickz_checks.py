@@ -17,6 +17,7 @@ from nabla.api.health_probe_utils import (
     unverified_ssl_context,
 )
 from nabla.api.catalog_routes import sickz_catalog
+from nabla.api.edge_provider import pfsense_retired
 from nabla.api.probe_budget import ProbeBudget
 from nabla.api.runtime_environment import known_paas_runtime_detected
 from nabla.api.sickz_ipv6_exposure import probe_ipv6_exposure
@@ -359,8 +360,6 @@ async def build_sickz_payload(request: Request) -> dict[str, Any]:
         _log.debug(
             "Home LAN skip would apply but a cloud/PaaS runtime was detected; sickz probes still run.",
         )
-
-    from nabla.api.edge_provider import pfsense_retired
 
     configured_groups = parse_sickz_target_groups(settings.sickz_targets) + homelab_groups
     if pfsense_retired():
