@@ -65,7 +65,7 @@ def test_runtime_error_and_cloudflare_uncertainty_are_preserved(monkeypatch) -> 
         return {}
 
     monkeypatch.setattr(module, "fetch_catalog_routes", services)
-    monkeypatch.setattr(module, "fetch_declared_service_catalog", declared)
+    monkeypatch.setattr(module, "fetch_runtime_service_catalog_v2", declared)
     monkeypatch.setattr(module, "fetch_truenas_runtime", runtime_probe)
     monkeypatch.setattr(module, "observe_cloudflare_exposure", cloudflare_probe)
     monkeypatch.setattr(module, "fetch_homelab_topology", topology)
@@ -106,7 +106,7 @@ def test_context_reads_independent_providers_once(monkeypatch) -> None:
         calls["pfsense"] += 1
         return object()
 
-    monkeypatch.setattr(module, "fetch_declared_service_catalog", declared)
+    monkeypatch.setattr(module, "fetch_runtime_service_catalog_v2", declared)
     monkeypatch.setattr(module, "observe_cloudflare_exposure", cloudflare)
     monkeypatch.setattr(module, "fetch_homelab_topology", topology)
     monkeypatch.setattr(module, "observe_pfsense_dns_posture", pfsense)
@@ -177,7 +177,7 @@ def test_reconciliation_reuses_prepared_provider_context(monkeypatch) -> None:
         },
     }
 
-    monkeypatch.setattr(module, "fetch_declared_service_catalog", unexpected_provider_read)
+    monkeypatch.setattr(module, "fetch_runtime_service_catalog_v2", unexpected_provider_read)
     monkeypatch.setattr(module, "observe_cloudflare_exposure", unexpected_provider_read)
     monkeypatch.setattr(module, "fetch_homelab_topology", unexpected_provider_read)
     monkeypatch.setattr(module, "observe_pfsense_dns_posture", unexpected_provider_read)
