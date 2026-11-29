@@ -33,9 +33,7 @@ def test_unknown_names_remain_unchanged_and_no_subdomain_suffix_collision() -> N
     url = "https://immmich.albandrieu.com/"
     assert row_ui_metadata([url])["display_label"] == "immmich"
     other = "https://service.example.org/"
-    assert row_ui_metadata([other], homelab_name_by_tunnel={other: "Private Test"})[
-        "name"
-    ] == "Private Test"
+    assert row_ui_metadata([other], homelab_name_by_tunnel={other: "Private Test"})["name"] == "Private Test"
 
 
 @pytest.mark.asyncio
