@@ -1,8 +1,9 @@
 """Hermetic contracts: Slack notifications require fresh evidence and Redis."""
+
 from __future__ import annotations
 
-import pytest
 import httpx
+import pytest
 
 from nabla.api import apprise_notifications as alerts
 
