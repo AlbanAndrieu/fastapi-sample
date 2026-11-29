@@ -155,6 +155,37 @@ async def _async_none() -> None:
     return None
 
 
+def _retired_group_result(
+    urls: list[str],
+    homelab_icon_by_tunnel: dict[str, str] | None = None,
+    homelab_name_by_tunnel: dict[str, str] | None = None,
+    homelab_policy_by_tunnel: dict[str, dict[str, Any]] | None = None,
+) -> dict[str, Any] | None:
+    """Retirement is historical intent: never perform a reachability probe."""
+    metadata = row_ui_metadata(
+        urls,
+        homelab_icon_by_tunnel,
+        homelab_name_by_tunnel,
+        homelab_policy_by_tunnel,
+    )
+    if metadata.get("lifecycle_state") != "retired":
+        return None
+    return {
+        "skipped": True,
+        "reachable": None,
+        "state": "retired",
+        "reason": "Retired by operator; historical catalog entry, not monitored",
+        "aliases_configured": list(urls),
+        "aliases_probed": [],
+        "alias_results": {
+            url: {"skipped": True, "reachable": None, "reason": "retired"}
+            for url in urls
+        },
+        "tls_trusted": None,
+        **metadata,
+    }
+
+
 async def _probe_alias_group(
     urls: list[str],
     homelab_icon_by_tunnel: dict[str, str] | None = None,
@@ -162,6 +193,14 @@ async def _probe_alias_group(
     homelab_policy_by_tunnel: dict[str, dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Probe one logical target; any reachable alias makes the group reachable."""
+    retired = _retired_group_result(
+        urls,
+        homelab_icon_by_tunnel,
+        homelab_name_by_tunnel,
+        homelab_policy_by_tunnel,
+    )
+    if retired is not None:
+        return retired
     href = row_href(urls)
     pf_tcp_host = pfsense_canonical_tcp_host(urls)
     paas_pfsense = bool(pf_tcp_host and known_paas_runtime_detected())
@@ -290,9 +329,14 @@ async def _load_homelab_catalog(
 
 
 def _internal_skip_checks(groups: list[list[str]], row_maps: _RowMaps) -> dict[str, Any]:
-    """Describe every group as deliberately unprobed from the home LAN."""
-    return {
-        " | ".join(group): {
+    """Describe every group as unprobed, preserving explicit retirement."""
+    checks: dict[str, Any] = {}
+    for group in groups:
+        retired = _retired_group_result(group, *row_maps)
+        if retired is not None:
+            checks[" | ".join(group)] = retired
+            continue
+        checks[" | ".join(group)] = {
             "skipped": True,
             "aliases_probed": list(group),
             "reason": "Not probed (LAN / internal network skip).",
@@ -300,8 +344,7 @@ def _internal_skip_checks(groups: list[list[str]], row_maps: _RowMaps) -> dict[s
             **row_ui_metadata(group, *row_maps),
             **pfsense_tcp_skip_payload(group),
         }
-        for group in groups
-    }
+    return checks
 
 
 async def build_sickz_payload(request: Request) -> dict[str, Any]:
