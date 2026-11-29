@@ -7,7 +7,7 @@ import asyncio
 import pytest
 
 from nabla.api import homelab_declared, homelab_topology
-from nabla.api.homelab_declared import DeclaredServiceCatalog
+from nabla.api.homelab_declared import RuntimeServiceCatalogV2
 from nabla.api.homelab_topology import HomelabTopology
 
 
@@ -15,23 +15,17 @@ from nabla.api.homelab_topology import HomelabTopology
 async def test_declared_catalog_serves_stale_while_single_refresh_runs(
     monkeypatch,
 ) -> None:
-    stale = DeclaredServiceCatalog(
-        version=1,
+    stale = RuntimeServiceCatalogV2(
         catalogRevision="sha256:" + "a" * 64,
-        topologyVersion=1,
-        name="stale",
     )
-    fresh = DeclaredServiceCatalog(
-        version=1,
+    fresh = RuntimeServiceCatalogV2(
         catalogRevision="sha256:" + "b" * 64,
-        topologyVersion=1,
-        name="fresh",
     )
     started = asyncio.Event()
     release = asyncio.Event()
     calls = 0
 
-    async def origin() -> DeclaredServiceCatalog:
+    async def origin() -> RuntimeServiceCatalogV2:
         nonlocal calls
         calls += 1
         started.set()
@@ -44,13 +38,13 @@ async def test_declared_catalog_serves_stale_while_single_refresh_runs(
     monkeypatch.setattr(homelab_declared._cache, "refresh_task", None)
     monkeypatch.setattr(
         homelab_declared,
-        "_fetch_declared_service_catalog_origin",
+        "_fetch_runtime_service_catalog_v2_origin",
         origin,
     )
 
     first, second = await asyncio.gather(
-        homelab_declared.fetch_declared_service_catalog(),
-        homelab_declared.fetch_declared_service_catalog(),
+        homelab_declared.fetch_runtime_service_catalog_v2(),
+        homelab_declared.fetch_runtime_service_catalog_v2(),
     )
 
     assert first is stale
@@ -63,7 +57,7 @@ async def test_declared_catalog_serves_stale_while_single_refresh_runs(
 
     release.set()
     assert await asyncio.wait_for(task, timeout=5.0) is fresh
-    assert await homelab_declared.fetch_declared_service_catalog() is fresh
+    assert await homelab_declared.fetch_runtime_service_catalog_v2() is fresh
 
 
 @pytest.mark.asyncio
