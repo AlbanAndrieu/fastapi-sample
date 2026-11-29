@@ -11,7 +11,7 @@
 
 ## Configuration minimale (ne pas afficher les valeurs)
 
-- TrueNAS : `FRESHRSS_RELEVANCE_AUTH`, `LANGFUSE_BASE_URL` + `LANGFUSE_PUBLIC_KEY` / `LANGFUSE_SECRET_KEY`, `LITELLM_URL` + clé virtuelle, `TRUENAS_FEDERATION_CLOUD_URL=https://fastapi-sample.fastapicloud.dev` et secret HMAC.
+- TrueNAS : `FRESHRSS_RELEVANCE_AUTH` (`securityagent/<jeton GReader>`, Vaultwarden `nabla/prod/fastapisample`), `FRESHRSS_GREADER_ROOT=http://172.17.0.24:30108/api/greader.php/reader/api/0/` (accès LAN direct, sans Cloudflare Access ; seules deux racines sont acceptées), `LANGFUSE_BASE_URL` + `LANGFUSE_PUBLIC_KEY` / `LANGFUSE_SECRET_KEY`, `LITELLM_URL` + clé virtuelle, `TRUENAS_FEDERATION_CLOUD_URL=https://fastapi-sample.fastapicloud.dev` et secret HMAC.
 - Cloud : activation publication, Redis et même secret HMAC ; le GET public doit renvoyer **404** tant que l'option est désactivée, **503** en l'absence de publication valide et **200** après ingestion.
 - Ne pas affecter le budget LiteLLM, l'autorisation OWNER ni les accès LAN pour masquer un rejet. Ne pas activer cron avant vérification de quota et pertinence.
 

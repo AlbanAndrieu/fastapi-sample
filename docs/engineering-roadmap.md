@@ -14,6 +14,16 @@
 | **H21 · F16** — FastAPI / Compose / Site Alban | FreshRSS → catalogue → prompt Langfuse `production` → LiteLLM `fastapi-qwen` → publication HMAC Cloud. Implémentation de `--probe-freshrss`, `--preflight`, `--publish` fusionnée via [#464](https://github.com/AlbanAndrieu/fastapi-sample/pull/464) ; correctif de quality gate suivi dans [#466](https://github.com/AlbanAndrieu/fastapi-sample/pull/466) | Sur image TrueNAS identifiée : ingress GReader `articles_received > 0`, classification acceptée sans données privées, `--publish` `state=published` et GET Cloud `/api/site/rss/v1` **HTTP 200** avec items, puis sélection opt-in Site Alban. Un `REJECTED` ne prouve aucune livraison. [Runbook RSS](runbooks/freshrss-ai-publication.md) |
 | **F04 · CI de master** — FastAPI | Convergence des PRs et passage des contrôles requis. Les exécutions d'une PR ne valident pas `master` ni un déploiement | CI sur le **SHA exact** de la branche et de `master`, security gates non désactivées, aucune vérification pending/failed, décision de fusion explicite |
 
+**H05/H17 — Suite Site V2 (29/11) :** CODED ; projection/relais testés localement
+sur source exacte avec dépendances de providers simulées. Les vérifications
+complètes de CI, L2/L3 et la recette de production restent NOT_RUN. FastAPI Cloud
+et TrueNAS doivent être déployés au même contrat ; vérifier avec la clé SERVICE
+autorisée `GET /api/site/health/v2` après un créneau de relais et après expiration
+(900 secondes), comparer les refs/révision/observations à la santé locale
+et aux cartes Site Alban. Contrôler aussi le cas HTTP public seul et une
+révision divergente. Compose reste responsable des sources de collecte et du
+catalogue ; FastAPI de la projection, Site Alban du rendu. Aucun nouveau réveil.
+
 ## P1 — Fiabilité, sécurité et budget
 
 | ID | Travail restant | Critère d'acceptation |

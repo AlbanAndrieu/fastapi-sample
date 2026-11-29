@@ -168,8 +168,8 @@ async def _save(data: dict[str, Any]) -> bool:
     return True
 
 
-async def read_states(revision: str) -> tuple[dict[str, str], float]:
-    """Current, revision-bound, validated states and the relayed sample age in seconds."""
+async def read_observations(revision: str) -> tuple[dict[str, tuple[str, int]], float]:
+    """Revision-bound signed verdicts with their original per-row evidence age."""
     data = None
     redis = await _redis()
     if redis is not None:
@@ -188,7 +188,13 @@ async def read_states(revision: str) -> tuple[dict[str, str], float]:
         return {}, 0.0
     # Age from the originating sample is not reset on relay/retrieval.
     elapsed = max(0, (datetime.now(timezone.utc) - _parse(verified["observed_at"])).total_seconds())
-    return {row["id"]: row["state"] for row in verified["services"] if elapsed + row["age"] < TTL}, elapsed
+    return {row["id"]: (row["state"], int(elapsed + row["age"])) for row in verified["services"] if elapsed + row["age"] < TTL}, elapsed
+
+
+async def read_states(revision: str) -> tuple[dict[str, str], float]:
+    """Compatibility projection for the anonymous FastAPI service overview."""
+    rows, elapsed = await read_observations(revision)
+    return {ident: state for ident, (state, _age) in rows.items()}, elapsed
 
 
 async def _bounded_body(request: Request) -> bytes | JSONResponse:
@@ -323,7 +329,25 @@ async def wake_once(app: Any) -> str:
     if view is None:
         return "view_not_fresh"
     catalog = await asyncio.wait_for(fetch_site_catalog_v2(), timeout=10.0)
-    return await send(public_view_rows(view, catalog), catalog.catalogRevision)
+    # Keep the existing public allowlist and relay schedule, but carry the
+    # actual probe age from the passive local snapshot when it is available.
+    from nabla.api import health_board
+    from nabla.api.site_health_v2 import project_site_health_v2
+
+    board = await health_board.peek_public_health_board_snapshot()
+    projected = project_site_health_v2(catalog, board)
+    age_by_ref = {item.entityRef: item for item in projected.observations}
+    ref_by_name = {entity.metadata.name: entity.entityRef for entity in catalog.entities if entity.kind in ("API", "Component", "Resource")}
+    rows = []
+    for row in public_view_rows(view, catalog):
+        observation = age_by_ref.get(ref_by_name.get(row["id"], ""))
+        if observation is not None and observation.state == row["state"]:
+            age = observation.ageSeconds
+            if age is None:
+                age = max(0, int(board.get("age_seconds", 0)))
+            if age < TTL:
+                rows.append({**row, "age": age})
+    return await send(rows, catalog.catalogRevision)
 
 
 def next_wake(now: datetime) -> datetime:

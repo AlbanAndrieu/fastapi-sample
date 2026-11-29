@@ -18,6 +18,7 @@ from nabla.api.homelab_performance import (
 )
 from nabla.api.homelab_runtime import fetch_truenas_runtime, runtime_snapshot_from_health_api
 from nabla.api.homelab_runtime_models import ObservedApp, ObservedContainer, TrueNASRuntimeSnapshot
+from nabla.api.homelab_status_sources import apply_status_sources, prometheus_values, status_sources
 from nabla.api.homelab_service_health import build_reconciled_service_health, mark_not_deployed, mark_scheduled_off_window, observation_clock
 from nabla.api.homelab_topology import fetch_homelab_topology
 from nabla.api.pfsense_dns_observer import observe_pfsense_dns_posture
@@ -470,6 +471,36 @@ async def _optional_catalog() -> Any | None:
         return None
 
 
+async def _optional_catalog_source() -> dict[str, Any] | None:
+    """Raw verified catalog (annotations included), else the packaged snapshot."""
+    from nabla.api.site_architecture_catalog import (  # noqa: PLC0415
+        SiteCatalogV2Unavailable,
+        fetch_catalog_v2_source,
+        load_catalog_snapshot,
+    )
+
+    try:
+        return await asyncio.wait_for(fetch_catalog_v2_source(), timeout=2.0)
+    except (SiteCatalogV2Unavailable, TimeoutError, OSError, ValueError):
+        try:
+            return load_catalog_snapshot()
+        except (OSError, ValueError):
+            return None
+
+
+async def _append_status_source_evidence(
+    rows: list[dict[str, Any]],
+    *,
+    runtime: TrueNASRuntimeSnapshot | None,
+) -> list[dict[str, Any]]:
+    """Catalog ``albandrieu.com/status-source``: Prometheus (``up``, CrowdSec LAPI pulls) and TrueNAS runtime."""
+    sources = status_sources(await _optional_catalog_source())
+    if not sources:
+        return rows
+    values = await prometheus_values(sources)
+    return apply_status_sources(rows, sources, values=values, runtime=runtime)
+
+
 async def reconcile_homelab_health_payload(
     payload: dict[str, Any],
     *,
@@ -542,6 +573,7 @@ async def reconcile_homelab_health_payload(
         runtime=runtime,
         job_ids=frozenset(service.service_id for service in declared.services if service.kind == "job"),
     )
+    reconciled = await _append_status_source_evidence(reconciled, runtime=runtime)
     reconciled = _mark_inactive_topology_nodes(reconciled, topology=topology)
     reconciled = _reconcile_shared_component_evidence(reconciled, shared_checks)
     now = datetime.now(timezone.utc)

@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 import ipaddress
 import json
+import os
 import re
 from html import unescape
 from html.parser import HTMLParser
@@ -17,6 +18,9 @@ from urllib.parse import urlsplit
 import httpx
 
 G_READER_ROOT = "https://freshrss.albandrieu.com/api/greader.php/reader/api/0/"
+# On TrueNAS the App reaches FreshRSS on the LAN, without the Cloudflare Access hop.
+LAN_G_READER_ROOT = "http://172.17.0.24:30108/api/greader.php/reader/api/0/"
+_ALLOWED_ROOTS = frozenset({G_READER_ROOT, LAN_G_READER_ROOT})
 MAX_RESPONSE_BYTES = 1_500_000
 MAX_ARTICLES = 20
 
@@ -99,6 +103,14 @@ def _plain_text(value: object, limit: int) -> str:
     return re.sub(r"\s+", " ", cleaned).strip()[:limit]
 
 
+def greader_root() -> str:
+    """FRESHRSS_GREADER_ROOT selects one of two fixed roots; anything else is refused (no SSRF)."""
+    value = os.getenv("FRESHRSS_GREADER_ROOT", "").strip() or G_READER_ROOT
+    if value not in _ALLOWED_ROOTS:
+        raise FreshRSSUnavailable("FreshRSS GReader root not allowlisted")
+    return value
+
+
 async def _read_document(client: httpx.AsyncClient, path: str, headers: dict[str, str]) -> dict:
     if path not in (
         "subscription/list?output=json",
@@ -108,7 +120,7 @@ async def _read_document(client: httpx.AsyncClient, path: str, headers: dict[str
     try:
         async with client.stream(
             "GET",
-            G_READER_ROOT + path,
+            greader_root() + path,
             headers=headers,
             follow_redirects=False,
         ) as response:
@@ -220,7 +232,8 @@ async def recent_public_articles(
         "Accept": "application/json",
         "User-Agent": "nabla-fastapi-rss-relevance/1",
     }
-    if cf_access_id:
+    # Access credentials only travel to the Access-protected HTTPS root, never to the plain-HTTP LAN one.
+    if cf_access_id and greader_root() == G_READER_ROOT:
         headers["CF-Access-Client-Id"] = cf_access_id
         headers["CF-Access-Client-Secret"] = cf_access_secret
     subscription_data = await _read_document(client, "subscription/list?output=json", headers)

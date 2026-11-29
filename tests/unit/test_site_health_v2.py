@@ -3,18 +3,19 @@
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
-from fastapi import FastAPI
+import pytest
+from fastapi import FastAPI, Request
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
 
 from nabla import access_control
-from nabla.api import health_routes
+from nabla.api import health_routes, public_status_light, public_status_relay, site_health_v2
 from nabla.api.site_architecture_catalog import (
     SiteArchitectureCatalogV2,
     SiteV2Entity,
     SiteV2Metadata,
 )
-from nabla.api.site_health_v2 import project_site_health_v2
+from nabla.api.site_health_v2 import project_site_health_v2, with_cloud_observations
 
 
 def _catalog():
@@ -241,10 +242,73 @@ def test_row_entity_ref_links_a_renamed_probe_and_is_never_shared():
         },
     }
     states = {item.entityRef: item.state for item in project_site_health_v2(_catalog(), board).services}
-    # Two rows claim one reference: ambiguous, so neither ref wins; postgres keeps its own name.
-    assert states == {"component:default/garage": "unknown", "resource:default/postgres": "fail"}
+    # Two rows claim one reference: ambiguous; neither row may prove another ref.
+    assert states == {"component:default/garage": "unknown", "resource:default/postgres": "unknown"}
 
     board["homelab"]["services"] = [{"id": "garage-public", "entity_ref": "component:default/garage", "state": "ok"}, {"id": "garage", "state": "fail"}]
     states = {item.entityRef: item.state for item in project_site_health_v2(_catalog(), board).services}
     # The declared reference wins over a same-named row.
     assert states["component:default/garage"] == "ok"
+
+
+def test_cloud_relay_and_http_are_distinct_revision_bound_evidence():
+    catalog = _catalog()
+    pending = project_site_health_v2(catalog, {"state": "pending"})
+    result = with_cloud_observations(
+        catalog,
+        pending,
+        {"garage": ("scheduled", 30), "postgres": ("fail", 900), "undeclared": ("ok", 1)},
+        {"resource:default/postgres": "ok"},
+        {"component:default/garage": "fail"},
+        {"component:default/garage": 1200, "resource:default/postgres": 15},
+    )
+    assert result.boardState == "fresh"
+    assert [row.state for row in result.services] == ["scheduled", "unknown"]
+    evidence = {(row.entityRef, row.source): row for row in result.observations}
+    assert evidence[("component:default/garage", "truenas-relay")].ageSeconds == 30
+    assert evidence[("resource:default/postgres", "truenas-relay")].freshness == "stale"
+    assert evidence[("resource:default/postgres", "public-http")].state == "ok"
+    assert evidence[("resource:default/postgres", "public-http")].ageSeconds == 15
+    assert "undeclared" not in result.model_dump_json()
+
+
+def test_cloud_never_overwrites_a_verified_board_row():
+    catalog = _catalog()
+    board = {
+        "state": "stale",
+        "age_seconds": 40,
+        "homelab": {
+            "services": [
+                {"id": "garage", "effective_state": "warn", "probe_age_seconds": 20, "probe_stale_after_seconds": 120},
+            ],
+        },
+    }
+    projected = project_site_health_v2(catalog, board)
+    result = with_cloud_observations(catalog, projected, {"garage": ("ok", 5)}, {}, {})
+    assert result.services[0].state == "warn"
+    assert result.observations[0].ageSeconds == 60
+    assert result.observations[0].freshness == "fresh"
+
+
+@pytest.mark.asyncio
+async def test_cloud_site_health_reads_passive_sources_without_starting_probes(monkeypatch):
+    monkeypatch.setenv("TRUENAS_SERVICE_STATUS_RELAY_ENABLED", "true")
+    monkeypatch.setenv("FASTAPI_CLOUD_PUBLIC_LIGHT_PROBES_ENABLED", "true")
+    catalog = _catalog()
+    monkeypatch.setattr(site_health_v2, "fetch_site_catalog_v2", AsyncMock(return_value=catalog))
+    monkeypatch.setattr(site_health_v2, "fastapi_cloud_runtime_detected", lambda _host: True)
+    monkeypatch.setattr(site_health_v2.health_board, "peek_public_health_board_snapshot", AsyncMock(return_value={"state": "pending"}))
+    deep = AsyncMock(side_effect=AssertionError("Cloud V2 must not start private probes"))
+    monkeypatch.setattr(site_health_v2.health_board, "get_health_board_snapshot", deep)
+    read = AsyncMock(return_value=({"garage": ("ok", 30), "postgres": ("fail", 901)}, 10))
+    monkeypatch.setattr(public_status_relay, "read_observations", read)
+    monkeypatch.setattr(public_status_light, "hydrate", AsyncMock())
+    monkeypatch.setattr(public_status_light, "fresh_public_states", lambda _rev: {"resource:default/postgres": "ok"})
+    monkeypatch.setattr(public_status_light, "last_known_public_states", lambda _rev: {})
+    monkeypatch.setattr(public_status_light, "public_observation_ages", lambda _rev: {"resource:default/postgres": 3})
+    request = Request({"type": "http", "scheme": "https", "server": ("fastapi-sample.fastapicloud.dev", 443), "path": "/api/site/health/v2", "headers": []})
+    result = await site_health_v2.fetch_site_health_v2(request)
+    assert [entry.state for entry in result.services] == ["ok", "unknown"]
+    assert len(result.observations) == 3
+    read.assert_awaited_once_with(catalog.catalogRevision)
+    deep.assert_not_called()

@@ -128,3 +128,33 @@ def test_public_article_rotation_covers_multiple_waves_without_extra_inference()
     assert _project_recent_public_articles(items, {"feed/public"}, 5, 0) == first
     with pytest.raises(FreshRSSUnavailable):
         _project_recent_public_articles(items, {"feed/public"}, 5, -1)
+
+
+UNIT_ACCESS_VALUE = "unit-access-value"
+
+
+@pytest.mark.asyncio
+async def test_lan_root_is_allowlisted_and_never_receives_access_credentials(monkeypatch):
+    seen = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append((str(request.url).split("?")[0], "cf-access-client-id" in request.headers))
+        return httpx.Response(200, json={"subscriptions": [], "items": []})
+
+    monkeypatch.setenv("FRESHRSS_GREADER_ROOT", "http://172.17.0.24:30108/api/greader.php/reader/api/0/")
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler), trust_env=False) as client:
+        with pytest.raises(FreshRSSUnavailable, match="No approved public subscriptions"):
+            await recent_public_articles(client, auth="unit-token", cf_access_id="unit-id", cf_access_secret=UNIT_ACCESS_VALUE)
+    assert seen == [("http://172.17.0.24:30108/api/greader.php/reader/api/0/subscription/list", False)]
+
+
+@pytest.mark.asyncio
+async def test_unknown_greader_root_is_refused(monkeypatch):
+    monkeypatch.setenv("FRESHRSS_GREADER_ROOT", "http://169.254.169.254/latest/")
+
+    def handler(_request: httpx.Request) -> httpx.Response:
+        raise AssertionError("no request to a non-allowlisted root")
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler), trust_env=False) as client:
+        with pytest.raises(FreshRSSUnavailable):
+            await recent_public_articles(client, auth="unit-token")
