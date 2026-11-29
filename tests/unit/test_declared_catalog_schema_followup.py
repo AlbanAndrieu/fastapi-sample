@@ -98,7 +98,7 @@ def test_runtime_networks_and_retired_lifecycle_remain_explicit() -> None:
     assert row.runtime.networks == ["intranet", "traefik_network"]
     assert row.compose_profiles == ("forwarding",)
     assert row.status == "retired"
-    assert catalog.model_dump(by_alias=True)["services"][0]["composeProfiles"] == ["forwarding"]
+    assert catalog.model_dump(mode="json", by_alias=True)["services"][0]["composeProfiles"] == ["forwarding"]
 
 
 def test_runtime_catalog_validation_summary_is_bounded() -> None:
