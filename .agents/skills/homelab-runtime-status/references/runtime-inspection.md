@@ -46,19 +46,18 @@ Use for functional service/platform health evidence.
 
 Prefer this endpoint when deciding whether a service is actually usable after a migration. A running container is insufficient if the service returns errors, cannot reach its database, or fails an application-specific endpoint.
 
-### `/api/homelab/declared-services`
+### `/api/site/catalog/v2`
 
-Use to inspect the service inventory generated from `nabla-compose` `x-nabla` metadata.
+Use the authenticated Backstage V2 SERVICE catalog to inspect declared service
+identities and explicit runtime bindings. This replaces the removed
+`/api/homelab/declared-services` compatibility endpoint.
 
-If a service is missing here, fix the repository/catalog declaration before trying to fix dashboards or monitoring consumers.
+If a service is missing, fix the canonical `nabla-compose`
+`catalog/generated/entities.json` source rather than inventing a V1 service.
 
 ### `/api/homelab-topology`
 
 Use to inspect declared dependencies and verify that a migration has not silently broken architecture relations such as database, proxy, observability or authentication dependencies.
-
-### `/api/homelab-services`
-
-Use for FastAPI-owned presentation/exposure metadata. This is useful for UI/external exposure reasoning but is not the authoritative runtime state.
 
 ### `/healthz`
 
@@ -80,7 +79,7 @@ BASE_URL="${HOMELAB_STATUS_BASE_URL:-https://fastapi-sample.fastapicloud.dev}"
 curl -fsS "$BASE_URL/api/homelab/status" | jq .
 curl -fsS "$BASE_URL/api/homelab/runtime" | jq .
 curl -fsS "$BASE_URL/api/homelab/health" | jq .
-curl -fsS "$BASE_URL/api/homelab/declared-services" | jq .
+curl -fsS -H "X-Diagnostics-Key: ${DIAGNOSTICS_ACCESS_KEY:?required}" "$BASE_URL/api/site/catalog/v2" | jq .
 curl -fsS "$BASE_URL/api/homelab-topology" | jq .
 curl -fsS "$BASE_URL/sickz" | jq .
 ```
