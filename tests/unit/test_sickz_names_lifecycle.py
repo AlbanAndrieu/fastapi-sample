@@ -88,11 +88,13 @@ def test_retired_lifecycle_from_catalog_is_carried_without_changing_probe_url() 
     assert row["lifecycle_state"] == "retired"
 
 
-@pytest.mark.parametrize("url", [
-    "http://172.17.0.24:30116/",
-    "https://172.17.0.24:30117/",
-    "https://open-speed-test.albandrieu.com/",
-])
+@pytest.mark.parametrize(
+    "url", [
+        "http://172.17.0.24:30116/",
+        "https://172.17.0.24:30117/",
+        "https://open-speed-test.albandrieu.com/",
+    ],
+)
 @pytest.mark.asyncio
 async def test_retired_open_speedtest_is_named_and_never_probed(url: str, monkeypatch: pytest.MonkeyPatch) -> None:
     async def forbidden(*_args: object, **_kwargs: object) -> None:
