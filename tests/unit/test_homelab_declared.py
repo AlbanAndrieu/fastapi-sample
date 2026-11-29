@@ -3,16 +3,14 @@
 from pydantic import ValidationError
 import pytest
 
-from nabla.api.homelab_declared import DeclaredServiceCatalog
+from nabla.api.homelab_declared import RuntimeServiceCatalogV2
 
 
-def _catalog(service: dict[str, object]) -> DeclaredServiceCatalog:
-    return DeclaredServiceCatalog.model_validate(
+def _catalog(service: dict[str, object]) -> RuntimeServiceCatalogV2:
+    return RuntimeServiceCatalogV2.model_validate(
         {
-            "version": 1,
+            "schemaVersion": 2,
             "catalogRevision": "sha256:" + "a" * 64,
-            "topologyVersion": 1,
-            "name": "test",
             "services": [service],
         },
     )
@@ -116,32 +114,22 @@ def test_declared_service_omits_absent_security_functions() -> None:
     assert "securityFunctions" not in payload["services"][0]
 
 
-def test_declared_service_accepts_named_deployment_environments() -> None:
-    catalog = _catalog(
-        {
-            "id": "fastapi-sample",
-            "name": "FastAPI Sample",
-            "kind": "api",
-            "category": "development",
-            "sourcePath": "apps/sample/compose.yml",
-            "composeService": "fastapi-sample",
-            "environments": [
-                {
-                    "name": "production",
-                    "url": "https://fastapi-sample.fastapicloud.dev",
-                    "external": False,
-                    "cloudflareTunnel": False,
-                },
-                {
-                    "name": "staging",
-                    "url": "https://sample.albandrieu.com",
-                    "external": False,
-                    "cloudflareTunnel": False,
-                },
-            ],
-        },
-    )
-
-    payload = catalog.model_dump(mode="json", by_alias=True, exclude_none=True)
-    assert payload["services"][0]["environments"][0]["name"] == "production"
-    assert payload["services"][0]["environments"][1]["cloudflareTunnel"] is False
+def test_deleted_v1_environment_metadata_is_not_a_valid_runtime_binding() -> None:
+    service: dict[str, object] = {
+        "id": "fastapi-sample",
+        "name": "FastAPI Sample",
+        "kind": "api",
+        "category": "development",
+        "sourcePath": "apps/sample/compose.yml",
+        "composeService": "fastapi-sample",
+        "environments": [
+            {
+                "name": "production",
+                "url": "https://fastapi-sample.fastapicloud.dev",
+                "external": False,
+                "cloudflareTunnel": False,
+            },
+        ],
+    }
+    with pytest.raises(ValidationError, match="environments"):
+        _catalog(service)
