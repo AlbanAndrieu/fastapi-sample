@@ -3,8 +3,8 @@
 nabla-compose annotates such entities with ``albandrieu.com/status-source``:
 
 - ``prometheus:<job>``: ``up{job="<job>"}`` (every target up = ok, any down = fail);
-- ``crowdsec-bouncer:<name>``: the bouncer pulled the CrowdSec LAPI in the last 15 min
-  (``cs_lapi_bouncer_requests_total``), e.g. a Cloudflare Worker bouncer with no local endpoint;
+- ``crowdsec-bouncer:<name>``: LAPI pulls in the last 15 min (``cs_lapi_bouncer_requests_total``),
+    e.g. a Cloudflare Worker bouncer with no local metrics endpoint;
 - ``truenas-app:<app>``: TrueNAS App state from the runtime snapshot;
 - ``truenas:docker``: the TrueNAS App runtime (Docker) runs at least one App;
 - ``job``: scheduled or on-demand job, idle between runs, never counted as unconfirmed.
