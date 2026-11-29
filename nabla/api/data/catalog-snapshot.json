@@ -1,5 +1,5 @@
 {
-  "catalogRevision": "sha256:08fed09fc6d3bf76950e6e288c0cda5d7cbb50d3f2dd09dae9368f9c4dd42c56",
+  "catalogRevision": "sha256:5d9a3acf773875c72dbc7de9baa58dd00c7dd9793dbb301ee8850736e1d75d62",
   "entities": [
     {
       "apiVersion": "backstage.io/v1alpha1",
@@ -193,7 +193,7 @@
         "labels": {
           "albandrieu.com/bia-scope": "inherited",
           "albandrieu.com/operational-criticality": "medium",
-          "albandrieu.com/operational-state": "active"
+          "albandrieu.com/operational-state": "disabled"
         },
         "links": [
           {
@@ -252,7 +252,7 @@
         "labels": {
           "albandrieu.com/bia-scope": "inherited",
           "albandrieu.com/operational-criticality": "high",
-          "albandrieu.com/operational-state": "active"
+          "albandrieu.com/operational-state": "disabled"
         },
         "name": "akvorado-inlet",
         "tags": [
@@ -306,7 +306,7 @@
           "albandrieu.com/bia-scope": "direct",
           "albandrieu.com/business-criticality": "low",
           "albandrieu.com/operational-criticality": "high",
-          "albandrieu.com/operational-state": "active"
+          "albandrieu.com/operational-state": "disabled"
         },
         "name": "akvorado-orchestrator",
         "tags": [
@@ -344,7 +344,7 @@
         "labels": {
           "albandrieu.com/bia-scope": "inherited",
           "albandrieu.com/operational-criticality": "high",
-          "albandrieu.com/operational-state": "active"
+          "albandrieu.com/operational-state": "disabled"
         },
         "name": "akvorado-outlet",
         "tags": [
@@ -549,6 +549,51 @@
           "containerService": "apisix",
           "provider": "truenas-app",
           "source": "apps/apisix/compose.yml#services/apisix"
+        }
+      }
+    },
+    {
+      "apiVersion": "backstage.io/v1alpha1",
+      "entityRef": "component:default/apprise",
+      "kind": "Component",
+      "metadata": {
+        "annotations": {
+          "albandrieu.com/bia-impact-operational": "low",
+          "albandrieu.com/bia-mbco": "manual-slack-notifications-until-private-apprise-is-accepted",
+          "albandrieu.com/bia-mtpd": "P7D",
+          "albandrieu.com/bia-reviewed-at": "2026-11-29",
+          "albandrieu.com/bia-rto": "P3D",
+          "albandrieu.com/bia-status": "provisional",
+          "backstage.io/source-location": "url:https://github.com/AlbanAndrieu/nabla-compose/tree/master/apps/apprise/",
+          "github.com/project-slug": "AlbanAndrieu/nabla-compose"
+        },
+        "description": "Private stateless notifications gateway for Speedtest Tracker; opt-in TrueNAS Custom App, not yet deployed.",
+        "labels": {
+          "albandrieu.com/bia-scope": "direct",
+          "albandrieu.com/business-criticality": "low",
+          "albandrieu.com/operational-criticality": "low",
+          "albandrieu.com/operational-state": "planned"
+        },
+        "name": "apprise",
+        "tags": [
+          "observability",
+          "notifications"
+        ],
+        "title": "Apprise API"
+      },
+      "sourcePath": "apps/apprise/catalog-info.yaml",
+      "spec": {
+        "lifecycle": "experimental",
+        "owner": "group:default/nabla-platform",
+        "system": "system:default/nabla-homelab",
+        "type": "notification-gateway"
+      },
+      "x-nabla": {
+        "runtime": {
+          "appId": "apprise",
+          "containerService": "apprise",
+          "provider": "truenas-app",
+          "source": "apps/apprise/compose.yml#services/apprise"
         }
       }
     },
@@ -1642,7 +1687,7 @@
           "albandrieu.com/bia-scope": "direct",
           "albandrieu.com/business-criticality": "medium",
           "albandrieu.com/operational-criticality": "medium",
-          "albandrieu.com/operational-state": "planned"
+          "albandrieu.com/operational-state": "active"
         },
         "name": "dependency-track",
         "tags": [
@@ -1691,7 +1736,7 @@
         "labels": {
           "albandrieu.com/bia-scope": "inherited",
           "albandrieu.com/operational-criticality": "medium",
-          "albandrieu.com/operational-state": "planned"
+          "albandrieu.com/operational-state": "active"
         },
         "name": "dependency-track-api",
         "tags": [
@@ -3367,7 +3412,7 @@
           "backstage.io/source-location": "url:https://github.com/AlbanAndrieu/nabla-compose/tree/master/apps/honeypot/",
           "github.com/project-slug": "AlbanAndrieu/nabla-compose"
         },
-        "description": "Project Honey Pot address distribution script, moved from the workstation Apache to TrueNAS.",
+        "description": "Deliberate public login decoy at login.albandrieu.com; Project Honey Pot harvest trap, not an authentication service.",
         "labels": {
           "albandrieu.com/bia-scope": "direct",
           "albandrieu.com/business-criticality": "low",
@@ -3378,7 +3423,7 @@
         "tags": [
           "security"
         ],
-        "title": "Project Honey Pot"
+        "title": "Login Honeypot (Project Honey Pot)"
       },
       "sourcePath": "apps/honeypot/catalog-info.yaml",
       "spec": {
@@ -4414,6 +4459,158 @@
     },
     {
       "apiVersion": "backstage.io/v1alpha1",
+      "entityRef": "component:default/mcp-defectdojo",
+      "kind": "Component",
+      "metadata": {
+        "annotations": {
+          "backstage.io/source-location": "url:https://github.com/AlbanAndrieu/nabla-compose/tree/master/apps/mcp-defectdojo/",
+          "github.com/project-slug": "AlbanAndrieu/nabla-compose"
+        },
+        "description": "Read-only DefectDojo MCP, served to the LiteLLM MCP gateway.",
+        "labels": {
+          "albandrieu.com/bia-scope": "inherited",
+          "albandrieu.com/operational-criticality": "low",
+          "albandrieu.com/operational-state": "active"
+        },
+        "name": "mcp-defectdojo",
+        "tags": [
+          "security",
+          "mcp"
+        ],
+        "title": "DefectDojo MCP"
+      },
+      "sourcePath": "apps/mcp-defectdojo/catalog-info.yaml",
+      "spec": {
+        "lifecycle": "production",
+        "owner": "group:default/nabla-platform",
+        "subcomponentOf": "component:default/defectdojo",
+        "system": "system:default/nabla-homelab",
+        "type": "service"
+      },
+      "x-nabla": {
+        "runtime": {
+          "containerService": "mcp-defectdojo",
+          "provider": "truenas-app",
+          "source": "apps/mcp-defectdojo/compose.yml#services/mcp-defectdojo"
+        }
+      }
+    },
+    {
+      "apiVersion": "backstage.io/v1alpha1",
+      "entityRef": "component:default/mcp-gatus",
+      "kind": "Component",
+      "metadata": {
+        "annotations": {
+          "backstage.io/source-location": "url:https://github.com/AlbanAndrieu/nabla-compose/tree/master/apps/mcp-gatus/",
+          "github.com/project-slug": "AlbanAndrieu/nabla-compose"
+        },
+        "description": "Read-only MCP server over Gatus, served to the LiteLLM MCP gateway.",
+        "labels": {
+          "albandrieu.com/bia-scope": "inherited",
+          "albandrieu.com/operational-criticality": "low",
+          "albandrieu.com/operational-state": "active"
+        },
+        "name": "mcp-gatus",
+        "tags": [
+          "observability",
+          "mcp"
+        ],
+        "title": "Gatus MCP"
+      },
+      "sourcePath": "apps/mcp-gatus/catalog-info.yaml",
+      "spec": {
+        "lifecycle": "production",
+        "owner": "group:default/nabla-platform",
+        "subcomponentOf": "component:default/gatus",
+        "system": "system:default/nabla-homelab",
+        "type": "service"
+      },
+      "x-nabla": {
+        "runtime": {
+          "containerService": "mcp-gatus",
+          "provider": "truenas-app",
+          "source": "apps/mcp-gatus/compose.yml#services/mcp-gatus"
+        }
+      }
+    },
+    {
+      "apiVersion": "backstage.io/v1alpha1",
+      "entityRef": "component:default/mcp-grafana",
+      "kind": "Component",
+      "metadata": {
+        "annotations": {
+          "backstage.io/source-location": "url:https://github.com/AlbanAndrieu/nabla-compose/tree/master/apps/mcp-grafana/",
+          "github.com/project-slug": "AlbanAndrieu/nabla-compose"
+        },
+        "description": "Read-only MCP server over Grafana, served to the LiteLLM MCP gateway.",
+        "labels": {
+          "albandrieu.com/bia-scope": "inherited",
+          "albandrieu.com/operational-criticality": "low",
+          "albandrieu.com/operational-state": "active"
+        },
+        "name": "mcp-grafana",
+        "tags": [
+          "observability",
+          "mcp"
+        ],
+        "title": "Grafana MCP"
+      },
+      "sourcePath": "apps/mcp-grafana/catalog-info.yaml",
+      "spec": {
+        "lifecycle": "production",
+        "owner": "group:default/nabla-platform",
+        "subcomponentOf": "component:default/grafana",
+        "system": "system:default/nabla-homelab",
+        "type": "service"
+      },
+      "x-nabla": {
+        "runtime": {
+          "containerService": "mcp-grafana",
+          "provider": "truenas-app",
+          "source": "apps/mcp-grafana/compose.yml#services/mcp-grafana"
+        }
+      }
+    },
+    {
+      "apiVersion": "backstage.io/v1alpha1",
+      "entityRef": "component:default/mcp-sentry",
+      "kind": "Component",
+      "metadata": {
+        "annotations": {
+          "backstage.io/source-location": "url:https://github.com/AlbanAndrieu/nabla-compose/tree/master/apps/mcp-sentry/",
+          "github.com/project-slug": "AlbanAndrieu/nabla-compose"
+        },
+        "description": "Sentry MCP (inspect skills only), served to the LiteLLM MCP gateway.",
+        "labels": {
+          "albandrieu.com/bia-scope": "inherited",
+          "albandrieu.com/operational-criticality": "low",
+          "albandrieu.com/operational-state": "active"
+        },
+        "name": "mcp-sentry",
+        "tags": [
+          "observability",
+          "mcp"
+        ],
+        "title": "Sentry MCP"
+      },
+      "sourcePath": "apps/mcp-sentry/catalog-info.yaml",
+      "spec": {
+        "lifecycle": "production",
+        "owner": "group:default/nabla-platform",
+        "subcomponentOf": "component:default/sentry",
+        "system": "system:default/nabla-homelab",
+        "type": "service"
+      },
+      "x-nabla": {
+        "runtime": {
+          "containerService": "mcp-sentry",
+          "provider": "truenas-app",
+          "source": "apps/mcp-sentry/compose.yml#services/mcp-sentry"
+        }
+      }
+    },
+    {
+      "apiVersion": "backstage.io/v1alpha1",
       "entityRef": "component:default/memos",
       "kind": "Component",
       "metadata": {
@@ -4606,18 +4803,18 @@
           "albandrieu.com/bia-rto": "P3D",
           "albandrieu.com/bia-status": "provisional"
         },
-        "description": "Network boot utility, installed as a TrueNAS catalog App.",
+        "description": "Retired network boot utility, never installed on TrueNAS; historical catalog entry only.",
         "labels": {
           "albandrieu.com/bia-scope": "direct",
           "albandrieu.com/business-criticality": "low",
           "albandrieu.com/operational-criticality": "low",
-          "albandrieu.com/operational-state": "planned"
+          "albandrieu.com/operational-state": "retired"
         },
         "name": "netbootxyz",
         "tags": [
           "network"
         ],
-        "title": "Netbootxyz"
+        "title": "Netboot.xyz"
       },
       "sourcePath": "catalog/catalog-info.yaml",
       "spec": {
@@ -5315,19 +5512,18 @@
           "albandrieu.com/bia-rto": "P3D",
           "albandrieu.com/bia-status": "provisional"
         },
-        "description": "Browser network speed test, installed as a TrueNAS catalog App.",
+        "description": "Retired manual browser speed test; TrueNAS App may be started only on operator demand.",
         "labels": {
           "albandrieu.com/bia-scope": "direct",
           "albandrieu.com/business-criticality": "low",
           "albandrieu.com/operational-criticality": "low",
-          "albandrieu.com/operational-schedule": "night",
-          "albandrieu.com/operational-state": "active"
+          "albandrieu.com/operational-state": "retired"
         },
         "name": "open-speed-test",
         "tags": [
           "network"
         ],
-        "title": "Open SpeedTest"
+        "title": "OpenSpeedTest"
       },
       "sourcePath": "catalog/catalog-info.yaml",
       "spec": {
@@ -5419,12 +5615,12 @@
           "albandrieu.com/bia-rto": "P3D",
           "albandrieu.com/bia-status": "provisional"
         },
-        "description": "Email archive management, installed as a TrueNAS catalog App.",
+        "description": "Retired email archive application; historical record only, no active runtime or probes.",
         "labels": {
           "albandrieu.com/bia-scope": "direct",
           "albandrieu.com/business-criticality": "low",
           "albandrieu.com/operational-criticality": "low",
-          "albandrieu.com/operational-state": "planned"
+          "albandrieu.com/operational-state": "retired"
         },
         "name": "openarchiver",
         "tags": [
@@ -7482,7 +7678,7 @@
         "links": [
           {
             "title": "Network topology",
-            "url": "http://172.17.0.24:60072"
+            "url": "https://scanopy.int.albandrieu.com"
           }
         ],
         "name": "scanopy",

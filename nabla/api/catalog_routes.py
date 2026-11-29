@@ -64,8 +64,8 @@ class CatalogRoute(BaseModel):
 
     @property
     def retired(self) -> bool:
-        """Explicit decommissioning, with temporary old-catalog compatibility."""
-        return self.lifecycle == "retired" or self.service_id == "openarchiver"
+        """Explicit decommissioning declared by the catalog operational-state."""
+        return self.lifecycle == "retired"
 
     @property
     def public(self) -> bool:

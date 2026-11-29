@@ -1,5 +1,5 @@
 {
-  "catalogRevision": "sha256:08fed09fc6d3bf76950e6e288c0cda5d7cbb50d3f2dd09dae9368f9c4dd42c56",
+  "catalogRevision": "sha256:5d9a3acf773875c72dbc7de9baa58dd00c7dd9793dbb301ee8850736e1d75d62",
   "identityBindings": {
     "2fauth": "component:default/2fauth",
     "akvorado-console": "component:default/akvorado-console",
@@ -8,6 +8,7 @@
     "akvorado-outlet": "component:default/akvorado-outlet",
     "alloy": "component:default/alloy",
     "apisix": "component:default/apisix",
+    "apprise": "component:default/apprise",
     "autokuma": "component:default/autokuma",
     "autoxpose": "component:default/autoxpose",
     "bazarr": "component:default/bazarr",
@@ -65,6 +66,10 @@
     "litellm": "component:default/litellm",
     "loki": "resource:default/loki",
     "mcp-cyberbro": "component:default/mcp-cyberbro",
+    "mcp-defectdojo": "component:default/mcp-defectdojo",
+    "mcp-gatus": "component:default/mcp-gatus",
+    "mcp-grafana": "component:default/mcp-grafana",
+    "mcp-sentry": "component:default/mcp-sentry",
     "mimir": "resource:default/mimir",
     "minio": "resource:default/minio",
     "mongo": "resource:default/mongo",
@@ -190,7 +195,7 @@
       },
       "securityFunctions": ["identify", "detect"],
       "sourcePath": "apps/akvorado/compose.yml",
-      "status": "active"
+      "status": "disabled"
     },
     {
       "category": "observability",
@@ -211,7 +216,7 @@
       },
       "securityFunctions": ["identify", "detect"],
       "sourcePath": "apps/akvorado/compose.yml",
-      "status": "active"
+      "status": "disabled"
     },
     {
       "category": "observability",
@@ -227,7 +232,7 @@
       },
       "securityFunctions": ["identify", "detect"],
       "sourcePath": "apps/akvorado/compose.yml",
-      "status": "active"
+      "status": "disabled"
     },
     {
       "category": "observability",
@@ -248,7 +253,7 @@
       },
       "securityFunctions": ["identify", "detect"],
       "sourcePath": "apps/akvorado/compose.yml",
-      "status": "active"
+      "status": "disabled"
     },
     {
       "category": "observability",
@@ -282,6 +287,20 @@
         "provider": "truenas-app"
       },
       "sourcePath": "apps/apisix/compose.yml",
+      "status": "planned"
+    },
+    {
+      "category": "observability",
+      "id": "apprise",
+      "kind": "notification-gateway",
+      "name": "Apprise API",
+      "runtime": {
+        "appId": "apprise",
+        "containerService": "apprise",
+        "networks": ["intranet"],
+        "provider": "truenas-app"
+      },
+      "sourcePath": "apps/apprise/compose.yml",
       "status": "planned"
     },
     {
@@ -659,7 +678,7 @@
       },
       "securityFunctions": ["identify", "detect"],
       "sourcePath": "apps/dependency-track/compose.yml",
-      "status": "planned",
+      "status": "active",
       "url": "http://172.17.0.24:31084"
     },
     {
@@ -676,7 +695,7 @@
       },
       "securityFunctions": ["identify", "detect"],
       "sourcePath": "apps/dependency-track/compose.yml",
-      "status": "planned"
+      "status": "active"
     },
     {
       "category": "infrastructure",
@@ -1528,6 +1547,82 @@
       },
       "securityFunctions": ["identify", "detect"],
       "sourcePath": "apps/cyberbro/compose.yml"
+    },
+    {
+      "category": "security",
+      "criticality": "low",
+      "description": "Model Context Protocol server over DefectDojo findings, products, engagements and tests as a read-only user, served to the LiteLLM MCP gateway.",
+      "id": "mcp-defectdojo",
+      "kind": "mcp-server",
+      "monitoring": {
+        "host": "172.17.0.24",
+        "port": 8017,
+        "type": "port"
+      },
+      "name": "DefectDojo MCP",
+      "presentationRole": "support",
+      "runtime": {
+        "containerService": "mcp-defectdojo",
+        "provider": "truenas-app"
+      },
+      "sourcePath": "apps/mcp-defectdojo/compose.yml"
+    },
+    {
+      "category": "observability",
+      "criticality": "low",
+      "description": "Model Context Protocol server over Gatus endpoint statuses that can also push external endpoint results, served to the LiteLLM MCP gateway.",
+      "id": "mcp-gatus",
+      "kind": "mcp-server",
+      "monitoring": {
+        "host": "172.17.0.24",
+        "port": 8015,
+        "type": "port"
+      },
+      "name": "Gatus MCP",
+      "presentationRole": "support",
+      "runtime": {
+        "containerService": "mcp-gatus",
+        "provider": "truenas-app"
+      },
+      "sourcePath": "apps/mcp-gatus/compose.yml"
+    },
+    {
+      "category": "observability",
+      "criticality": "low",
+      "description": "Read-only Model Context Protocol server over Grafana dashboards, Prometheus, Loki and alerts, served to the LiteLLM MCP gateway.",
+      "id": "mcp-grafana",
+      "kind": "mcp-server",
+      "monitoring": {
+        "host": "172.17.0.24",
+        "port": 8014,
+        "type": "port"
+      },
+      "name": "Grafana MCP",
+      "presentationRole": "support",
+      "runtime": {
+        "containerService": "mcp-grafana",
+        "provider": "truenas-app"
+      },
+      "sourcePath": "apps/mcp-grafana/compose.yml"
+    },
+    {
+      "category": "observability",
+      "criticality": "low",
+      "description": "Model Context Protocol server over self-hosted Sentry issues, events and traces (inspect skills only), served to the LiteLLM MCP gateway.",
+      "id": "mcp-sentry",
+      "kind": "mcp-server",
+      "monitoring": {
+        "host": "172.17.0.24",
+        "port": 8016,
+        "type": "port"
+      },
+      "name": "Sentry MCP",
+      "presentationRole": "support",
+      "runtime": {
+        "containerService": "mcp-sentry",
+        "provider": "truenas-app"
+      },
+      "sourcePath": "apps/mcp-sentry/compose.yml"
     },
     {
       "category": "observability",
@@ -2527,12 +2622,12 @@
       "presentationRole": "service",
       "runtime": {
         "containerService": "scanopy",
-        "networks": ["intranet"],
+        "networks": ["intranet", "traefik_network"],
         "provider": "truenas-app"
       },
       "securityFunctions": ["identify", "detect"],
       "sourcePath": "apps/scanopy/compose.yml",
-      "url": "http://172.17.0.24:60072"
+      "url": "https://scanopy.int.albandrieu.com"
     },
     {
       "category": "network",
@@ -2747,6 +2842,27 @@
     },
     {
       "category": "development",
+      "criticality": "high",
+      "description": "Public Next.js site www.albanandrieu.com hosted on Vercel; declared here because it is not a Compose App.",
+      "environments": [
+        {
+          "cloudflareTunnel": false,
+          "external": true,
+          "name": "production",
+          "url": "https://www.albanandrieu.com"
+        }
+      ],
+      "id": "site-alban",
+      "kind": "web-app",
+      "name": "Site Alban",
+      "presentationRole": "service",
+      "runtime": {
+        "provider": "external"
+      },
+      "sourcePath": "catalog/service-topology.static.json"
+    },
+    {
+      "category": "development",
       "icon": "🧹",
       "id": "sonarqube",
       "kind": "code-quality",
@@ -2824,6 +2940,19 @@
         "provider": "truenas-app"
       },
       "sourcePath": "apps/squid/compose.yml"
+    },
+    {
+      "category": "data",
+      "criticality": "medium",
+      "description": "Managed cloud PostgreSQL (eu-west-1) outside the homelab: FastAPI Sample production and the Site Alban Stripe webhook ledger.",
+      "id": "supabase",
+      "kind": "database",
+      "name": "Supabase",
+      "presentationRole": "support",
+      "runtime": {
+        "provider": "external"
+      },
+      "sourcePath": "config/secrets/manifest.json"
     },
     {
       "category": "security",
@@ -3111,6 +3240,8 @@
     "protonvpn",
     "reactive-resume",
     "searxng",
+    "site-alban",
+    "supabase",
     "sybase",
     "talos",
     "three-proxy",
@@ -3118,7 +3249,7 @@
     "wazuh",
     "zabbix"
   ],
-  "operatorRevision": "sha256:2390a6750b8b83435c75c9d516f27a1dfc789855bd6cf143abb01dac53a1ee2b",
+  "operatorRevision": "sha256:eeaeab6aaa44978ecf9f77c4dbdd7beb3f0c829501cff4d919164032b9e8cab8",
   "relations": [
     {
       "description": "Compose workload is hosted by the Docker runtime on TrueNAS.",
@@ -3280,6 +3411,16 @@
         "apps/apisix/compose.yml:apisix.x-nabla.runtime.containerService"
       ],
       "source": "apisix",
+      "strength": "required",
+      "target": "docker",
+      "type": "hostedBy"
+    },
+    {
+      "description": "Compose workload is hosted by the Docker runtime on TrueNAS.",
+      "evidence": [
+        "apps/apprise/compose.yml:apprise.x-nabla.runtime.containerService"
+      ],
+      "source": "apprise",
       "strength": "required",
       "target": "docker",
       "type": "hostedBy"
@@ -3676,7 +3817,7 @@
       "type": "hostedBy"
     },
     {
-      "evidence": ["apps/dependency-track/compose.yml:ALPINE_DATABASE_URL"],
+      "evidence": ["apps/dependency-track/compose.yml:DT_DATASOURCE_URL"],
       "source": "dependency-track-api",
       "strength": "required",
       "target": "postgresql",
@@ -3684,7 +3825,7 @@
     },
     {
       "description": "Prometheus scrapes the Dependency-Track API server metrics endpoint.",
-      "evidence": ["apps/dependency-track/compose.yml:ALPINE_METRICS_ENABLED"],
+      "evidence": ["apps/dependency-track/compose.yml:DT_METRICS_ENABLED"],
       "source": "dependency-track-api",
       "strength": "optional",
       "target": "prometheus",
@@ -3891,6 +4032,17 @@
       "strength": "optional",
       "target": "redis",
       "type": "dependsOn"
+    },
+    {
+      "description": "FastAPI Cloud production stores its data in Supabase; TrueNAS staging keeps the shared local PostgreSQL.",
+      "evidence": [
+        "config/secrets/manifest.json:FASTAPISAMPLE_SUPABASE_KEY",
+        "apps/sample/README.md:Local PostgreSQL staging policy"
+      ],
+      "source": "fastapi-sample",
+      "strength": "required",
+      "target": "supabase",
+      "type": "storesIn"
     },
     {
       "description": "Traefik exposes the local FastAPI Sample endpoint on the trusted internal hostname.",
@@ -4553,6 +4705,14 @@
       "type": "hostedBy"
     },
     {
+      "description": "The LiteLLM MCP gateway serves the read-only tools of the Homarr MCP endpoint.",
+      "evidence": ["scripts/litellm/mcp-gateway.sh:homarr"],
+      "source": "litellm",
+      "strength": "optional",
+      "target": "homarr",
+      "type": "consumesApi"
+    },
+    {
       "description": "LiteLLM exports LLM telemetry to Langfuse through its OpenTelemetry callback.",
       "evidence": [
         "apps/litellm/compose.yml:LANGFUSE_OTEL_HOST",
@@ -4569,6 +4729,38 @@
       "source": "litellm",
       "strength": "optional",
       "target": "mcp-cyberbro",
+      "type": "routesTo"
+    },
+    {
+      "description": "The LiteLLM MCP gateway routes DefectDojo MCP tool calls to the mcp-defectdojo App.",
+      "evidence": ["scripts/litellm/mcp-gateway.sh:defectdojo"],
+      "source": "litellm",
+      "strength": "optional",
+      "target": "mcp-defectdojo",
+      "type": "routesTo"
+    },
+    {
+      "description": "The LiteLLM MCP gateway routes Gatus MCP tool calls to the mcp-gatus App.",
+      "evidence": ["apps/litellm/config.yaml:mcp_servers.gatus"],
+      "source": "litellm",
+      "strength": "optional",
+      "target": "mcp-gatus",
+      "type": "routesTo"
+    },
+    {
+      "description": "The LiteLLM MCP gateway routes Grafana MCP tool calls to the mcp-grafana App.",
+      "evidence": ["scripts/litellm/mcp-gateway.sh:grafana"],
+      "source": "litellm",
+      "strength": "optional",
+      "target": "mcp-grafana",
+      "type": "routesTo"
+    },
+    {
+      "description": "The LiteLLM MCP gateway routes Sentry MCP tool calls to the mcp-sentry App.",
+      "evidence": ["scripts/litellm/mcp-gateway.sh:sentry"],
+      "source": "litellm",
+      "strength": "optional",
+      "target": "mcp-sentry",
       "type": "routesTo"
     },
     {
@@ -4630,6 +4822,113 @@
       "strength": "optional",
       "target": "litellm",
       "type": "providesApi"
+    },
+    {
+      "description": "DefectDojo MCP reads the DefectDojo API as the mcp-readonly user.",
+      "evidence": ["apps/mcp-defectdojo/compose.yml:DEFECTDOJO_URL"],
+      "source": "mcp-defectdojo",
+      "strength": "required",
+      "target": "defectdojo",
+      "type": "consumesApi"
+    },
+    {
+      "description": "Compose workload is hosted by the Docker runtime on TrueNAS.",
+      "evidence": [
+        "apps/mcp-defectdojo/compose.yml:mcp-defectdojo.x-nabla.runtime.containerService"
+      ],
+      "source": "mcp-defectdojo",
+      "strength": "required",
+      "target": "docker",
+      "type": "hostedBy"
+    },
+    {
+      "description": "LiteLLM consumes this streamable HTTP MCP endpoint with its bearer token.",
+      "evidence": ["scripts/litellm/mcp-gateway.sh:defectdojo"],
+      "source": "mcp-defectdojo",
+      "strength": "optional",
+      "target": "litellm",
+      "type": "providesApi"
+    },
+    {
+      "description": "Compose workload is hosted by the Docker runtime on TrueNAS.",
+      "evidence": [
+        "apps/mcp-gatus/compose.yml:mcp-gatus.x-nabla.runtime.containerService"
+      ],
+      "source": "mcp-gatus",
+      "strength": "required",
+      "target": "docker",
+      "type": "hostedBy"
+    },
+    {
+      "description": "Gatus MCP reads the Gatus status API on its LAN port.",
+      "evidence": ["apps/mcp-gatus/compose.yml:GATUS_URL"],
+      "source": "mcp-gatus",
+      "strength": "required",
+      "target": "gatus",
+      "type": "consumesApi"
+    },
+    {
+      "description": "LiteLLM consumes this streamable HTTP MCP endpoint.",
+      "evidence": ["apps/litellm/config.yaml:mcp_servers.gatus"],
+      "source": "mcp-gatus",
+      "strength": "optional",
+      "target": "litellm",
+      "type": "providesApi"
+    },
+    {
+      "description": "Compose workload is hosted by the Docker runtime on TrueNAS.",
+      "evidence": [
+        "apps/mcp-grafana/compose.yml:mcp-grafana.x-nabla.runtime.containerService"
+      ],
+      "source": "mcp-grafana",
+      "strength": "required",
+      "target": "docker",
+      "type": "hostedBy"
+    },
+    {
+      "description": "Grafana MCP reads Grafana through the mcp-readonly Viewer service account.",
+      "evidence": [
+        "apps/mcp-grafana/compose.yml:GRAFANA_URL",
+        "terraform/grafana/main.tofu:grafana_service_account.mcp_readonly"
+      ],
+      "source": "mcp-grafana",
+      "strength": "required",
+      "target": "grafana",
+      "type": "consumesApi"
+    },
+    {
+      "description": "LiteLLM consumes this streamable HTTP MCP endpoint with its bearer token.",
+      "evidence": ["scripts/litellm/mcp-gateway.sh:grafana"],
+      "source": "mcp-grafana",
+      "strength": "optional",
+      "target": "litellm",
+      "type": "providesApi"
+    },
+    {
+      "description": "Compose workload is hosted by the Docker runtime on TrueNAS.",
+      "evidence": [
+        "apps/mcp-sentry/compose.yml:mcp-sentry.x-nabla.runtime.containerService"
+      ],
+      "source": "mcp-sentry",
+      "strength": "required",
+      "target": "docker",
+      "type": "hostedBy"
+    },
+    {
+      "description": "LiteLLM consumes this streamable HTTP MCP endpoint with its bearer token.",
+      "evidence": ["scripts/litellm/mcp-gateway.sh:sentry"],
+      "source": "mcp-sentry",
+      "strength": "optional",
+      "target": "litellm",
+      "type": "providesApi"
+    },
+    {
+      "description": "Sentry MCP reads the self-hosted Sentry API with the owner's access token.",
+      "evidence": ["apps/mcp-sentry/compose.yml:SENTRY_HOST"],
+      "source": "mcp-sentry",
+      "strength": "required",
+      "target": "sentry",
+      "type": "consumesApi"
     },
     {
       "description": "Compose workload is hosted by the Docker runtime on TrueNAS.",
@@ -5660,6 +5959,14 @@
       "type": "consumesApi"
     },
     {
+      "description": "Traefik serves the UI as scanopy.int.albandrieu.com; Pi-hole DNS Sync publishes the record.",
+      "evidence": ["apps/scanopy/compose.yml:traefik.http.routers.scanopy"],
+      "source": "scanopy",
+      "strength": "optional",
+      "target": "traefik",
+      "type": "exposedBy"
+    },
+    {
       "description": "Compose workload is hosted by the Docker runtime on TrueNAS.",
       "evidence": [
         "apps/scanopy/compose.yml:scanopy-daemon.x-nabla.runtime.containerService"
@@ -5934,6 +6241,25 @@
       "strength": "required",
       "target": "sentry-taskbroker",
       "type": "dependsOn"
+    },
+    {
+      "description": "The support chat calls the restricted site-support model of Open WebUI; the site falls back to the human contact form when it is unavailable.",
+      "evidence": ["scripts/openwebui/reconcile-site-support.py:site-support"],
+      "source": "site-alban",
+      "strength": "optional",
+      "target": "openwebui",
+      "type": "consumesApi"
+    },
+    {
+      "description": "The Stripe webhook route records event ids in the stripe_webhook_events ledger through the Supabase REST API (idempotency); checkout still works without it.",
+      "evidence": [
+        "config/secrets/manifest.json:SUPABASE_DATABASE_URL",
+        "nabla-site-alban:lib/stripeEventLedger.ts"
+      ],
+      "source": "site-alban",
+      "strength": "optional",
+      "target": "supabase",
+      "type": "storesIn"
     },
     {
       "description": "Compose workload is hosted by the Docker runtime on TrueNAS.",
@@ -6308,7 +6634,7 @@
       },
       "securityFunctions": ["identify", "detect"],
       "sourcePath": "apps/akvorado/compose.yml",
-      "status": "active"
+      "status": "disabled"
     },
     {
       "category": "observability",
@@ -6330,7 +6656,7 @@
       },
       "securityFunctions": ["identify", "detect"],
       "sourcePath": "apps/akvorado/compose.yml",
-      "status": "active"
+      "status": "disabled"
     },
     {
       "category": "observability",
@@ -6347,7 +6673,7 @@
       },
       "securityFunctions": ["identify", "detect"],
       "sourcePath": "apps/akvorado/compose.yml",
-      "status": "active"
+      "status": "disabled"
     },
     {
       "category": "observability",
@@ -6369,7 +6695,7 @@
       },
       "securityFunctions": ["identify", "detect"],
       "sourcePath": "apps/akvorado/compose.yml",
-      "status": "active"
+      "status": "disabled"
     },
     {
       "category": "observability",
@@ -6405,6 +6731,21 @@
         "provider": "truenas-app"
       },
       "sourcePath": "apps/apisix/compose.yml",
+      "status": "planned"
+    },
+    {
+      "category": "observability",
+      "composeService": "apprise",
+      "id": "apprise",
+      "kind": "notification-gateway",
+      "name": "Apprise API",
+      "runtime": {
+        "appId": "apprise",
+        "containerService": "apprise",
+        "networks": ["intranet"],
+        "provider": "truenas-app"
+      },
+      "sourcePath": "apps/apprise/compose.yml",
       "status": "planned"
     },
     {
@@ -6783,7 +7124,7 @@
       },
       "securityFunctions": ["identify", "detect"],
       "sourcePath": "apps/dependency-track/compose.yml",
-      "status": "planned",
+      "status": "active",
       "url": "http://172.17.0.24:31084"
     },
     {
@@ -6801,7 +7142,7 @@
       },
       "securityFunctions": ["identify", "detect"],
       "sourcePath": "apps/dependency-track/compose.yml",
-      "status": "planned"
+      "status": "active"
     },
     {
       "category": "infrastructure",
@@ -7566,6 +7907,86 @@
       },
       "securityFunctions": ["identify", "detect"],
       "sourcePath": "apps/cyberbro/compose.yml"
+    },
+    {
+      "category": "security",
+      "composeService": "mcp-defectdojo",
+      "criticality": "low",
+      "description": "Model Context Protocol server over DefectDojo findings, products, engagements and tests as a read-only user, served to the LiteLLM MCP gateway.",
+      "id": "mcp-defectdojo",
+      "kind": "mcp-server",
+      "monitoring": {
+        "host": "172.17.0.24",
+        "port": 8017,
+        "type": "port"
+      },
+      "name": "DefectDojo MCP",
+      "presentationRole": "support",
+      "runtime": {
+        "containerService": "mcp-defectdojo",
+        "provider": "truenas-app"
+      },
+      "sourcePath": "apps/mcp-defectdojo/compose.yml"
+    },
+    {
+      "category": "observability",
+      "composeService": "mcp-gatus",
+      "criticality": "low",
+      "description": "Model Context Protocol server over Gatus endpoint statuses that can also push external endpoint results, served to the LiteLLM MCP gateway.",
+      "id": "mcp-gatus",
+      "kind": "mcp-server",
+      "monitoring": {
+        "host": "172.17.0.24",
+        "port": 8015,
+        "type": "port"
+      },
+      "name": "Gatus MCP",
+      "presentationRole": "support",
+      "runtime": {
+        "containerService": "mcp-gatus",
+        "provider": "truenas-app"
+      },
+      "sourcePath": "apps/mcp-gatus/compose.yml"
+    },
+    {
+      "category": "observability",
+      "composeService": "mcp-grafana",
+      "criticality": "low",
+      "description": "Read-only Model Context Protocol server over Grafana dashboards, Prometheus, Loki and alerts, served to the LiteLLM MCP gateway.",
+      "id": "mcp-grafana",
+      "kind": "mcp-server",
+      "monitoring": {
+        "host": "172.17.0.24",
+        "port": 8014,
+        "type": "port"
+      },
+      "name": "Grafana MCP",
+      "presentationRole": "support",
+      "runtime": {
+        "containerService": "mcp-grafana",
+        "provider": "truenas-app"
+      },
+      "sourcePath": "apps/mcp-grafana/compose.yml"
+    },
+    {
+      "category": "observability",
+      "composeService": "mcp-sentry",
+      "criticality": "low",
+      "description": "Model Context Protocol server over self-hosted Sentry issues, events and traces (inspect skills only), served to the LiteLLM MCP gateway.",
+      "id": "mcp-sentry",
+      "kind": "mcp-server",
+      "monitoring": {
+        "host": "172.17.0.24",
+        "port": 8016,
+        "type": "port"
+      },
+      "name": "Sentry MCP",
+      "presentationRole": "support",
+      "runtime": {
+        "containerService": "mcp-sentry",
+        "provider": "truenas-app"
+      },
+      "sourcePath": "apps/mcp-sentry/compose.yml"
     },
     {
       "category": "observability",
@@ -8489,12 +8910,12 @@
       "presentationRole": "service",
       "runtime": {
         "containerService": "scanopy",
-        "networks": ["intranet"],
+        "networks": ["intranet", "traefik_network"],
         "provider": "truenas-app"
       },
       "securityFunctions": ["identify", "detect"],
       "sourcePath": "apps/scanopy/compose.yml",
-      "url": "http://172.17.0.24:60072"
+      "url": "https://scanopy.int.albandrieu.com"
     },
     {
       "category": "network",
