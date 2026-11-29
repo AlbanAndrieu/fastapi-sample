@@ -492,5 +492,19 @@ def build_reconciled_service_health(
             tunnel_evidence=tunnel_evidence,
             direct_result=direct_result if not direct_stale else None,
         )
+        if service.retired:
+            row.update(
+                state="unknown",
+                lifecycle_state="retired",
+                operational_state="retired",
+                skipped=True,
+                reason="Retired by operator; historical catalog entry, not monitored",
+                reachable=None,
+                http_status=0,
+                direct_state=None,
+                internal_state=None,
+                internal_probe_execution="disabled",
+                runtime_missing=False,
+            )
         rows.append(row)
     return rows
