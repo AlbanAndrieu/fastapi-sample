@@ -57,7 +57,7 @@ def configured() -> bool:
 def watched_ids() -> tuple[str, ...]:
     raw = os.getenv(_ENV_WATCH, "")
     values = tuple(
-        dict.fromkeys(item.strip().lower() for item in raw.split(",") if item.strip())
+        dict.fromkeys(item.strip().lower() for item in raw.split(",") if item.strip()),
     )
     if len(values) > 30 or any(_ID.fullmatch(item) is None for item in values):
         return ()
