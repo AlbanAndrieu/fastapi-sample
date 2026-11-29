@@ -86,3 +86,27 @@ def test_retired_lifecycle_from_catalog_is_carried_without_changing_probe_url() 
     assert policies["https://example.albandrieu.com/"]["expected_reachable"] is False
     row = row_ui_metadata(groups[0], homelab_policy_by_tunnel=policies)
     assert row["lifecycle_state"] == "retired"
+
+
+@pytest.mark.parametrize("url", [
+    "http://172.17.0.24:30116/",
+    "https://172.17.0.24:30117/",
+    "https://open-speed-test.albandrieu.com/",
+])
+@pytest.mark.asyncio
+async def test_retired_open_speedtest_is_named_and_never_probed(url: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    async def forbidden(*_args: object, **_kwargs: object) -> None:
+        raise AssertionError("manual-only OpenSpeedTest must never be probed")
+
+    monkeypatch.setattr("nabla.api.sickz_checks._probe_url", forbidden)
+    monkeypatch.setattr("nabla.api.sickz_checks.probe_https_tls_trusted", forbidden)
+    meta = row_ui_metadata([url])
+    assert meta["display_label"] == "OpenSpeedTest"
+    assert meta["lifecycle_state"] == "retired"
+    result = await _probe_alias_group([url])
+    assert result["skipped"] is True
+    assert result["state"] == "retired"
+    assert result["reachable"] is None
+    assert result["aliases_probed"] == []
+    internal = _internal_skip_checks([[url]], _RowMaps())
+    assert internal[url]["state"] == "retired"
