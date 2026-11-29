@@ -22,7 +22,7 @@ from nabla.api.homelab_runtime_models import (
 from nabla.api.homelab_declared import (
     DeclaredService,
     RuntimeBinding,
-    fetch_declared_service_catalog,
+    fetch_runtime_service_catalog_v2,
 )
 from nabla.api.homelab_topology import fetch_homelab_topology
 from nabla.api.platform_health_diagnostics import short_error as _short_error, utc_now
@@ -300,7 +300,7 @@ async def _catalog_membership_drift(
 
 async def build_homelab_status_payload() -> dict[str, Any]:
     """Join declared services with TrueNAS runtime and surface configuration drift."""
-    catalog_task = asyncio.create_task(fetch_declared_service_catalog())
+    catalog_task = asyncio.create_task(fetch_runtime_service_catalog_v2())
     runtime_task = asyncio.create_task(fetch_truenas_runtime())
     catalog, runtime = await asyncio.gather(catalog_task, runtime_task)
     catalog_drift = await _catalog_membership_drift(catalog.services)
@@ -360,7 +360,7 @@ async def build_homelab_status_payload() -> dict[str, Any]:
         "schemaVersion": 1,
         "checkedAt": runtime.observed_at,
         "catalogRevision": catalog.catalog_revision,
-        "topologyVersion": catalog.topology_version,
+        "topologyVersion": 1,  # Independent operator-graph contract, not catalogue V1.
         "runtime": runtime.model_dump(mode="json", exclude_none=True),
         "services": rows,
         "observedOnly": observed_only,
