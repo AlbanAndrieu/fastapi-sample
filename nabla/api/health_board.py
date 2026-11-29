@@ -503,6 +503,14 @@ async def _refresh(request: Request) -> None:
     from nabla.api.health_board_owner_history import write_owner_last_known
 
     await write_owner_last_known(snapshot)
+    # The board is already published; optional TrueNAS-only alert transport
+    # cannot delay or degrade a public health response. Failed transports never
+    # alter probe evidence or health states.
+    try:
+        from nabla.api.apprise_notifications import notify_snapshot
+        await notify_snapshot(snapshot)
+    except Exception:
+        logger.warning("apprise notification dispatch failed (snapshot retained)")
     logger.info(
         "health board snapshot refreshed duration_seconds=%.3f",
         time.monotonic() - started,
