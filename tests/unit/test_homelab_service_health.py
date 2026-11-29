@@ -9,6 +9,8 @@ from nabla.api.homelab_declared import RuntimeBinding
 from tests.unit.catalog_v2_fixture import service as v2_service
 from nabla.api.homelab_runtime import ObservedApp, TrueNASRuntimeSnapshot
 from nabla.api.homelab_runtime_models import ObservedContainer
+from nabla.api.homelab_service_health import _probe_clock
+from nabla.api.site_health_v2 import _verified_state
 from nabla.api.homelab_service_health import (
     build_reconciled_service_health,
     in_night_window,
@@ -621,3 +623,19 @@ def test_night_service_off_window_is_scheduled_not_an_outage() -> None:
     assert noon[1]["state"] == "fail"
     window = mark_scheduled_off_window(rows(), [night, day], datetime(2026, 11, 16, 2, tzinfo=timezone.utc))
     assert (window[0]["state"], window[0]["schedule"]) == ("fail", "night")
+
+
+def test_probe_clock_keeps_the_most_conservative_evidence_window() -> None:
+    """A stale board keeps a row only while its oldest, tightest probe is valid."""
+
+    direct = {"probe_age_seconds": 40.0, "probe_stale_after_seconds": 300.0}
+    internal = {"probe_age_seconds": 10.0, "probe_stale_after_seconds": 120.0}
+    clock = _probe_clock(direct, None, internal, {"probe_age_seconds": True})
+    assert clock == {"probe_age_seconds": 40.0, "probe_stale_after_seconds": 120.0}
+    assert _probe_clock(None, {"probe_age_seconds": float("nan"), "probe_stale_after_seconds": 1.0}) == {}
+
+    row = {"id": "garage", "effective_state": "ok", **clock}
+    # Board cache 30 s old: 40 + 30 < 120, the observation still counts.
+    assert _verified_state(row, 30.0, require_age_evidence=True) == "ok"
+    # 40 + 90 >= 120: expired, never a stale OK.
+    assert _verified_state(row, 90.0, require_age_evidence=True) == "unknown"

@@ -601,6 +601,9 @@ async def peek_public_health_board_snapshot(request: Request | None = None) -> d
                             "state",
                             "observation_stale",
                             "probe_stale",
+                            "not_deployed",
+                            "lifecycle_state",
+                            "entity_ref",
                         )
                         if key in item and isinstance(item[key], (str, bool))
                     }

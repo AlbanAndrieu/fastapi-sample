@@ -12,7 +12,11 @@ MAX_PROBE_CONCURRENCY = 4
 PUBLIC_PROBE_TIMEOUT_SEC = 3.0
 INTERNAL_PROBE_TIMEOUT_SEC = 1.0
 SERVICE_FANOUT_BUDGET_SEC = 4.0
-MAX_INTERNAL_PROBES_PER_REFRESH = 12
+# LAN probes cost ~4 ms each (TCP/HTTP, 1 s timeout): their own pool covers the
+# ~100 internal targets in about three refreshes instead of nine. Worst case
+# (48 / 16) x 1 s = 3 s stays under SERVICE_FANOUT_BUDGET_SEC. Cloud never runs them.
+INTERNAL_PROBE_CONCURRENCY = 16
+MAX_INTERNAL_PROBES_PER_REFRESH = 48
 MAX_PUBLIC_PROBES_PER_REFRESH = 12
 
 

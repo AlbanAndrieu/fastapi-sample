@@ -225,3 +225,26 @@ def test_duplicate_backstage_names_do_not_share_a_single_health_observation():
 def test_scheduled_night_window_state_reaches_the_site():
     sample = {"state": "fresh", "homelab": {"services": [{"id": "garage", "state": "scheduled"}]}}
     assert project_site_health_v2(_catalog(), sample).services[0].state == "scheduled"
+
+
+def test_row_entity_ref_links_a_renamed_probe_and_is_never_shared():
+    """A row whose id differs from the entity name still reaches it via entity_ref."""
+    board = {
+        "state": "fresh",
+        "homelab": {
+            "services": [
+                # Probe id differs from the Backstage name: matched by its declared ref.
+                {"id": "garage-public", "entity_ref": "component:default/garage", "state": "ok"},
+                # The same id as the entity name must not also prove that entity.
+                {"id": "postgres", "entity_ref": "component:default/garage", "state": "fail"},
+            ],
+        },
+    }
+    states = {item.entityRef: item.state for item in project_site_health_v2(_catalog(), board).services}
+    # Two rows claim one reference: ambiguous, so neither ref wins; postgres keeps its own name.
+    assert states == {"component:default/garage": "unknown", "resource:default/postgres": "fail"}
+
+    board["homelab"]["services"] = [{"id": "garage-public", "entity_ref": "component:default/garage", "state": "ok"}, {"id": "garage", "state": "fail"}]
+    states = {item.entityRef: item.state for item in project_site_health_v2(_catalog(), board).services}
+    # The declared reference wins over a same-named row.
+    assert states["component:default/garage"] == "ok"

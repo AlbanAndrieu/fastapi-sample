@@ -22,25 +22,23 @@ async def test_production_scale_catalog_keeps_probe_fanout_bounded_and_cached(
     services = [_service(index) for index in range(96)]
     public_started: list[str] = []
     internal_started: list[str] = []
-    active = 0
-    max_active = 0
+    active = {"public": 0, "internal": 0}
+    max_active = {"public": 0, "internal": 0}
 
-    async def enter_probe(semaphore: asyncio.Semaphore) -> None:
-        nonlocal active, max_active
+    async def enter_probe(semaphore: asyncio.Semaphore, scope: str) -> None:
         await semaphore.acquire()
-        active += 1
-        max_active = max(max_active, active)
+        active[scope] += 1
+        max_active[scope] = max(max_active[scope], active[scope])
         await asyncio.sleep(0.001)
 
-    def leave_probe(semaphore: asyncio.Semaphore) -> None:
-        nonlocal active
-        active -= 1
+    def leave_probe(semaphore: asyncio.Semaphore, scope: str) -> None:
+        active[scope] -= 1
         semaphore.release()
 
     async def public_probe(_client, semaphore, service):
         public_started.append(service.service_id)
-        await enter_probe(semaphore)
-        leave_probe(semaphore)
+        await enter_probe(semaphore, "public")
+        leave_probe(semaphore, "public")
         return {
             "id": service.service_id,
             "name": service.name,
@@ -54,8 +52,8 @@ async def test_production_scale_catalog_keeps_probe_fanout_bounded_and_cached(
 
     async def internal_probe(semaphore, service):
         internal_started.append(service.service_id)
-        await enter_probe(semaphore)
-        leave_probe(semaphore)
+        await enter_probe(semaphore, "internal")
+        leave_probe(semaphore, "internal")
         return {
             "id": service.service_id,
             "name": service.name,
@@ -92,15 +90,17 @@ async def test_production_scale_catalog_keeps_probe_fanout_bounded_and_cached(
     assert len(internal_started) == homelab_probe_policy.MAX_INTERNAL_PROBES_PER_REFRESH
     assert len(set(public_started)) == len(public_started)
     assert len(set(internal_started)) == len(internal_started)
-    assert max_active <= homelab_probe_policy.MAX_PROBE_CONCURRENCY
+    assert max_active["public"] <= homelab_probe_policy.MAX_PROBE_CONCURRENCY
+    assert max_active["internal"] <= homelab_probe_policy.INTERNAL_PROBE_CONCURRENCY
     assert first["probe_summary"]["public"]["eligible"] == 96
     assert first["probe_summary"]["public"]["sampled"] == 12
     assert first["probe_summary"]["internal"]["eligible"] == 96
-    assert first["probe_summary"]["internal"]["sampled"] == 12
+    assert first["probe_summary"]["internal"]["sampled"] == 48
+    assert first["probe_summary"]["internal"]["max_concurrency"] == 16
     assert first["refresh_elapsed_ms"] < 4_000
     assert second["probe_cache"]["source"] == "memory"
     assert len(public_started) == 12
-    assert len(internal_started) == 12
+    assert len(internal_started) == 48
 
 
 @pytest.mark.asyncio

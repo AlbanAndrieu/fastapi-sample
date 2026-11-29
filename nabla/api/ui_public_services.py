@@ -28,7 +28,7 @@ from nabla.api.site_architecture_catalog import (
     load_catalog_snapshot,
     project_site_catalog_v2,
 )
-from nabla.api.site_health_v2 import project_site_health_v2, verified_health_by_service_id
+from nabla.api.site_health_v2 import inactive_entity_refs, project_site_health_v2, verified_health_by_service_id
 from nabla.api.runtime_environment import fastapi_cloud_runtime_detected
 
 State = Literal["ok", "warn", "fail", "unknown", "scheduled"]
@@ -71,6 +71,10 @@ def project_public_ui_services(
     """Never serialize operational properties even when the input contains them."""
     health = project_site_health_v2(catalog, board)
     states = {entry.entityRef: entry.state for entry in health.services}
+    relevant = [entity for entity in catalog.entities if entity.kind in ("API", "Component", "Resource")]
+    # Planned, disabled or retired services are not expected to run: they are
+    # neither probed nor counted as "unconfirmed" on the public overview.
+    inactive = inactive_entity_refs(relevant, board)
     services = [
         PublicUiService(
             name=entity.metadata.title or entity.metadata.name,
@@ -79,8 +83,8 @@ def project_public_ui_services(
             serviceType=entity.spec.get("type"),
             tags=(entity.metadata.tags or [])[:3],
         )
-        for entity in catalog.entities
-        if entity.kind in ("API", "Component", "Resource")
+        for entity in relevant
+        if entity.entityRef not in inactive
     ]
     return PublicUiServices(
         catalogRevision=catalog.catalogRevision,
