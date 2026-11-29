@@ -113,3 +113,20 @@ async def test_retired_open_speedtest_is_named_and_never_probed(url: str, monkey
     assert result["aliases_probed"] == []
     internal = _internal_skip_checks([[url]], _RowMaps())
     assert internal[url]["state"] == "retired"
+
+
+@pytest.mark.asyncio
+async def test_retired_uninstalled_netboot_xyz_never_probed(monkeypatch: pytest.MonkeyPatch) -> None:
+    async def forbidden(*_args: object, **_kwargs: object) -> None:
+        raise AssertionError("retired Netboot.xyz must never be probed")
+
+    monkeypatch.setattr("nabla.api.sickz_checks._probe_url", forbidden)
+    monkeypatch.setattr("nabla.api.sickz_checks.probe_https_tls_trusted", forbidden)
+    url = "https://netbootxyz.albandrieu.com/"
+    row = row_ui_metadata([url])
+    assert row["display_label"] == "Netboot.xyz"
+    assert row["lifecycle_state"] == "retired"
+    result = await _probe_alias_group([url])
+    assert result["skipped"] is True
+    assert result["state"] == "retired"
+    assert result["aliases_probed"] == []
