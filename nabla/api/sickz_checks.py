@@ -177,10 +177,7 @@ def _retired_group_result(
         "reason": "Retired by operator; historical catalog entry, not monitored",
         "aliases_configured": list(urls),
         "aliases_probed": [],
-        "alias_results": {
-            url: {"skipped": True, "reachable": None, "reason": "retired"}
-            for url in urls
-        },
+        "alias_results": {url: {"skipped": True, "reachable": None, "reason": "retired"} for url in urls},
         "tls_trusted": None,
         **metadata,
     }
