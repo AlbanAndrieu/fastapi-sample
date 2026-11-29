@@ -1,3 +1,10 @@
+# [1.47.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.46.4...1.47.0) (2026-11-29)
+
+
+### Features
+
+* **notifications:** private Apprise → Slack confirmed health transitions ([#471](https://github.com/AlbanAndrieu/fastapi-sample/issues/471)) ([fa9e8f2](https://github.com/AlbanAndrieu/fastapi-sample/commit/fa9e8f23b0a2338fc7dede30ce6c37177f5c4c85))
+
 ## [1.46.4](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.46.3...1.46.4) (2026-11-29)
 
 
