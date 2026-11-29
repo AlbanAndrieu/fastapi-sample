@@ -205,11 +205,7 @@ def test_backstage_projection_never_falls_back_to_flat_v1() -> None:
 def test_packaged_v2_projection_preserves_every_explicit_runtime_binding() -> None:
     raw = load_catalog_snapshot()
     projected = project_runtime_service_catalog_v2(raw)
-    expected = {
-        entity["metadata"]["name"]: entity["x-nabla"]["runtime"]
-        for entity in raw["entities"]
-        if (entity.get("x-nabla") or {}).get("runtime") is not None
-    }
+    expected = {entity["metadata"]["name"]: entity["x-nabla"]["runtime"] for entity in raw["entities"] if (entity.get("x-nabla") or {}).get("runtime") is not None}
     assert expected
     assert len(projected.services) == len(expected)
     for service in projected.services:
@@ -219,6 +215,4 @@ def test_packaged_v2_projection_preserves_every_explicit_runtime_binding() -> No
         assert service.runtime.app_id == binding.get("appId")
         assert service.runtime.container_service == binding.get("containerService")
     assert projected.catalog_revision == raw["catalogRevision"]
-    assert "defectdojo-initializer" in {
-        service.service_id for service in projected.services if service.kind == "job"
-    }
+    assert "defectdojo-initializer" in {service.service_id for service in projected.services if service.kind == "job"}
