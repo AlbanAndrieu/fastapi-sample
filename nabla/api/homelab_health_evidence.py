@@ -8,7 +8,7 @@ import time
 from typing import Any, Iterable
 
 from nabla.api.catalog_routes import CatalogRoute, fetch_catalog_routes
-from nabla.api.homelab_declared import fetch_declared_service_catalog
+from nabla.api.homelab_declared import fetch_runtime_service_catalog_v2
 from nabla.api.homelab_dependency_health import propagate_required_dependency_health
 from nabla.api.homelab_exposure import enrich_service_exposure, observe_cloudflare_exposure
 from nabla.api.homelab_performance import (
@@ -196,7 +196,7 @@ async def prepare_homelab_reconciliation_context(
     when an outer deadline cancels the reconciliation.
     """
     timings_ms = {} if timings_ms is None else timings_ms
-    declared_task = asyncio.create_task(timed_homelab_phase("declared_catalog", fetch_declared_service_catalog(), timings_ms))
+    declared_task = asyncio.create_task(timed_homelab_phase("declared_catalog", fetch_runtime_service_catalog_v2(), timings_ms))
     cloudflare_task = asyncio.create_task(timed_homelab_phase("cloudflare_exposure", observe_cloudflare_exposure(), timings_ms))
     topology_task = asyncio.create_task(timed_homelab_phase("topology", fetch_homelab_topology(), timings_ms))
     pfsense_dns_task = asyncio.create_task(
