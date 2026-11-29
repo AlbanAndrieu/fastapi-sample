@@ -1,3 +1,10 @@
+# [1.48.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.47.0...1.48.0) (2026-11-29)
+
+
+### Features
+
+* **health:** sources d'état déclarées par le catalogue (Prometheus up, runtime TrueNAS) ([#472](https://github.com/AlbanAndrieu/fastapi-sample/issues/472)) ([07d8b76](https://github.com/AlbanAndrieu/fastapi-sample/commit/07d8b76a7f9e113badb7f0c3f9244a7264ccadcd))
+
 # [1.47.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.46.4...1.47.0) (2026-11-29)
 
 
