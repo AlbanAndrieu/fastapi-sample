@@ -56,7 +56,7 @@ def _snapshot(*rows: dict, **flags: object) -> dict:
     return {"homelab": {"services": list(rows), "reconciled": True, **flags}}
 
 
-def test_disabled_and_cloud_are_fail_closed(monkeypatch: pytest.MonkeyPatch, configured: None) -> None:
+def test_disabled_and_cloud_are_fail_closed(\n    monkeypatch: pytest.MonkeyPatch, configured: None\n) -> None:
     assert alerts.configured() is True
     monkeypatch.setenv("FASTAPICLOUD_DEPLOYMENT_ID", "cloud-instance")
     assert alerts.configured() is False
@@ -71,7 +71,7 @@ def test_disabled_and_cloud_are_fail_closed(monkeypatch: pytest.MonkeyPatch, con
 
 
 @pytest.mark.parametrize(
-    "row", [
+    "row",\n    [
         _row("redis", "unknown"),
         _row("redis", "warn"),
         _row("redis", "fail", lifecycle_state="retired"),
@@ -90,7 +90,7 @@ def test_unconfirmed_or_intentionally_inactive_never_alerts(row: dict) -> None:
 
 
 def test_runtime_only_is_accepted_when_true_nas_fresh() -> None:
-    row = _row("redis", "fail", direct_state=None, runtime_reachable=True, runtime_state="STOPPED")
+    row = _row(\n        "redis", "fail", direct_state=None, runtime_reachable=True, runtime_state="STOPPED"\n    )
     assert alerts._observed_state(row) == "down"
     row["runtime_state"] = "RUNNING"
     row["state"] = "ok"
@@ -99,7 +99,7 @@ def test_runtime_only_is_accepted_when_true_nas_fresh() -> None:
 
 @pytest.mark.asyncio
 async def test_state_transitions_deduplicated_and_recovery_only_after_down(
-    monkeypatch: pytest.MonkeyPatch, configured: None,
+    monkeypatch: pytest.MonkeyPatch,\n    configured: None,
 ) -> None:
     redis = FakeRedis()
     sent: list[tuple[str, str, str]] = []
