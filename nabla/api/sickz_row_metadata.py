@@ -23,7 +23,7 @@ _CANONICAL_SERVICE_LABELS = {
 # Retirement is an operator lifecycle decision, not a failed probe. This
 # compatibility hint covers older packaged Backstage snapshots until a fresh
 # catalogRevision carrying the retired label reaches the observer.
-_RETIRED_HOSTS = frozenset({"openarchiver.albandrieu.com", "open-speed-test.albandrieu.com"})
+_RETIRED_HOSTS = frozenset({"openarchiver.albandrieu.com", "open-speed-test.albandrieu.com", "netbootxyz.albandrieu.com"})
 # Historical explicit TrueNAS endpoints until the catalog-v2 revision is deployed.
 # Limit the fallback to the recorded appliance and ports; never retire arbitrary LAN services.
 _RETIRED_TRUE_NAS_ENDPOINTS = frozenset({("172.17.0.24", 30116), ("172.17.0.24", 30117)})
