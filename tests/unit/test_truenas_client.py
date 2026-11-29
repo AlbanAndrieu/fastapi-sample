@@ -7,6 +7,7 @@ import pytest
 from nabla.integrations.truenas_client import (
     TrueNASReadOnlyAdapter,
     TrueNASSettings,
+    _talos_vm_snapshot,
     _truenas_failure_stage,
     _websocket_proxy_route,
     truenas_host_port,
@@ -370,3 +371,18 @@ def test_health_snapshot_keeps_truenas_reachable_when_vm_read_is_denied() -> Non
     assert snapshot["talos"]["state"] == "unknown"
     assert snapshot["talos"]["skipped"] is True
     assert snapshot["talos"]["probe"] == "truenas_vm_query"
+
+
+def test_single_control_plane_with_stopped_workers_is_healthy() -> None:
+    vms = [
+        {"name": "taloscp01", "status": {"state": "RUNNING"}},
+        {"name": "taloswk01", "status": {"state": "STOPPED"}},
+        {"name": "taloswk02", "status": {"state": "STOPPED"}},
+    ]
+    snapshot = _talos_vm_snapshot(vms)
+    assert (snapshot["state"], snapshot["reachable"], snapshot["running_vms"]) == ("ok", True, 1)
+    assert snapshot["standby_vms"] == ["taloswk01", "taloswk02"]
+    # Without the control plane the cluster is down, whatever the workers do.
+    vms[0]["status"]["state"] = "STOPPED"
+    vms[1]["status"]["state"] = "RUNNING"
+    assert _talos_vm_snapshot(vms)["state"] == "fail"

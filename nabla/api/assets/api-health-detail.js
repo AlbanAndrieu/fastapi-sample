@@ -88,8 +88,13 @@ function baseDetailText(key, check) {
       Number.isFinite(running) && Number.isFinite(expected)
         ? `${running}/${expected} TrueNAS VMs running`
         : "TrueNAS VM runtime observed",
-      "evidence: vm.query",
     ];
+    const standby = Array.isArray(check.standby_vms)
+      ? check.standby_vms.length
+      : 0;
+    if (standby)
+      parts.push(`${standby} worker${standby > 1 ? "s" : ""} on standby`);
+    parts.push("evidence: vm.query");
     return parts.join(" · ");
   }
   if (check.reachable === true) {

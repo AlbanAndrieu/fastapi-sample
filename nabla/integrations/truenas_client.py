@@ -25,28 +25,33 @@ _DEFAULT_CALL_TIMEOUT_SEC = 3.0
 _HEALTH_CALL_TIMEOUT_SEC = 2.0
 logger = logging.getLogger(__name__)
 _TALOS_VM_NAMES = ("taloscp01", "taloswk01", "taloswk02")
+# Single control-plane mode (nabla-compose#469): workers may be stopped on purpose and rejoin on vm.start.
+_TALOS_REQUIRED_VMS = ("taloscp01",)
 
 
 def _talos_vm_snapshot(vms: list[dict[str, Any]]) -> dict[str, Any]:
     """Summarize only the expected Talos VM runtime without exposing VM config."""
     by_name = {str(vm.get("name") or ""): vm for vm in vms if isinstance(vm, dict) and str(vm.get("name") or "") in _TALOS_VM_NAMES}
     rows: list[dict[str, str]] = []
-    running = 0
+    running: set[str] = set()
     for name in _TALOS_VM_NAMES:
         vm = by_name.get(name)
         status = vm.get("status") if isinstance(vm, dict) else None
         state = str(status.get("state") or "MISSING") if isinstance(status, dict) else "MISSING"
         if state.upper() == "RUNNING":
-            running += 1
+            running.add(name)
         rows.append({"name": name, "state": state})
-    healthy = running == len(_TALOS_VM_NAMES)
+    healthy = all(name in running for name in _TALOS_REQUIRED_VMS)
     return {
         "reachable": healthy,
         "state": "ok" if healthy else "fail",
         "probe": "truenas_vm_query",
         "evidence": "vm_runtime",
         "expected_vms": len(_TALOS_VM_NAMES),
-        "running_vms": running,
+        "running_vms": len(running),
+        "required_vms": list(_TALOS_REQUIRED_VMS),
+        # Stopped workers are spare capacity, not an outage.
+        "standby_vms": [name for name in _TALOS_VM_NAMES if name not in running and name not in _TALOS_REQUIRED_VMS],
         "vms": rows,
     }
 

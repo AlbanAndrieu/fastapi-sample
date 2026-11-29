@@ -144,6 +144,7 @@ def test_health_detail_identifies_talos_vm_runtime_evidence() -> None:
     script = (_ASSET_DIR / "api-health-detail.js").read_text(encoding="utf-8")
 
     assert 'key === "talos" && check.probe === "truenas_vm_query"' in script
+    assert "on standby" in script
     assert "TrueNAS VMs running" in script
     assert "evidence: vm.query" in script
 

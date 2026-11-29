@@ -41,6 +41,17 @@ CATALOG = {
 }
 
 
+def test_planned_disabled_or_retired_entities_are_not_probed() -> None:
+    catalog = {"entities": [_entity("opensearch-security", "prometheus:opensearch-security"), _entity("old-job", "job")]}
+    for state in ("planned", "disabled", "retired"):
+        for entity in catalog["entities"]:
+            entity["metadata"]["labels"] = {"albandrieu.com/operational-state": state}
+        # The exporter of a planned service reports up=0: never a FAIL row.
+        assert set(status_sources(catalog)) == {"old-job"}
+    catalog["entities"][0]["metadata"]["labels"] = {"albandrieu.com/operational-state": "active"}
+    assert "opensearch-security" in status_sources(catalog)
+
+
 def test_only_valid_declared_sources_are_read() -> None:
     sources = status_sources(CATALOG)
     assert set(sources) == {"workstation", "docker", "cloudflare-tunnel", "home-assistant", "postgresbackup", "cf-bouncer"}

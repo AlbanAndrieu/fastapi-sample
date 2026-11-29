@@ -9,7 +9,8 @@ nabla-compose annotates such entities with ``albandrieu.com/status-source``:
 - ``truenas:docker``: the TrueNAS App runtime (Docker) runs at least one App;
 - ``job``: scheduled or on-demand job, idle between runs, never counted as unconfirmed.
 
-Only rows still ``unknown`` are filled: a real probe always wins.
+Only rows still ``unknown`` are filled: a real probe always wins. Entities labelled
+planned, disabled or retired are skipped.
 """
 
 from __future__ import annotations
@@ -29,6 +30,9 @@ from nabla.settings.observability import HomelabPrometheusSettings
 logger = logging.getLogger(__name__)
 
 STATUS_SOURCE_ANNOTATION = "albandrieu.com/status-source"
+OPERATIONAL_STATE_LABEL = "albandrieu.com/operational-state"
+# A planned, disabled or retired entity is not deployed: its source (often an exporter at up=0) is not an outage.
+_NOT_RUNNING = frozenset({"planned", "disabled", "retired"})
 _SOURCE_RE = re.compile(r"^(?:(prometheus|crowdsec-bouncer|truenas-app):([A-Za-z0-9_.-]{1,80})|truenas:docker|job)$")
 
 
@@ -42,6 +46,8 @@ def status_sources(raw_catalog: dict[str, Any] | None) -> dict[str, dict[str, st
         value = str((metadata.get("annotations") or {}).get(STATUS_SOURCE_ANNOTATION) or "").strip()
         match = _SOURCE_RE.fullmatch(value)
         if not match:
+            continue
+        if value != "job" and str((metadata.get("labels") or {}).get(OPERATIONAL_STATE_LABEL) or "").strip().lower() in _NOT_RUNNING:
             continue
         kind, target = (match.group(1), match.group(2)) if match.group(1) else (value, "")
         result[metadata["name"]] = {
