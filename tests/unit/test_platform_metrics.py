@@ -99,8 +99,10 @@ async def test_platform_metrics_missing_signal_is_degraded_not_platform_down() -
 
 
 @pytest.mark.asyncio
-async def test_platform_metrics_not_configured_is_explicit() -> None:
-    payload = await fetch_platform_metrics(settings=HomelabPrometheusSettings())
+async def test_platform_metrics_not_configured_is_explicit(monkeypatch) -> None:
+    # Hermetic: a workstation .env.local may legitimately configure Prometheus.
+    monkeypatch.delenv("HOMELAB_PROMETHEUS_URL", raising=False)
+    payload = await fetch_platform_metrics(settings=HomelabPrometheusSettings(_env_file=None))
 
     assert payload["state"] == "not_configured"
     assert payload["configured"] is False
