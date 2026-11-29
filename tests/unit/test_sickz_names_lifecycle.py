@@ -89,7 +89,8 @@ def test_retired_lifecycle_from_catalog_is_carried_without_changing_probe_url() 
 
 
 @pytest.mark.parametrize(
-    "url", [
+    "url",
+    [
         "http://172.17.0.24:30116/",
         "https://172.17.0.24:30117/",
         "https://open-speed-test.albandrieu.com/",
