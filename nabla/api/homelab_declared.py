@@ -93,7 +93,7 @@ class DeclaredService(BaseModel):
         serialization_alias="presentationRole",
     )
     criticality: Literal["critical", "high", "medium", "low"] | None = None
-    status: Literal["active", "planned", "disabled"] | None = None
+    status: Literal["active", "planned", "disabled", "retired"] | None = None
     security_functions: (
         list[
             Literal[
