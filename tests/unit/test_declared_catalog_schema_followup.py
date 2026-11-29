@@ -10,6 +10,7 @@ from nabla.api.health_routes import _register_homelab_catalog_routes
 
 from nabla.api.homelab_declared import (
     RuntimeServiceCatalogV2,
+    _unavailable_catalog,
     _validation_error_summary,
     project_runtime_service_catalog_v2,
 )
@@ -44,6 +45,16 @@ def test_removed_declared_services_endpoint_is_not_registered() -> None:
     paths = {route.path for route in app.routes}
     assert "/api/site/catalog/v2" in paths
     assert "/api/homelab/declared-services" not in paths
+
+
+def test_unavailable_catalog_fallback_never_reintroduces_v1_shape() -> None:
+    fallback = _unavailable_catalog()
+    wire = fallback.model_dump(mode="json", by_alias=True, exclude_none=True)
+    assert wire["schemaVersion"] == 2
+    assert wire["catalogRevision"] == "unavailable"
+    assert wire["services"] == []
+    assert "version" not in wire
+    assert "topologyVersion" not in wire
 
 
 def test_runtime_catalog_is_v2_without_v1_schema_or_operator_graph_metadata() -> None:

@@ -1,8 +1,11 @@
 ---
 name: fastapi
-description: FastAPI best practices and conventions. Use when working with FastAPI APIs, Pydantic models, dependencies, streaming responses including Server-Sent Events (SSE), and serving frontend apps. Keeps FastAPI code clean and up to date with the latest features and patterns.
+description: >-
+  FastAPI best practices and conventions. Use when working with FastAPI APIs,
+  Pydantic models, dependencies, streaming responses including Server-Sent
+  Events (SSE), and serving frontend apps. Keeps FastAPI code clean and up to
+  date with the latest features and patterns.
 ---
-
 # FastAPI
 
 Official FastAPI skill to write code with best practices, keeping up to date with new versions and features.
