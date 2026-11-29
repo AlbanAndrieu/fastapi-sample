@@ -158,18 +158,11 @@ def _observed_state(row: dict[str, Any]) -> str | None:
     runtime = str(row.get("runtime_state") or "").upper()
     if state == "fail" and (
         row.get("direct_state") == "fail"
-        or (
-            row.get("internal_state") == "fail"
-            and row.get("internal_probe_execution") == "failed"
-        )
+        or (row.get("internal_state") == "fail" and row.get("internal_probe_execution") == "failed")
         or (row.get("runtime_reachable") is True and runtime in _FAILURE_RUNTIME_STATES)
     ):
         return "down"
-    if state == "ok" and (
-        row.get("direct_state") == "ok"
-        or row.get("internal_state") == "ok"
-        or (row.get("runtime_reachable") is True and runtime in _OK_RUNTIME_STATES)
-    ):
+    if state == "ok" and (row.get("direct_state") == "ok" or row.get("internal_state") == "ok" or (row.get("runtime_reachable") is True and runtime in _OK_RUNTIME_STATES)):
         return "up"
     return None
 
@@ -198,11 +191,7 @@ async def notify_snapshot(snapshot: dict[str, Any]) -> int:
     if not watch:
         return 0
     homelab = snapshot.get("homelab")
-    if (
-        not isinstance(homelab, dict)
-        or homelab.get("timed_out")
-        or homelab.get("reconciled") is False
-    ):
+    if not isinstance(homelab, dict) or homelab.get("timed_out") or homelab.get("reconciled") is False:
         return 0
     rows = homelab.get("services")
     if not isinstance(rows, list):
@@ -224,11 +213,7 @@ async def notify_snapshot(snapshot: dict[str, Any]) -> int:
         states = by_id.get(service_id)
         if not states:
             continue
-        current = (
-            "down"
-            if "down" in states
-            else ("up" if all(state == "up" for state in states) else None)
-        )
+        current = "down" if "down" in states else ("up" if all(state == "up" for state in states) else None)
         if current is None:
             continue
         state_key = f"{_REDIS_PREFIX}state:{service_id}"
@@ -266,7 +251,8 @@ async def notify_snapshot(snapshot: dict[str, Any]) -> int:
                 logger.warning("apprise delivery unconfirmed service_id=%s", service_id)
         except Exception:
             logger.warning(
-                "apprise notification state handling failed service_id=%s", service_id,
+                "apprise notification state handling failed service_id=%s",
+                service_id,
             )
         finally:
             await _release_lock(redis, lock_key, token)
@@ -279,7 +265,9 @@ async def _main() -> int:
     )
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument(
-        "--check", action="store_true", help="GET /status; no notification",
+        "--check",
+        action="store_true",
+        help="GET /status; no notification",
     )
     group.add_argument(
         "--send-test",
