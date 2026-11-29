@@ -148,7 +148,7 @@ def test_provider_context_keeps_all_four_reads_parallel(monkeypatch) -> None:
 async def test_homelab_aggregate_reads_each_reconciliation_provider_once(
     monkeypatch,
 ) -> None:
-    calls = {"declared": 0, "cloudflare": 0, "topology": 0, "pfsense": 0}
+    calls = {"declared": 0, "cloudflare": 0, "topology": 0, "pfsense": 0, "status_sources": 0}
 
     class Catalog:
         services = []
@@ -199,7 +199,13 @@ async def test_homelab_aggregate_reads_each_reconciliation_provider_once(
             "internal_probe_enabled": internal_enabled,
         }
 
+    async def status_source_evidence(rows, **_kwargs):
+        # Catalog and Prometheus reads are a provider too: never a real network call here.
+        calls["status_sources"] += 1
+        return rows
+
     monkeypatch.setattr(catalog_routes, "fetch_catalog_routes", services)
+    monkeypatch.setattr(evidence, "_append_status_source_evidence", status_source_evidence)
     monkeypatch.setattr(homelab_health, "_probe_truenas", truenas)
     monkeypatch.setattr(homelab_health, "_cached_payload", None)
     monkeypatch.setattr(homelab_health, "_cached_at", 0.0)
@@ -218,7 +224,7 @@ async def test_homelab_aggregate_reads_each_reconciliation_provider_once(
         },
     )
 
-    assert calls == {"declared": 1, "cloudflare": 1, "topology": 1, "pfsense": 1}
+    assert calls == {"declared": 1, "cloudflare": 1, "topology": 1, "pfsense": 1, "status_sources": 1}
     assert payload["reconciliation"]["provider_reads_reused"] is True
     assert payload["performance"]["dominant_provider_phase"] in HOMELAB_HEALTH_PROVIDER_PHASES
     assert payload["performance"]["dominant_provider_phase_ms"] is not None
