@@ -272,7 +272,23 @@ collect_changed_files() {
         done
 }
 
-mapfile -t CHANGED_FILES < <(collect_changed_files)
+# macOS ships bash 3.2, which has no mapfile (Compatibility tests, macos-latest).
+load_changed_files() {
+    local path
+    CHANGED_FILES=()
+    while IFS= read -r path; do
+        CHANGED_FILES+=("${path}")
+    done < <(collect_changed_files)
+}
+load_deleted_files() {
+    local path
+    DELETED_FILES=()
+    while IFS= read -r path; do
+        DELETED_FILES+=("${path}")
+    done < <(collect_deleted_files)
+}
+
+load_changed_files
 
 collect_deleted_files() {
     {
@@ -286,7 +302,7 @@ collect_deleted_files() {
         sort -u
 }
 
-mapfile -t DELETED_FILES < <(collect_deleted_files)
+load_deleted_files
 
 full_pytest_impact=false
 quality_contract_impact=false
@@ -407,14 +423,14 @@ converge_precommit_fixes() {
             return "${rc}"
         fi
         rm -f "${log}"
-        mapfile -t CHANGED_FILES < <(collect_changed_files)
+        load_changed_files
     done
 }
 
 if [[ "${MODE}" == "fix" ]]; then
     converge_precommit_fixes
-    mapfile -t CHANGED_FILES < <(collect_changed_files)
-    mapfile -t DELETED_FILES < <(collect_deleted_files)
+    load_changed_files
+    load_deleted_files
     full_pytest_impact=false
     quality_contract_impact=false
     classify_test_impact

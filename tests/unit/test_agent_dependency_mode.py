@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 import subprocess
 from pathlib import Path
 
@@ -80,3 +81,10 @@ def test_dependency_mode_skips_docs_only_changes(tmp_path: Path) -> None:
 
     _commit_file(tmp_path, "docs/quality.md", "docs\n", "docs")
     assert _dependency_mode(tmp_path, base) == "none"
+
+
+def test_gate_avoids_bash4_array_readers() -> None:
+    # The macOS compatibility job runs /bin/bash 3.2, where mapfile exits 127.
+    for script in sorted((ROOT / "scripts").rglob("*.sh")):
+        text = script.read_text(encoding="utf-8")
+        assert re.search(r"\b(mapfile|readarray)\s+-", text) is None, script
