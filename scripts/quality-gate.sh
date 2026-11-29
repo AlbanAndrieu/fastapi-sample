@@ -57,7 +57,11 @@ source "$(dirname -- "${BASH_SOURCE[0]}")/ci/quality-git.sh"
 BASE_REF="$(quality_resolve_base_ref)"
 echo "📐 Comparing changed files against ${BASE_REF}."
 
-mapfile -t CHANGED_FILES < <(
+# macOS ships bash 3.2, which has no mapfile.
+CHANGED_FILES=()
+while IFS= read -r changed; do
+    CHANGED_FILES+=("${changed}")
+done < <(
     {
         if [[ "${BASE_REF}" != "HEAD" ]]; then
             git diff --name-only --diff-filter=ACMR "${BASE_REF}...HEAD"
