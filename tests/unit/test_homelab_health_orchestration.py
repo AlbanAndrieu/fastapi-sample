@@ -3,11 +3,23 @@
 import asyncio
 from types import SimpleNamespace
 
+import pytest
+
 from nabla.api import homelab_health_evidence as module
 from nabla.api import homelab_service_health
 from tests.unit.catalog_v2_fixture import service as v2_service
 from nabla.api.homelab_runtime import TrueNASRuntimeSnapshot
 from nabla.api.homelab_topology import HomelabTopology
+
+
+@pytest.fixture(autouse=True)
+def _no_status_source_reads(monkeypatch) -> None:
+    """Catalog status sources query Prometheus; keep these orchestration cases offline."""
+
+    async def unchanged(rows, *, runtime):
+        return rows
+
+    monkeypatch.setattr(module, "_append_status_source_evidence", unchanged)
 
 
 def test_runtime_error_and_cloudflare_uncertainty_are_preserved(monkeypatch) -> None:
