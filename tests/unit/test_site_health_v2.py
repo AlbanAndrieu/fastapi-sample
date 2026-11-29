@@ -3,6 +3,7 @@
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
+import pytest
 from fastapi import FastAPI, Request
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
@@ -254,7 +255,8 @@ def test_cloud_relay_and_http_are_distinct_revision_bound_evidence():
     catalog = _catalog()
     pending = project_site_health_v2(catalog, {"state": "pending"})
     result = with_cloud_observations(
-        catalog, pending,
+        catalog,
+        pending,
         {"garage": ("scheduled", 30), "postgres": ("fail", 900), "undeclared": ("ok", 1)},
         {"resource:default/postgres": "ok"},
         {"component:default/garage": "fail"},
@@ -272,9 +274,15 @@ def test_cloud_relay_and_http_are_distinct_revision_bound_evidence():
 
 def test_cloud_never_overwrites_a_verified_board_row():
     catalog = _catalog()
-    board = {"state": "stale", "age_seconds": 40, "homelab": {"services": [
-        {"id": "garage", "effective_state": "warn", "probe_age_seconds": 20, "probe_stale_after_seconds": 120},
-    ]}}
+    board = {
+        "state": "stale",
+        "age_seconds": 40,
+        "homelab": {
+            "services": [
+                {"id": "garage", "effective_state": "warn", "probe_age_seconds": 20, "probe_stale_after_seconds": 120},
+            ],
+        },
+    }
     projected = project_site_health_v2(catalog, board)
     result = with_cloud_observations(catalog, projected, {"garage": ("ok", 5)}, {}, {})
     assert result.services[0].state == "warn"
@@ -282,7 +290,7 @@ def test_cloud_never_overwrites_a_verified_board_row():
     assert result.observations[0].freshness == "fresh"
 
 
-
+@pytest.mark.asyncio
 async def test_cloud_site_health_reads_passive_sources_without_starting_probes(monkeypatch):
     monkeypatch.setenv("TRUENAS_SERVICE_STATUS_RELAY_ENABLED", "true")
     monkeypatch.setenv("FASTAPI_CLOUD_PUBLIC_LIGHT_PROBES_ENABLED", "true")

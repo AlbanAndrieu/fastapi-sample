@@ -140,10 +140,9 @@ def entity_row_ids(entities: list[Any], board: object, observed: set[str] | None
     by_ref = {entity.entityRef: ref_ids[entity.entityRef] for entity in entities if ref_ids.get(entity.entityRef) in available}
     # A row explicitly claiming any ref must not fall back to another name,
     # even when the claim is ambiguous or absent from this catalog.
-    claimed = {
-        row.get("id")
-        for row in rows if isinstance(row, dict) and isinstance(row.get("id"), str) and isinstance(row.get("entity_ref"), str)
-    } if isinstance(rows, list) else set()
+    claimed = (
+        {row.get("id") for row in rows if isinstance(row, dict) and isinstance(row.get("id"), str) and isinstance(row.get("entity_ref"), str)} if isinstance(rows, list) else set()
+    )
     name_counts = Counter(entity.metadata.name for entity in entities)
     mapping = dict(by_ref)
     for entity in entities:
@@ -188,9 +187,15 @@ def project_site_health_v2(
             continue
         age = by_id.get(mapping.get(entry.entityRef, ""), {}).get("probe_age_seconds")
         age_seconds = math.ceil(age + snapshot_age) if isinstance(age, (int, float)) and not isinstance(age, bool) and math.isfinite(age) and age >= 0 else None
-        observations.append(SiteHealthObservationV2(
-            entityRef=entry.entityRef, state=entry.state, source="fastapi-board", freshness="fresh", ageSeconds=age_seconds,
-        ))
+        observations.append(
+            SiteHealthObservationV2(
+                entityRef=entry.entityRef,
+                state=entry.state,
+                source="fastapi-board",
+                freshness="fresh",
+                ageSeconds=age_seconds,
+            ),
+        )
     return SiteHealthV2(
         catalogRevision=catalog.catalogRevision,
         boardState=board_state,
@@ -214,16 +219,22 @@ def with_cloud_observations(
     observations = list(projected.observations)
     services = []
     has_fresh_relay = False
-    for entry in projected.services:
+    for projected_entry in projected.services:
+        entry = projected_entry
         relay = relayed.get(names.get(entry.entityRef, ""))
         if relay is not None:
             state, age = relay
             if state in ("ok", "warn", "fail", "scheduled") and 0 <= age < public_status_relay.TTL:
                 fresh = age < public_status_relay.FRESH_SECONDS
-                observations.append(SiteHealthObservationV2(
-                    entityRef=entry.entityRef, state=state, source="truenas-relay",
-                    freshness="fresh" if fresh else "stale", ageSeconds=age,
-                ))
+                observations.append(
+                    SiteHealthObservationV2(
+                        entityRef=entry.entityRef,
+                        state=state,
+                        source="truenas-relay",
+                        freshness="fresh" if fresh else "stale",
+                        ageSeconds=age,
+                    ),
+                )
                 # TrueNAS has the LAN vantage. Only use its verdict as a
                 # fallback to a verified board row; stale history is not health.
                 if fresh and entry.state == "unknown":
@@ -231,16 +242,23 @@ def with_cloud_observations(
                     has_fresh_relay = True
         public_state = http_fresh.get(entry.entityRef) or http_stale.get(entry.entityRef)
         if public_state in ("ok", "fail"):
-            observations.append(SiteHealthObservationV2(
-                entityRef=entry.entityRef, state=public_state, source="public-http",
-                freshness="fresh" if entry.entityRef in http_fresh else "stale",
-                ageSeconds=(http_ages or {}).get(entry.entityRef),
-            ))
+            observations.append(
+                SiteHealthObservationV2(
+                    entityRef=entry.entityRef,
+                    state=public_state,
+                    source="public-http",
+                    freshness="fresh" if entry.entityRef in http_fresh else "stale",
+                    ageSeconds=(http_ages or {}).get(entry.entityRef),
+                ),
+            )
         services.append(entry)
     # A relay can supply a partial fresh board; entries without evidence remain UNKNOWN.
     board_state = "fresh" if has_fresh_relay and projected.boardState == "pending" else projected.boardState
     return SiteHealthV2(
-        catalogRevision=projected.catalogRevision, boardState=board_state, services=services, observations=observations,
+        catalogRevision=projected.catalogRevision,
+        boardState=board_state,
+        services=services,
+        observations=observations,
     )
 
 

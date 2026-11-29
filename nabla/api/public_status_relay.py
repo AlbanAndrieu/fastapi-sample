@@ -188,10 +188,7 @@ async def read_observations(revision: str) -> tuple[dict[str, tuple[str, int]], 
         return {}, 0.0
     # Age from the originating sample is not reset on relay/retrieval.
     elapsed = max(0, (datetime.now(timezone.utc) - _parse(verified["observed_at"])).total_seconds())
-    return {
-        row["id"]: (row["state"], int(elapsed + row["age"]))
-        for row in verified["services"] if elapsed + row["age"] < TTL
-    }, elapsed
+    return {row["id"]: (row["state"], int(elapsed + row["age"])) for row in verified["services"] if elapsed + row["age"] < TTL}, elapsed
 
 
 async def read_states(revision: str) -> tuple[dict[str, str], float]:
