@@ -79,7 +79,7 @@ async def check_status() -> bool:
         return False
     try:
         async with httpx.AsyncClient(
-            timeout=2.5, trust_env=False, follow_redirects=False
+            timeout=2.5, trust_env=False, follow_redirects=False,
         ) as client:
             response = await client.get(
                 os.environ[_ENV_URL].replace("/notify", "/status"),
@@ -102,7 +102,7 @@ async def check_status() -> bool:
 
 
 async def send_notification(
-    title: str, message: str, *, level: str = "failure"
+    title: str, message: str, *, level: str = "failure",
 ) -> bool:
     """Send only fixed, bounded text; destination Slack URL stays on Apprise."""
     if not configured() or level not in {"failure", "success", "warning", "info"}:
@@ -116,10 +116,10 @@ async def send_notification(
     }
     try:
         async with httpx.AsyncClient(
-            timeout=3.0, trust_env=False, follow_redirects=False
+            timeout=3.0, trust_env=False, follow_redirects=False,
         ) as client:
             response = await client.post(
-                os.environ[_ENV_URL], json=payload, auth=_auth()
+                os.environ[_ENV_URL], json=payload, auth=_auth(),
             )
         if not 200 <= response.status_code < 300:
             return False
@@ -129,7 +129,7 @@ async def send_notification(
             return True  # Apprise API v1 can return non-JSON success.
         if isinstance(result, dict):
             if result.get("success") is False or result.get("status") in {
-                "error", "failed"
+                "error", "failed",
             }:
                 return False
         return True
@@ -266,7 +266,7 @@ async def notify_snapshot(snapshot: dict[str, Any]) -> int:
                 logger.warning("apprise delivery unconfirmed service_id=%s", service_id)
         except Exception:
             logger.warning(
-                "apprise notification state handling failed service_id=%s", service_id
+                "apprise notification state handling failed service_id=%s", service_id,
             )
         finally:
             await _release_lock(redis, lock_key, token)
@@ -275,11 +275,11 @@ async def notify_snapshot(snapshot: dict[str, Any]) -> int:
 
 async def _main() -> int:
     parser = argparse.ArgumentParser(
-        description="Private Apprise API probe from FastAPI Sample runtime"
+        description="Private Apprise API probe from FastAPI Sample runtime",
     )
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument(
-        "--check", action="store_true", help="GET /status; no notification"
+        "--check", action="store_true", help="GET /status; no notification",
     )
     group.add_argument(
         "--send-test",
