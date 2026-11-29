@@ -1,3 +1,10 @@
+## [1.48.1](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.48.0...1.48.1) (2026-11-29)
+
+
+### Bug Fixes
+
+* **health:** ignorer les sources de statut des entités non actives ; Talos nœud unique sain ([#473](https://github.com/AlbanAndrieu/fastapi-sample/issues/473)) ([a76f9b7](https://github.com/AlbanAndrieu/fastapi-sample/commit/a76f9b72c49411bacc58baa398d344b61e365e87)), closes [nabla-compose#469](https://github.com/nabla-compose/issues/469)
+
 # [1.48.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.47.0...1.48.0) (2026-11-29)
 
 
