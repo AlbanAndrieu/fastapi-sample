@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 
 import nabla.api.homelab_runtime as homelab_runtime
-from nabla.api.homelab_declared import DeclaredServiceCatalog, RuntimeBinding
+from nabla.api.homelab_declared import RuntimeServiceCatalogV2, RuntimeBinding
 from nabla.api.homelab_runtime import (
     TrueNASRuntimeSnapshot,
     _catalog_membership_drift,
@@ -210,12 +210,10 @@ def test_runtime_cache_serves_last_known_good_after_refresh_failure(
 async def test_status_matches_declared_service_by_container_service(
     monkeypatch,
 ) -> None:
-    catalog = DeclaredServiceCatalog.model_validate(
+    catalog = RuntimeServiceCatalogV2.model_validate(
         {
-            "version": 1,
+            "schemaVersion": 2,
             "catalogRevision": "sha256:" + "a" * 64,
-            "topologyVersion": 1,
-            "name": "test",
             "services": [
                 {
                     "id": "litellm",
@@ -263,7 +261,7 @@ async def test_status_matches_declared_service_by_container_service(
         return runtime
 
     monkeypatch.setattr(
-        "nabla.api.homelab_runtime.fetch_declared_service_catalog",
+        "nabla.api.homelab_runtime.fetch_runtime_service_catalog_v2",
         fake_catalog,
     )
     monkeypatch.setattr("nabla.api.homelab_runtime.fetch_truenas_runtime", fake_runtime)
@@ -301,12 +299,10 @@ async def test_status_matches_declared_service_by_container_service(
 
 @pytest.mark.asyncio
 async def test_status_reports_unmanaged_truenas_apps(monkeypatch) -> None:
-    catalog = DeclaredServiceCatalog.model_validate(
+    catalog = RuntimeServiceCatalogV2.model_validate(
         {
-            "version": 1,
+            "schemaVersion": 2,
             "catalogRevision": "sha256:" + "a" * 64,
-            "topologyVersion": 1,
-            "name": "test",
             "services": [],
         },
     )
@@ -324,7 +320,7 @@ async def test_status_reports_unmanaged_truenas_apps(monkeypatch) -> None:
         return runtime
 
     monkeypatch.setattr(
-        "nabla.api.homelab_runtime.fetch_declared_service_catalog",
+        "nabla.api.homelab_runtime.fetch_runtime_service_catalog_v2",
         fake_catalog,
     )
     monkeypatch.setattr("nabla.api.homelab_runtime.fetch_truenas_runtime", fake_runtime)
@@ -351,12 +347,10 @@ async def test_status_reports_unmanaged_truenas_apps(monkeypatch) -> None:
 async def test_status_matches_stopped_app_by_exact_app_id_without_workloads(
     monkeypatch,
 ) -> None:
-    catalog = DeclaredServiceCatalog.model_validate(
+    catalog = RuntimeServiceCatalogV2.model_validate(
         {
-            "version": 1,
+            "schemaVersion": 2,
             "catalogRevision": "sha256:" + "a" * 64,
-            "topologyVersion": 1,
-            "name": "test",
             "services": [
                 {
                     "id": "openwebui",
@@ -397,7 +391,7 @@ async def test_status_matches_stopped_app_by_exact_app_id_without_workloads(
         return runtime
 
     monkeypatch.setattr(
-        "nabla.api.homelab_runtime.fetch_declared_service_catalog",
+        "nabla.api.homelab_runtime.fetch_runtime_service_catalog_v2",
         fake_catalog,
     )
     monkeypatch.setattr("nabla.api.homelab_runtime.fetch_truenas_runtime", fake_runtime)
@@ -504,8 +498,8 @@ async def test_compose_profile_turns_an_unobserved_service_into_on_demand(
     }
     if profiles is not None:
         service["composeProfiles"] = profiles
-    catalog = DeclaredServiceCatalog.model_validate(
-        {"version": 1, "catalogRevision": "sha256:" + "a" * 64, "topologyVersion": 1, "name": "test", "services": [service]},
+    catalog = RuntimeServiceCatalogV2.model_validate(
+        {"schemaVersion": 2, "catalogRevision": "sha256:" + "a" * 64, "services": [service]},
     )
     workloads = {"container_details": [{"service_name": "opensearch-security", "state": "running"}]} if observed else {}
     runtime = TrueNASRuntimeSnapshot(
@@ -521,7 +515,7 @@ async def test_compose_profile_turns_an_unobserved_service_into_on_demand(
     async def fake_runtime():
         return runtime
 
-    monkeypatch.setattr("nabla.api.homelab_runtime.fetch_declared_service_catalog", fake_catalog)
+    monkeypatch.setattr("nabla.api.homelab_runtime.fetch_runtime_service_catalog_v2", fake_catalog)
     monkeypatch.setattr("nabla.api.homelab_runtime.fetch_truenas_runtime", fake_runtime)
     monkeypatch.setattr("nabla.api.homelab_runtime._catalog_membership_drift", _no_catalog_membership_drift)
 

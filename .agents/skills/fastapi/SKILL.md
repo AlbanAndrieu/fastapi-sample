@@ -42,7 +42,7 @@ Voici les endpoints diagnostics/exposition métier et homelab « MCP-like » d
 - `GET /v1/runtime/errors` — erreurs critiques du runtime
 
 **Homelab / plateforme exposée / drift :**
-- `/api/homelab-services`, `/api/homelab/declared-services` — définitions et status d’exposition
+- `/api/site/catalog/v2`, `/api/site/health/v2` — catalogue canonique Backstage V2 et états projetés (clé SERVICE côté serveur)
 - `/api/homelab-topology` — topologie réseaux, dépendances, liens
 - `/api/homelab/runtime`, `/api/homelab/status` — statuts TrueNAS, actuels vs déclarés
 - `/api/homelab/health` — santé homelab et infra
@@ -63,7 +63,7 @@ Comment faire :
   curl --silent http://0.0.0.0:8080/openapi.json | jq '.paths | keys'
   ```
 - Liste typique auto-générée :
-  /, /api, /api/data, /api/health-board, /api/homelab-services, /auth/jwt/login, /v1/runtime/logs, … (see skill for the full expanded list).
+  /, /api, /api/data, /api/health-board, /api/homelab/status, /auth/jwt/login, /v1/runtime/logs, … (see skill for the full expanded list).
 - Chaque endpoint est ensuite interrogeable par l’agent pour superviser, valider ou fuzzer toute l’API (GET, POST, params, schéma sont dans openapi.json).
 
 #### Log analysis:

@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
+
 import httpx
 import pytest
 
 from nabla.api.homelab_runtime_models import ObservedApp, TrueNASRuntimeSnapshot
-from nabla.api.homelab_status_sources import apply_status_sources, prometheus_values, status_sources
+from nabla.api.homelab_status_sources import apply_catalog_lifecycle, apply_status_sources, prometheus_values, status_sources
 from nabla.settings.observability import HomelabPrometheusSettings
 
 RUNTIME = TrueNASRuntimeSnapshot(
@@ -39,6 +41,17 @@ CATALOG = {
         {"entityRef": "component:default/plain", "metadata": {"name": "plain"}},
     ],
 }
+
+
+def test_planned_disabled_or_retired_entities_are_not_probed() -> None:
+    catalog = {"entities": [_entity("opensearch-security", "prometheus:opensearch-security"), _entity("old-job", "job")]}
+    for state in ("planned", "disabled", "retired"):
+        for entity in catalog["entities"]:
+            entity["metadata"]["labels"] = {"albandrieu.com/operational-state": state}
+        # The exporter of a planned service reports up=0: never a FAIL row.
+        assert set(status_sources(catalog)) == {"old-job"}
+    catalog["entities"][0]["metadata"]["labels"] = {"albandrieu.com/operational-state": "active"}
+    assert "opensearch-security" in status_sources(catalog)
 
 
 def test_only_valid_declared_sources_are_read() -> None:
@@ -116,3 +129,32 @@ async def test_prometheus_values_use_one_fixed_query_per_kind() -> None:
     ]
     unconfigured = HomelabPrometheusSettings(_env_file=None, homelab_prometheus_url=None)
     assert await prometheus_values(sources, settings=unconfigured) == {}
+
+
+def test_stopped_disabled_app_without_route_is_not_deployed() -> None:
+    catalog = {"entities": [_entity("emby", "job", "component"), _entity("immich", "job", "component"), _entity("bazarr", "job", "component")]}
+    for entity, state in zip(catalog["entities"], ("disabled", "planned", "active"), strict=True):
+        entity["metadata"]["labels"] = {"albandrieu.com/operational-state": state}
+    rows = [
+        {"id": "emby", "entity_ref": "component:default/emby", "state": "fail", "local_state": "fail", "runtime_state": "STOPPED"},
+        {"id": "immich", "state": "ok", "entity_ref": "component:default/immich"},
+        {"id": "bazarr", "state": "fail", "entity_ref": "component:default/bazarr"},
+    ]
+    result = {row["id"]: row for row in apply_catalog_lifecycle(rows, catalog)}
+    assert result["emby"] | {} == {**rows[0], "state": "unknown", "local_state": "unknown", "lifecycle": "disabled", "not_deployed": True}
+    # A disabled entity that still answers keeps its evidence; an active one keeps its FAIL.
+    assert result["immich"]["state"] == "ok"
+    assert result["bazarr"]["state"] == "fail"
+    assert rows[0]["state"] == "fail"  # input rows are not mutated
+
+
+def test_night_app_without_route_is_scheduled_off_window_only() -> None:
+    entity = _entity("bitcoind", "job", "component")
+    entity["metadata"]["labels"] = {"albandrieu.com/operational-state": "active", "albandrieu.com/operational-schedule": "night"}
+    rows = [{"id": "bitcoind", "entity_ref": "component:default/bitcoind", "state": "fail", "runtime_state": "STOPPED"}]
+    # Monday 30/11/2026: night window is 01:00-07:00 Europe/Paris, Monday to Saturday.
+    noon = datetime(2026, 11, 30, 11, 0, tzinfo=timezone.utc)
+    night = datetime(2026, 11, 30, 2, 0, tzinfo=timezone.utc)
+    assert apply_catalog_lifecycle(rows, {"entities": [entity]}, noon)[0]["state"] == "scheduled"
+    # Inside its window a stopped night App is a real failure.
+    assert apply_catalog_lifecycle(rows, {"entities": [entity]}, night)[0]["state"] == "fail"

@@ -9,7 +9,8 @@ nabla-compose annotates such entities with ``albandrieu.com/status-source``:
 - ``truenas:docker``: the TrueNAS App runtime (Docker) runs at least one App;
 - ``job``: scheduled or on-demand job, idle between runs, never counted as unconfirmed.
 
-Only rows still ``unknown`` are filled: a real probe always wins.
+Only rows still ``unknown`` are filled: a real probe always wins. Entities labelled
+planned, disabled or retired are skipped.
 """
 
 from __future__ import annotations
@@ -22,13 +23,17 @@ from typing import Any
 import httpx
 
 from nabla.api.homelab_runtime_models import TrueNASRuntimeSnapshot
-from nabla.api.homelab_service_health import observation_clock
+from nabla.api.homelab_service_health import in_night_window, observation_clock
 from nabla.api.prometheus_query import query_vector, sample_value
 from nabla.settings.observability import HomelabPrometheusSettings
 
 logger = logging.getLogger(__name__)
 
 STATUS_SOURCE_ANNOTATION = "albandrieu.com/status-source"
+OPERATIONAL_STATE_LABEL = "albandrieu.com/operational-state"
+OPERATIONAL_SCHEDULE_LABEL = "albandrieu.com/operational-schedule"
+# A planned, disabled or retired entity is not deployed: its source (often an exporter at up=0) is not an outage.
+_NOT_RUNNING = frozenset({"planned", "disabled", "retired"})
 _SOURCE_RE = re.compile(r"^(?:(prometheus|crowdsec-bouncer|truenas-app):([A-Za-z0-9_.-]{1,80})|truenas:docker|job)$")
 
 
@@ -43,6 +48,8 @@ def status_sources(raw_catalog: dict[str, Any] | None) -> dict[str, dict[str, st
         match = _SOURCE_RE.fullmatch(value)
         if not match:
             continue
+        if value != "job" and str((metadata.get("labels") or {}).get(OPERATIONAL_STATE_LABEL) or "").strip().lower() in _NOT_RUNNING:
+            continue
         kind, target = (match.group(1), match.group(2)) if match.group(1) else (value, "")
         result[metadata["name"]] = {
             "kind": kind,
@@ -50,6 +57,49 @@ def status_sources(raw_catalog: dict[str, Any] | None) -> dict[str, dict[str, st
             "entity_ref": str(entity.get("entityRef") or ""),
             "name": str(metadata.get("title") or metadata["name"]),
         }
+    return result
+
+
+def apply_catalog_lifecycle(
+    rows: list[dict[str, Any]],
+    raw_catalog: dict[str, Any] | None,
+    now: datetime | None = None,
+) -> list[dict[str, Any]]:
+    """A planned/disabled entity that does not answer is not deployed; a night App off-window is scheduled.
+
+    Same rules as ``mark_not_deployed`` and ``mark_scheduled_off_window``, which only
+    see exposed routes: this covers runtime-only entities (a stopped TrueNAS App
+    without a hostname).
+    """
+    lifecycle: dict[str, str] = {}
+    night: set[str] = set()
+    for entity in (raw_catalog or {}).get("entities") or []:
+        metadata = entity.get("metadata") if isinstance(entity, dict) else None
+        if not isinstance(metadata, dict) or not isinstance(metadata.get("name"), str):
+            continue
+        labels = metadata.get("labels") or {}
+        keys = {str(entity.get("entityRef") or ""), metadata["name"]} - {""}
+        state = str(labels.get(OPERATIONAL_STATE_LABEL) or "").strip().lower()
+        if state in {"planned", "disabled"}:
+            lifecycle.update(dict.fromkeys(keys, state))
+        elif labels.get(OPERATIONAL_SCHEDULE_LABEL) == "night":
+            night |= keys
+    off_window = not in_night_window(now or datetime.now(timezone.utc))
+    result = []
+    for row in rows:
+        keys = (str(row.get("entity_ref") or ""), str(row.get("id") or ""))
+        state = next((lifecycle[key] for key in keys if key in lifecycle), None)
+        answering = (row.get("effective_state") or row.get("state")) == "ok"
+        if state is not None and not answering:
+            marked = {**row, "lifecycle": state, "not_deployed": True}
+            marked.update({key: "unknown" for key in ("state", "local_state", "effective_state") if key in row})
+        elif any(key in night for key in keys):
+            marked = {**row, "schedule": "night"}
+            if off_window and not answering:
+                marked.update({key: "scheduled" for key in ("state", "local_state", "effective_state") if key in row})
+        else:
+            marked = row
+        result.append(marked)
     return result
 
 

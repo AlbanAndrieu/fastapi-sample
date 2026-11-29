@@ -89,3 +89,37 @@ Déployer Compose #416 avant cette PR FastAPI. Vérifier les deux révisions du
 graphe, les liens de topologie, les plans TrueNAS et les API SERVICE en production.
 Les anciens JSON Compose sont conservés pour la fenêtre de rollback et les tests
 de parité uniquement. Runtime NOT_RUN.
+
+## Retrait du DTO catalogue V1 — PR FastAPI #473 (29 novembre 2026)
+
+Le service de réconciliation utilise désormais **uniquement** le Backstage
+`schemaVersion: 2` et ses `entities[*].x-nabla.runtime`. Le modèle interne
+`RuntimeServiceCatalogV2` porte une révision SHA-256 et les seuls bindings
+runtime utiles ; aucun schéma `services.json` V1 n'est accepté en entrée.
+
+Retirés de FastAPI : `DeclaredServiceCatalog` (et son `version: 1`),
+`DeploymentEnvironment`, `ServiceLifecycle`, `MonitoringTarget`, leurs
+champs hérités, ainsi que `GET /api/homelab/declared-services`.
+La route canonique `GET /api/site/catalog/v2` demeure le contrat SERVICE et
+`GET /api/homelab/status` demeure le rapport de réconciliation OWNER/ops.
+Les endpoints publics / de relais dont le chemin porte `v1` ne sont pas
+nécessairement des **catalogues** V1 et ne doivent pas être retirés par
+simple correspondance de chaîne.
+
+`/api/homelab/status.schemaVersion = 1` et `topologyVersion = 1`
+versionnent **la télémétrie du statut et le graphe opérateur** respectivement,
+sans autoriser un fallback vers le catalogue plat V1. La migration de ces
+contrats nécessitera la parité et les tests des consommateurs.
+
+**Restes inter-dépôts à traiter séparément, sans suppression aveugle** :
+`nabla-compose/catalog/services.json`, `catalog/service-topology.json`,
+leurs générateurs et les lecteurs TrueNAS (kill switch, topologie, inventaires
+et tests de parité). Ils restent employés par les outils d'exploitation.
+Les archiver uniquement après bascule, tests fonctionnels, et absence de
+références actives. `nabla-site-alban` n'utilise déjà plus l'endpoint
+`/api/homelab/declared-services` dans son code applicatif.
+
+**Critères de recette** : CI Python/CodeQL vertes, contrôle de l'absence de
+l'ancien endpoint dans le routeur, V2 strict sur le runtime, validation du
+`catalogRevision`, puis recette TrueNAS et Site Alban sur les SHA déployés.
+La fusion Git ne constitue pas une preuve de recette runtime.

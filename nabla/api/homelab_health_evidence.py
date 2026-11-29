@@ -8,7 +8,7 @@ import time
 from typing import Any, Iterable
 
 from nabla.api.catalog_routes import CatalogRoute, fetch_catalog_routes
-from nabla.api.homelab_declared import fetch_declared_service_catalog
+from nabla.api.homelab_declared import fetch_runtime_service_catalog_v2
 from nabla.api.homelab_dependency_health import propagate_required_dependency_health
 from nabla.api.homelab_exposure import enrich_service_exposure, observe_cloudflare_exposure
 from nabla.api.homelab_performance import (
@@ -18,7 +18,7 @@ from nabla.api.homelab_performance import (
 )
 from nabla.api.homelab_runtime import fetch_truenas_runtime, runtime_snapshot_from_health_api
 from nabla.api.homelab_runtime_models import ObservedApp, ObservedContainer, TrueNASRuntimeSnapshot
-from nabla.api.homelab_status_sources import apply_status_sources, prometheus_values, status_sources
+from nabla.api.homelab_status_sources import apply_catalog_lifecycle, apply_status_sources, prometheus_values, status_sources
 from nabla.api.homelab_service_health import build_reconciled_service_health, mark_not_deployed, mark_scheduled_off_window, observation_clock
 from nabla.api.homelab_topology import fetch_homelab_topology
 from nabla.api.pfsense_dns_observer import observe_pfsense_dns_posture
@@ -196,7 +196,7 @@ async def prepare_homelab_reconciliation_context(
     when an outer deadline cancels the reconciliation.
     """
     timings_ms = {} if timings_ms is None else timings_ms
-    declared_task = asyncio.create_task(timed_homelab_phase("declared_catalog", fetch_declared_service_catalog(), timings_ms))
+    declared_task = asyncio.create_task(timed_homelab_phase("declared_catalog", fetch_runtime_service_catalog_v2(), timings_ms))
     cloudflare_task = asyncio.create_task(timed_homelab_phase("cloudflare_exposure", observe_cloudflare_exposure(), timings_ms))
     topology_task = asyncio.create_task(timed_homelab_phase("topology", fetch_homelab_topology(), timings_ms))
     pfsense_dns_task = asyncio.create_task(
@@ -493,8 +493,10 @@ async def _append_status_source_evidence(
     *,
     runtime: TrueNASRuntimeSnapshot | None,
 ) -> list[dict[str, Any]]:
-    """Catalog ``albandrieu.com/status-source``: Prometheus (``up``, CrowdSec LAPI pulls) and TrueNAS runtime."""
-    sources = status_sources(await _optional_catalog_source())
+    """Catalog lifecycle and ``albandrieu.com/status-source``: Prometheus (``up``, CrowdSec LAPI pulls) and TrueNAS runtime."""
+    raw_catalog = await _optional_catalog_source()
+    rows = apply_catalog_lifecycle(rows, raw_catalog)
+    sources = status_sources(raw_catalog)
     if not sources:
         return rows
     values = await prometheus_values(sources)
