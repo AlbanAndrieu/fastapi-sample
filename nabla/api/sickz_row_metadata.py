@@ -23,7 +23,10 @@ _CANONICAL_SERVICE_LABELS = {
 # Retirement is an operator lifecycle decision, not a failed probe. This
 # compatibility hint covers older packaged Backstage snapshots until a fresh
 # catalogRevision carrying the retired label reaches the observer.
-_RETIRED_HOSTS = frozenset({"openarchiver.albandrieu.com"})
+_RETIRED_HOSTS = frozenset({"openarchiver.albandrieu.com", "open-speed-test.albandrieu.com"})
+# Historical explicit TrueNAS endpoints until the catalog-v2 revision is deployed.
+# Limit the fallback to the recorded appliance and ports; never retire arbitrary LAN services.
+_RETIRED_TRUE_NAS_ENDPOINTS = frozenset({("172.17.0.24", 30116), ("172.17.0.24", 30117)})
 _ICON_FILENAME_RE = re.compile(
     r"^[a-z0-9][a-z0-9._-]*\.svg\Z",
     re.IGNORECASE,
@@ -147,6 +150,10 @@ def row_ui_metadata(
         (label for host, label in _CANONICAL_SERVICE_LABELS.items() if host in hosts),
         None,
     )
+    host_ports = {(urlparse(raw.strip()).hostname or "", urlparse(raw.strip()).port) for raw in urls}
+    retired_open_speedtest_endpoint = bool(host_ports & _RETIRED_TRUE_NAS_ENDPOINTS)
+    if retired_open_speedtest_endpoint and preferred is None:
+        preferred = "OpenSpeedTest"
     display = preferred or catalog_name or _display_label(urls)
     icon_src = _homelab_icon_src_for_urls(urls, homelab_icon_by_tunnel)
     base: dict[str, Any] = {
@@ -167,7 +174,7 @@ def row_ui_metadata(
             if policy:
                 base.update(policy)
                 break
-    if hosts & _RETIRED_HOSTS or base.get("lifecycle_state") == "retired":
+    if hosts & _RETIRED_HOSTS or retired_open_speedtest_endpoint or base.get("lifecycle_state") == "retired":
         base["lifecycle_state"] = "retired"
         base["operational_state"] = "retired"
     return base
