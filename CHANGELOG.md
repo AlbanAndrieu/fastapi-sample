@@ -1,3 +1,10 @@
+## [1.46.3](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.46.2...1.46.3) (2026-11-29)
+
+
+### Bug Fixes
+
+* **catalog:** canonical exposure names and retired OpenArchiver probes ([#468](https://github.com/AlbanAndrieu/fastapi-sample/issues/468)) ([fb3a53c](https://github.com/AlbanAndrieu/fastapi-sample/commit/fb3a53c3fda7390fde8b031404b75dd29820a671))
+
 ## [1.46.2](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.46.1...1.46.2) (2026-11-28)
 
 
