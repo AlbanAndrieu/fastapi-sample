@@ -63,6 +63,11 @@ let ownerSessionActive = false;
 let warmupAttempts = 0;
 let warmupTimer = null;
 const WARMUP_DELAYS_MS = INITIAL_CADENCE.warmupDelaysMs;
+// The poll period equals the server board TTL, so a poll often lands in the
+// few seconds where the board is revalidating ("stale"). Keep a verified paint
+// that young instead of flashing grey history, and re-read shortly after.
+const VERIFIED_HOLD_MS = 60000;
+let lastVerified = { at: 0, revision: null };
 
 function publicSessionCache() {
   try {
@@ -154,6 +159,7 @@ function status(message, state = "unknown") {
 }
 
 function summaryCounts({ total, counts, source, verified, boardState }) {
+  if (ROOT) ROOT.dataset.painted = "true";
   for (const [field, value] of Object.entries({
     "home-services": total,
     "home-ok": counts.ok,
@@ -184,6 +190,14 @@ function summaryCounts({ total, counts, source, verified, boardState }) {
     scheduled: "Hors fenêtre",
     unknown: "Inconnu",
   };
+  // Reuse one segment per state: a probe update then animates the widths
+  // instead of rebuilding the bar (no flash, no layout jump).
+  const current = Array.from(meter.children || []);
+  const reusable = new Map(
+    current
+      .filter((node) => node.dataset?.kind)
+      .map((node) => [node.dataset.kind, node]),
+  );
   const parts = [];
   const accessible = [];
   for (const [kind, label] of Object.entries(labels)) {
@@ -192,7 +206,8 @@ function summaryCounts({ total, counts, source, verified, boardState }) {
     put("home-meter-" + kind, amount + " · " + share.toFixed(1) + " %");
     accessible.push(label + " " + amount + " (" + share.toFixed(1) + " %)");
     if (amount === 0 || total === 0) continue;
-    const item = document.createElement("span");
+    const item = reusable.get(kind) || document.createElement("span");
+    item.dataset.kind = kind;
     item.className = "op-meter-segment op-meter-segment-" + kind;
     item.style.flexBasis = share.toFixed(4) + "%";
     item.title = label + " : " + amount + " / " + total;
@@ -206,7 +221,11 @@ function summaryCounts({ total, counts, source, verified, boardState }) {
       total === 0 ? "Aucun service déclaré" : "Répartition indisponible";
     parts.push(empty);
   }
-  meter.replaceChildren(...parts);
+  if (
+    current.length !== parts.length ||
+    current.some((node, index) => node !== parts[index])
+  )
+    meter.replaceChildren(...parts);
   meter.setAttribute(
     "aria-label",
     total +
@@ -306,7 +325,20 @@ function observe(name, at, value, target, label) {
   );
 }
 
-function clearPrivate({ purge = false } = {}) {
+function clearBoardEvidence() {
+  for (const id of ["home-probes-history", "home-latency-history"])
+    element(id)?.replaceChildren();
+  metric("home-coverage", null, 1);
+  metric("home-healthy-coverage", null, 1);
+  put("home-coverage-detail", "Aucune observation fraîche");
+  element("home-probe-mosaic")?.replaceChildren();
+  put("home-probe-mosaic-source", "Aucune sonde vérifiée");
+  put("home-security-summary", "—");
+  put("home-security-detail", "Contrôles non confirmés");
+  element("home-security-checks")?.replaceChildren();
+}
+
+function clearResourceEvidence() {
   LATEST_RESOURCE_TELEMETRY = null;
   element("home-footprint-bars")?.replaceChildren();
   element("home-resource-heatmap")?.replaceChildren();
@@ -318,38 +350,40 @@ function clearPrivate({ purge = false } = {}) {
   );
   put("home-pfsense-flow", "—");
   put("home-flow-source", "Flux non confirmés · Akvorado / Prometheus.");
+  for (const id of [
+    "home-cpu-history",
+    "home-memory-history",
+    "home-network-history",
+  ])
+    element(id)?.replaceChildren();
+  metric("home-cpu", null, 3);
+  metric("home-memory", null, 1);
+  metric("home-network", null, 1);
+  put("home-resource-source", "Prometheus / cAdvisor · indisponible");
+}
+
+function clearHistoryEvidence() {
+  for (const id of [
+    "home-p95-history",
+    "home-gatus-history",
+    "home-correlation-chart",
+  ])
+    element(id)?.replaceChildren();
+  put("home-history-status", "Historique non confirmé");
+  put("home-p95", "—");
+  put("home-gatus", "—");
+}
+
+function clearPrivate({ purge = false } = {}) {
   if (purge) {
     HISTORY_DATA = null;
     HISTORY_READ_AT = 0;
     CORRELATION_PAIRS = [];
     for (const key of Object.keys(SERIES)) delete SERIES[key];
   }
-  for (const id of [
-    "home-probes-history",
-    "home-latency-history",
-    "home-cpu-history",
-    "home-memory-history",
-    "home-network-history",
-    "home-p95-history",
-    "home-gatus-history",
-    "home-correlation-chart",
-  ])
-    element(id)?.replaceChildren();
-  metric("home-coverage", null, 1);
-  metric("home-healthy-coverage", null, 1);
-  metric("home-cpu", null, 3);
-  metric("home-memory", null, 1);
-  metric("home-network", null, 1);
-  put("home-coverage-detail", "Aucune observation fraîche");
-  element("home-probe-mosaic")?.replaceChildren();
-  put("home-probe-mosaic-source", "Aucune sonde vérifiée");
-  put("home-resource-source", "Prometheus / cAdvisor · indisponible");
-  put("home-security-summary", "—");
-  put("home-security-detail", "Contrôles non confirmés");
-  element("home-security-checks")?.replaceChildren();
-  put("home-history-status", "Historique non confirmé");
-  put("home-p95", "—");
-  put("home-gatus", "—");
+  clearBoardEvidence();
+  clearResourceEvidence();
+  clearHistoryEvidence();
   clearPulse("TrueNAS · aucun instantané");
 }
 
@@ -1100,6 +1134,7 @@ async function updatePrometheusHistory({ force = false } = {}) {
     HISTORY_READ_AT = Date.now();
     HISTORY_DATA = history;
     if (!history) {
+      clearHistoryEvidence();
       put(
         "home-history-status",
         "Historique indisponible ou non configuré · aucune valeur simulée",
@@ -1111,6 +1146,7 @@ async function updatePrometheusHistory({ force = false } = {}) {
     if (requestedWindow !== HISTORY_WINDOW) return;
     HISTORY_DATA = null;
     HISTORY_READ_AT = Date.now();
+    clearHistoryEvidence();
     put(
       "home-history-status",
       "Historique inaccessible · aucune mesure supposée",
@@ -1142,7 +1178,10 @@ async function refresh() {
   let retryWarmup = false;
   const button = element("home-refresh");
   if (button) button.disabled = true;
-  status("Lecture des observations mises en cache…");
+  // Background polls keep the current status; only the first paint says "loading".
+  ROOT.setAttribute("aria-busy", "true");
+  if (ROOT.dataset.painted !== "true")
+    status("Lecture des observations mises en cache…");
   try {
     // A slow owner session check must not delay public service cards.
     const publicRequest = fetchJSON("/api/ui/services").then(
@@ -1163,7 +1202,16 @@ async function refresh() {
       ["http_401", "http_403", "http_404"].includes(
         publicResult.reason?.message,
       );
-    if (fleet) {
+    const holdVerified =
+      fleet &&
+      !fleet.verified &&
+      fleet.boardState === "stale" &&
+      lastVerified.revision === publicResult.value.catalogRevision &&
+      Date.now() - lastVerified.at < VERIFIED_HOLD_MS;
+    if (holdVerified) {
+      // Server is revalidating: the screen keeps its verified snapshot.
+      retryWarmup = true;
+    } else if (fleet) {
       persistPublicDirectory(publicSessionCache(), publicResult.value);
       const showingHistorical =
         !fleet.verified &&
@@ -1177,6 +1225,10 @@ async function refresh() {
         );
       if (fleet.verified) {
         savePublicObservation(publicObservationStorage(), publicResult.value);
+        lastVerified = {
+          at: Date.now(),
+          revision: publicResult.value.catalogRevision,
+        };
       }
       retryWarmup = !fleet.verified;
       status(
@@ -1198,6 +1250,7 @@ async function refresh() {
         );
       }
     } else if (publicDenied) {
+      lastVerified = { at: 0, revision: null };
       clearPublicObservation(publicObservationStorage());
       discardPublicDirectory(publicSessionCache());
       clearPublic();
@@ -1233,7 +1286,8 @@ async function refresh() {
           fetchJSON("/api/topology-telemetry", 6000),
           fetchJSON("/api/home/appliance/pulse", 10000),
         ]);
-      clearPrivate();
+      // Repaint in place: each source replaces its own area, and only a
+      // failed or stale source is cleared (never keep an old OK on screen).
       privatePulse(
         pulseResult.status === "fulfilled" ? pulseResult.value : null,
       );
@@ -1243,6 +1297,7 @@ async function refresh() {
       ) {
         privateBoard(boardResult.value);
       } else {
+        clearBoardEvidence();
         retryWarmup = true;
         status(
           "Diagnostics détaillés absents ou périmés · nouvelle lecture automatique",
@@ -1251,6 +1306,8 @@ async function refresh() {
       }
       if (telemetryResult.status === "fulfilled") {
         privateResources(telemetryResult.value);
+      } else {
+        clearResourceEvidence();
       }
       await updatePrometheusHistory();
       const board =
@@ -1272,6 +1329,7 @@ async function refresh() {
     );
   } finally {
     if (button) button.disabled = false;
+    ROOT.setAttribute("aria-busy", "false");
     active = false;
     if (retryWarmup) {
       scheduleWarmupRetry();

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import re
 from datetime import datetime, timezone
 from typing import Any, Iterable, Mapping
@@ -10,6 +11,7 @@ from zoneinfo import ZoneInfo
 
 from nabla.api.cloudflare_tunnels import CloudflareTunnelObservation
 from nabla.api.homelab_declared import RuntimeBinding
+from nabla.api.homelab_probe_evidence import PROBE_EVIDENCE_TTL_SEC
 from nabla.api.catalog_routes import CatalogRoute
 from nabla.api.homelab_runtime import ObservedApp, TrueNASRuntimeSnapshot, match_runtime_binding
 
@@ -109,6 +111,38 @@ def _observation_age_seconds(observed_at: str | None) -> int | None:
         observed = observed.replace(tzinfo=timezone.utc)
     age = (datetime.now(timezone.utc) - observed.astimezone(timezone.utc)).total_seconds()
     return max(0, int(age))
+
+
+def _probe_clock(*results: dict[str, Any] | None) -> dict[str, float]:
+    """Oldest age and tightest limit of the probe evidence a row relies on.
+
+    site_health_v2 keeps a row of a stale board snapshot only while this clock
+    is valid; without it every row turned UNKNOWN each time the 30 s board
+    cache expired, so the public counts flapped between refreshes.
+    """
+    clocks = [
+        (float(result["probe_age_seconds"]), float(result["probe_stale_after_seconds"]))
+        for result in results
+        if result
+        and all(
+            isinstance(result.get(key), (int, float)) and not isinstance(result.get(key), bool) and math.isfinite(result[key])
+            for key in ("probe_age_seconds", "probe_stale_after_seconds")
+        )
+    ]
+    if not clocks:
+        return {}
+    return {
+        "probe_age_seconds": max(age for age, _ in clocks),
+        "probe_stale_after_seconds": min(limit for _, limit in clocks),
+    }
+
+
+def observation_clock(observed_at: str | None, *, stale: bool) -> dict[str, float]:
+    """Clock for runtime/tunnel-only evidence, kept as long as probe evidence."""
+    age = _observation_age_seconds(observed_at)
+    if stale or age is None:
+        return {}
+    return {"probe_age_seconds": float(age), "probe_stale_after_seconds": PROBE_EVIDENCE_TTL_SEC}
 
 
 def _runtime_app_for_service(
@@ -482,6 +516,15 @@ def build_reconciled_service_health(
                 ("probe_refresh_error", f"{prefix}_probe_refresh_error"),
             ):
                 row[target_key] = result.get(source_key) if result else None
+        row.update(
+            _probe_clock(
+                direct_result if not direct_stale else None,
+                internal_result if not internal_stale else None,
+            )
+            # Runtime/tunnel-only rows: their observation age under the same
+            # retention as probe evidence; a stale observation gets no clock.
+            or observation_clock(observed_at, stale=stale),
+        )
         _enrich_service_row(
             row,
             service=service,
@@ -492,5 +535,19 @@ def build_reconciled_service_health(
             tunnel_evidence=tunnel_evidence,
             direct_result=direct_result if not direct_stale else None,
         )
+        if service.retired:
+            row.update(
+                state="unknown",
+                lifecycle_state="retired",
+                operational_state="retired",
+                skipped=True,
+                reason="Retired by operator; historical catalog entry, not monitored",
+                reachable=None,
+                http_status=0,
+                direct_state=None,
+                internal_state=None,
+                internal_probe_execution="disabled",
+                runtime_missing=False,
+            )
         rows.append(row)
     return rows

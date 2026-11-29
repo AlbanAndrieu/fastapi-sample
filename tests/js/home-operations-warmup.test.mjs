@@ -45,7 +45,10 @@ function browserNode(id) {
     setAttribute(name, value) {
       this.attributes[name] = value;
     },
-    addEventListener() {},
+    listeners: {},
+    addEventListener(type, handler) {
+      this.listeners[type] = handler;
+    },
   };
 }
 
@@ -65,6 +68,7 @@ test("cold Cloud page retries pending automatically without clicking Actualiser"
   const calls = [];
   const session = new Map();
   let reads = 0;
+  let forcedState = null;
   const get = (id) => {
     if (!nodes.has(id)) nodes.set(id, browserNode(id));
     return nodes.get(id);
@@ -101,7 +105,9 @@ test("cold Cloud page retries pending automatically without clicking Actualiser"
       if (url !== "/api/ui/services") {
         throw Error("Unexpected private request " + url);
       }
-      const data = publicServices(++reads === 1 ? "pending" : "fresh");
+      const data = publicServices(
+        forcedState || (++reads === 1 ? "pending" : "fresh"),
+      );
       return { ok: true, json: async () => data };
     };
 
@@ -157,6 +163,30 @@ test("cold Cloud page retries pending automatically without clicking Actualiser"
       true,
     );
     assert.equal(get("home-meter-fail").textContent, "1 · 50.0 %");
+
+    // A later poll with new probe data must update in place: same segment
+    // nodes (widths animate) and no "loading" flash of the status line.
+    const segments = [...get("home-fleet-meter").children];
+    const verifiedStatus = get("home-connection").textContent;
+    get("home-refresh").listeners.click();
+    assert.equal(get("home-connection").textContent, verifiedStatus);
+    assert.equal(get("home-operations").attributes["aria-busy"], "true");
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(get("home-operations").attributes["aria-busy"], "false");
+    assert.equal(get("home-fleet-meter").children[0], segments[0]);
+    assert.equal(get("home-fleet-meter").children[1], segments[1]);
+    calls.splice(4);
+
+    // The poll lands while the server board revalidates: a young verified
+    // paint stays on screen (no grey flash) and a quick re-read is scheduled.
+    forcedState = "stale";
+    get("home-refresh").listeners.click();
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(get("home-ok").textContent, "1");
+    assert.equal(get("home-fleet-meter").dataset.historical, "false");
+    assert.equal(get("home-connection").textContent, verifiedStatus);
+    assert.ok(timers.some((timer) => !timer.cleared && timer.ms === 2000));
+    calls.splice(4);
     assert.deepEqual(calls, [
       "/api/ui/services",
       "/api/ui/session",

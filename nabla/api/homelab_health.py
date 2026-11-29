@@ -27,6 +27,7 @@ from nabla.api.homelab_probe_evidence_redis import (
 from nabla.api.homelab_probe_policy import (
     HEALTH_CACHE_TTL_SEC as _HEALTH_CACHE_TTL_SEC,
     INTERNAL_PROBE_TIMEOUT_SEC as _INTERNAL_PROBE_TIMEOUT_SEC,
+    INTERNAL_PROBE_CONCURRENCY as _INTERNAL_PROBE_CONCURRENCY,
     MAX_INTERNAL_PROBES_PER_REFRESH as _MAX_INTERNAL_PROBES_PER_REFRESH,
     MAX_PROBE_CONCURRENCY as _MAX_PROBE_CONCURRENCY,
     MAX_PUBLIC_PROBES_PER_REFRESH as _MAX_PUBLIC_PROBES_PER_REFRESH,
@@ -130,7 +131,7 @@ async def _collect_bounded_probe_batch(
         eligible_count=eligible_count,
         per_probe_timeout_seconds=per_probe_timeout_seconds,
         fanout_budget_seconds=_SERVICE_FANOUT_BUDGET_SEC,
-        max_concurrency=_MAX_PROBE_CONCURRENCY,
+        max_concurrency=_INTERNAL_PROBE_CONCURRENCY if scope == "internal" else _MAX_PROBE_CONCURRENCY,
     )
 
 
@@ -169,6 +170,8 @@ async def _run_refresh_probes(
 ) -> tuple[_BatchResult, dict[str, Any], _BatchResult]:
     """Run public, TrueNAS and internal probes concurrently under shared bounds."""
     service_semaphore = asyncio.Semaphore(_MAX_PROBE_CONCURRENCY)
+    # Internet-facing probes keep the small shared pool; LAN probes get their own.
+    internal_semaphore = asyncio.Semaphore(_INTERNAL_PROBE_CONCURRENCY)
     truenas_semaphore = asyncio.Semaphore(2)
     truenas_task = asyncio.create_task(
         _probe_truenas(
@@ -180,7 +183,7 @@ async def _run_refresh_probes(
         (
             service,
             asyncio.create_task(
-                _probe_internal_service(service_semaphore, service),
+                _probe_internal_service(internal_semaphore, service),
             ),
         )
         for service in internal_services

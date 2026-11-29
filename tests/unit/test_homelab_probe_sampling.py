@@ -109,7 +109,11 @@ def test_probe_cache_metadata_exposes_source_age_and_ttl() -> None:
 
 def test_probe_limits_keep_one_refresh_bounded() -> None:
     assert homelab_probe_policy.MAX_PROBE_CONCURRENCY == 4
-    assert homelab_probe_policy.MAX_INTERNAL_PROBES_PER_REFRESH == 12
+    assert homelab_probe_policy.INTERNAL_PROBE_CONCURRENCY == 16
+    assert homelab_probe_policy.MAX_INTERNAL_PROBES_PER_REFRESH == 48
+    # Worst case: every LAN probe hits its timeout, the batch still fits the budget.
+    worst_case = homelab_probe_policy.MAX_INTERNAL_PROBES_PER_REFRESH / homelab_probe_policy.INTERNAL_PROBE_CONCURRENCY * homelab_probe_policy.INTERNAL_PROBE_TIMEOUT_SEC
+    assert worst_case <= homelab_probe_policy.SERVICE_FANOUT_BUDGET_SEC
     assert homelab_probe_policy.MAX_PUBLIC_PROBES_PER_REFRESH == 12
     assert homelab_probe_policy.INTERNAL_PROBE_TIMEOUT_SEC == 1.0
     assert homelab_probe_policy.PUBLIC_PROBE_TIMEOUT_SEC == 3.0
@@ -388,7 +392,6 @@ def test_scope_summary_identifies_missing_evidence_without_lan_endpoints() -> No
         homelab_probe_evidence.reset_probe_evidence()
 
 
-
 def test_unobserved_public_slots_preserve_declared_url_without_private_backend() -> None:
     """Missing measurements must not erase the configured public target."""
     route = v2_service("public-example", "https://public-example.albandrieu.com", public=True)
@@ -396,8 +399,13 @@ def test_unobserved_public_slots_preserve_declared_url_without_private_backend()
     try:
         summary: dict = {}
         homelab_health._finalize_scope(
-            "public", [], summary, candidates=[route], limit=12,
-            enabled=True, checked_at="2026-11-15T17:00:00Z",
+            "public",
+            [],
+            summary,
+            candidates=[route],
+            limit=12,
+            enabled=True,
+            checked_at="2026-11-15T17:00:00Z",
         )
         slot = summary["unobserved_slots"][0]
         assert slot["id"] == route.service_id

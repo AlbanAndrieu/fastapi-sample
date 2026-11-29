@@ -18,7 +18,7 @@ from nabla.api.homelab_performance import (
 )
 from nabla.api.homelab_runtime import fetch_truenas_runtime, runtime_snapshot_from_health_api
 from nabla.api.homelab_runtime_models import ObservedApp, ObservedContainer, TrueNASRuntimeSnapshot
-from nabla.api.homelab_service_health import build_reconciled_service_health, mark_not_deployed, mark_scheduled_off_window
+from nabla.api.homelab_service_health import build_reconciled_service_health, mark_not_deployed, mark_scheduled_off_window, observation_clock
 from nabla.api.homelab_topology import fetch_homelab_topology
 from nabla.api.pfsense_dns_observer import observe_pfsense_dns_posture
 
@@ -265,6 +265,117 @@ def _topology_runtime_match(
     return matches[0] if len(matches) == 1 else None
 
 
+def _runtime_row(
+    service_id: str,
+    name: str,
+    app: ObservedApp,
+    container: ObservedContainer | None,
+    runtime: TrueNASRuntimeSnapshot,
+    *,
+    url: str | None,
+    job: bool,
+    container_service: str | None,
+    presentation_role: str,
+    flag: str,
+) -> dict[str, Any]:
+    """Health row backed only by TrueNAS runtime evidence (app or container state)."""
+    observed_state = container.state if container is not None else app.state
+    local_state = "unknown" if runtime.stale else _runtime_health_state(observed_state)
+    # F14: TrueNAS reports a container `exited` only with exit code 0 (non-zero is `crashed`): a finished job.
+    job_completed = local_state == "warn" and container is not None and job and str(observed_state).strip().upper() == "EXITED"
+    if job_completed:
+        local_state = "ok"
+    return {
+        "id": service_id,
+        "name": name,
+        "url": url,
+        "reachable": local_state == "ok" and not job_completed,
+        "http_status": 0,
+        "state": local_state,
+        "direct_state": None,
+        "internal_state": None,
+        "runtime_state": str(observed_state or app.state or "UNKNOWN"),
+        "runtime_app": app.app_id,
+        "runtime_reachable": runtime.reachable,
+        "runtime_stale": runtime.stale,
+        "observed_at": runtime.observed_at,
+        "observation_stale": runtime.stale,
+        flag: True,
+        "presentation_role": presentation_role,
+        "runtime_container_service": (container.service_name if container is not None else container_service),
+        # Lets a stale board snapshot keep this row (site_health_v2).
+        **observation_clock(runtime.observed_at, stale=runtime.stale),
+    }
+
+
+def _catalog_runtime_candidates(name: str, source_path: str) -> list[tuple[str, str | None]]:
+    """(app, container) guesses for a Backstage entity: ``apps/<app>/`` owns its containers."""
+    parts = source_path.split("/")
+    app = parts[1] if len(parts) > 2 and parts[0] == "apps" else name
+    if name == app:
+        return [(app, None)]
+    suffix = name.removeprefix(app + "-")
+    if suffix == name:
+        return []
+    # Compose service names mix `-` and `_` (e.g. `redis_exporter`).
+    return [(app, variant) for variant in dict.fromkeys((suffix, suffix.replace("-", "_")))]
+
+
+def _append_catalog_runtime_evidence(
+    rows: list[dict[str, Any]],
+    *,
+    catalog: Any,
+    runtime: TrueNASRuntimeSnapshot | None,
+    job_ids: frozenset[str] = frozenset(),
+) -> list[dict[str, Any]]:
+    """Give Backstage components absent from the topology a TrueNAS runtime row.
+
+    Sub-containers of an App (``sentry-snuba-replacer``) and Apps missing from the
+    topology (``emby``) were never observed, so they stayed UNKNOWN forever.
+    Only an unambiguous app/container match produces evidence.
+    """
+    if runtime is None or not runtime.reachable or catalog is None:
+        return rows
+    known = {str(row.get("id") or "") for row in rows} | {str(row.get("entity_ref") or "") for row in rows}
+    result = list(rows)
+    for entity in getattr(catalog, "entities", []):
+        name = entity.metadata.name
+        if entity.kind not in ("Component", "Resource") or name in known or entity.entityRef in known:
+            continue
+        for app_id, container_service in _catalog_runtime_candidates(name, entity.sourcePath):
+            matched = _topology_runtime_match(runtime, app_id=app_id, container_service=container_service)
+            if matched is None or (container_service and matched[1] is None):
+                continue
+            app, container = matched
+            row = _runtime_row(
+                name,
+                entity.metadata.title or name,
+                app,
+                container,
+                runtime,
+                url=None,
+                job=name in job_ids or entity.spec.get("type") == "job",
+                container_service=container_service,
+                presentation_role="support",
+                flag="catalog_runtime_projection",
+            )
+            result.append({**row, "entity_ref": entity.entityRef})
+            known.add(name)
+            break
+    return result
+
+
+def _mark_inactive_topology_nodes(rows: list[dict[str, Any]], *, topology: Any) -> list[dict[str, Any]]:
+    """Planned/disabled nodes without a row are declared not deployed, never probed."""
+    known = {str(row.get("id") or "") for row in rows}
+    inactive = [
+        {"id": node.id, "name": node.name, "state": "unknown", "lifecycle": node.status, "not_deployed": True}
+        for node in getattr(topology, "nodes", [])
+        if node.status in {"planned", "disabled"} and node.id not in known
+    ]
+    return [*rows, *inactive]
+
+
 def _append_runtime_topology_component_evidence(
     rows: list[dict[str, Any]],
     *,
@@ -292,32 +403,19 @@ def _append_runtime_topology_component_evidence(
         if matched is None:
             continue
         app, container = matched
-        observed_state = container.state if container is not None else app.state
-        local_state = "unknown" if runtime.stale else _runtime_health_state(observed_state)
-        # F14: TrueNAS reports a container `exited` only with exit code 0 (non-zero is `crashed`): a finished job.
-        job_completed = local_state == "warn" and container is not None and node.id in job_ids and str(observed_state).strip().upper() == "EXITED"
-        if job_completed:
-            local_state = "ok"
         result.append(
-            {
-                "id": node.id,
-                "name": node.name,
-                "url": node.url or node.internal_url,
-                "reachable": local_state == "ok" and not job_completed,
-                "http_status": 0,
-                "state": local_state,
-                "direct_state": None,
-                "internal_state": None,
-                "runtime_state": str(observed_state or app.state or "UNKNOWN"),
-                "runtime_app": app.app_id,
-                "runtime_reachable": runtime.reachable,
-                "runtime_stale": runtime.stale,
-                "observed_at": runtime.observed_at,
-                "observation_stale": runtime.stale,
-                "topology_runtime_projection": True,
-                "presentation_role": node.presentation_role or "support",
-                "runtime_container_service": (container.service_name if container is not None else binding.container_service),
-            },
+            _runtime_row(
+                node.id,
+                node.name,
+                app,
+                container,
+                runtime,
+                url=node.url or node.internal_url,
+                job=node.id in job_ids,
+                container_service=binding.container_service,
+                presentation_role=node.presentation_role or "support",
+                flag="topology_runtime_projection",
+            ),
         )
         known_ids.add(node.id)
     return result
@@ -360,6 +458,16 @@ def _reconcile_shared_component_evidence(
         elif previous_state == "unknown":
             row["state"] = "warn"
     return rows
+
+
+async def _optional_catalog() -> Any | None:
+    """Backstage v2 catalog for runtime projection; its absence only skips that step."""
+    from nabla.api.site_architecture_catalog import SiteCatalogV2Unavailable, fetch_site_catalog_v2  # noqa: PLC0415
+
+    try:
+        return await asyncio.wait_for(fetch_site_catalog_v2(), timeout=2.0)
+    except (SiteCatalogV2Unavailable, TimeoutError, OSError, ValueError):
+        return None
 
 
 async def reconcile_homelab_health_payload(
@@ -428,6 +536,13 @@ async def reconcile_homelab_health_payload(
         runtime=runtime,
         job_ids=frozenset(service.service_id for service in declared.services if service.kind == "job"),
     )
+    reconciled = _append_catalog_runtime_evidence(
+        reconciled,
+        catalog=await _optional_catalog(),
+        runtime=runtime,
+        job_ids=frozenset(service.service_id for service in declared.services if service.kind == "job"),
+    )
+    reconciled = _mark_inactive_topology_nodes(reconciled, topology=topology)
     reconciled = _reconcile_shared_component_evidence(reconciled, shared_checks)
     now = datetime.now(timezone.utc)
     # F13 (16/11): mark night and planned Apps before propagating, so their dependents
