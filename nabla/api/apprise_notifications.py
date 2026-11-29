@@ -55,7 +55,9 @@ def configured() -> bool:
 
 def watched_ids() -> tuple[str, ...]:
     raw = os.getenv(_ENV_WATCH, "")
-    values = tuple(dict.fromkeys(item.strip().lower() for item in raw.split(",") if item.strip()))
+    values = tuple(
+        dict.fromkeys(item.strip().lower() for item in raw.split(",") if item.strip())
+    )
     if len(values) > 30 or any(_ID.fullmatch(item) is None for item in values):
         return ()
     return values
@@ -75,7 +77,9 @@ async def check_status() -> bool:
     if not configured():
         return False
     try:
-        async with httpx.AsyncClient(timeout=2.5, trust_env=False, follow_redirects=False) as client:
+        async with httpx.AsyncClient(
+            timeout=2.5, trust_env=False, follow_redirects=False
+        ) as client:
             response = await client.get(
                 os.environ[_ENV_URL].replace("/notify", "/status"),
                 headers={"Accept": "application/json"},
@@ -96,7 +100,9 @@ async def check_status() -> bool:
         return False
 
 
-async def send_notification(title: str, message: str, *, level: str = "failure") -> bool:
+async def send_notification(
+    title: str, message: str, *, level: str = "failure"
+) -> bool:
     """Send only fixed, bounded text; destination Slack URL stays on Apprise."""
     if not configured() or level not in {"failure", "success", "warning", "info"}:
         return False
@@ -108,8 +114,12 @@ async def send_notification(title: str, message: str, *, level: str = "failure")
         "format": "text",
     }
     try:
-        async with httpx.AsyncClient(timeout=3.0, trust_env=False, follow_redirects=False) as client:
-            response = await client.post(os.environ[_ENV_URL], json=payload, auth=_auth())
+        async with httpx.AsyncClient(
+            timeout=3.0, trust_env=False, follow_redirects=False
+        ) as client:
+            response = await client.post(
+                os.environ[_ENV_URL], json=payload, auth=_auth()
+            )
         if not 200 <= response.status_code < 300:
             return False
         try:
@@ -117,7 +127,9 @@ async def send_notification(title: str, message: str, *, level: str = "failure")
         except ValueError:
             return True  # Apprise API v1 can return non-JSON success.
         if isinstance(result, dict):
-            if result.get("success") is False or result.get("status") in {"error", "failed"}:
+            if result.get("success") is False or result.get("status") in {
+                "error", "failed"
+            }:
                 return False
         return True
     except (httpx.HTTPError, ValueError, OSError):
@@ -252,18 +264,26 @@ async def notify_snapshot(snapshot: dict[str, Any]) -> int:
             else:
                 logger.warning("apprise delivery unconfirmed service_id=%s", service_id)
         except Exception:
-            logger.warning("apprise notification state handling failed service_id=%s", service_id)
+            logger.warning(
+                "apprise notification state handling failed service_id=%s", service_id
+            )
         finally:
             await _release_lock(redis, lock_key, token)
     return delivered
 
 
 async def _main() -> int:
-    parser = argparse.ArgumentParser(description="Private Apprise API probe from FastAPI Sample runtime")
+    parser = argparse.ArgumentParser(
+        description="Private Apprise API probe from FastAPI Sample runtime"
+    )
     group = parser.add_mutually_exclusive_group(required=True)
-    group.add_argument("--check", action="store_true", help="GET /status; no notification")
     group.add_argument(
-        "--send-test", action="store_true", help="Send one explicit test notification to Apprise",
+        "--check", action="store_true", help="GET /status; no notification"
+    )
+    group.add_argument(
+        "--send-test",
+        action="store_true",
+        help="Send one explicit test notification to Apprise",
     )
     args = parser.parse_args()
     if not configured():
