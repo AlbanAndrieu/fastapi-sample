@@ -142,10 +142,7 @@ def row_ui_metadata(
         urls,
         homelab_name_by_tunnel,
     )
-    hosts = {
-        (urlparse(raw.strip()).hostname or "").lower()
-        for raw in urls
-    }
+    hosts = {(urlparse(raw.strip()).hostname or "").lower() for raw in urls}
     preferred = next(
         (label for host, label in _CANONICAL_SERVICE_LABELS.items() if host in hosts),
         None,
