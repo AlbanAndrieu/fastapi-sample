@@ -79,7 +79,7 @@ def test_retired_lifecycle_from_catalog_is_carried_without_changing_probe_url() 
                     ],
                 },
             },
-        ]
+        ],
     }
     groups, names, policies = sickz_targets(routes_from_catalog(source))
     assert groups == [["https://example.albandrieu.com/"]]
