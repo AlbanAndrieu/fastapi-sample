@@ -1,3 +1,10 @@
+## [1.46.4](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.46.3...1.46.4) (2026-11-29)
+
+
+### Bug Fixes
+
+* **quality:** run the gate under macOS bash 3.2 ([#470](https://github.com/AlbanAndrieu/fastapi-sample/issues/470)) ([95054e1](https://github.com/AlbanAndrieu/fastapi-sample/commit/95054e185dec0b2bab7e36840cc1a03c4a74d7a3))
+
 ## [1.46.3](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.46.2...1.46.3) (2026-11-29)
 
 
