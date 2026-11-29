@@ -76,7 +76,7 @@ def select_probe_subset(
     now: float | None = None,
 ) -> list[CatalogRoute]:
     """Always preserve rotating capacity and bounded Garage coverage."""
-    services = _unique_services(services)
+    services = [item for item in _unique_services(services) if not item.retired]
     if limit <= 0:
         return []
     if len(services) <= limit:
