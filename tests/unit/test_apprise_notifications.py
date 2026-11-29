@@ -57,7 +57,7 @@ def _snapshot(*rows: dict, **flags: object) -> dict:
 
 
 def test_disabled_and_cloud_are_fail_closed(
-    monkeypatch: pytest.MonkeyPatch, configured: None
+    monkeypatch: pytest.MonkeyPatch, configured: None,
 ) -> None:
     assert alerts.configured() is True
     monkeypatch.setenv("FASTAPICLOUD_DEPLOYMENT_ID", "cloud-instance")
@@ -94,7 +94,7 @@ def test_unconfirmed_or_intentionally_inactive_never_alerts(row: dict) -> None:
 
 def test_runtime_only_is_accepted_when_true_nas_fresh() -> None:
     row = _row(
-        "redis", "fail", direct_state=None, runtime_reachable=True, runtime_state="STOPPED"
+        "redis", "fail", direct_state=None, runtime_reachable=True, runtime_state="STOPPED",
     )
     assert alerts._observed_state(row) == "down"
     row["runtime_state"] = "RUNNING"
