@@ -92,6 +92,8 @@ async def test_greader_backstage_langfuse_litellm_end_to_end(monkeypatch):
     )
     monkeypatch.setattr(live, "managed_prompt", __import__("unittest.mock", fromlist=["AsyncMock"]).AsyncMock(return_value=("JSON-only strict prompt", 4)))
     monkeypatch.setenv("FRESHRSS_RELEVANCE_AUTH", "unit-freshrss-auth")
+    # A workstation Redis may hold a cached decision and skip the LiteLLM call under test.
+    monkeypatch.setattr("nabla.api.external_probe_cache_redis.resolve_redis_client", lambda: None)
     rows = await live.run_once()
     assert len(rows) == 1
     assert rows[0]["matched"] == ["traefik"]
