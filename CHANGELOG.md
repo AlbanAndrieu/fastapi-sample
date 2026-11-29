@@ -1,3 +1,10 @@
+## [1.48.2](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.48.1...1.48.2) (2026-11-29)
+
+
+### Bug Fixes
+
+* **ci:** normalize FastAPI skill frontmatter after catalog V1 DTO removal ([#474](https://github.com/AlbanAndrieu/fastapi-sample/issues/474)) ([bb4d60d](https://github.com/AlbanAndrieu/fastapi-sample/commit/bb4d60d5a23df2fdd68e9c442c0b577b92fbbe90))
+
 ## [1.48.1](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.48.0...1.48.1) (2026-11-29)
 
 
