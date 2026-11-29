@@ -19,7 +19,6 @@ def test_health_routes_register_v2_without_legacy_catalog() -> None:
         "/api/ui/services",
         "/api/public-topology",
         "/api/homelab-topology",  # Private topology UI still consumes this view.
-        "/api/homelab/declared-services",
         "/api/homelab/health",
         "/api/homelab/probes",
         "/api/health-board",
@@ -32,6 +31,7 @@ def test_health_routes_register_v2_without_legacy_catalog() -> None:
     }
     for path in expected:
         assert paths.count(path) == 1, path
+    assert "/api/homelab/declared-services" not in paths
     assert "/api/homelab-services" not in paths
     assert "/api/public-homelab/v1" not in paths
 
@@ -76,6 +76,7 @@ def test_private_topology_remains_typed_and_legacy_http_absent() -> None:
     topology_schema = schema["paths"]["/api/homelab-topology"]["get"]
     body_schema = topology_schema["responses"]["200"]["content"]["application/json"]["schema"]
     assert body_schema == {"$ref": "#/components/schemas/HomelabTopology"}
+    assert "/api/homelab/declared-services" not in schema["paths"]
     assert "/api/homelab-services" not in schema["paths"]
     assert "/api/public-homelab/v1" not in schema["paths"]
 
