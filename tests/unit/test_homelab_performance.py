@@ -127,7 +127,7 @@ def test_provider_context_keeps_all_four_reads_parallel(monkeypatch) -> None:
     async def pfsense(**_kwargs):
         return await provider("pfsense")
 
-    monkeypatch.setattr(evidence, "fetch_declared_service_catalog", declared)
+    monkeypatch.setattr(evidence, "fetch_runtime_service_catalog_v2", declared)
     monkeypatch.setattr(evidence, "observe_cloudflare_exposure", cloudflare)
     monkeypatch.setattr(evidence, "fetch_homelab_topology", topology)
     monkeypatch.setattr(evidence, "observe_pfsense_dns_posture", pfsense)
@@ -209,7 +209,7 @@ async def test_homelab_aggregate_reads_each_reconciliation_provider_once(
     monkeypatch.setattr(homelab_health, "_probe_truenas", truenas)
     monkeypatch.setattr(homelab_health, "_cached_payload", None)
     monkeypatch.setattr(homelab_health, "_cached_at", 0.0)
-    monkeypatch.setattr(evidence, "fetch_declared_service_catalog", declared)
+    monkeypatch.setattr(evidence, "fetch_runtime_service_catalog_v2", declared)
     monkeypatch.setattr(evidence, "observe_cloudflare_exposure", cloudflare)
     monkeypatch.setattr(evidence, "fetch_homelab_topology", topology)
     monkeypatch.setattr(evidence, "observe_pfsense_dns_posture", pfsense)
