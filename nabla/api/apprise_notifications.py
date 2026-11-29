@@ -16,7 +16,10 @@ from typing import Any
 import httpx
 
 from nabla.api.external_probe_cache_redis import resolve_redis_client
-from nabla.api.runtime_environment import (\n    fastapi_cloud_runtime_detected,\n    homelab_runtime_detected,\n)
+from nabla.api.runtime_environment import (
+    fastapi_cloud_runtime_detected,
+    homelab_runtime_detected,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -84,7 +87,11 @@ async def check_status() -> bool:
             body = response.json()
         except ValueError:
             return response.text.strip() == "OK"
-        return (\n            isinstance(body, dict)\n            and body.get("degraded") is not True\n            and body.get("stateless_enabled") is True\n        )
+        return (
+            isinstance(body, dict)
+            and body.get("degraded") is not True
+            and body.get("stateless_enabled") is True
+        )
     except (httpx.HTTPError, ValueError, OSError):
         return False
 
@@ -121,17 +128,27 @@ def _observed_state(row: dict[str, Any]) -> str | None:
     """Alert only on fresh, actionable evidence; never infer DOWN from UNKNOWN."""
     if row.get("not_deployed") or row.get("skipped"):
         return None
-    if row.get("lifecycle_state") in {"retired", "planned", "disabled"} or row.get(\n        "lifecycle"\n    ) in {"retired", "planned", "disabled"}:
+    if row.get("lifecycle_state") in {"retired", "planned", "disabled"} or row.get(
+        "lifecycle"
+    ) in {"retired", "planned", "disabled"}:
         return None
     if row.get("schedule") == "night" and row.get("state") == "scheduled":
         return None
-    if (\n        row.get("runtime_stale")\n        or row.get("observation_stale")\n        or row.get("direct_probe_stale")\n        or row.get("internal_probe_stale")\n    ):
+    if (
+        row.get("runtime_stale")
+        or row.get("observation_stale")
+        or row.get("direct_probe_stale")
+        or row.get("internal_probe_stale")
+    ):
         return None
     state = row.get("effective_state") or row.get("state")
     runtime = str(row.get("runtime_state") or "").upper()
     if state == "fail" and (
         row.get("direct_state") == "fail"
-        or (\n            row.get("internal_state") == "fail"\n            and row.get("internal_probe_execution") == "failed"\n        )
+        or (
+            row.get("internal_state") == "fail"
+            and row.get("internal_probe_execution") == "failed"
+        )
         or (row.get("runtime_reachable") is True and runtime in _FAILURE_RUNTIME_STATES)
     ):
         return "down"
@@ -148,7 +165,9 @@ async def _release_lock(redis: Any, lock_key: str, token: str) -> None:
     try:
         await redis.eval(
             "if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) else return 0 end",
-            1,\n            lock_key,\n            token,
+            1,
+            lock_key,
+            token,
         )
     except Exception:
         logger.warning("apprise state lock release failed")
@@ -166,7 +185,11 @@ async def notify_snapshot(snapshot: dict[str, Any]) -> int:
     if not watch:
         return 0
     homelab = snapshot.get("homelab")
-    if (\n        not isinstance(homelab, dict)\n        or homelab.get("timed_out")\n        or homelab.get("reconciled") is False\n    ):
+    if (
+        not isinstance(homelab, dict)
+        or homelab.get("timed_out")
+        or homelab.get("reconciled") is False
+    ):
         return 0
     rows = homelab.get("services")
     if not isinstance(rows, list):
@@ -188,7 +211,11 @@ async def notify_snapshot(snapshot: dict[str, Any]) -> int:
         states = by_id.get(service_id)
         if not states:
             continue
-        current = (\n            "down"\n            if "down" in states\n            else ("up" if all(state == "up" for state in states) else None)\n        )
+        current = (
+            "down"
+            if "down" in states
+            else ("up" if all(state == "up" for state in states) else None)
+        )
         if current is None:
             continue
         state_key = f"{_REDIS_PREFIX}state:{service_id}"
@@ -235,7 +262,9 @@ async def _main() -> int:
     parser = argparse.ArgumentParser(description="Private Apprise API probe from FastAPI Sample runtime")
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument("--check", action="store_true", help="GET /status; no notification")
-    group.add_argument(\n        "--send-test", action="store_true", help="Send one explicit test notification to Apprise"\n    )
+    group.add_argument(
+        "--send-test", action="store_true", help="Send one explicit test notification to Apprise"
+    )
     args = parser.parse_args()
     if not configured():
         print("Apprise notification integration disabled or configured URL rejected")
@@ -244,7 +273,11 @@ async def _main() -> int:
         ready = await check_status()
         print("APPRISE_STATUS_OK" if ready else "APPRISE_STATUS_UNAVAILABLE")
         return 0 if ready else 1
-    ok = await send_notification(\n        "Nabla · Apprise integration test",\n        "FastAPI Sample private notification integration test",\n        level="info",\n    )
+    ok = await send_notification(
+        "Nabla · Apprise integration test",
+        "FastAPI Sample private notification integration test",
+        level="info",
+    )
     print("APPRISE_ACCEPTED" if ok else "APPRISE_NOT_CONFIRMED")
     return 0 if ok else 1
 
