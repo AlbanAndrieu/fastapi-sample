@@ -59,7 +59,7 @@ class CatalogRoute(BaseModel):
     probe_position: int = Field(default=0, ge=0, strict=True)
     # Backstage label albandrieu.com/operational-schedule; "night" Apps run 01:00-07:00 only.
     schedule: str | None = None
-    # Backstage label albandrieu.com/operational-state: active, planned or disabled.
+    # Backstage operational state: active, planned, disabled or retired.
     lifecycle: str | None = None
 
     @property
@@ -225,7 +225,8 @@ def sickz_targets(
         expectations[key] = {
             "external": route.public,
             "tunnel_secure": route.cloudflare_edge,
-            "expected_reachable": route.public,
+            "expected_reachable": route.public and route.lifecycle != "retired",
+            **({"lifecycle_state": "retired"} if route.lifecycle == "retired" else {}),
         }
     return groups, names, expectations
 
