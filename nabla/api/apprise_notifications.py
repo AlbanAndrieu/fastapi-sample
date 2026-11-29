@@ -129,7 +129,7 @@ def _observed_state(row: dict[str, Any]) -> str | None:
     if row.get("not_deployed") or row.get("skipped"):
         return None
     if row.get("lifecycle_state") in {"retired", "planned", "disabled"} or row.get(
-        "lifecycle"
+        "lifecycle",
     ) in {"retired", "planned", "disabled"}:
         return None
     if row.get("schedule") == "night" and row.get("state") == "scheduled":
@@ -263,7 +263,7 @@ async def _main() -> int:
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument("--check", action="store_true", help="GET /status; no notification")
     group.add_argument(
-        "--send-test", action="store_true", help="Send one explicit test notification to Apprise"
+        "--send-test", action="store_true", help="Send one explicit test notification to Apprise",
     )
     args = parser.parse_args()
     if not configured():
