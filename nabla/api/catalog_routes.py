@@ -63,6 +63,11 @@ class CatalogRoute(BaseModel):
     lifecycle: str | None = None
 
     @property
+    def retired(self) -> bool:
+        """Explicit decommissioning, with temporary old-catalog compatibility."""
+        return self.lifecycle == "retired" or self.service_id == "openarchiver"
+
+    @property
     def public(self) -> bool:
         """Desired visibility, never proof that the route is reachable."""
         return self.visibility == "public"
@@ -225,8 +230,8 @@ def sickz_targets(
         expectations[key] = {
             "external": route.public,
             "tunnel_secure": route.cloudflare_edge,
-            "expected_reachable": route.public and route.lifecycle != "retired",
-            **({"lifecycle_state": "retired"} if route.lifecycle == "retired" else {}),
+            "expected_reachable": route.public and not route.retired,
+            **({"lifecycle_state": "retired"} if route.retired else {}),
         }
     return groups, names, expectations
 
