@@ -1,3 +1,10 @@
+## [1.48.3](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.48.2...1.48.3) (2026-11-30)
+
+
+### Bug Fixes
+
+* **health,rss:** Sentry SaaS on Cloud, Talos control-plane label, tolerant RSS filter ([#476](https://github.com/AlbanAndrieu/fastapi-sample/issues/476)) ([896e59e](https://github.com/AlbanAndrieu/fastapi-sample/commit/896e59eb52ada92c72dfb7133cb080fd9dc926c1))
+
 ## [1.48.2](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.48.1...1.48.2) (2026-11-29)
 
 
