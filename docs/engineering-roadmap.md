@@ -1,6 +1,6 @@
 # Roadmap active — FastAPI Sample
 
-> Réconciliation du **28 novembre 2026** · Source de vérité : ce fichier pour les travaux FastAPI **encore à réceptionner**. [Historique complet figé avant consolidation](https://github.com/AlbanAndrieu/fastapi-sample/blob/64462bf225706dda86ad759b535aa1c9c6e4ff9e/docs/engineering-roadmap.md). Ne pas ajouter de compte rendu de PR ou de résultats de tests ici : le commit, la PR, la CI, les runbooks et le registre d'incidents conservent ces preuves.
+> Réconciliation du **30 novembre 2026** (master b0a7dcc2) · Source de vérité : ce fichier pour les travaux FastAPI **encore à réceptionner**. [Historique complet figé avant consolidation](https://github.com/AlbanAndrieu/fastapi-sample/blob/64462bf225706dda86ad759b535aa1c9c6e4ff9e/docs/engineering-roadmap.md). Ne pas ajouter de compte rendu de PR ou de résultats de tests ici : le commit, la PR, la CI, les runbooks et le registre d'incidents conservent ces preuves.
 
 **États obligatoires** : `CODED` (fusionné), `TESTED` (tests au SHA exact), `DEPLOYED` (image/SHA observé), `ACCEPTED` (comportement constaté avec date et provenance). `NOT_RUN`, `DENIED`, `STALE`, `NOT_MONITORED` et absence de preuve ne signifient jamais `DOWN`. Une PR ouverte n'est pas `CODED` au sens fusionné.
 
