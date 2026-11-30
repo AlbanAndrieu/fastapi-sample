@@ -4,7 +4,7 @@
   "IgnoreDefaults": false,
   "SpacesAfterTabs": false,
   "NoColor": false,
-  "exclude": ["testfiles", "testdata"],
+  "exclude": ["testfiles", "testdata", "^\\.agents/skills/security-audit/"],
   "AllowedContentTypes": [],
   "PassedFiles": [],
   "Disable": {

@@ -399,6 +399,8 @@ repos:
           (?x)^(
               trivy-sbom.json|
               my-app/public/.*|
+              # Vendored upstream skill pinned by skills-lock.json: keep its bytes identical.
+              .agents/skills/security-audit/.*|
           )$
 
   - repo: https://github.com/Lucas-C/pre-commit-hooks-nodejs
