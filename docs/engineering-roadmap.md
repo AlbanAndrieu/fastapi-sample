@@ -24,6 +24,30 @@ et aux cartes Site Alban. Contrôler aussi le cas HTTP public seul et une
 révision divergente. Compose reste responsable des sources de collecte et du
 catalogue ; FastAPI de la projection, Site Alban du rendu. Aucun nouveau réveil.
 
+**H05 — Constat de cohérence du 30/11 (Cloud 1.48.2, TrueNAS 1.48.2, `app.query`) :**
+le runtime TrueNAS du board concorde avec `app.query` (0 écart). Correctifs CODED/TESTED
+de la branche `fix/health-sentry-talos-20261130` : Sentry n'est plus « UP » sur une simple
+poignée de main TLS vers l'edge Cloudflare (sonde `GET /_health/`, redirection Access =
+`unknown`) ; libellé Talos « control plane 1/1 » au lieu de « 1/3 VMs ». Résiduels :
+(1) **FastAPI** — le chemin public Cloud ignore `lifecycle` (`planned`/`disabled`) : Joplin,
+Keycloak, uptimekuma en `fail` sur Cloud et `unknown` sur TrueNAS ; le délai homelab de 12 s
+est dépassé (`reconciled=false`) ; Talos et les services internes sont absents de la recherche
+Cloud faute de projection TrueNAS. (2) **Site Alban** — la preuve TrueNAS est affichée
+« historique · 95 min » et la vue Cloud en échec l'emporte (Hello Nginx, Immich, Joplin
+« En échec ») ; trouver pourquoi l'instantané TrueNAS n'arrive pas. (3) **Compose** — Apps
+`observed_only` : akvorado, clamav, code, hermes-agent, home-assistant, kasm-workspaces, lidarr.
+Preuve : même `health-board` Cloud/TrueNAS sur les 26 services publics (états identiques ou
+écart expliqué par la vue), page `/fr/truenas` avec preuve TrueNAS de moins de 15 min.
+Suite du 30/11 (soir) : sur FastAPI Cloud, Sentry vise le SaaS (`SENTRY_DSN`) pour la santé et
+l'envoi ; le DSN self-hosted est réservé au homelab. Le DSN self-hosted passe par la sonde edge
+partagée `_probe_http_edge_evidence` (anonyme puis Service Token Access, zone `albandrieu.com`) sur
+`/_health/`, avec `destination` (schéma/hôte/port, sans clé). Vérifié : TrueNAS et workstation DOWN
+(`172.17.0.24:9005`, App arrêtée), Cloud simulé UP sur `*.ingest.us.sentry.io` ; **Cloud réel
+NOT_RUN** jusqu'au déploiement. (4) **Compose** — l'entité `talos` déclare encore
+`operational-state: disabled` (« VMs stoppées depuis le 28/11 ») alors que `taloscp01` tourne :
+la ligne de service reste `unknown` tandis que le check `vm.query` est `ok` ; passer à `active`
+dans `catalog/catalog-info.yaml` (checkout Compose occupé par d'autres modifications).
+
 ## P1 — Fiabilité, sécurité et budget
 
 | ID | Travail restant | Critère d'acceptation |
@@ -33,7 +57,15 @@ catalogue ; FastAPI de la projection, Site Alban du rendu. Aucun nouveau réveil
 | **F05/F12/F13/F14** | DNS/Access, états attendus, fenêtre nocturne, pfSense retiré et Freebox active | Contrôles de sécurité refusés ou retirés en gris/rose ; `scheduled` distinct de `fail`, aucune sonde pfSense active et aucune URL LAN en public. [Transition Freebox](runbooks/freebox-edge-cutover-20261121.md) |
 | **H13 · F10** | ZAP, Nuclei, Trivy et remontée DefectDojo | Artefacts datés, vulnérabilités catégorisées, accès secrets minimaux, aucune confusion entre `not executed` et `clean` |
 | **F08** | Démarrage, pression mémoire / I/O et durée des contrôles | Prometheus `nabla_startup_phase_duration_seconds`, latences et journal datés du runtime ; changements de workers après vérification |
-| **F15/F17/F18** | GitHub App et approbations, edge Freebox, intégrations Slack/MCP. MCP Open WebUI (`search_alban_profile`, `search_bababou`, `triage_homelab_rss`, `searxng` via LiteLLM) **DEPLOYED** le 28/11 sur Sample TrueNAS 1.46.0 ; `triage_homelab_rss` répond 503 tant que l'owner n'a pas posé `FRESHRSS_RELEVANCE_AUTH` (compte GReader dédié, [runbook RSS](runbooks/freshrss-ai-publication.md)). **RSS public vide (constat 29/11, preflight TrueNAS `configuration_incomplete`)** : `GET /api/site/rss/v1` = 503 `unavailable` (aucun lot Redis). Bloquants owner : `FRESHRSS_RELEVANCE_AUTH` et `TRUENAS_FEDERATION_SECRET` absents du conteneur Sample, `LANGFUSE_BASE_URL` vaut encore `http://localhost:3000` dans `/mnt/cpool/secrets/runtime/fastapisample/.env` lu par l'App `sample` (refusé ; viser `http://172.17.0.24:3000` puis redéployer) ; les deux secrets manquent aussi au manifeste `nabla/prod/fastapisample` de nabla-compose ; aucune planification de `rss_relevance_live --publish` (lots expirés après 24 h). Preuve : preflight `ready_for_live_validation`, puis `--publish` → `published`, puis `/api/site/rss/v1` 200 avec `items` | Autorisations explicites, HMAC / scopes vérifiés et tests négatifs ; ne pas activer les chemins d'écriture sans recette. Open WebUI : « qui est Alban ? », une question juridique sur Bababou et « trie mes flux RSS » répondent avec leurs sources et URL |
+| **F15/F17/F18** | GitHub App et approbations, edge Freebox, intégrations Slack/MCP. MCP Open WebUI (`search_alban_profile`, `search_bababou`, `triage_homelab_rss`, `searxng` via LiteLLM) **DEPLOYED** le 28/11 sur Sample TrueNAS 1.46.0 ; `triage_homelab_rss` répond 503 tant que l'owner n'a pas posé `FRESHRSS_RELEVANCE_AUTH` (compte GReader dédié, [runbook RSS](runbooks/freshrss-ai-publication.md)). **RSS — état 30/11 20:30 : publié.** Prompt `nabla-homelab-rss-relevance` publié dans Langfuse
+self-hosted (v1, `production`, source `config/prompts/`). Le cron Compose `fastapi-rss-publish` est
+limité à la fenêtre de nuit (`17 1-6 * * 1-6`), appliqué sur TrueNAS (job 19) et versionné dans
+la branche Compose `fix/rss-cron-night-window-20261130`. Le filtre n'abandonne plus le lot pour une
+réponse hors contrat (raison de 331 caractères observée) : l'article est écarté, la raison bornée
+à 300. Test TrueNAS avec ce filtre : `published` (1 article), `GET /api/site/rss/v1` **HTTP 200**.
+Limites connues : la clé virtuelle LiteLLM est limitée à 5 req/min et Ollama refroidit (premier appel
+> 12 s) ; aucune publication le dimanche (pas de fenêtre), donc flux vide de dim. 06:17 à lun. 01:17
+(TTL 24 h). Preuve restante : log cron de nuit `published` avec l'image déployée. **Historique (29/11, preflight `configuration_incomplete`)** : `GET /api/site/rss/v1` = 503 `unavailable` (aucun lot Redis). Bloquants owner : `FRESHRSS_RELEVANCE_AUTH` et `TRUENAS_FEDERATION_SECRET` absents du conteneur Sample, `LANGFUSE_BASE_URL` vaut encore `http://localhost:3000` dans `/mnt/cpool/secrets/runtime/fastapisample/.env` lu par l'App `sample` (refusé ; viser `http://172.17.0.24:3000` puis redéployer) ; les deux secrets manquent aussi au manifeste `nabla/prod/fastapisample` de nabla-compose ; aucune planification de `rss_relevance_live --publish` (lots expirés après 24 h). Preuve : preflight `ready_for_live_validation`, puis `--publish` → `published`, puis `/api/site/rss/v1` 200 avec `items` | Autorisations explicites, HMAC / scopes vérifiés et tests négatifs ; ne pas activer les chemins d'écriture sans recette. Open WebUI : « qui est Alban ? », une question juridique sur Bababou et « trie mes flux RSS » répondent avec leurs sources et URL |
 
 ## P2 — Architecture et dette résiduelle
 

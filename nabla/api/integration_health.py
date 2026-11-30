@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import socket
 from typing import Any
+from urllib.parse import urlsplit
 
 import httpx
 
@@ -12,7 +13,7 @@ from nabla.api.health_probe_utils import (
     normalize_probe_error as _normalize_probe_error,
     probe_https_tls_trusted,
 )
-from nabla.api.sickz_cloudflare_edge import cloudflare_edge_block, edge_blocked_probe_result
+from nabla.api.sickz_cloudflare_edge import _probe_http_edge_evidence, cloudflare_edge_block, edge_blocked_probe_result
 from nabla.config_settings import (
     DD_AGENT_HOST,
     DD_TRACE_AGENT_PORT,
@@ -28,7 +29,7 @@ from nabla.feature_flags import (
     unleash_requests_kwargs as _unleash_requests_kwargs,
 )
 from nabla.integrations.appwrite_client import appwrite_health
-from nabla.utils.sentry_config import select_sentry_health_dsn, sentry_dsn_is_reachable
+from nabla.utils.sentry_config import select_sentry_health_dsn, sentry_destination, sentry_dsn_is_reachable
 
 
 def probe_appwrite_health() -> dict[str, Any]:
@@ -115,11 +116,43 @@ def probe_sentry_reachable() -> dict[str, Any]:
             "skipped": True,
             "reason": "SENTRY_LOCAL_DSN and SENTRY_DSN are not configured",
         }
-    return {
-        "reachable": sentry_dsn_is_reachable(dsn),
-        "target": target,
-        "probe": "dsn_socket",
+    # Host/port only (no key, no project): lets the board show which edge or origin was probed.
+    destination = {k: v for k, v in sentry_destination(dsn, target).items() if k in ("scheme", "host", "port")}
+    if not sentry_dsn_is_reachable(dsn):
+        return {"reachable": False, "target": target, "probe": "dsn_socket", "destination": destination}
+    if target == "cloud":
+        # Sentry SaaS is not behind our Cloudflare edge: its TLS handshake is real evidence.
+        return {"reachable": True, "target": target, "probe": "dsn_socket", "destination": destination}
+    # A handshake to a self-hosted DSN behind Cloudflare only proves the edge. Ask Sentry itself through the
+    # shared edge probe: anonymous first, then the homelab Service Token when Access blocks (albandrieu.com only).
+    parsed = urlsplit(dsn)
+    netloc = parsed.hostname + (f":{parsed.port}" if parsed.port else "")
+    evidence = asyncio.run(_probe_http_edge_evidence(f"{parsed.scheme}://{netloc}/_health/"))
+    return {"target": target, "probe": "http_health", "destination": destination, **sentry_health_from_edge_evidence(evidence)}
+
+
+def sentry_health_from_edge_evidence(evidence: dict[str, Any]) -> dict[str, Any]:
+    """Map shared edge evidence for Sentry ``/_health/`` to reachable True/False, or None when Access hides the origin."""
+    token_used = evidence.get("cloudflare_service_auth_attempted") is True
+    status = evidence.get("authenticated_http_status") if token_used else evidence.get("anonymous_initial_http_status")
+    result: dict[str, Any] = {
+        "http_status": status,
+        "probe_auth_mode": "cloudflare_service_token" if token_used else "anonymous",
+        "cloudflare_edge": evidence.get("cloudflare_http_evidence") is True,
     }
+    if evidence.get("origin_reached") is False:
+        reason = "Service Token not configured" if not evidence.get("cloudflare_service_token_configured") else "Access still blocked"
+        return {
+            **result,
+            "reachable": None,
+            "status_confirmed": False,
+            "severity": "warning",
+            "effective_state": "warn",
+            "warning": f"⚠️ Cloudflare Access blocked the Sentry probe ({reason}); origin health is unverified.",
+        }
+    if not isinstance(status, int):
+        return {**result, "reachable": False, "error": "Sentry /_health/ request failed"}
+    return {**result, "reachable": 200 <= status < 300}
 
 
 def probe_datadog_trace_agent() -> dict[str, Any]:
