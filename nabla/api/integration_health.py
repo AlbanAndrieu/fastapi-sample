@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import socket
 from typing import Any
+from urllib.parse import urlsplit
 
 import httpx
 
@@ -115,11 +116,37 @@ def probe_sentry_reachable() -> dict[str, Any]:
             "skipped": True,
             "reason": "SENTRY_LOCAL_DSN and SENTRY_DSN are not configured",
         }
-    return {
-        "reachable": sentry_dsn_is_reachable(dsn),
-        "target": target,
-        "probe": "dsn_socket",
-    }
+    if not sentry_dsn_is_reachable(dsn):
+        return {"reachable": False, "target": target, "probe": "dsn_socket"}
+    # A TCP/TLS handshake only proves the first hop: behind Cloudflare the edge
+    # answers even when the self-hosted origin is stopped. Ask Sentry itself.
+    parsed = urlsplit(dsn)
+    netloc = parsed.hostname + (f":{parsed.port}" if parsed.port else "")
+    url = f"{parsed.scheme}://{netloc}/_health/"
+    try:
+        with httpx.Client(timeout=3.0, follow_redirects=False) as http_client:
+            response = http_client.get(url)
+    except Exception as exc:
+        return {"reachable": False, "target": target, "probe": "http_health", "error": _normalize_probe_error(str(exc))}
+    return {"target": target, "probe": "http_health", **classify_sentry_health_response(response.status_code, response.headers.get("location", ""), response.text[:4096])}
+
+
+def classify_sentry_health_response(status: int, location: str, body: str) -> dict[str, Any]:
+    """Map Sentry ``/_health/`` to reachable True/False, or None when an edge hides the origin."""
+    location = location.casefold()
+    if 300 <= status < 400 and ("cloudflareaccess.com" in location or "/cdn-cgi/access/" in location):
+        return {
+            "reachable": None,
+            "status_confirmed": False,
+            "severity": "warning",
+            "effective_state": "warn",
+            "http_status": status,
+            "warning": "⚠️ Cloudflare Access redirected the Sentry probe at the edge; origin health is unverified.",
+        }
+    edge_block = cloudflare_edge_block(status, {}, body)
+    if edge_block is not None:
+        return edge_blocked_probe_result(edge_block, service="Sentry", http_status=status)
+    return {"reachable": 200 <= status < 300, "http_status": status}
 
 
 def probe_datadog_trace_agent() -> dict[str, Any]:

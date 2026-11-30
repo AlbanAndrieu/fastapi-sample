@@ -82,18 +82,29 @@ function baseDetailText(key, check) {
     return parts.join(" · ");
   }
   if (key === "talos" && check.probe === "truenas_vm_query") {
-    const running = Number(check.running_vms);
-    const expected = Number(check.expected_vms);
+    // Count only required (control-plane) VMs: stopped spare workers are not missing capacity.
+    const required = Array.isArray(check.required_vms)
+      ? check.required_vms
+      : [];
+    const rows = Array.isArray(check.vms) ? check.vms : [];
+    const upRequired = required.filter((name) =>
+      rows.some(
+        (row) =>
+          row?.name === name && String(row.state).toUpperCase() === "RUNNING",
+      ),
+    ).length;
     const parts = [
-      Number.isFinite(running) && Number.isFinite(expected)
-        ? `${running}/${expected} TrueNAS VMs running`
+      required.length
+        ? `control plane ${upRequired}/${required.length} running`
         : "TrueNAS VM runtime observed",
     ];
     const standby = Array.isArray(check.standby_vms)
       ? check.standby_vms.length
       : 0;
     if (standby)
-      parts.push(`${standby} worker${standby > 1 ? "s" : ""} on standby`);
+      parts.push(
+        `${standby} spare worker VM${standby > 1 ? "s" : ""} stopped (standby)`,
+      );
     parts.push("evidence: vm.query");
     return parts.join(" · ");
   }

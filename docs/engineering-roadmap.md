@@ -24,6 +24,21 @@ et aux cartes Site Alban. Contrôler aussi le cas HTTP public seul et une
 révision divergente. Compose reste responsable des sources de collecte et du
 catalogue ; FastAPI de la projection, Site Alban du rendu. Aucun nouveau réveil.
 
+**H05 — Constat de cohérence du 30/11 (Cloud 1.48.2, TrueNAS 1.48.2, `app.query`) :**
+le runtime TrueNAS du board concorde avec `app.query` (0 écart). Correctifs CODED/TESTED
+de la branche `fix/health-sentry-talos-20261130` : Sentry n'est plus « UP » sur une simple
+poignée de main TLS vers l'edge Cloudflare (sonde `GET /_health/`, redirection Access =
+`unknown`) ; libellé Talos « control plane 1/1 » au lieu de « 1/3 VMs ». Résiduels :
+(1) **FastAPI** — le chemin public Cloud ignore `lifecycle` (`planned`/`disabled`) : Joplin,
+Keycloak, uptimekuma en `fail` sur Cloud et `unknown` sur TrueNAS ; le délai homelab de 12 s
+est dépassé (`reconciled=false`) ; Talos et les services internes sont absents de la recherche
+Cloud faute de projection TrueNAS. (2) **Site Alban** — la preuve TrueNAS est affichée
+« historique · 95 min » et la vue Cloud en échec l'emporte (Hello Nginx, Immich, Joplin
+« En échec ») ; trouver pourquoi l'instantané TrueNAS n'arrive pas. (3) **Compose** — Apps
+`observed_only` : akvorado, clamav, code, hermes-agent, home-assistant, kasm-workspaces, lidarr.
+Preuve : même `health-board` Cloud/TrueNAS sur les 26 services publics (états identiques ou
+écart expliqué par la vue), page `/fr/truenas` avec preuve TrueNAS de moins de 15 min.
+
 ## P1 — Fiabilité, sécurité et budget
 
 | ID | Travail restant | Critère d'acceptation |
