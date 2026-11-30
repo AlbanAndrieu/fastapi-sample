@@ -1,3 +1,10 @@
+# [1.49.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.48.3...1.49.0) (2026-11-30)
+
+
+### Features
+
+* **skill:** add the Cloudflare security-audit skill ([#477](https://github.com/AlbanAndrieu/fastapi-sample/issues/477)) ([39c1b8c](https://github.com/AlbanAndrieu/fastapi-sample/commit/39c1b8ce530b60d11b83f4e7f7cfdb4733a67aaf))
+
 ## [1.48.3](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.48.2...1.48.3) (2026-11-30)
 
 
