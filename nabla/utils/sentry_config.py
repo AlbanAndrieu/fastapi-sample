@@ -95,8 +95,21 @@ def sentry_destination(dsn: str, target: str) -> dict[str, Any]:
     }
 
 
+def _homelab_dsn_allowed(env: Mapping[str, str] | None, cloud_runtime: bool | None) -> bool:
+    """FastAPI Cloud reports to Sentry SaaS: the self-hosted DSN is a homelab-only target."""
+    if cloud_runtime is None:
+        if env is not None:
+            return True
+        from nabla.api.runtime_environment import known_paas_runtime_detected  # noqa: PLC0415 -- no import at SDK init
+
+        cloud_runtime = known_paas_runtime_detected()
+    return not cloud_runtime
+
+
 def select_sentry_health_dsn(
     env: Mapping[str, str] | None = None,
+    *,
+    cloud_runtime: bool | None = None,
 ) -> tuple[str, str]:
     """Select the configured endpoint whose health the board should report.
 
@@ -106,7 +119,7 @@ def select_sentry_health_dsn(
     the observed target even while it is down.
     """
     values = os.environ if env is None else env
-    local_dsn = values.get("SENTRY_LOCAL_DSN", "").strip()
+    local_dsn = values.get("SENTRY_LOCAL_DSN", "").strip() if _homelab_dsn_allowed(env, cloud_runtime) else ""
     if local_dsn:
         return local_dsn, "local"
     cloud_dsn = values.get("SENTRY_DSN", "").strip()
@@ -115,11 +128,11 @@ def select_sentry_health_dsn(
     return "", "disabled"
 
 
-def select_sentry_dsn(env: Mapping[str, str] | None = None) -> tuple[str, str]:
+def select_sentry_dsn(env: Mapping[str, str] | None = None, *, cloud_runtime: bool | None = None) -> tuple[str, str]:
     """Prefer reachable self-hosted Sentry, then fall back to the cloud DSN."""
     values = os.environ if env is None else env
     cloud_dsn = values.get("SENTRY_DSN", DEFAULT_SENTRY_DSN).strip()
-    local_dsn = values.get("SENTRY_LOCAL_DSN", "").strip()
+    local_dsn = values.get("SENTRY_LOCAL_DSN", "").strip() if _homelab_dsn_allowed(env, cloud_runtime) else ""
 
     # A self-hosted Sentry deployment has its own project IDs and public keys.
     # Never derive those credentials from a Sentry SaaS DSN. Validate the DSN's
@@ -236,7 +249,7 @@ def configure_sentry(env: Mapping[str, str] | None = None) -> bool:
     if values.get("SENTRY_ENABLED", "true").strip().lower() in {"0", "false", "no", "off"}:
         _logger.info("Sentry is disabled by SENTRY_ENABLED")
         return False
-    dsn, target = select_sentry_dsn(values)
+    dsn, target = select_sentry_dsn(env)
     local_dsn = values.get("SENTRY_LOCAL_DSN", "").strip()
     if local_dsn and target != "local":
         _logger.warning(
