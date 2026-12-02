@@ -1,5 +1,7 @@
 """FastAPI roadmap only tracks unreconciled acceptance, not completed code work."""
 
+import re
+from datetime import date
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -8,7 +10,15 @@ ROOT = Path(__file__).resolve().parents[2]
 def test_active_roadmap_is_short_acceptance_backlog_not_legacy_history() -> None:
     text = (ROOT / "docs/engineering-roadmap.md").read_text(encoding="utf-8")
     assert text.startswith("# Roadmap active")
-    assert "28 novembre 2026" in text
+    # Enforce a valid ISO reconciliation date without making every later edit
+    # fail solely because the previous review date changed.
+    header = re.search(
+        r"^> Réconciliation au [*][*]([0-9]{4}-[0-9]{2}-[0-9]{2})[*][*] · Source de vérité",
+        text,
+        flags=re.MULTILINE,
+    )
+    assert header is not None, "Roadmap must declare its dated source-of-truth contract"
+    assert date.fromisoformat(header.group(1)) <= date.today()
     assert "## P0 —" in text and "## P1 —" in text and "## P2 —" in text
     assert len(text.encode("utf-8")) < 16000
     for marker in (
