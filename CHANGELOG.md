@@ -1,3 +1,10 @@
+## [1.49.3](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.49.2...1.49.3) (2026-12-02)
+
+
+### Performance Improvements
+
+* optimiser le tableau de santé et borner les sondes ([#481](https://github.com/AlbanAndrieu/fastapi-sample/issues/481)) ([8f8bed6](https://github.com/AlbanAndrieu/fastapi-sample/commit/8f8bed6d282bc84ae0940d7695140980846ab0fd))
+
 ## [1.49.2](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.49.1...1.49.2) (2026-12-02)
 
 
