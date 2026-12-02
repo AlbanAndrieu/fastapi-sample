@@ -12,7 +12,7 @@
 ## Execution and token budget
 
 - `AGENT_EXECUTION_MODE=workstation` only with a real checkout and expressly authorized access. Use worktree-specific `uv`, local tests and read-only bounded probes. **Une worktree Git par agent** and separate `.venv`. Never delete a `QG_LOCKED` quality lock.
-- GitHub-only, Codex or no LAN: default `AGENT_EXECUTION_MODE=offline`. No SSH, private probes, secret inspection or invented runtime proof; mark inaccessible gates `NOT_RUN`. `no-GitHub-Actions/no-credit mode` never substitutes for CI or L3.
+- Default to offline runtime diagnostics. Check local build/test capability separately from SSH/LAN access. On SSH denial, keep local checks moving and use the [access triage](docs/agent-execution-playbook.md#ssh-access-triage). Record unavailable runtime evidence as `NOT_RUN` or `DENIED`. `no-GitHub-Actions/no-credit mode` never substitutes for CI or L3.
 - L0: `python3 scripts/agent-task-context.py --task auto`. Only paths/branch/first check, no network. Output limited by `AGENT_CONTEXT_MAX_PATHS` (default 12). Read at most the relevant code + one matching skill + nearest test; read full runbooks only for acceptance.
 - Prefer one coherent change and one targeted L1 test before any broad check. Review bounded *failed* CI job excerpts only, never download entire successful logs repeatedly. Do not spend tokens rereading unchanged roadmap history.
 
@@ -21,7 +21,7 @@
 1. **Reuse an existing compatible open PR**. Inspect open PR ownership and `master`/HEAD first. If closed/merged or unrelated, use a separate reviewed branch. Preserve other agents' changes.
 2. **Synchronize before editing**: worktree sync and exact HEAD/base, rank changed paths and load task-specific skill. No side effects merely from discovery.
 3. L1 first: `just ui-quick` or targeted pytest / `just docs-links` for docs. For exhaustive local failures: `QUALITY_PYTEST_MAXFAIL=0 QUALITY_LOG_TAIL=80 bash scripts/agent-quality-gate.sh --fix`.
-4. L2 on workstation: `bash scripts/agent-quality-gate.sh --fix`, review the formatter diff. L3 after a clean commit: `bash scripts/agent-publish.sh`. Offline GitHub-only: L2/L3 `NOT_RUN`; avoid claiming CI gates as local L3.
+4. With a checkout and toolchain, run L2 (`bash scripts/agent-quality-gate.sh --fix`) and review the formatter diff. Run L3 (`bash scripts/agent-publish.sh`) after a clean commit. Record the actual result for each gate. GitHub-only checks cannot establish local L2/L3.
 5. **Batch changes** and converge PR on latest base (`behind=0`, no conflicts); use `--force-with-lease` with exact expected SHA for published-branch rewrites. Inspect all **required** CI/status/review checks on final SHA, fix their root cause. Pending/skipped/stale checks are not green. Never auto-merge. Exceptions for production stability or completed cross-service migration require explicit review; never disable security scanning.
 6. Prove runtime with actual image/SHA, request scope and authorized vantage. If not available, record the acceptance command and state `NOT_RUN` without retrying LAN calls from an offline environment.
 
