@@ -24,6 +24,7 @@ from nabla.api.health_board_enrichment import (
     annotate_talos_vm_health as _annotate_talos_vm_health,
     annotate_truenas_ingress_policy as _annotate_truenas_ingress_policy,
 )
+from nabla.api.health_probe_utils import cancel_unfinished_tasks
 from nabla.api.platform_health_diagnostics import (
     short_error as _short_error,
     utc_now as _utc_now,
@@ -65,6 +66,7 @@ _HOMELAB_CONTEXT_PHASES = (
 )
 _cache_lock = asyncio.Lock()
 _cached_snapshot: dict[str, Any] | None = None
+_cached_public_projection: tuple[dict[str, Any], list[dict[str, Any]]] | None = None
 _cached_at = 0.0
 _refresh_task: asyncio.Task[None] | None = None
 _last_refresh_error: str | None = None
@@ -145,43 +147,45 @@ async def _build_homelab_snapshot(
 
     _enter_stage(progress, "catalog")
     services = list(catalog_services) if catalog_services is not None else await fetch_catalog_routes()
-    homelab_task = (
-        homelab_payload
-        if homelab_payload is not None
-        else asyncio.create_task(
-            build_homelab_health_payload(catalog_services=services),
-        )
+    owned_tasks: list[asyncio.Future[Any]] = []
+    probe_task = asyncio.ensure_future(
+        homelab_payload if homelab_payload is not None else build_homelab_health_payload(catalog_services=services),
     )
-    progress["probe_task"] = homelab_task
-    if reconciliation_context is None:
-        phases_ms = progress.setdefault("provider_phases_ms", {})
-        context_awaitable = asyncio.create_task(
-            prepare_homelab_reconciliation_context(services, timings_ms=phases_ms),
+    if probe_task is not homelab_payload:
+        owned_tasks.append(probe_task)
+    progress["probe_task"] = probe_task
+    try:
+        if reconciliation_context is None:
+            phases_ms = progress.setdefault("provider_phases_ms", {})
+            context_task = asyncio.create_task(prepare_homelab_reconciliation_context(services, timings_ms=phases_ms))
+            owned_tasks.append(context_task)
+            context_awaitable = context_task
+        else:
+            context_awaitable = reconciliation_context
+        if shared_checks is None:
+            _enter_stage(progress, "component_checks")
+            components = await build_component_checks(
+                redis_client=redis,
+                engine=engine,
+                homelab_snapshot=probe_task,
+            )
+            _enter_stage(progress, "probes")
+            homelab = await probe_task
+        else:
+            _enter_stage(progress, "probes")
+            homelab = await probe_task
+            components = {key: shared_checks.get(key, {"reachable": None, "skipped": True}) for key in ("postgres", "redis", "supabase", "cloudflare", "freebox", "pfsense")}
+            components["truenas"] = truenas_component(homelab)
+        _enter_stage(progress, "reconciliation_context")
+        reconciliation_context_value = context_awaitable if isinstance(context_awaitable, dict) else await context_awaitable
+        _enter_stage(progress, "reconciliation")
+        payload = await reconcile_homelab_health_payload(
+            homelab,
+            context=reconciliation_context_value,
+            shared_checks=components,
         )
-    else:
-        context_awaitable = reconciliation_context
-    if shared_checks is None:
-        _enter_stage(progress, "component_checks")
-        components = await build_component_checks(
-            redis_client=redis,
-            engine=engine,
-            homelab_snapshot=homelab_task,
-        )
-        _enter_stage(progress, "probes")
-        homelab = await homelab_task
-    else:
-        _enter_stage(progress, "probes")
-        homelab = await homelab_task
-        components = {key: shared_checks.get(key, {"reachable": None, "skipped": True}) for key in ("postgres", "redis", "supabase", "cloudflare", "freebox", "pfsense")}
-        components["truenas"] = truenas_component(homelab)
-    _enter_stage(progress, "reconciliation_context")
-    reconciliation_context_value = context_awaitable if isinstance(context_awaitable, dict) else await context_awaitable
-    _enter_stage(progress, "reconciliation")
-    payload = await reconcile_homelab_health_payload(
-        homelab,
-        context=reconciliation_context_value,
-        shared_checks=components,
-    )
+    finally:
+        await cancel_unfinished_tasks(*owned_tasks)
     _enter_stage(progress, "complete")
     from nabla.api.edge_provider import pfsense_retired
 
@@ -420,21 +424,27 @@ async def build_health_board_snapshot(request: Request) -> dict[str, Any]:
         ),
     )
     runtime_task = asyncio.create_task(build_runtime_snapshot(request))
-    healthz, runtime = await asyncio.gather(healthz_task, runtime_task)
-    healthz = _annotate_pfsense_ingress_policy(healthz, runtime)
-    homelab = await build_homelab_snapshot(
-        healthz.get("checks"),
-        catalog_services=services,
-        reconciliation_context=reconciliation_task,
-        homelab_payload=homelab_payload_task,
-        provider_phases_ms=provider_phases_ms,
-    )
-    homelab = _annotate_truenas_ingress_policy(homelab, runtime)
-    healthz = _annotate_talos_vm_health(healthz, homelab)
-    platform_metrics, external_connections = await asyncio.gather(
-        fetch_platform_metrics(),
-        fetch_external_connection_probes(),
-    )
+    try:
+        healthz, runtime = await asyncio.gather(healthz_task, runtime_task)
+        healthz = _annotate_pfsense_ingress_policy(healthz, runtime)
+        homelab = await build_homelab_snapshot(
+            healthz.get("checks"),
+            catalog_services=services,
+            reconciliation_context=reconciliation_task,
+            homelab_payload=homelab_payload_task,
+            provider_phases_ms=provider_phases_ms,
+        )
+        homelab = _annotate_truenas_ingress_policy(homelab, runtime)
+        healthz = _annotate_talos_vm_health(healthz, homelab)
+    finally:
+        await cancel_unfinished_tasks(reconciliation_task, homelab_payload_task, healthz_task, runtime_task)
+
+    metrics_task = asyncio.create_task(fetch_platform_metrics())
+    connections_task = asyncio.create_task(fetch_external_connection_probes())
+    try:
+        platform_metrics, external_connections = await asyncio.gather(metrics_task, connections_task)
+    finally:
+        await cancel_unfinished_tasks(metrics_task, connections_task)
     # Derive separate connection-layer evidence without a second provider
     # query or trusting a green scrape as application health.
     homelab = {
@@ -469,7 +479,7 @@ async def build_health_board_snapshot(request: Request) -> dict[str, Any]:
 
 
 async def _refresh(request: Request) -> None:
-    global _cached_at, _cached_snapshot, _last_refresh_error, _next_refresh_allowed_at
+    global _cached_at, _cached_snapshot, _cached_public_projection, _last_refresh_error, _next_refresh_allowed_at
     started = time.monotonic()
     try:
         async with asyncio.timeout(_HEALTH_BOARD_REFRESH_DEADLINE_SEC):
@@ -495,6 +505,7 @@ async def _refresh(request: Request) -> None:
 
     async with _cache_lock:
         _cached_snapshot = snapshot
+        _cached_public_projection = None
         _cached_at = time.monotonic()
         _last_refresh_error = None
         _next_refresh_allowed_at = 0.0
@@ -543,9 +554,11 @@ async def get_health_board_snapshot(
                 _refresh(request),
                 name="health-board-refresh",
             )
-        snapshot = deepcopy(_cached_snapshot)
+        snapshot = _cached_snapshot
         refreshing = _task_is_running()
         error = _last_refresh_error
+        next_refresh_allowed_at = _next_refresh_allowed_at
+        last_refresh_attempt_at = _last_refresh_attempt_at
 
     if snapshot is None:
         return {
@@ -557,8 +570,8 @@ async def get_health_board_snapshot(
                 round(
                     max(
                         0.0,
-                        _next_refresh_allowed_at - time.monotonic(),
-                        (_CLOUD_MIN_REFRESH_INTERVAL_SECONDS - (time.monotonic() - _last_refresh_attempt_at)) if _cloud_budget_enabled() else 0.0,
+                        next_refresh_allowed_at - now,
+                        (_CLOUD_MIN_REFRESH_INTERVAL_SECONDS - (now - last_refresh_attempt_at)) if cloud_budget else 0.0,
                     ),
                 ),
             ),
@@ -571,7 +584,7 @@ async def get_health_board_snapshot(
             "sickz": None,
         }
     return {
-        **snapshot,
+        **deepcopy(snapshot),
         "state": "fresh" if fresh and not force_refresh else "stale",
         "refreshing": refreshing,
         "age_seconds": round(age or 0.0, 3),
@@ -587,6 +600,8 @@ async def peek_public_health_board_snapshot(request: Request | None = None) -> d
     If it is missing or stale, return UNKNOWN-compatible metadata. No raw
     network fields, per-probe payloads, tokens, or nested providers are copied.
     """
+    global _cached_public_projection
+
     async with _cache_lock:
         snapshot = _cached_snapshot
         if snapshot is None:
@@ -594,46 +609,57 @@ async def peek_public_health_board_snapshot(request: Request | None = None) -> d
         age = time.monotonic() - _cached_at
         cloud = request is not None and fastapi_cloud_runtime_detected(request.url.hostname)
         ttl = max(_ttl_seconds(), _CLOUD_CACHE_MIN_TTL_SECONDS) if cloud else _ttl_seconds()
-        homelab = snapshot.get("homelab")
-        rows = homelab.get("services") if isinstance(homelab, dict) else None
-        public_rows = []
-        if isinstance(rows, list):
-            for item in rows[:2000]:
-                if not isinstance(item, dict):
-                    continue
-                public_rows.append(
-                    {
-                        key: item[key]
-                        for key in (
-                            "id",
-                            "effective_state",
-                            "state",
-                            "observation_stale",
-                            "probe_stale",
-                            "not_deployed",
-                            "lifecycle_state",
-                            "entity_ref",
-                        )
-                        if key in item and isinstance(item[key], (str, bool))
-                    }
-                    | {
-                        # Probe clocks let a stale snapshot expire row by row (site_health_v2).
-                        key: item[key]
-                        for key in ("probe_age_seconds", "probe_stale_after_seconds")
-                        if isinstance(item.get(key), (int, float)) and not isinstance(item[key], bool) and math.isfinite(item[key])
-                    },
-                )
-    return {"state": "fresh" if age < ttl else "stale", "age_seconds": round(age, 3), "homelab": {"services": public_rows}}
+    if _cached_public_projection is None or _cached_public_projection[0] is not snapshot:
+        _cached_public_projection = (snapshot, _public_service_rows(snapshot))
+    return {
+        "state": "fresh" if age < ttl else "stale",
+        "age_seconds": round(age, 3),
+        "homelab": {"services": [row.copy() for row in _cached_public_projection[1]]},
+    }
+
+
+def _public_service_rows(snapshot: dict[str, Any]) -> list[dict[str, Any]]:
+    homelab = snapshot.get("homelab")
+    rows = homelab.get("services") if isinstance(homelab, dict) else None
+    public_rows = []
+    if isinstance(rows, list):
+        for item in rows[:2000]:
+            if not isinstance(item, dict):
+                continue
+            public_rows.append(
+                {
+                    key: item[key]
+                    for key in (
+                        "id",
+                        "effective_state",
+                        "state",
+                        "observation_stale",
+                        "probe_stale",
+                        "not_deployed",
+                        "lifecycle_state",
+                        "entity_ref",
+                    )
+                    if key in item and isinstance(item[key], (str, bool))
+                }
+                | {
+                    # Probe clocks let a stale snapshot expire row by row (site_health_v2).
+                    key: item[key]
+                    for key in ("probe_age_seconds", "probe_stale_after_seconds")
+                    if isinstance(item.get(key), (int, float)) and not isinstance(item[key], bool) and math.isfinite(item[key])
+                },
+            )
+    return public_rows
 
 
 async def reset_health_board_cache() -> None:
     """Reset module state for deterministic tests."""
-    global _cached_at, _cached_snapshot, _last_refresh_error, _refresh_task
+    global _cached_at, _cached_snapshot, _cached_public_projection, _last_refresh_error, _refresh_task
     global _last_refresh_attempt_at, _next_refresh_allowed_at
     async with _cache_lock:
         task = _refresh_task
         _refresh_task = None
         _cached_snapshot = None
+        _cached_public_projection = None
         _cached_at = 0.0
         _last_refresh_error = None
         _last_refresh_attempt_at = 0.0

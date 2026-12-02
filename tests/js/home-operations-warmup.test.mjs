@@ -200,3 +200,60 @@ test("cold Cloud page retries pending automatically without clicking Actualiser"
     }
   }
 });
+
+test("owner pulse renders while the board and telemetry are pending", async () => {
+  const nodes = new Map();
+  const get = (id) => {
+    if (!nodes.has(id)) nodes.set(id, browserNode(id));
+    return nodes.get(id);
+  };
+  const globals = {
+    document: {
+      hidden: false,
+      getElementById: get,
+      createElement: () => browserNode("span"),
+      createElementNS: (_namespace, tag) => browserNode(tag),
+      addEventListener() {},
+    },
+    window: {},
+    setInterval: () => 1,
+    setTimeout: () => 1,
+    clearTimeout() {},
+    fetch: async (url) => {
+      if (url === "/api/health-board" || url === "/api/topology-telemetry") {
+        await slowSources.promise;
+        return response({});
+      }
+      if (url === "/api/ui/services") return response(publicServices("fresh"));
+      if (url === "/api/ui/session") return response({ authenticated: true });
+      if (url === "/api/home/appliance/pulse") {
+        return response({ state: "not_configured" });
+      }
+      return response({});
+    },
+  };
+  const previous = Object.fromEntries(
+    Object.keys(globals).map((name) => [name, globalThis[name]]),
+  );
+  const slowSources = Promise.withResolvers();
+  const response = (data) => ({ ok: true, json: async () => data });
+  try {
+    Object.assign(globalThis, globals);
+    await import(
+      new URL(
+        "../../nabla/api/assets/home-operations.js?owner-incremental",
+        import.meta.url,
+      )
+    );
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(get("home-operations").attributes["aria-busy"], "true");
+    assert.match(get("home-pulse-source").textContent, /not_configured/);
+  } finally {
+    slowSources.resolve();
+    await new Promise((resolve) => setImmediate(resolve));
+    for (const [name, value] of Object.entries(previous)) {
+      if (value === undefined) delete globalThis[name];
+      else globalThis[name] = value;
+    }
+  }
+});

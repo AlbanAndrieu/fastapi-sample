@@ -8,7 +8,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from nabla.api import health_board, health_checks, observability_health, platform_health
+from nabla.api import catalog_routes, health_board, health_checks, homelab_health, homelab_health_evidence, observability_health, platform_health
 from nabla.api.cloudflare_exposure_observer import CloudflareExposureSnapshot
 from nabla.api.cloudflare_tunnels import CloudflareTunnelObservation
 
@@ -142,3 +142,114 @@ async def test_standalone_healthz_keeps_the_freebox_edge_check(monkeypatch) -> N
     payload = await health_board.build_extended_healthz(_request())
 
     assert payload["checks"]["freebox"] == freebox
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("fail", [False, True], ids=["deadline", "provider-error"])
+async def test_board_waits_for_child_cleanup_on_failure(monkeypatch, fail) -> None:
+    started = asyncio.Event()
+    cleaned = set()
+
+    async def hold(name):
+        try:
+            if name == "probes":
+                started.set()
+            await asyncio.Future()
+        finally:
+            await asyncio.sleep(0)
+            cleaned.add(name)
+
+    async def healthz(*_args, **_kwargs):
+        await started.wait()
+        if fail:
+            raise RuntimeError("healthz failed")
+        await hold("healthz")
+
+    monkeypatch.setattr(catalog_routes, "fetch_catalog_routes", AsyncMock(return_value=[]))
+    monkeypatch.setattr(homelab_health_evidence, "prepare_homelab_reconciliation_context", lambda *_args, **_kwargs: hold("context"))
+    monkeypatch.setattr(homelab_health, "build_homelab_health_payload", lambda **_kwargs: hold("probes"))
+    monkeypatch.setattr(health_board, "build_extended_healthz", healthz)
+    monkeypatch.setattr(health_board, "build_runtime_snapshot", lambda _request: hold("runtime"))
+
+    if fail:
+        with pytest.raises(RuntimeError, match="healthz failed"):
+            await health_board.build_health_board_snapshot(_request())
+    else:
+        with pytest.raises(TimeoutError):
+            async with asyncio.timeout(0.1):
+                await health_board.build_health_board_snapshot(_request())
+
+    assert cleaned >= {"context", "probes", "runtime"}
+
+
+@pytest.mark.asyncio
+async def test_reconciliation_failure_cancels_other_providers(monkeypatch) -> None:
+    started = asyncio.Event()
+    cleaned = asyncio.Event()
+    task = None
+
+    async def hold():
+        nonlocal task
+        task = asyncio.current_task()
+        try:
+            started.set()
+            await asyncio.Future()
+        finally:
+            await asyncio.sleep(0)
+            cleaned.set()
+
+    async def fail():
+        await started.wait()
+        raise RuntimeError("catalog failed")
+
+    monkeypatch.setattr(homelab_health_evidence, "fetch_runtime_service_catalog_v2", fail)
+    monkeypatch.setattr(homelab_health_evidence, "observe_cloudflare_exposure", hold)
+    monkeypatch.setattr(homelab_health_evidence, "fetch_homelab_topology", AsyncMock(return_value={}))
+    monkeypatch.setattr(homelab_health_evidence, "observe_pfsense_dns_posture", AsyncMock(return_value={}))
+    try:
+        with pytest.raises(RuntimeError, match="catalog failed"):
+            await homelab_health_evidence.prepare_homelab_reconciliation_context([])
+        assert cleaned.is_set()
+    finally:
+        if task is not None and not task.done():
+            task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
+
+
+@pytest.mark.asyncio
+async def test_probe_runner_releases_network_task_after_peer_failure(monkeypatch) -> None:
+    started = asyncio.Event()
+    cleaned = asyncio.Event()
+    task = None
+
+    async def probe_public(client, _semaphore, _service):
+        nonlocal task
+        task = asyncio.current_task()
+        try:
+            started.set()
+            await asyncio.Future()
+        finally:
+            await asyncio.sleep(0)
+            if not client.is_closed:
+                cleaned.set()
+
+    async def fail_truenas(*_args, **_kwargs):
+        await started.wait()
+        raise RuntimeError("TrueNAS failed")
+
+    monkeypatch.setattr(homelab_health, "_probe_public_service", probe_public)
+    monkeypatch.setattr(homelab_health, "_probe_truenas", fail_truenas)
+    try:
+        with pytest.raises(RuntimeError, match="TrueNAS failed"):
+            await homelab_health._run_refresh_probes(
+                [SimpleNamespace(service_id="test")],
+                [],
+                public_eligible_count=1,
+                internal_eligible_count=0,
+                internal_enabled=False,
+            )
+        assert cleaned.is_set()
+    finally:
+        if task is not None and not task.done():
+            task.cancel()
+            await asyncio.gather(task, return_exceptions=True)

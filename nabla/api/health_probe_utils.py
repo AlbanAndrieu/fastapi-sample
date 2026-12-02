@@ -2,12 +2,26 @@
 
 from __future__ import annotations
 
+import asyncio
 import ssl
 import time
 from functools import cache
 from typing import Any
 
 import httpx
+
+
+async def cancel_unfinished_tasks(*tasks: asyncio.Future[Any]) -> None:
+    """Stop remaining probes and retrieve errors from every owned task."""
+    pending = []
+    for task in tasks:
+        if not task.done():
+            task.cancel()
+            pending.append(task)
+        elif not task.cancelled():
+            task.exception()
+    if pending:
+        await asyncio.gather(*pending, return_exceptions=True)
 
 
 @cache

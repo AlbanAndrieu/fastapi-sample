@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import asyncio
 from contextlib import contextmanager
+import threading
 
 import pytest
 
@@ -144,3 +146,30 @@ async def test_topology_falls_back_to_app_stats_only_without_container_series(mo
     assert merged["resources"]["redis"]["cpu_cores"] == 4.0
     assert topology_telemetry._has_container_signals({"x": {"zfs_dataset_bytes": 1}}) is False
     assert topology_telemetry._has_container_signals({"x": {"cpu_cores": 0.0}}) is True
+
+
+@pytest.mark.asyncio
+async def test_timed_out_app_stats_has_no_overlapping_subscription(monkeypatch) -> None:
+    release = threading.Event()
+    finished = threading.Event()
+    attempts = []
+
+    def collect(adapter):
+        attempts.append(adapter)
+        try:
+            release.wait(2)
+            return {"state": "observed", "apps": {}}
+        finally:
+            finished.set()
+
+    monkeypatch.setattr(stats, "DEADLINE_SECONDS", 0.05)
+    monkeypatch.setattr(stats, "collect_app_stats", collect)
+    adapter = object()
+    try:
+        first = await stats.fetch_app_stats(adapter=adapter, use_cache=False)
+        second = await stats.fetch_app_stats(adapter=adapter, use_cache=False)
+        assert [first["reason"], second["reason"]] == ["timeout", "timeout"]
+        assert attempts == [adapter]
+    finally:
+        release.set()
+        assert await asyncio.to_thread(finished.wait, 2)

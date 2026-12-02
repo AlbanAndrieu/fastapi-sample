@@ -48,6 +48,26 @@ NOT_RUN** jusqu'au déploiement. (4) **Compose** — l'entité `talos` déclare 
 la ligne de service reste `unknown` tandis que le check `vm.query` est `ok` ; passer à `active`
 dans `catalog/catalog-info.yaml` (checkout Compose occupé par d'autres modifications).
 
+**H05 / F01 — Optimisation du tableau de santé (02/12, 19:52 CET) :** CODED et
+TESTED en local sur la base `39245f9b` (FastAPI 1.49.2) et depuis le poste vers
+le LAN TrueNAS. L'instance locale passe de `pending` à `fresh` en 2,59 s
+(143 lignes, délai homelab respecté). Prometheus, Gatus et Sample déployé
+(version HTTP 1.49.1) répondent en HTTP 200 sur leurs routes de disponibilité.
+Les métriques du tableau viennent du Prometheus réel (1 signal sur 6,
+`degraded`, repli Gatus `raw_prometheus_up`). Sur le même instantané, le p95
+de la projection publique en mémoire passe de 459 à 328 µs (600 lectures par
+variante). Révision Backstage V2 lue par l'instance locale :
+`sha256:8e8ece3668abe72a7dd703cfa198737e1165334b3d8f3efe1d671d085fe930a8`.
+Le SHA de l'image déployée reste à confirmer.
+
+**Recette restante (FastAPI / opérateur TrueNAS) :** `app.stats` authentifié
+NOT_RUN. SSH refuse la clé disponible et l'identité observateur n'est pas
+configurée dans l'instance locale. Avec l'identité en lecture seule
+(`APPS_READ`) et l'image identifiée, ouvrir deux lectures concurrentes
+de `/api/topology-telemetry` au cache froid et contrôler l'échantillon
+`truenas_app_stats`, la durée de collecte et la fermeture de l'abonnement.
+Cloud et déploiement du correctif NOT_RUN.
+
 ## P1 — Fiabilité, sécurité et budget
 
 | ID | Travail restant | Critère d'acceptation |

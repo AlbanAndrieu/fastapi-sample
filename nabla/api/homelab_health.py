@@ -15,6 +15,7 @@ import httpx
 from nabla.api import homelab_probe_batch, homelab_probe_runner, truenas_probe_health
 from nabla.api.catalog_routes import CatalogRoute, fetch_catalog_routes
 from nabla.api.homelab_truenas_probe import probe_truenas
+from nabla.api.health_probe_utils import cancel_unfinished_tasks
 from nabla.api.homelab_health_cache import copy_homelab_health_payload
 from nabla.api.homelab_probe_evidence import (
     evidence_summary,
@@ -173,31 +174,6 @@ async def _run_refresh_probes(
     # Internet-facing probes keep the small shared pool; LAN probes get their own.
     internal_semaphore = asyncio.Semaphore(_INTERNAL_PROBE_CONCURRENCY)
     truenas_semaphore = asyncio.Semaphore(2)
-    truenas_task = asyncio.create_task(
-        _probe_truenas(
-            truenas_semaphore,
-            internal_enabled=internal_enabled,
-        ),
-    )
-    internal_probe_tasks = [
-        (
-            service,
-            asyncio.create_task(
-                _probe_internal_service(internal_semaphore, service),
-            ),
-        )
-        for service in internal_services
-    ]
-    internal_results_task = asyncio.create_task(
-        _collect_bounded_probe_batch(
-            internal_probe_tasks,
-            scope="internal",
-            enabled=internal_enabled,
-            eligible_count=internal_eligible_count,
-            per_probe_timeout_seconds=_INTERNAL_PROBE_TIMEOUT_SEC,
-        ),
-    )
-
     timeout = httpx.Timeout(_PUBLIC_PROBE_TIMEOUT_SEC)
     async with httpx.AsyncClient(
         timeout=timeout,
@@ -205,6 +181,31 @@ async def _run_refresh_probes(
         # Observations must originate from this runtime, never an ambient proxy.
         trust_env=False,
     ) as client:
+        truenas_task = asyncio.create_task(
+            _probe_truenas(
+                truenas_semaphore,
+                internal_enabled=internal_enabled,
+            ),
+        )
+        internal_probe_tasks = [
+            (
+                service,
+                asyncio.create_task(
+                    _probe_internal_service(internal_semaphore, service),
+                ),
+            )
+            for service in internal_services
+        ]
+        internal_results_task = asyncio.create_task(
+            _collect_bounded_probe_batch(
+                internal_probe_tasks,
+                scope="internal",
+                enabled=internal_enabled,
+                eligible_count=internal_eligible_count,
+                per_probe_timeout_seconds=_INTERNAL_PROBE_TIMEOUT_SEC,
+            ),
+        )
+
         public_probe_tasks = [
             (
                 service,
@@ -222,11 +223,17 @@ async def _run_refresh_probes(
                 per_probe_timeout_seconds=_PUBLIC_PROBE_TIMEOUT_SEC,
             ),
         )
-        public_batch, truenas, internal_batch = await asyncio.gather(
-            public_results_task,
-            truenas_task,
-            internal_results_task,
-        )
+        coordinators = (public_results_task, truenas_task, internal_results_task)
+        try:
+            public_batch, truenas, internal_batch = await asyncio.gather(*coordinators)
+        finally:
+            # Batch coordinators waiting in asyncio.wait don't own cancellation
+            # of the individual probes. Drain them before closing the session.
+            await cancel_unfinished_tasks(
+                *coordinators,
+                *(task for _, task in public_probe_tasks),
+                *(task for _, task in internal_probe_tasks),
+            )
     return public_batch, truenas, internal_batch
 
 

@@ -8,6 +8,7 @@ import time
 from typing import Any, Iterable
 
 from nabla.api.catalog_routes import CatalogRoute, fetch_catalog_routes
+from nabla.api.health_probe_utils import cancel_unfinished_tasks
 from nabla.api.homelab_declared import fetch_runtime_service_catalog_v2
 from nabla.api.homelab_dependency_health import propagate_required_dependency_health
 from nabla.api.homelab_exposure import enrich_service_exposure, observe_cloudflare_exposure
@@ -208,12 +209,11 @@ async def prepare_homelab_reconciliation_context(
             timings_ms,
         ),
     )
-    declared, cloudflare, topology, pfsense_dns = await asyncio.gather(
-        declared_task,
-        cloudflare_task,
-        topology_task,
-        pfsense_dns_task,
-    )
+    tasks = (declared_task, cloudflare_task, topology_task, pfsense_dns_task)
+    try:
+        declared, cloudflare, topology, pfsense_dns = await asyncio.gather(*tasks)
+    finally:
+        await cancel_unfinished_tasks(*tasks)
     return {
         "services": services,
         "declared": declared,

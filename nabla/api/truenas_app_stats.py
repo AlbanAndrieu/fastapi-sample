@@ -29,6 +29,7 @@ _CACHE_SECONDS = 30.0
 _MAX_APPS = 200
 _CACHE: dict[str, tuple[float, dict[str, Any]]] = {}
 _CACHE_LOCK = asyncio.Lock()
+_COLLECTION_LOCK = threading.Lock()
 
 
 def _non_negative(value: object) -> float | None:
@@ -111,6 +112,17 @@ def collect_app_stats(adapter: Any) -> dict[str, Any]:
     return {"state": "observed", "cores": cores if isinstance(cores, int) else None, "apps": apps}
 
 
+def _collect_single_sample(adapter: Any) -> dict[str, Any]:
+    # The HTTP deadline cannot stop a running worker. Hold this lock until the
+    # subscription and session actually close, including after caller cancellation.
+    if not _COLLECTION_LOCK.acquire(blocking=False):
+        raise TimeoutError
+    try:
+        return collect_app_stats(adapter)
+    finally:
+        _COLLECTION_LOCK.release()
+
+
 def _base(observed_at: str) -> dict[str, Any]:
     return {"schema_version": 1, "source": SOURCE, "granularity": GRANULARITY, "observed_at": observed_at}
 
@@ -129,7 +141,7 @@ async def fetch_app_stats(*, adapter: Any | None = None, use_cache: bool = True)
         if hit and time.monotonic() - hit[0] < _CACHE_SECONDS:
             return {**deepcopy(hit[1]), "cached": True}
         try:
-            collected = await asyncio.wait_for(asyncio.to_thread(collect_app_stats, effective), timeout=DEADLINE_SECONDS)
+            collected = await asyncio.wait_for(asyncio.to_thread(_collect_single_sample, effective), timeout=DEADLINE_SECONDS)
             payload = {**_base(observed_at), "apps": {}, **collected}
         except TimeoutError:
             payload = {**_base(observed_at), "state": "telemetry_unavailable", "reason": "timeout", "apps": {}}
