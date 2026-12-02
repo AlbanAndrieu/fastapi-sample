@@ -1,3 +1,10 @@
+## [1.49.1](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.49.0...1.49.1) (2026-12-02)
+
+
+### Bug Fixes
+
+* **deps:** bump semver from 3.1.1 to 3.1.3 in the uv group across 1 directory ([#479](https://github.com/AlbanAndrieu/fastapi-sample/issues/479)) ([955d50a](https://github.com/AlbanAndrieu/fastapi-sample/commit/955d50a930773079177a8d7b1761c9e0dfe3a3ca))
+
 # [1.49.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.48.3...1.49.0) (2026-11-30)
 
 
