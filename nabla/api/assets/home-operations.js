@@ -1280,44 +1280,43 @@ async function refresh() {
       put("home-observed", "Mode public · détails réservés au propriétaire");
       clearPrivate({ purge: true });
     } else {
-      const [boardResult, telemetryResult, pulseResult] =
-        await Promise.allSettled([
-          fetchJSON("/api/health-board", 8000),
-          fetchJSON("/api/topology-telemetry", 6000),
-          fetchJSON("/api/home/appliance/pulse", 10000),
-        ]);
-      // Repaint in place: each source replaces its own area, and only a
-      // failed or stale source is cleared (never keep an old OK on screen).
-      privatePulse(
-        pulseResult.status === "fulfilled" ? pulseResult.value : null,
-      );
-      if (
-        boardResult.status === "fulfilled" &&
-        boardResult.value?.state === "fresh"
-      ) {
-        privateBoard(boardResult.value);
-      } else {
-        clearBoardEvidence();
-        retryWarmup = true;
-        status(
-          "Diagnostics détaillés absents ou périmés · nouvelle lecture automatique",
-          "warn",
+      const renderBoard = (board) => {
+        if (board?.state === "fresh") {
+          privateBoard(board);
+        } else {
+          clearBoardEvidence();
+          retryWarmup = true;
+          status(
+            "Diagnostics détaillés absents ou périmés · nouvelle lecture automatique",
+            "warn",
+          );
+        }
+        put(
+          "home-observed",
+          board?.generated_at && board.state === "fresh"
+            ? "Mesuré : " + board.generated_at
+            : "Preuve propriétaire indisponible · aucune santé supposée",
         );
-      }
-      if (telemetryResult.status === "fulfilled") {
-        privateResources(telemetryResult.value);
-      } else {
-        clearResourceEvidence();
-      }
-      await updatePrometheusHistory();
-      const board =
-        boardResult.status === "fulfilled" ? boardResult.value : null;
-      put(
-        "home-observed",
-        board?.generated_at && board?.state === "fresh"
-          ? "Mesuré : " + board.generated_at
-          : "Preuve propriétaire indisponible · aucune santé supposée",
+      };
+      // Each request updates its panel immediately. Keep the refresh active
+      // until all renders finish so the next refresh cannot overtake them.
+      const results = await Promise.allSettled([
+        fetchJSON("/api/health-board", 8000).then(renderBoard, () =>
+          renderBoard(null),
+        ),
+        fetchJSON("/api/topology-telemetry", 6000).then(
+          privateResources,
+          clearResourceEvidence,
+        ),
+        fetchJSON("/api/home/appliance/pulse", 10000).then(privatePulse, () =>
+          privatePulse(null),
+        ),
+      ]);
+      const failedRender = results.find(
+        (result) => result.status === "rejected",
       );
+      if (failedRender) throw failedRender.reason;
+      await updatePrometheusHistory();
     }
   } catch {
     if (!paintSessionDirectory()) clearPublic();
