@@ -1,3 +1,10 @@
+## [1.49.2](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.49.1...1.49.2) (2026-12-02)
+
+
+### Bug Fixes
+
+* **deps:** update cross-spawn to 7.1.2 and ws to 8.23.1 ([#480](https://github.com/AlbanAndrieu/fastapi-sample/issues/480)) ([d7ecc71](https://github.com/AlbanAndrieu/fastapi-sample/commit/d7ecc71ef0f1a8f0cdffbbf442ac1886e652e18e))
+
 ## [1.49.1](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.49.0...1.49.1) (2026-12-02)
 
 
