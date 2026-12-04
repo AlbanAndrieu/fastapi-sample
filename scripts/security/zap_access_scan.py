@@ -78,7 +78,12 @@ def preflight(values: tuple[str, str]) -> int:
                 if not isinstance(spec.get("openapi"), str) or not isinstance(spec.get("paths"), dict):
                     raise ValueError("OpenAPI contract missing")
         except HTTPError as exc:
-            print(f"DAST preflight {path}: HTTP {exc.code}")
+            # Authentication denials are not proof that the service is DOWN
+            # or that an active scan ran. Preserve the blocking CI result.
+            if exc.code in (401, 403):
+                print(f"DAST preflight {path}: DENIED (HTTP {exc.code}); verify Cloudflare Access service-token policy and dast-truenas environment")
+            else:
+                print(f"DAST preflight {path}: HTTP {exc.code}")
             return 1
         except (URLError, TimeoutError, OSError, ValueError, TypeError, AttributeError):
             print(f"DAST preflight {path}: transport or application contract failed")
