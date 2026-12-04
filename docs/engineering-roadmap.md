@@ -57,7 +57,8 @@ transports before enabling. No agent default grants.
 - [ ] Verify model-only key, no tools execution and no raw response returned
   from the endpoint. Model verdict is REVIEW/advisory, not proof.
 - [ ] Before enabling semantic cases, verify private LiteLLM/Langfuse retention
-  and disable raw-content capture if needed: the local evaluator receives
+  and disable raw-content capture if needed; then explicitly set
+  `MODEL_SECURITY_EVAL_SEMANTIC_ENABLED=true`: the local evaluator receives
   support responses, which may contain unexpected sensitive information.
 - [ ] Human review, record model digest, revision and trace correlation. Add
   staging-only synthetic canary/RAG/ACL/kill-switch tests; no live stress tests.
