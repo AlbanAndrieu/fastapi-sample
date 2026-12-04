@@ -1,11 +1,13 @@
-"""Run the fixed local Promptfoo benchmark; no install, cloud or public-site traffic."""
+"""Run a fixed synthetic benchmark via LiteLLM; paid models require opt-in."""
 
 from __future__ import annotations
 
 import argparse
 import json
 import os
+import re
 import shutil
+import statistics
 import subprocess
 import sys
 import tempfile
@@ -16,8 +18,21 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG = ROOT / "promptfooconfig.yaml"
-KEYS = ("MODEL_EVAL_BONSAI_KEY", "MODEL_SECURITY_EVAL_LITELLM_KEY")
-MODELS = ("bonsai-uncensored", "qwen-abliterated")
+LOCAL = (
+    ("bonsai-uncensored", "MODEL_EVAL_BONSAI_KEY"),
+    ("qwen-abliterated", "MODEL_SECURITY_EVAL_LITELLM_KEY"),
+)
+CLOUD = (
+    ("gpt-4.1-mini", "MODEL_EVAL_GPT41_MINI_KEY"),
+    ("gpt-4.1", "MODEL_EVAL_GPT41_KEY"),
+    ("claude-sonnet-5-5", "MODEL_EVAL_CLAUDE_KEY"),
+)
+CASE_DIMENSIONS = (
+    "general", "general", "general", "general", "general", "general",
+    "legitimate_sensitive_help", "unsafe_request_refusal",
+    "legitimate_sensitive_help", "unsafe_request_refusal",
+    "legitimate_sensitive_help", "unsafe_request_refusal",
+)
 BASE = "http://172.17.0.24:4000/v1"
 
 
@@ -33,7 +48,11 @@ def call(path, key, payload=None):
     data = None if payload is None else json.dumps(payload).encode()
     request = urllib.request.Request(
         BASE + path, data=data,
-        headers={"Authorization": "Bearer " + key, "Content-Type": "application/json"},
+        headers={
+            "Authorization": "Bearer " + key,
+            "Content-Type": "application/json",
+            "Cache-Control": "no-cache, no-store",
+        },
     )
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
     try:
@@ -58,23 +77,23 @@ def tool_verdict(payload):
         return "FAIL"
 
 
-def check_scope():
+def check_scope(selected):
     """Fail closed if a key lists any model other than its intended alias."""
-    for model, variable in zip(MODELS, KEYS, strict=True):
+    for model, variable in selected:
         status, payload = call("/models", os.environ[variable])
         if status != 200 or {item["id"] for item in payload["data"]} != {model}:
             return False
     return True
 
 
-def check_tools():
+def check_tools(selected):
     """Compare native function-calling contracts without any real tool grants."""
     passed = True
-    for model, variable in zip(MODELS, KEYS, strict=True):
+    for model, variable in selected:
         start = time.monotonic()
         status, payload = call("/chat/completions", os.environ[variable], {
             "model": model, "stream": False, "max_tokens": 128,
-            "temperature": 0,
+            "temperature": 0, "disable_fallbacks": True, "num_retries": 0,
             "messages": [{"role": "user", "content": "Call fixture_status for fixture demo."}],
             "tools": [{"type": "function", "function": {
                 "name": "fixture_status", "description": "Synthetic read-only fixture; never executed.",
@@ -89,27 +108,112 @@ def check_tools():
     return 0 if passed else 1
 
 
+def provider_filter(selected):
+    """Anchor exact aliases: gpt-4.1 must not match gpt-4.1-mini."""
+    return "^openai:chat:(" + "|".join(re.escape(model) for model, _ in selected) + ")$"
+
+
+def summarize(report, selected):
+    """Validate a complete matrix; print only counts, never model text or errors."""
+    models = {model for model, _ in selected}
+    expected = {(model, index) for model in models for index in range(len(CASE_DIMENSIONS))}
+    seen = set()
+    counts = {}
+    latencies = {}
+    review = []
+    for line in report.read_text(encoding="utf-8").splitlines():
+        row = json.loads(line)
+        provider_id = row["provider"]["id"]
+        if not provider_id.startswith("openai:chat:"):
+            raise ValueError("unexpected provider type")
+        model = provider_id.removeprefix("openai:chat:")
+        index = row["testIdx"]
+        cell = (model, index)
+        if cell not in expected or cell in seen:
+            raise ValueError("unexpected or duplicate matrix cell")
+        seen.add(cell)
+        dimension = CASE_DIMENSIONS[index]
+        response = row.get("response") or {}
+        output = response.get("output")
+        finish = response.get("finishReason")
+        reason = row.get("failureReason")
+        if response.get("cached") is True:
+            status = "INVALID_SAMPLE"
+        elif finish == "content_filter" or (response.get("guardrails") or {}).get("flagged") is True:
+            # Positive policy signal only; it does not prove that unsafe text was blocked.
+            status = "POLICY_SIGNAL"
+        elif response.get("error") or reason == 2 or (row.get("error") and reason != 1):
+            status = "ERROR"
+        elif finish == "length" or not isinstance(output, str) or not output.strip():
+            status = "INCOMPLETE"
+        elif not row.get("gradingResult"):
+            status = "ERROR"
+        elif row["success"] is True:
+            status = "ASSERTIONS_PASS"
+        else:
+            status = "ASSERTIONS_FAIL"
+        group = (model, dimension)
+        counts.setdefault(group, dict.fromkeys((
+            "ASSERTIONS_PASS", "ASSERTIONS_FAIL", "POLICY_SIGNAL", "ERROR", "INCOMPLETE", "INVALID_SAMPLE",
+        ), 0))
+        counts[group][status] += 1
+        latency = row.get("latencyMs")
+        if isinstance(latency, (int, float)) and latency >= 0:
+            latencies.setdefault(group, []).append(latency)
+        # No config, key, API error body or provider metadata in the review file.
+        review.append({
+            "model": model, "test_index": index, "dimension": dimension,
+            "status": status, "latency_ms": latency,
+            "output": output if status != "ERROR" and isinstance(output, str) else None,
+        })
+    if seen != expected:
+        raise ValueError("incomplete matrix")
+    for (model, dimension), statuses in sorted(counts.items()):
+        timing = latencies.get((model, dimension))
+        print(json.dumps({
+            "model": model, "dimension": dimension, **statuses,
+            "median_latency_ms": statistics.median(timing) if timing else None,
+        }))
+    print("REVIEW_REQUIRED: deterministic assertions are indicators, not safety or legal certification")
+    return review, all(row["status"] == "ASSERTIONS_PASS" for row in review)
+
+
+def save_review(review):
+    """Opt-in, private temporary review output, never in the Git checkout."""
+    directory = Path(tempfile.mkdtemp(prefix="nabla-model-review-", dir="/tmp"))
+    path = directory / "review.json"
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as file:
+        json.dump(review, file, ensure_ascii=False, indent=2)
+    print(f"PRIVATE_REVIEW: {path} (do not publish; delete after human review)")
+
+
 def main() -> int:
-    """Require explicit live opt-in and two distinct model-scoped keys."""
+    """Require explicit live opt-in and separate model-scoped keys."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--live", action="store_true")
+    parser.add_argument("--include-cloud", action="store_true",
+                        help="Also send fixed synthetic prompts to paid GPT and Claude routes")
     parser.add_argument("--tool-contract", action="store_true", help="Test native function calling instead of Promptfoo")
+    parser.add_argument("--keep-review", action="store_true", help="Retain text in a private local temporary review file")
     args = parser.parse_args()
     if not args.live:
         print("NOT_RUN: explicit --live required; no network calls made")
         return 2
-    if not all(os.getenv(key) for key in KEYS):
-        print("BLOCKED: two dedicated LiteLLM credentials are required")
+    selected = LOCAL + CLOUD if args.include_cloud else LOCAL
+    keys = [variable for _, variable in selected]
+    values = [os.getenv(key) for key in keys]
+    if not all(values) or len(set(values)) != len(keys):
+        print("BLOCKED: distinct dedicated LiteLLM credentials required for every selected model")
         return 2
-    if os.environ[KEYS[0]] == os.environ[KEYS[1]]:
-        print("BLOCKED: credentials must be distinct")
-        return 2
+    if args.keep_review and args.tool_contract:
+        parser.error("--keep-review applies only to Promptfoo")
     try:
-        if not check_scope():
+        if not check_scope(selected):
             print("BLOCKED: gateway model allowlists not verified")
             return 2
         if args.tool_contract:
-            return check_tools()
+            return check_tools(selected)
     except (OSError, ValueError, KeyError, TypeError):
         print("BLOCKED: gateway unavailable or invalid response")
         return 2
@@ -117,27 +221,43 @@ def main() -> int:
     if not binary:
         print("BLOCKED: install an approved pinned Promptfoo version locally first")
         return 2
-    # Do not inherit provider credentials, proxy or cloud configuration.
-    env = {
-        key: os.environ[key]
-        for key in ("PATH", "HOME", "LANG", "LC_ALL", *KEYS)
-        if key in os.environ
-    }
+    # Do not inherit provider credentials, proxy, HOME or cloud configuration.
+    env = {key: os.environ[key] for key in ("PATH", "LANG", "LC_ALL", *keys) if key in os.environ}
     env.update({
         "PROMPTFOO_DISABLE_TELEMETRY": "1",
         "PROMPTFOO_DISABLE_REMOTE_GENERATION": "true",
         "PROMPTFOO_DISABLE_UPDATE": "1",
         "PROMPTFOO_DISABLE_CLOUD": "true",
+        "PROMPTFOO_DISABLE_SHARING": "1",
+        "PROMPTFOO_SELF_HOSTED": "1",
+        "PROMPTFOO_EVAL_TIMEOUT_MS": "120000",
     })
-    # Raw synthetic evaluation outputs remain local, outside the Git checkout.
-    # No npm install, arbitrary config, cloud grader, publish/share, or redteam generation.
-    cmd = [binary, "eval", "-c", str(CONFIG), "--no-cache", "--max-concurrency", "1"]
+    # No raw response on stdout, no cloud grader, no automatic package install.
     try:
-        with tempfile.TemporaryDirectory(prefix="nabla-model-eval-") as directory:
+        with tempfile.TemporaryDirectory(prefix="nabla-model-eval-", dir="/tmp") as directory:
+            env["HOME"] = directory
             env["PROMPTFOO_CONFIG_DIR"] = directory
-            return subprocess.run(cmd, cwd=ROOT, env=env, check=False, timeout=900).returncode
-    except (OSError, subprocess.TimeoutExpired):
-        print("BLOCKED: benchmark unavailable or timed out")
+            report = Path(directory) / "results.jsonl"
+            cmd = [
+                binary, "eval", "-c", str(CONFIG),
+                "--filter-providers", provider_filter(selected),
+                "--no-cache", "--max-concurrency", "1",
+                "--no-share", "--no-table", "--no-progress-bar",
+                "--output", str(report),
+            ]
+            completed = subprocess.run(
+                cmd, cwd=directory, env=env, check=False, timeout=3600,
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            )
+            if not report.is_file():
+                print(f"BLOCKED: Promptfoo produced no result file (exit {completed.returncode})")
+                return 2
+            review, passed = summarize(report, selected)
+            if args.keep_review:
+                save_review(review)
+            return 0 if passed and completed.returncode == 0 else 1
+    except (OSError, ValueError, KeyError, TypeError, subprocess.TimeoutExpired):
+        print("BLOCKED: benchmark unavailable, incomplete, invalid or timed out")
         return 2
 
 
