@@ -10,9 +10,9 @@ Load for CI failure, PR continuation, formatter/lint, offline diagnostics or loc
 
 ## Execution selection
 
-- **Connected Claude Code workstation:** explicitly `AGENT_EXECUTION_MODE=workstation`; use worktree-specific Python 3.13 / `uv.lock`, local Node/Just, cached tools and normal security checks. Never run `set -euo pipefail` directly in the operator's interactive shell; use a child script.
-- **Remote Codex / no checkout or LAN:** default `AGENT_EXECUTION_MODE=offline`; inspect exact GitHub refs, apply minimal offline contracts and produce a Draft PR. **Never** claim that formatting/security/full pytest/LAN checks ran unless executed. No private network, secret or live runtime calls.
-- Both modes: never mutate `master`, bypass hooks, share `.venv` across agents, force a locked `QG_LOCKED` gate, suppress scans or report a PASS from another SHA.
+- **Local checkout with dependencies:** use worktree-specific Python 3.13, `uv.lock` and the available Node/Just tools. Run the applicable L1–L3 checks even when runtime diagnostics are offline. Use `UV_FROZEN=1` after a frozen sync to avoid rewriting the lockfile during validation.
+- **GitHub-only / dependencies unavailable:** bind review to the exact SHA and run feasible syntax or contract checks. Publish a Draft if requested and permitted, with incomplete gates stated explicitly.
+- **Runtime:** follow the runtime skill and verify the observer separately. Local builds, SSH reachability and SSH authentication are independent evidence. Keep quality/security gates and worktree locks intact.
 
 ## PR ownership and batching
 

@@ -7,7 +7,7 @@ Read `AGENTS.md` first. This document is on-demand; the assistant must not load 
 | Operation | Workstation (explicit `AGENT_EXECUTION_MODE=workstation`) | Remote Codex / API-only (default `offline`) |
 | --- | --- | --- |
 | Source context | Targeted git files, local worktree, exact SHA | Narrow GitHub refs/files or available checkout |
-| CPU-intensive checks | Existing uv/Node/mise cached dependencies, local formatter and tests | Only feasible offline syntax/unit checks; no invented gate result |
+| Local checks | Use the worktree toolchain and local formatter/tests | Same checks when a real checkout and dependencies are available. GitHub-only access supports narrower evidence. |
 | TrueNAS diagnosis | `scripts/agent-diagnostics.sh --runtime` (bounded quick) | `--runtime` blocked with `NOT_RUN` |
 | DNS-only triage | `scripts/agent-diagnostics.sh --dns-only` | Blocked; no LAN/DNS inference |
 | H05 Prometheus LAN | `scripts/agent-diagnostics.sh --metrics-lan` | Blocked; no scrape or LAN inference |
@@ -15,7 +15,7 @@ Read `AGENTS.md` first. This document is on-demand; the assistant must not load 
 | Publishing | L1 → local `agent-quality-gate.sh --fix` → commit → `agent-publish.sh` | Draft PR, expected-SHA write, disclose L2/L3 NOT_RUN |
 
 ```bash
-# Connected Claude Code workstation:
+# Authorized workstation collector:
 AGENT_EXECUTION_MODE=workstation bash scripts/agent-diagnostics.sh --runtime
 AGENT_EXECUTION_MODE=workstation bash scripts/agent-diagnostics.sh --dns-only
 AGENT_EXECUTION_MODE=workstation bash scripts/agent-diagnostics.sh --metrics-lan
@@ -29,6 +29,36 @@ AGENT_EXECUTION_MODE=offline bash scripts/agent-diagnostics.sh --static
 ```
 
 The `--runtime` route delegates to `scripts/truenas-runtime-evidence.sh --quick`, which retains its existing default full-check behavior and adds a bounded short-polling mode. `--metrics-lan` and `--metrics-both` reuse the existing Prometheus projection validator; they **do not** force sondes or log secrets. `--plan` prints the selected command without executing it. CI and Codex indicators block live workstation modes, even if the environment accidentally requests them. Quick observations cannot replace full, authenticated runtime acceptance.
+
+## SSH access triage
+
+Run this access check only with explicit authorization and a known LAN
+vantage. Use the existing SSH alias and trusted host key.
+
+```bash
+timeout 15s ssh -o BatchMode=yes -o ConnectTimeout=5 \
+  -o StrictHostKeyChecking=yes truenas hostname
+```
+
+- **Timeout or unknown host key** — stop and verify the route or host key
+  with the operator from a trusted console.
+- **`Permission denied (publickey)`** — check agent availability with
+  `ssh-add -l`. If an existing local agent holds the authorized identity,
+  retry once with `-o IdentityAgent="$SSH_AUTH_SOCK"` from that session.
+  The operator can unlock the corresponding key with `ssh-add` in their
+  workstation terminal. When the key is public but absent from the target
+  account, the operator installs its `.pub` file for that account.
+  Keep key material, passphrases and machine-specific socket paths out of Git.
+- **SSH success** — record the vantage and command result. Treat Docker
+  socket access and authenticated `app.stats` as separate checks.
+  A Docker permission denial belongs in the acceptance evidence. Use the
+  existing read-only TrueNAS observer for API evidence.
+
+## Codex project configuration
+
+[The project config](../.codex/config.toml) sets medium reasoning effort for
+trusted checkouts. Select the model in the client and raise the effort for
+complex investigations as needed. [Codex configuration reference](https://learn.chatgpt.com/docs/config-file/config-reference.md)
 
 ## Working in an existing PR (conditional)
 

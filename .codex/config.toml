@@ -1,0 +1,2 @@
+# Default for trusted checkouts. Select the model in the client.
+model_reasoning_effort = "medium"
