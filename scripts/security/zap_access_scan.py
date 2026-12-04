@@ -81,7 +81,11 @@ def preflight(values: tuple[str, str]) -> int:
             # Authentication denials are not proof that the service is DOWN
             # or that an active scan ran. Preserve the blocking CI result.
             if exc.code in (401, 403):
-                print(f"DAST preflight {path}: DENIED (HTTP {exc.code}); verify Cloudflare Access service-token policy and dast-truenas environment")
+                print(
+                    f"DAST preflight {path}: DENIED (HTTP {exc.code}); "
+                    "verify Cloudflare Access service-token policy "
+                    "and dast-truenas environment"
+                )
             else:
                 print(f"DAST preflight {path}: HTTP {exc.code}")
             return 1
