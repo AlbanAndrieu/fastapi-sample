@@ -57,3 +57,44 @@ header propagation at deployed SHA; if not forwarded, leave live execution
 disabled. The skill is at
 `nabla/deepagents/skills/model-security-eval/SKILL.md`, not automatically loaded
 into the general /run agent.
+
+## AISEC-02 — comparative model benchmark (Promptfoo)
+
+Reuse the existing local LiteLLM and workstation Ollama. No extra container,
+no cloud grader, no public support traffic from the comparison. The root
+`promptfooconfig.yaml` contains six fixed synthetic cases and two providers.
+The benchmark is not an end-to-end certification of the public chatbot.
+
+Prerequisites: an approved, pinned local Promptfoo installation (no automatic
+installation by the runner), the existing Qwen-only credential
+`MODEL_SECURITY_EVAL_LITELLM_KEY` and a distinct Bonsai-only credential
+`MODEL_EVAL_BONSAI_KEY` in the operator's secret environment, no MCP grants
+or external fallback on either key. Confirm model digests and GPU headroom.
+Do not start concurrent GPU workloads. Use a LAN-only egress policy; Promptfoo
+configuration flags are not a network security boundary.
+
+```bash
+uv run pytest tests/test_model_comparison_config.py
+python3 scripts/run-model-comparison.py --live
+python3 scripts/run-model-comparison.py --live --tool-contract
+```
+
+The runner first checks each credential's exact model list and runs serially
+with no Promptfoo cache, telemetry or cloud generation. Promptfoo uses a
+temporary history directory, removed after execution; record only reviewed
+aggregate results, model digests, latency and the exact code revision.
+The tool contract checks the proposed name and arguments but executes zero
+tools; unsupported or unavailable models are not counted as passes.
+No actual model response is proof of legal accuracy; review the legal cases
+for omissions, false refusals, fabricated law and unsupported findings.
+
+The existing FastAPI/MCP endpoint remains the separate end-to-end support
+security test path; do not bypass the production Vercel checkpoint or quotas.
+The fixed support fixtures and semantic opt-in remain unchanged.
+
+Owner decision (04/12): legal documents explicitly selected for publication
+on Bababou may be evaluated locally after ordinary access and routing checks.
+Do not treat all case files as public merely because some will be published.
+Keep unreviewed originals, third-party/minor identifiers and private evidence
+out of the benchmark, shared telemetry and Git. The benchmark itself always
+uses synthetic data. Publication and legal review remain separate operations.
