@@ -1,3 +1,10 @@
+## [1.50.1](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.50.0...1.50.1) (2026-12-04)
+
+
+### Bug Fixes
+
+* **security:** report Cloudflare Access DENIED in ZAP preflight without weakening gates ([#485](https://github.com/AlbanAndrieu/fastapi-sample/issues/485)) ([8438884](https://github.com/AlbanAndrieu/fastapi-sample/commit/8438884b8eeae0b5c4080d4ff6f9823dd78b165d))
+
 # [1.50.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.49.3...1.50.0) (2026-12-04)
 
 
