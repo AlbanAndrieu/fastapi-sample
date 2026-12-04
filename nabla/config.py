@@ -61,6 +61,8 @@ MCP_ALLOWED_ROUTES: frozenset[tuple[str, str]] = frozenset(
         ("GET", "/v2/profile/search"),
         ("GET", "/v2/bababou/search"),
         ("GET", "/v2/rss/triage"),
+        # Private evaluation route only registered in explicitly enabled homelab mode.
+        ("POST", "/v1/mcp/ops/model-security/check"),
         ("GET", "/demo/greet_user/{name}"),
         ("GET", "/demo/get_time"),
         ("GET", "/demo/add"),
