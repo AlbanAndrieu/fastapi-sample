@@ -39,3 +39,35 @@ def test_empty_or_unrelated_site_cannot_be_reported_as_clean() -> None:
     for payload in ({"site": []}, {"site": [{"@name": "https://foreign.test", "alerts": []}]}):
         with pytest.raises(ValueError, match="expected target origin"):
             MODULE.alert_summary(payload)
+
+
+def test_access_preflight_403_is_denied_without_leaking_headers(monkeypatch, capsys) -> None:
+    from urllib.error import HTTPError
+
+    class DenyingOpener:
+        def open(self, request, timeout):
+            assert request.full_url == MODULE.ORIGIN + "/"
+            assert timeout == 15
+            raise HTTPError(request.full_url, 403, "Forbidden", None, None)
+
+    monkeypatch.setattr(MODULE, "build_opener", lambda *args: DenyingOpener())
+    assert MODULE.preflight(("test-client-id", "test-client-secret")) == 1
+    output = capsys.readouterr().out
+    assert "DENIED (HTTP 403)" in output
+    assert "Cloudflare Access service-token policy" in output
+    assert "test-client-id" not in output
+    assert "test-client-secret" not in output
+
+
+def test_http_500_preflight_is_not_mislabeled_as_access_denied(monkeypatch, capsys) -> None:
+    from urllib.error import HTTPError
+
+    class FailingOpener:
+        def open(self, request, timeout):
+            raise HTTPError(request.full_url, 500, "Internal Server Error", None, None)
+
+    monkeypatch.setattr(MODULE, "build_opener", lambda *args: FailingOpener())
+    assert MODULE.preflight(("test-id", "test-secret")) == 1
+    output = capsys.readouterr().out
+    assert "HTTP 500" in output
+    assert "DENIED" not in output
