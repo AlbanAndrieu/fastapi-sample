@@ -63,7 +63,7 @@ def preflight(values: tuple[str, str]) -> int:
     opener = build_opener(ProxyHandler({}), NoRedirect())
     for path, _, marker in TARGETS.values():
         try:
-            request = Request(ORIGIN + path, headers=dict(zip(HEADERS, values, strict=True)))
+            request = Request(ORIGIN + path, headers=dict(zip(HEADERS, values, strict=True)))  # noqa: S310 - pinned HTTPS origin
             with opener.open(request, timeout=15) as response:
                 if response.status != 200:
                     raise ValueError("unexpected HTTP status")
@@ -78,7 +78,14 @@ def preflight(values: tuple[str, str]) -> int:
                 if not isinstance(spec.get("openapi"), str) or not isinstance(spec.get("paths"), dict):
                     raise ValueError("OpenAPI contract missing")
         except HTTPError as exc:
-            print(f"DAST preflight {path}: HTTP {exc.code}")
+            # Authentication denials are not proof that the service is DOWN
+            # or that an active scan ran. Preserve the blocking CI result.
+            if exc.code in (401, 403):
+                print(
+                    f"DAST preflight {path}: DENIED (HTTP {exc.code}); verify Cloudflare Access service-token policy and dast-truenas environment",
+                )
+            else:
+                print(f"DAST preflight {path}: HTTP {exc.code}")
             return 1
         except (URLError, TimeoutError, OSError, ValueError, TypeError, AttributeError):
             print(f"DAST preflight {path}: transport or application contract failed")
@@ -90,11 +97,7 @@ def preflight(values: tuple[str, str]) -> int:
 def alert_summary(payload: dict) -> list[dict]:
     """Allowlist numeric scanner metadata only; no URI, evidence or raw headers."""
     rows = []
-    expected_sites = [
-        site
-        for site in payload["site"]
-        if site.get("@name") in (ORIGIN, ORIGIN + ":443")
-    ]
+    expected_sites = [site for site in payload["site"] if site.get("@name") in (ORIGIN, ORIGIN + ":443")]
     if not expected_sites:
         raise ValueError("no report for the expected target origin")
     for site in expected_sites:
@@ -127,11 +130,31 @@ def scan(target: str, values: tuple[str, str]) -> int:
         shutil.copyfile(ROOT / ".zap" / f"{kind}-rules.tsv", work / "rules.tsv")
         name = root.name
         command = [
-            "docker", "run", "--rm", "--name", name, "--network", "bridge",
-            "-v", f"{work}:/zap/wrk:rw", "-v", f"{config}:/zap-auth.properties:ro",
-            IMAGE, "zap-baseline.py" if kind == "web" else "zap-api-scan.py",
-            "-t", ORIGIN + path, "-c", "rules.tsv", "-J", "report.json",
-            "-I", "-T", "4", "-s", "-z", "-configfile /zap-auth.properties",
+            "docker",
+            "run",
+            "--rm",
+            "--name",
+            name,
+            "--network",
+            "bridge",
+            "-v",
+            f"{work}:/zap/wrk:rw",
+            "-v",
+            f"{config}:/zap-auth.properties:ro",
+            IMAGE,
+            "zap-baseline.py" if kind == "web" else "zap-api-scan.py",
+            "-t",
+            ORIGIN + path,
+            "-c",
+            "rules.tsv",
+            "-J",
+            "report.json",
+            "-I",
+            "-T",
+            "4",
+            "-s",
+            "-z",
+            "-configfile /zap-auth.properties",
         ]
         if kind == "api":
             command.extend(["-f", "openapi"])
@@ -139,7 +162,11 @@ def scan(target: str, values: tuple[str, str]) -> int:
         # Never stream it to GitHub logs or upload its raw reports.
         try:
             completed = subprocess.run(
-                command, check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=480,
+                command,
+                check=False,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                timeout=480,
             )
             result["scanExitCode"] = completed.returncode
             raw = work / "report.json"
@@ -153,7 +180,10 @@ def scan(target: str, values: tuple[str, str]) -> int:
             try:
                 subprocess.run(
                     ["docker", "rm", "-f", name],
-                    check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=15,
+                    check=False,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    timeout=15,
                 )
             except (OSError, subprocess.TimeoutExpired):
                 result["reportState"] = "unavailable"

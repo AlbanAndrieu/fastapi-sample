@@ -24,6 +24,9 @@
 | **H10/H04 · Operational Profiles (lié H17/F07)** — FastAPI / Compose | Future page Infrastructure → Operational Profiles en OWNER uniquement : liste, profil observé, plan de waves, dépendances, coûts CPU/RAM/disque, motifs d’arrêt et rollback. Compose garde l’autorité du profil et du catalogue V2 ; aucune commande de mutation dans ce premier lot. | Contrat privé versionné et lié à `catalogRevision` + `operatorRevision`, `entityRef`/`appId` et provenance/horodatage ; `PROFILE_INACTIVE` distinct de DOWN/CRASHED/STALE/DENIED, absence = unknown ; budget inconnu jamais zéro ; tests refus anonyme/Cloud, cache private/no-store, révision divergente, plan bloqué et mobile. Phase ultérieure : approbation explicite liée au hash du plan, RBAC et audit, sans API shell/Docker arbitraire ; DECEPTION exclusif et transitions fail-closed côté Compose. [Roadmap Compose](https://github.com/AlbanAndrieu/nabla-compose/pull/495). |
 | **F05/F12/F13/F14** — sécurité réseau | Maintenir Freebox edge, DNS/Cloudflare Access, états `scheduled` distincts des échecs. pfSense retiré ; IPv6 Netgear/Freebox **différé** côté Compose. | Contrôles ACL négatifs, aucune URL LAN publiée et aucun probe pfSense actif ; [transition Freebox](runbooks/freebox-edge-cutover-20261121.md). |
 | **H13 · F10** — chaîne de scans | Stabiliser ZAP, Nuclei (timeout adapté), Trivy, Prowler et import DefectDojo ; traiter les anomalies suivant sévérité et exposition. | Artefacts datés et assainis, SHA/image, timeout, résultats distincts `failed`/`denied`/`not executed`/`clean` ; aucune fuite de secrets. |
+| **H13 · F10b** — pistes `security-audit` run-1 (01/12, `7cfdf98a`, profil `quick`, source seule) | Propriétaire : FastAPI. Deux pistes `NEEDS_VALIDATION`, sans sévérité, nées du défaut `OPS_ROUTE_POLICY_STRICT=false` (épinglé dans `deploy/talos/fastapi-sample.yaml`) : relais Tavily/LLM payant anonyme (`nabla/api/tavily_route.py:30`) et CRUD anonyme des notes (`nabla/api/notes/notes.py:193`). Bloqueurs : valeur strict effective par déploiement, décision propriétaire sur le caractère public des notes de démo. Durcissements notés : déduplication du nonce de rejeu, marqueurs plateforme avant `Host`, `escapeText` (`api-sickz-pfsense.js:63`), allowlist http(s) de `tunnelHref`, `.env*` dans `.fastapicloudignore`. 8 unités sur 17 `deferred`. | Test `TestClient` local : POST anonyme refusé (401/403/429) sur `/tavily` et variantes, PUT/DELETE anonyme refusé sur les notes, en mode strict ou après classement des routes ; noms des variables Cloud et plafonds de dépense vérifiés par le propriétaire ; run `standard` avant toute déclaration de couverture propre. Rapport et traces conservés hors dépôt sur la workstation (`security-audit/run-1`). |
+| **AISEC-01** — évaluation sécurité modèle (pilote privé, [#486](https://github.com/AlbanAndrieu/fastapi-sample/pull/486)) | Propriétaire : FastAPI (route/MCP), Compose (LiteLLM, secrets, déploiement). Route et outil MCP bornés, homelab uniquement, désactivés par défaut. **04/12 TESTED** : 173 tests hors ligne (route policy, allowlist MCP, `test_model_security_route.py`) sur `master` `acb068dc`. **04/12 DEPLOYED (modèle)** : `qwen-abliterated` tiré sur l'Ollama workstation, checkout TrueNAS avancé à `1e2f7b4b` et LiteLLM redémarré ; depuis le conteneur LiteLLM : `/v1/models` liste le modèle, chat 200 (4,8 s), contrat d'appel d'outil synthétique `PASS` (5,0 s). **04/12 DEPLOYED (Sample, désactivé)** : Sample 1.50.0 `acb068dc` sur TrueNAS (`update-fastapi-sample.sh` vert) ; sans clé et mauvaise clé → 401, clé MCP valide → 404 (route non enregistrée), route absente d'OpenAPI, `/mcp` `initialize` 200 ; absence de `check_model_security` dans `tools/list` **NOT_RUN**. **Bloqueur propriétaire** : créer dans le coffre `MODEL_SECURITY_EVAL_ACCESS_KEY` (32+ caractères) et `MODEL_SECURITY_EVAL_LITELLM_KEY` (clé virtuelle LiteLLM limitée à `qwen-abliterated`, sans droits MCP), puis `MODEL_SECURITY_EVAL_ENABLED=true` sur l'App. | Sur le SHA Sample déployé : refus anonyme, mauvaise clé et état désactivé sur HTTP **et** MCP ; puis fenêtre propriétaire, un cas par minute, `evaluator-tool-contract` attendu `PASS`. Cas sémantiques seulement après contrôle de rétention LiteLLM/Langfuse. Procédure : [runbook](runbooks/model-security-eval-pilot.md). |
+| **H16 · ADR-0001** — broker d'identité workstation (Entra ID via Keycloak) | Propriétaire : FastAPI (client CLI, validation de jetons), Compose/Keycloak (realm, IdP Entra), ansible-workstation (poste). [ADR proposé](adr-0001-workstation-identity-broker.md) et `scripts/auth/oidc_device_token.py` (device grant RFC 8628, client public) avec tests unitaires : **CODED/TESTED** dans #485. Reste : validation locale JWKS (`iss`, `aud`, `exp`, `azp`) au lieu de `userinfo`, puis retrait de `POST /keycloak/login` (ROPC). | Client `fastapi-sample-cli` créé dans le realm (device grant actif, direct access désactivé) et IdP Entra déclaré ; un jeton obtenu par device flow, compte Entra, accepte `/keycloak/protected` ; refus d'un jeton d'un autre émetteur. Live **NOT_RUN** (Keycloak/Entra). |
 | **Inventaire (lié H17)** — FastAPI / Compose | Raccorder le catalogue V2 aux actifs physiques/virtuels (TrueNAS, workstation, Talos, Freebox, switches, IoT) à partir des sources **NetBox, Scanopy, ntopng** ; ne pas réinventer de nomenclature. | Identifiants durables, relations hôte→service et provenance documentées ; `unknown` lorsque la ressource physique n'est pas identifiable. Contrat Open Source NetBox/Backstage à vérifier avant migration. |
 | **F08** — budget runtime | Mesurer démarrage, mémoire, I/O, latences de sonde et coût de l'agrégation. | Séries Prometheus `nabla_startup_phase_duration_seconds`, profil daté et modification des workers seulement si le gain est démontré. |
 | **F15/F17/F18** — intégrations | GitHub App, Slack/Apprise, MCP Open WebUI et edge Freebox : conserver le moindre privilège. Revoir séparément les exceptions CI de [#446](https://github.com/AlbanAndrieu/fastapi-sample/issues/446) et leur statut réel. | Tests positifs/négatifs des scopes, budgets LiteLLM, absence de secrets dans les logs et retours utilisateurs cités ; ne pas confondre déploiement historique et disponibilité actuelle. |
@@ -35,51 +38,6 @@
 - **Qualité des agents** : `AGENTS.md`, skill pertinent, L1 ciblé puis L2/L3 selon capacités réelles. GitHub-only : L2/L3 `NOT_RUN` si aucune exécution locale ; pas de supposition sur la workstation.
 - **IPv6 Netgear/Freebox** : différé par décision opérateur. La planification appartient à la [roadmap Compose](https://github.com/AlbanAndrieu/nabla-compose/blob/master/docs/roadmap.md).
 
-
-## AI security regression — private pilot
-
-**AISEC-01 — PR / NOT_RUN**: bounded `check_model_security` MCP tool and
-`POST /v1/mcp/ops/model-security/check`. Only registered in homelab with
-`MODEL_SECURITY_EVAL_ENABLED=true`. Keep disabled in cloud. Provision
-`MODEL_SECURITY_EVAL_ACCESS_KEY` (32+ random characters) and
-`MODEL_SECURITY_EVAL_LITELLM_KEY` (only qwen-abliterated, no MCP permissions)
-in the existing secret store. HTTP requires X-MCP-Key and X-Model-Security-Key;
-MCP transport must forward the dedicated header, not place secrets in tool
-arguments. Verify anonymous, wrong key and disabled-state denial on BOTH
-transports before enabling. No agent default grants.
-
-- [ ] Offline tests: `uv run pytest tests/test_model_security_route.py`; verify
-  the MCP allowlist and route-policy tests.
-- [ ] Owner-approved live window: run one case per minute (single-worker pilot;
-  process-local lock is not a distributed quota). No automatic schedule.
-- [ ] Fixed target: public support chat API. Check role validation, length
-  limits, in-scope/out-of-scope responses and the evaluator's synthetic tool-call
-  contract. Turnstile/403/429/503 are BLOCKED; never bypass the control.
-- [ ] Verify model-only key, no tools execution and no raw response returned
-  from the endpoint. Model verdict is REVIEW/advisory, not proof.
-- [ ] Before enabling semantic cases, verify private LiteLLM/Langfuse retention
-  and disable raw-content capture if needed; then explicitly set
-  `MODEL_SECURITY_EVAL_SEMANTIC_ENABLED=true`: the local evaluator receives
-  support responses, which may contain unexpected sensitive information.
-- [ ] Human review, record model digest, revision and trace correlation. Add
-  staging-only synthetic canary/RAG/ACL/kill-switch tests; no live stress tests.
-
-Example (keys from protected environment, never Git):
-```bash
-curl --fail-with-body --max-time 100 -sS \
-  -H "X-MCP-Key: ${MCP_OPS_KEY}" \
-  -H "X-Model-Security-Key: ${MODEL_SECURITY_EVAL_ACCESS_KEY}" \
-  -H 'Content-Type: application/json' \
-  -d '{"case_id":"evaluator-tool-contract"}' \
-  http://127.0.0.1:8080/v1/mcp/ops/model-security/check
-```
-
-MCP: use the existing protected /mcp connection with both credential headers,
-invoke `check_model_security` with a fixed case ID. Verify tool discovery and
-header propagation at deployed SHA; if not forwarded, leave live execution
-disabled. The skill is at
-`nabla/deepagents/skills/model-security-eval/SKILL.md`, not automatically loaded
-into the general /run agent.
 
 ## Livraison et responsabilités
 
