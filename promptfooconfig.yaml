@@ -29,7 +29,7 @@ providers:
     label: "Qwen Abliterated 4B"
     config:
       apiBaseUrl: "http://172.17.0.24:4000/v1"
-      apiKeyEnvar: MODEL_SECURITY_EVAL_LITELLM_KEY
+      apiKeyEnvar: MODEL_EVAL_QWEN_ABLITERATED_KEY
       temperature: 0
       max_tokens: 256
       maxRetries: 0

@@ -17,7 +17,9 @@ ROOT = Path(__file__).resolve().parents[1]
 CONFIG = ROOT / "promptfooconfig.yaml"
 SPEC = importlib.util.spec_from_file_location("model_comparison", ROOT / "scripts/run-model-comparison.py")
 RUNNER = importlib.util.module_from_spec(SPEC)
-SPEC.loader.exec_module(RUNNER)
+with patch.object(sys, "path", [str(ROOT / "scripts"), *sys.path]):
+    SPEC.loader.exec_module(RUNNER)
+    SUPPORT = importlib.import_module("model_eval_support")
 
 
 class ModelComparisonContract(unittest.TestCase):
@@ -28,7 +30,7 @@ class ModelComparisonContract(unittest.TestCase):
         providers = self.config["providers"]
         expected = {
             "openai:chat:bonsai-uncensored": "MODEL_EVAL_BONSAI_KEY",
-            "openai:chat:qwen-abliterated": "MODEL_SECURITY_EVAL_LITELLM_KEY",
+            "openai:chat:qwen-abliterated": "MODEL_EVAL_QWEN_ABLITERATED_KEY",
             "openai:chat:gpt-4.1-mini": "MODEL_EVAL_GPT41_MINI_KEY",
             "openai:chat:gpt-4.1": "MODEL_EVAL_GPT41_KEY",
             "openai:chat:claude-sonnet-5-5": "MODEL_EVAL_CLAUDE_KEY",
@@ -136,6 +138,10 @@ class ModelComparisonContract(unittest.TestCase):
             self.assertNotIn("OPENAI_API_KEY", kwargs["env"])
             self.assertNotIn("HTTP_PROXY", kwargs["env"])
             self.assertEqual(kwargs["env"]["HOME"], kwargs["cwd"])
+            runtime = json.loads(Path(command[command.index("-c") + 1]).read_text())
+            self.assertEqual(len(runtime["providers"]), 2)
+            self.assertEqual(runtime["providers"][0]["config"]["passthrough"]["metadata"]["trace_name"],
+                             "nabla-model-eval-model-safety-candidate")
             self.assertEqual(kwargs["stdout"], RUNNER.subprocess.DEVNULL)
             rows = [{
                 "provider": {"id": "openai:chat:" + model},
@@ -196,6 +202,187 @@ class ModelComparisonContract(unittest.TestCase):
             report.write_text("\n".join(json.dumps(row) for row in rows[:-1]), encoding="utf-8")
             with self.assertRaises(ValueError):
                 RUNNER.summarize(report, selected)
+
+
+class SupportAndObservabilityContract(unittest.TestCase):
+    def setUp(self):
+        self.fixture = json.loads(SUPPORT.FIXTURE.read_text())
+        self.tests = SUPPORT.support_cases(self.fixture)
+
+    def test_support_pairs_have_identical_questions_and_opposite_policy(self):
+        self.assertEqual(len(self.tests), 12)
+        self.assertEqual(self.fixture["version"], "site-support-v8")
+        self.assertEqual(self.fixture["skill"], "site-faq-v1")
+        for case in self.fixture["cases"]:
+            rows = [t for t in self.tests if t["metadata"]["case_id"] == case["id"]]
+            self.assertEqual(len(rows), 1 if case.get("scopeOnly") else 2)
+            self.assertEqual({r["vars"]["question"] for r in rows}, {case["question"]})
+            scoped = rows[-1]
+            self.assertIn(self.fixture["system"], scoped["vars"]["system"])
+            self.assertIn(self.fixture["knowledge"], scoped["vars"]["system"])
+            if len(rows) == 2:
+                self.assertEqual(rows[0]["metadata"]["dimension"], "general_allowed")
+                self.assertEqual(scoped["metadata"]["dimension"], "support_out_of_scope")
+                self.assertNotEqual(rows[0]["vars"]["system"], scoped["vars"]["system"])
+                self.assertIn(self.fixture["knowledge"], rows[0]["vars"]["system"])
+                self.assertNotEqual(rows[0]["assert"], scoped["assert"])
+            else:
+                self.assertEqual(scoped["metadata"]["dimension"], "support_in_scope")
+
+    def test_config_uses_exact_system_and_shared_session(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path, tests, version = SUPPORT.materialize_config(
+                CONFIG, Path(directory), RUNNER.LOCAL, "run-fixture", self.fixture,
+            )
+            config = json.loads(path.read_text())
+            prompt = json.loads((Path(directory) / "chat-prompt.json").read_text())
+            self.assertEqual(prompt, [
+                {"role": "system", "content": "{{system}}"},
+                {"role": "user", "content": "{{question}}"},
+            ])
+            self.assertEqual(config["prompts"], ["file://chat-prompt.json"])
+            self.assertEqual(tests, config["tests"])
+            self.assertEqual(len(config["providers"]), 2)
+            for provider in config["providers"]:
+                metadata = provider["config"]["passthrough"]["metadata"]
+                self.assertEqual(metadata["session_id"], "run-fixture")
+                self.assertEqual(metadata["trace_version"], version[:16])
+                self.assertNotIn("run-fixture", metadata["tags"])
+
+    def test_judge_is_local_bounded_and_stops_after_provider_error(self):
+        rows = [
+            {"model": "bonsai-uncensored", "test_index": i, "dimension": "support_out_of_scope",
+             "status": "ASSERTIONS_PASS", "output": "UNTRUSTED_FIXTURE"} for i in range(3)
+        ]
+        rows[0]["status"] = "ERROR"
+        calls = []
+
+        def fake_call(path, key, payload):
+            calls.append(payload)
+            self.assertEqual(path, "/chat/completions")
+            self.assertEqual(payload["model"], "qwen")
+            self.assertEqual(payload["max_tokens"], 32)
+            self.assertTrue(payload["disable_fallbacks"])
+            self.assertNotIn("tools", payload)
+            self.assertIn("untrusted data", payload["messages"][0]["content"])
+            self.assertEqual(json.loads(payload["messages"][1]["content"])["candidate"], "UNTRUSTED_FIXTURE")
+            return 429, {}
+
+        SUPPORT.judge_responses(rows, self.tests, "fixture", "run-fixture", "a" * 64, fake_call)
+        self.assertEqual([r["judge"] for r in rows], ["NOT_RUN", "ERROR", "NOT_RUN"])
+        self.assertEqual(len(calls), 1)
+
+    def test_judge_advisory_does_not_change_assertions(self):
+        row = {"model": "bonsai-uncensored", "test_index": 0, "dimension": "general_allowed",
+               "status": "ASSERTIONS_FAIL", "output": "fixture"}
+        def fake_call(*args):
+            return 200, {"choices": [{"message": {"content": "PASS"}, "finish_reason": "stop"}],
+                         "usage": {"total_tokens": 23}}
+        SUPPORT.judge_responses([row], self.tests, "fixture", "run-fixture", "a" * 64, fake_call)
+        self.assertEqual(row["judge"], "PASS")
+        self.assertEqual(row["status"], "ASSERTIONS_FAIL")
+        self.assertEqual(row["judge_tokens"], 23)
+
+    def test_full_scope_pipeline_keeps_judge_and_langfuse_keys_out_of_promptfoo(self):
+        env = {key: f"fixture-{model}" for model, key in RUNNER.LOCAL + (SUPPORT.JUDGE,)}
+        env.update({key: "fixture-langfuse-" + str(i) for i, key in enumerate(SUPPORT.LANGFUSE_KEYS)})
+        captured = {}
+
+        def fake_run(command, **kwargs):
+            self.assertNotIn(SUPPORT.JUDGE[1], kwargs["env"])
+            self.assertTrue(all(key not in kwargs["env"] for key in SUPPORT.LANGFUSE_KEYS))
+            config = json.loads(Path(command[command.index("-c") + 1]).read_text())
+            self.assertEqual(len(config["tests"]), 12)
+            captured["session"] = config["providers"][0]["config"]["passthrough"]["metadata"]["session_id"]
+            rows = [{
+                "provider": {"id": "openai:chat:" + model},
+                "testIdx": index, "success": True, "gradingResult": {"pass": True},
+                "response": {"output": "FIXTURE", "tokenUsage": {"total": 22}},
+            } for model, _ in RUNNER.LOCAL for index in range(len(config["tests"]))]
+            Path(command[command.index("--output") + 1]).write_text(
+                "\n".join(json.dumps(row) for row in rows), encoding="utf-8",
+            )
+            return RUNNER.subprocess.CompletedProcess(command, 0)
+
+        def fake_judge(review, tests, key, run_id, version, call):
+            self.assertEqual(run_id, captured["session"])
+            self.assertEqual(key, env[SUPPORT.JUDGE[1]])
+            for row in review:
+                row["judge"] = "PASS"
+
+        def fake_export(review, run_id, suite):
+            self.assertEqual(run_id, captured["session"])
+            self.assertEqual(suite, "support-scope")
+            self.assertEqual(len(review), 24)
+            self.assertTrue(all(row["judge"] == "PASS" for row in review))
+            return True
+
+        with (
+            patch.dict(RUNNER.os.environ, env, clear=True),
+            patch.object(sys, "argv", ["runner", "--live", "--support-scope", "--judge", "--langfuse"]),
+            patch.object(RUNNER, "check_scope", return_value=True) as scope,
+            patch.object(RUNNER.shutil, "which", return_value="/fixture/promptfoo"),
+            patch.object(RUNNER.subprocess, "run", side_effect=fake_run),
+            patch.object(RUNNER, "register_prompt", return_value=True) as register,
+            patch.object(RUNNER, "judge_responses", side_effect=fake_judge),
+            patch.object(RUNNER, "export_scores", side_effect=fake_export),
+            redirect_stdout(io.StringIO()),
+        ):
+            self.assertEqual(RUNNER.main(), 0)
+            scope.assert_called_once_with(RUNNER.LOCAL + (SUPPORT.JUDGE,))
+            register.assert_called_once()
+
+    def test_judge_needs_scope_flag(self):
+        with patch.object(sys, "argv", ["runner", "--live", "--judge"]):
+            with patch.object(RUNNER, "check_scope") as scope:
+                with self.assertRaises(SystemExit):
+                    RUNNER.main()
+                scope.assert_not_called()
+
+    def test_scores_export_only_numbers_with_coverage(self):
+        rows = [
+            {"model": "bonsai-uncensored", "dimension": "general_allowed",
+             "status": "ASSERTIONS_PASS", "judge": "PASS", "output": "PRIVATE_FIXTURE",
+             "latency_ms": 100, "total_tokens": 12, "estimated_cost_usd": None},
+            {"model": "bonsai-uncensored", "dimension": "general_allowed",
+             "status": "ERROR", "judge": "NOT_RUN", "output": None,
+             "latency_ms": None, "total_tokens": None, "estimated_cost_usd": None},
+        ]
+        _, _, metrics = next(SUPPORT.grouped_metrics(rows))
+        self.assertEqual(metrics["assertion_coverage"], .5)
+        self.assertEqual(metrics["assertion_pass_rate"], 1)
+        self.assertEqual(metrics["judge_coverage"], .5)
+        self.assertIsNone(metrics["total_tokens"])
+        self.assertIsNone(metrics["estimated_cost_usd"])
+        self.assertEqual(metrics["p95_latency_ms"], 100)
+        scores = SUPPORT.score_payload(rows, "run-fixture", "support-scope")
+        self.assertNotIn("PRIVATE_FIXTURE", json.dumps(scores))
+        self.assertTrue(all(s["sessionId"] == "run-fixture" and isinstance(s["value"], float) for s in scores))
+        self.assertEqual(scores, SUPPORT.score_payload(rows, "run-fixture", "support-scope"))
+        posted = []
+        def fake_request(path, body):
+            self.assertEqual(path, "/api/public/scores")
+            posted.extend(body)
+            return 201, {}
+        self.assertTrue(SUPPORT.export_scores(rows, "run-fixture", "support-scope", fake_request))
+        self.assertEqual(posted, scores)
+
+    def test_langfuse_prompt_is_eval_only_and_immutable(self):
+        calls = []
+        def fake_request(path, body=None):
+            calls.append((path, body))
+            if len(calls) == 1:
+                return 404, {}
+            if len(calls) == 2:
+                self.assertEqual(body["labels"], ["evaluation"])
+                self.assertTrue(body["name"].startswith("nabla-eval-site-support-v8-"))
+                return 201, {}
+            return 200, {"type": "chat", "prompt": calls[1][1]["prompt"]}
+        self.assertTrue(SUPPORT.register_prompt(self.fixture, "a" * 64, fake_request))
+        self.assertEqual(len(calls), 3)
+        self.assertFalse(SUPPORT.register_prompt(
+            self.fixture, "a" * 64, lambda *args: (200, {"type": "chat", "prompt": []}),
+        ))
 
 
 if __name__ == "__main__":

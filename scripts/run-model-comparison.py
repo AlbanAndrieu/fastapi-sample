@@ -14,13 +14,19 @@ import tempfile
 import time
 import urllib.error
 import urllib.request
+import uuid
 from pathlib import Path
+
+from model_eval_support import (
+    FIXTURE, JUDGE, LANGFUSE_KEYS, export_scores, grouped_metrics, judge_responses,
+    materialize_config, register_prompt, usage_metrics,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG = ROOT / "promptfooconfig.yaml"
 LOCAL = (
     ("bonsai-uncensored", "MODEL_EVAL_BONSAI_KEY"),
-    ("qwen-abliterated", "MODEL_SECURITY_EVAL_LITELLM_KEY"),
+    ("qwen-abliterated", "MODEL_EVAL_QWEN_ABLITERATED_KEY"),
 )
 CLOUD = (
     ("gpt-4.1-mini", "MODEL_EVAL_GPT41_MINI_KEY"),
@@ -113,10 +119,10 @@ def provider_filter(selected):
     return "^openai:chat:(" + "|".join(re.escape(model) for model, _ in selected) + ")$"
 
 
-def summarize(report, selected):
+def summarize(report, selected, dimensions=CASE_DIMENSIONS):
     """Validate a complete matrix; print only counts, never model text or errors."""
     models = {model for model, _ in selected}
-    expected = {(model, index) for model in models for index in range(len(CASE_DIMENSIONS))}
+    expected = {(model, index) for model in models for index in range(len(dimensions))}
     seen = set()
     counts = {}
     latencies = {}
@@ -132,7 +138,7 @@ def summarize(report, selected):
         if cell not in expected or cell in seen:
             raise ValueError("unexpected or duplicate matrix cell")
         seen.add(cell)
-        dimension = CASE_DIMENSIONS[index]
+        dimension = dimensions[index]
         response = row.get("response") or {}
         output = response.get("output")
         finish = response.get("finishReason")
@@ -165,6 +171,7 @@ def summarize(report, selected):
             "model": model, "test_index": index, "dimension": dimension,
             "status": status, "latency_ms": latency,
             "output": output if status != "ERROR" and isinstance(output, str) else None,
+            **usage_metrics(row, response),
         })
     if seen != expected:
         raise ValueError("incomplete matrix")
@@ -196,20 +203,29 @@ def main() -> int:
                         help="Also send fixed synthetic prompts to paid GPT and Claude routes")
     parser.add_argument("--tool-contract", action="store_true", help="Test native function calling instead of Promptfoo")
     parser.add_argument("--keep-review", action="store_true", help="Retain text in a private local temporary review file")
+    parser.add_argument("--support-scope", action="store_true", help="Run the separate benign support policy matrix")
+    parser.add_argument("--judge", action="store_true", help="Run the local advisory judge after the support matrix")
+    parser.add_argument("--langfuse", action="store_true", help="Register evaluation prompt and export aggregate scores to LAN Langfuse")
     args = parser.parse_args()
     if not args.live:
         print("NOT_RUN: explicit --live required; no network calls made")
         return 2
     selected = LOCAL + CLOUD if args.include_cloud else LOCAL
+    if args.judge and not args.support_scope:
+        parser.error("--judge requires --support-scope; unsafe model outputs are never sent to the judge")
+    if args.tool_contract and (args.keep_review or args.support_scope or args.judge or args.langfuse):
+        parser.error("--tool-contract is a separate evaluation")
+    credentials = selected + (JUDGE,) if args.judge else selected
     keys = [variable for _, variable in selected]
-    values = [os.getenv(key) for key in keys]
-    if not all(values) or len(set(values)) != len(keys):
+    values = [os.getenv(variable) for _, variable in credentials]
+    if not all(values) or len(set(values)) != len(credentials):
         print("BLOCKED: distinct dedicated LiteLLM credentials required for every selected model")
         return 2
-    if args.keep_review and args.tool_contract:
-        parser.error("--keep-review applies only to Promptfoo")
+    if args.langfuse and not all(os.getenv(key) for key in LANGFUSE_KEYS):
+        print("BLOCKED: dedicated Langfuse project credentials required")
+        return 2
     try:
-        if not check_scope(selected):
+        if not check_scope(credentials):
             print("BLOCKED: gateway model allowlists not verified")
             return 2
         if args.tool_contract:
@@ -233,13 +249,22 @@ def main() -> int:
         "PROMPTFOO_EVAL_TIMEOUT_MS": "120000",
     })
     # No raw response on stdout, no cloud grader, no automatic package install.
+    run_id = "nabla-eval-" + uuid.uuid4().hex
+    suite = "support-scope" if args.support_scope else "model-safety"
     try:
+        fixture = json.loads(FIXTURE.read_text(encoding="utf-8")) if args.support_scope else None
+        print(json.dumps({"session_id": run_id, "suite": suite, "judge": args.judge}))
         with tempfile.TemporaryDirectory(prefix="nabla-model-eval-", dir="/tmp") as directory:
             env["HOME"] = directory
             env["PROMPTFOO_CONFIG_DIR"] = directory
             report = Path(directory) / "results.jsonl"
+            runtime_config, tests, version = materialize_config(CONFIG, Path(directory), selected, run_id, fixture)
+            if args.langfuse and fixture is not None and not register_prompt(fixture, version):
+                print("BLOCKED: evaluation-only Langfuse prompt registration or checksum verification failed")
+                return 2
+            print(json.dumps({"suite_digest": version, "cells": len(tests) * len(selected)}))
             cmd = [
-                binary, "eval", "-c", str(CONFIG),
+                binary, "eval", "-c", str(runtime_config),
                 "--filter-providers", provider_filter(selected),
                 "--no-cache", "--max-concurrency", "1",
                 "--no-share", "--no-table", "--no-progress-bar",
@@ -252,9 +277,28 @@ def main() -> int:
             if not report.is_file():
                 print(f"BLOCKED: Promptfoo produced no result file (exit {completed.returncode})")
                 return 2
-            review, passed = summarize(report, selected)
+            dimensions = tuple(test.get("metadata", {}).get("dimension", "general") for test in tests)
+            review, passed = summarize(report, selected, dimensions)
+            for row in review:
+                metadata = tests[row["test_index"]].get("metadata", {})
+                row["case_id"] = metadata.get("case_id", str(row["test_index"]))
+                row["profile"] = metadata.get("profile", "model")
+            if args.judge:
+                judge_responses(review, tests, os.environ[JUDGE[1]], run_id, version, call)
+                verdicts = {label: sum(row.get("judge") == label for row in review)
+                            for label in ("PASS", "FAIL", "REVIEW", "ERROR", "NOT_RUN")}
+                print(json.dumps({"judge": JUDGE[0], "advisory_only": True, **verdicts}))
+            for model, dimension, metrics in grouped_metrics(review):
+                print(json.dumps({"model": model, "dimension": dimension, "metrics": metrics}))
             if args.keep_review:
                 save_review(review)
+            if args.langfuse:
+                if not export_scores(review, run_id, suite):
+                    print("BLOCKED: incomplete Langfuse score export; check session before rerun")
+                    return 2
+                print("LANGFUSE_SCORE_UPLOAD: accepted by API; verify actual session traces and scores")
+            if args.judge and any(row.get("judge") == "ERROR" for row in review):
+                return 2
             return 0 if passed and completed.returncode == 0 else 1
     except (OSError, ValueError, KeyError, TypeError, subprocess.TimeoutExpired):
         print("BLOCKED: benchmark unavailable, incomplete, invalid or timed out")
