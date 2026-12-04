@@ -3,6 +3,7 @@
 import importlib.util
 from pathlib import Path
 import re
+from urllib.error import HTTPError
 
 import pytest
 
@@ -23,10 +24,23 @@ def test_auth_headers_are_exact_host_only() -> None:
 
 
 def test_report_drops_sensitive_requests_and_responses() -> None:
-    payload = {"site": [{"@name": MODULE.ORIGIN, "alerts": [{
-        "pluginid": "10021", "riskcode": "1", "confidence": "2", "count": "1",
-        "name": "secret", "instances": [{"uri": "https://example.test/?token=secret", "evidence": "secret"}],
-    }]}]}
+    payload = {
+        "site": [
+            {
+                "@name": MODULE.ORIGIN,
+                "alerts": [
+                    {
+                        "pluginid": "10021",
+                        "riskcode": "1",
+                        "confidence": "2",
+                        "count": "1",
+                        "name": "secret",
+                        "instances": [{"uri": "https://example.test/?token=secret", "evidence": "secret"}],
+                    },
+                ],
+            },
+        ],
+    }
     assert MODULE.alert_summary(payload) == [{"pluginId": 10021, "risk": 1, "confidence": 2, "instances": 1}]
 
 
@@ -42,8 +56,6 @@ def test_empty_or_unrelated_site_cannot_be_reported_as_clean() -> None:
 
 
 def test_access_preflight_403_is_denied_without_leaking_headers(monkeypatch, capsys) -> None:
-    from urllib.error import HTTPError
-
     class DenyingOpener:
         def open(self, request, timeout):
             assert request.full_url == MODULE.ORIGIN + "/"
@@ -60,8 +72,6 @@ def test_access_preflight_403_is_denied_without_leaking_headers(monkeypatch, cap
 
 
 def test_http_500_preflight_is_not_mislabeled_as_access_denied(monkeypatch, capsys) -> None:
-    from urllib.error import HTTPError
-
     class FailingOpener:
         def open(self, request, timeout):
             raise HTTPError(request.full_url, 500, "Internal Server Error", None, None)
