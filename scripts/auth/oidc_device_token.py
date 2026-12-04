@@ -6,9 +6,9 @@ No password ever reaches this script or fastapi-sample: the user signs in in a
 browser, MFA included. See docs/adr-0001-workstation-identity-broker.md.
 
 Usage:
-  python3 scripts/auth/oidc_device_token.py --client-id fastapi-sample-cli
-  python3 scripts/auth/oidc_device_token.py --client-id fastapi-sample-cli \
-      --call http://127.0.0.1:8000/keycloak/protected
+    python3 scripts/auth/oidc_device_token.py --client-id fastapi-sample-cli
+    python3 scripts/auth/oidc_device_token.py --client-id fastapi-sample-cli \
+        --call http://127.0.0.1:8000/keycloak/protected
 """
 
 from __future__ import annotations

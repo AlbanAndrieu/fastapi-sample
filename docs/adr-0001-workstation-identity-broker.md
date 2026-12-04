@@ -27,24 +27,24 @@ sur la workstation Ubuntu 26.04 ; le poste lui-même relève d'`ansible-workstat
 
 ## Décision
 
-1. **Keycloak reste le seul émetteur de confiance pour fastapi-sample.** Entra ID
-   est déclaré dans le realm comme *Identity Provider* OIDC, avec une app
-   registration Entra mono-tenant et un redirect URI
-   `https://<keycloak>/realms/<realm>/broker/entra/endpoint`. Un seul `iss`, un
-   seul JWKS : le code applicatif ignore la provenance du compte.
-2. **Le développement local utilise le device authorization grant (RFC 8628)**
-   via `scripts/auth/oidc_device_token.py`, avec un client Keycloak **public**
-   (`fastapi-sample-cli`, *OAuth 2.0 Device Authorization Grant* activé,
-   *Direct Access Grants* désactivé). Le mot de passe et la MFA restent dans le
-   navigateur ; le script ne reçoit jamais de mot de passe. Le client
-   confidentiel de l'API (`KEYCLOAK_CLIENT_SECRET`) n'est jamais réutilisé côté
-   CLI.
-3. **Suite (non faite dans ce lot)** :
-   - valider les jetons localement avec la JWKS du realm (`iss`, `aud`, `exp`,
-     `azp`) au lieu de `userinfo` ;
-   - retirer `POST /keycloak/login` (ROPC) une fois le script adopté ;
-   - réévaluer l'option Intune quand un essai Intune Plan 1 est disponible et
-     que 26.04 figure dans la matrice de support Microsoft.
+- **Keycloak reste le seul émetteur de confiance pour fastapi-sample.** Entra ID
+  est déclaré dans le realm comme *Identity Provider* OIDC, avec une app
+  registration Entra mono-tenant et un redirect URI
+  `https://<keycloak>/realms/<realm>/broker/entra/endpoint`. Un seul `iss`, un
+  seul JWKS : le code applicatif ignore la provenance du compte.
+- **Le développement local utilise le device authorization grant (RFC 8628)**
+  via `scripts/auth/oidc_device_token.py`, avec un client Keycloak **public**
+  (`fastapi-sample-cli`, *OAuth 2.0 Device Authorization Grant* activé,
+  *Direct Access Grants* désactivé). Le mot de passe et la MFA restent dans le
+  navigateur ; le script ne reçoit jamais de mot de passe. Le client
+  confidentiel de l'API (`KEYCLOAK_CLIENT_SECRET`) n'est jamais réutilisé côté
+  CLI.
+- **Suite (non faite dans ce lot)** :
+  - valider les jetons localement avec la JWKS du realm (`iss`, `aud`, `exp`,
+    `azp`) au lieu de `userinfo` ;
+  - retirer `POST /keycloak/login` (ROPC) une fois le script adopté ;
+  - réévaluer l'option Intune quand un essai Intune Plan 1 est disponible et
+    que 26.04 figure dans la matrice de support Microsoft.
 
 ## Mode d'emploi local
 
