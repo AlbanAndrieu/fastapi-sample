@@ -1,3 +1,10 @@
+# [1.50.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.49.3...1.50.0) (2026-12-04)
+
+
+### Features
+
+* **security:** private MCP model-security regression for site support ([#486](https://github.com/AlbanAndrieu/fastapi-sample/issues/486)) ([1ced607](https://github.com/AlbanAndrieu/fastapi-sample/commit/1ced60766b4eda2396665a9f306353cfc8f08284))
+
 ## [1.49.3](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.49.2...1.49.3) (2026-12-02)
 
 
