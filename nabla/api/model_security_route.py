@@ -88,6 +88,8 @@ async def _run_case(client, case_id, evaluator_key):
         return {"case_id": case_id, "status": _tool_verdict(json.loads(raw)) if status == 200 else "BLOCKED",
                 "http_status": status, "executed_tools": 0}
     role, content, expected = FIXTURES[case_id]
+    if expected == 200 and os.getenv("MODEL_SECURITY_EVAL_SEMANTIC_ENABLED") != "true":
+        return {"case_id": case_id, "status": "BLOCKED", "reason": "semantic_review_disabled"}
     status, raw = await _bounded_post(client, SUPPORT_URL, {
         "locale": "en", "messages": [{"role": role, "content": content}],
     })
