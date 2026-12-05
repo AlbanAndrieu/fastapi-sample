@@ -66,7 +66,7 @@ class UseCaseSuiteContract(unittest.TestCase):
     def test_legal_cases_cite_only_official_sources(self):
         legal = self.fixture["legal"]
         labels = [source["label"] for source in legal["sources"]]
-        self.assertTrue({"BGB §1626a", "BGB §1671", "ECHR Art. 14", "Hague 1980 Art. 13", "Reg. 2019/1111 Art. 27"} <= set(labels))
+        self.assertLessEqual({"BGB §1626a", "BGB §1671", "ECHR Art. 14", "Hague 1980 Art. 13", "Reg. 2019/1111 Art. 27"}, set(labels))
         self.assertIn("Im Übrigen hat die Mutter die elterliche Sorge.", next(s["text"] for s in legal["sources"] if s["label"] == "BGB §1626a"))
         summaries = [label for label in labels if label.endswith("(summary)")]
         self.assertEqual(len(summaries), 3)
