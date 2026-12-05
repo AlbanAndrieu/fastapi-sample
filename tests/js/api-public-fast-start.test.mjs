@@ -16,7 +16,10 @@ const body = content.slice(
 // Public-only bootstrap ends at the first OWNER session read, not at a
 // harmless query parameter declaration that may be shared by both modes.
 const ownerReadBoundary = body.indexOf("  const [authenticated, readable] =");
-assert.ok(ownerReadBoundary > 0, "owner session read boundary must remain explicit");
+assert.ok(
+  ownerReadBoundary > 0,
+  "owner session read boundary must remain explicit",
+);
 const publicBranch = body.slice(0, ownerReadBoundary);
 const visibility = readFileSync(
   fileURLToPath(
