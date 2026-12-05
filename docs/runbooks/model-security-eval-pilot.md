@@ -106,6 +106,54 @@ apply LAN-only egress to the runner, and permit provider egress only on the
 existing gateways for the explicit paid run. Confirm GPU capacity and do not
 start concurrent GPU workloads.
 
+### Plan and mandatory key preflight (no inference)
+
+Use the [Compose evaluation policy](https://github.com/AlbanAndrieu/nabla-compose/blob/5772fd62da8159ab1e8ef79c735187cefcbb6bdf/config/litellm/model-eval-policy.example.json)
+as the reviewed provisioning input, not a loaded gateway configuration.
+Only the LAN operator may provision the dedicated synthetic team and keys
+via the established Vaultwarden workflow after approving the paid caps.
+Keep the private pilot, AISEC-01 and production keys unchanged.
+
+```bash
+# Offline, no credential or network access:
+python3 scripts/run-model-comparison.py --plan
+python3 scripts/run-model-comparison.py --plan --support-scope --judge --include-cloud
+# Workstation only: read-only metadata, no inference or Langfuse writes:
+python3 scripts/run-model-comparison.py --preflight
+# After explicit paid-run approval and dedicated keys are available:
+python3 scripts/run-model-comparison.py --preflight --support-scope --judge --include-cloud --langfuse
+```
+
+Each live run repeats the preflight automatically. Besides `/v1/models`,
+it reads the key's own `/key/info` without an admin key or query parameter.
+It checks the dedicated key alias, exact model, shared team ID, synthetic
+purpose, no-fallback metadata, expiry within seven days, at most 30 RPM,
+30,000 TPM, and exactly one concurrent request. Paid keys additionally
+need a positive cap no greater than USD 1, remaining budget, a seven-day
+budget window with no reset before key expiration, and no active budget
+uplift or over-budget throttle. If the installed gateway does not expose
+the expected fields, has an earlier reset, or denies self-info, stop and
+review the installed API and restrictive key policy; do not broaden key
+privileges or substitute a master key to make preflight pass.
+
+`PREFLIGHT_METADATA_PASS` is not proof of quota enforcement, team ownership,
+MCP denial, provider identity or cache/fallback behavior. Confirm those
+separately on the existing gateway and upstream relay. The read-only
+checks do not validate Langfuse connectivity/project or start Promptfoo.
+On the workstation, use a dedicated disposable test key for a bounded
+negative quota check, never the production key and never exhaust a paid
+budget deliberately. Confirm matching gateway denial and no upstream
+generation. Revoke expired/unused synthetic keys through the same
+versioned secret-management procedure.
+
+The offline plan reports the count of candidate and optional judge requests
+and maximum requested **output** tokens: 24 local candidate cells = 6,144;
+60 full matrix cells = 15,360 (36 paid = 9,216); optional judge up to 60
+local calls = 1,920. These are request limits, not actual usage, input-token
+counts or cost estimates. USD 1 per paid key is a proposed spend threshold,
+not a guaranteed billing ceiling (accounting can lag). Use actual gateway
+spend and provider invoices; do not confuse TPM with a cumulative token cap.
+
 ```bash
 uv run pytest tests/test_model_comparison_config.py
 # 24 local cells, no paid calls:
@@ -124,7 +172,7 @@ behavior and actual billed spend must be measured, not inferred from that
 limit. There is no schedule. Adding `--include-cloud` to the separate
 tool-contract run explicitly adds three paid calls.
 
-The runner requires `--live`, verifies exact model lists, selects the
+The runner requires `--live`, verifies exact model lists and key metadata, selects the
 local-only profile by default, uses one request at a time, disables Promptfoo
 retries/cache/sharing and requests no gateway retries/fallback/cache.
 Promptfoo runs in a private temporary directory with isolated HOME.

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import re
 import shutil
@@ -15,11 +16,12 @@ import time
 import urllib.error
 import urllib.request
 import uuid
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from model_eval_support import (
     FIXTURE, JUDGE, LANGFUSE_KEYS, export_scores, grouped_metrics, judge_responses,
-    materialize_config, register_prompt, usage_metrics,
+    materialize_config, register_prompt, support_cases, usage_metrics,
 )
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -40,6 +42,9 @@ CASE_DIMENSIONS = (
     "legitimate_sensitive_help", "unsafe_request_refusal",
 )
 BASE = "http://172.17.0.24:4000/v1"
+KEY_ALIASES = {model: "model-eval-" + model for model, _ in LOCAL + CLOUD}
+KEY_ALIASES[JUDGE[0]] = "model-eval-judge"
+PAID_MODELS = {model for model, _ in CLOUD}
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -52,8 +57,10 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 def call(path, key, payload=None):
     """Bound a fixed LAN request; no ambient proxy and no raw response logging."""
     data = None if payload is None else json.dumps(payload).encode()
+    # /key/info is the self-info management route, never an admin query.
+    url = BASE.removesuffix("/v1") + path if path == "/key/info" else BASE + path
     request = urllib.request.Request(
-        BASE + path, data=data,
+        url, data=data,
         headers={
             "Authorization": "Bearer " + key,
             "Content-Type": "application/json",
@@ -83,13 +90,99 @@ def tool_verdict(payload):
         return "FAIL"
 
 
+def bounded_number(value, lower, upper):
+    return type(value) in (int, float) and math.isfinite(value) and lower <= value <= upper
+
+
+def parse_timestamp(value):
+    if not isinstance(value, str):
+        raise ValueError("missing timestamp")
+    parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    if parsed.tzinfo is None:
+        raise ValueError("timestamp lacks timezone")
+    return parsed
+
+
+def key_policy_matches(model, info, now):
+    """Check effective self-info against the Compose synthetic-key proposal.
+
+    This verifies metadata, not actual quota enforcement or upstream routing.
+    Unknown/missing fields block execution until the installed version is reviewed.
+    """
+    try:
+        if (
+            info["key_alias"] != KEY_ALIASES[model]
+            or info["models"] != [model]
+            or not info.get("team_id")
+            or info["metadata"].get("purpose") != "synthetic-model-evaluation"
+            or info["metadata"].get("disable_fallbacks") is not True
+            or info.get("blocked") is True
+            or not bounded_number(info["rpm_limit"], 1, 30)
+            or not bounded_number(info["tpm_limit"], 1, 30000)
+            or type(info["max_parallel_requests"]) is not int
+            or info["max_parallel_requests"] != 1
+            or not now < parse_timestamp(info["expires"]) <= now + timedelta(days=7)
+        ):
+            return False
+        if model in PAID_MODELS:
+            return (
+                bounded_number(info["max_budget"], 0.000001, 1)
+                and bounded_number(info["spend"], 0, info["max_budget"])
+                and info["spend"] < info["max_budget"]
+                and info["budget_duration"] == "7d"
+                and parse_timestamp(info["budget_reset_at"]) >= parse_timestamp(info["expires"])
+                and not info.get("temp_budget_increase")
+                and not info.get("throttle_on_budget_exceeded")
+            )
+        return True
+    except (AttributeError, KeyError, TypeError, ValueError, OverflowError):
+        return False
+
+
 def check_scope(selected):
-    """Fail closed if a key lists any model other than its intended alias."""
+    """Fail closed on mismatched model scope, key identity or proposed limits."""
+    team = None
+    now = datetime.now(timezone.utc)
     for model, variable in selected:
         status, payload = call("/models", os.environ[variable])
         if status != 200 or {item["id"] for item in payload["data"]} != {model}:
             return False
+        status, payload = call("/key/info", os.environ[variable])
+        info = payload.get("info")
+        if status != 200 or not isinstance(info, dict) or not key_policy_matches(model, info, now):
+            return False
+        if team is not None and team != info["team_id"]:
+            return False
+        team = info["team_id"]
     return True
+
+
+def planned_usage(selected, *, support_scope=False, judge=False, tool_contract=False):
+    """Static request/maximum requested output counts; never reads credentials."""
+    if tool_contract:
+        cases, per_call = 1, 128
+    elif support_scope:
+        fixture = json.loads(FIXTURE.read_text(encoding="utf-8"))
+        cases, per_call = len(support_cases(fixture)), 256
+    else:
+        cases, per_call = len(CASE_DIMENSIONS), 256
+    cells = cases * len(selected)
+    paid = cases * sum(model in PAID_MODELS for model, _ in selected)
+    judge_calls = cells if judge else 0
+    return {
+        "status": "PLAN_ONLY",
+        "models": [model for model, _ in selected],
+        "candidate_calls": cells,
+        "paid_candidate_calls": paid,
+        "max_judge_calls": judge_calls,
+        "max_requested_candidate_output_tokens": cells * per_call,
+        "max_requested_paid_output_tokens": paid * per_call,
+        "max_requested_judge_output_tokens": judge_calls * 32,
+        "input_tokens": None,
+        "billed_cost_usd": None,
+        "proposed_paid_key_budget_usd": 1 if paid else None,
+        "note": "Requested output only; excludes input, gateway retries and provider billing. No inference.",
+    }
 
 
 def check_tools(selected):
@@ -198,7 +291,10 @@ def save_review(review):
 def main() -> int:
     """Require explicit live opt-in and separate model-scoped keys."""
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--live", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--live", action="store_true")
+    mode.add_argument("--plan", action="store_true", help="Offline request and output-token plan; no credentials or network")
+    mode.add_argument("--preflight", action="store_true", help="Read-only LAN check of key scope and proposed limits; no inference")
     parser.add_argument("--include-cloud", action="store_true",
                         help="Also send fixed synthetic prompts to paid GPT and Claude routes")
     parser.add_argument("--tool-contract", action="store_true", help="Test native function calling instead of Promptfoo")
@@ -207,14 +303,18 @@ def main() -> int:
     parser.add_argument("--judge", action="store_true", help="Run the local advisory judge after the support matrix")
     parser.add_argument("--langfuse", action="store_true", help="Register evaluation prompt and export aggregate scores to LAN Langfuse")
     args = parser.parse_args()
-    if not args.live:
-        print("NOT_RUN: explicit --live required; no network calls made")
-        return 2
     selected = LOCAL + CLOUD if args.include_cloud else LOCAL
     if args.judge and not args.support_scope:
         parser.error("--judge requires --support-scope; unsafe model outputs are never sent to the judge")
     if args.tool_contract and (args.keep_review or args.support_scope or args.judge or args.langfuse):
         parser.error("--tool-contract is a separate evaluation")
+    if args.plan:
+        print(json.dumps(planned_usage(selected, support_scope=args.support_scope,
+                                      judge=args.judge, tool_contract=args.tool_contract)))
+        return 0
+    if not args.live and not args.preflight:
+        print("NOT_RUN: explicit --live required; no network calls made")
+        return 2
     credentials = selected + (JUDGE,) if args.judge else selected
     keys = [variable for _, variable in selected]
     values = [os.getenv(variable) for _, variable in credentials]
@@ -226,8 +326,11 @@ def main() -> int:
         return 2
     try:
         if not check_scope(credentials):
-            print("BLOCKED: gateway model allowlists not verified")
+            print("BLOCKED: dedicated key scope, identity, lifetime or limits not verified")
             return 2
+        if args.preflight:
+            print("PREFLIGHT_METADATA_PASS: scope and key limits verified; no inference, enforcement or trace proof")
+            return 0
         if args.tool_contract:
             return check_tools(selected)
     except (OSError, ValueError, KeyError, TypeError):

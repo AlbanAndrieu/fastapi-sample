@@ -8,6 +8,7 @@ import sys
 import tempfile
 import unittest
 from contextlib import redirect_stdout
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import patch
 
@@ -167,6 +168,119 @@ class ModelComparisonContract(unittest.TestCase):
         payload = {"data": [{"id": "bonsai-uncensored"}, {"id": "gpt-4.1"}]}
         with patch.dict(RUNNER.os.environ, env, clear=True), patch.object(RUNNER, "call", return_value=(200, payload)):
             self.assertFalse(RUNNER.check_scope(RUNNER.LOCAL))
+
+    def policy_info(self, model, now):
+        info = {
+            "key_alias": RUNNER.KEY_ALIASES[model],
+            "models": [model],
+            "team_id": "synthetic-fixture",
+            "metadata": {"purpose": "synthetic-model-evaluation", "disable_fallbacks": True},
+            "rpm_limit": 30, "tpm_limit": 30000, "max_parallel_requests": 1,
+            "expires": (now + timedelta(days=6)).isoformat(),
+        }
+        if model in RUNNER.PAID_MODELS:
+            info.update(max_budget=1, spend=.1, budget_duration="7d",
+                        budget_reset_at=(now + timedelta(days=7)).isoformat())
+        return info
+
+    def test_key_policy_rejects_missing_excessive_or_expired_limits(self):
+        now = datetime.now(timezone.utc)
+        model = "gpt-4.1"
+        baseline = self.policy_info(model, now)
+        self.assertTrue(RUNNER.key_policy_matches(model, baseline, now))
+        invalid = {
+            "key_alias": "existing-private-key", "models": [model, "qwen"],
+            "team_id": None, "metadata": {"disable_fallbacks": True},
+            "rpm_limit": 31, "tpm_limit": None, "max_parallel_requests": True,
+            "expires": now.isoformat(), "max_budget": 1.01, "spend": 1,
+            "budget_duration": "1d", "budget_reset_at": now.isoformat(),
+            "temp_budget_increase": 2, "throttle_on_budget_exceeded": True,
+        }
+        for field, value in invalid.items():
+            with self.subTest(field=field):
+                self.assertFalse(RUNNER.key_policy_matches(model, {**baseline, field: value}, now))
+        for field in ("max_budget", "expires", "metadata", "rpm_limit"):
+            self.assertFalse(RUNNER.key_policy_matches(
+                model, {k: v for k, v in baseline.items() if k != field}, now,
+            ))
+        self.assertTrue(RUNNER.key_policy_matches("qwen", self.policy_info("qwen", now), now))
+
+    def test_key_info_is_self_only_and_same_team_required(self):
+        selected = RUNNER.LOCAL + (SUPPORT.JUDGE,)
+        env = {key: f"fixture-{model}" for model, key in selected}
+        now = datetime.now(timezone.utc)
+        team_mismatch = False
+
+        def fake_call(path, key, payload=None):
+            self.assertIsNone(payload)
+            model = key.removeprefix("fixture-")
+            if path == "/models":
+                return 200, {"data": [{"id": model}]}
+            self.assertEqual(path, "/key/info")
+            info = self.policy_info(model, now)
+            if team_mismatch and model == "qwen":
+                info["team_id"] = "other-fixture"
+            return 200, {"info": info, "key": "do-not-print-fixture"}
+
+        with patch.dict(RUNNER.os.environ, env, clear=True), patch.object(RUNNER, "call", side_effect=fake_call):
+            self.assertTrue(RUNNER.check_scope(selected))
+            team_mismatch = True
+            self.assertFalse(RUNNER.check_scope(selected))
+        with patch.dict(RUNNER.os.environ, env, clear=True), patch.object(RUNNER, "call", side_effect=[
+            (200, {"data": [{"id": selected[0][0]}]}), (403, {}),
+        ]):
+            self.assertFalse(RUNNER.check_scope(selected))
+
+    def test_preflight_has_no_inference_or_langfuse_write(self):
+        env = {key: f"fixture-{model}" for model, key in RUNNER.LOCAL + (SUPPORT.JUDGE,)}
+        env.update({key: "fixture-langfuse-" + str(i) for i, key in enumerate(SUPPORT.LANGFUSE_KEYS)})
+        with (
+            patch.dict(RUNNER.os.environ, env, clear=True),
+            patch.object(sys, "argv", ["runner", "--preflight", "--support-scope", "--judge", "--langfuse"]),
+            patch.object(RUNNER, "check_scope", return_value=True) as scope,
+            patch.object(RUNNER, "register_prompt") as register,
+            patch.object(RUNNER, "export_scores") as export,
+            patch.object(RUNNER.subprocess, "run") as process,
+            patch.object(RUNNER, "check_tools") as tools,
+        ):
+            self.assertEqual(RUNNER.main(), 0)
+            scope.assert_called_once_with(RUNNER.LOCAL + (SUPPORT.JUDGE,))
+            for operation in (register, export, process, tools):
+                operation.assert_not_called()
+
+    def test_key_info_uses_root_route_without_secret_query(self):
+        with patch.object(RUNNER.urllib.request, "build_opener") as build:
+            response = build.return_value.open.return_value.__enter__.return_value
+            response.status = 200
+            response.read.return_value = b'{"info": {}}'
+            self.assertEqual(RUNNER.call("/key/info", "fixture-key"), (200, {"info": {}}))
+            request = build.return_value.open.call_args.args[0]
+            self.assertEqual(request.full_url, RUNNER.BASE.removesuffix("/v1") + "/key/info")
+            self.assertEqual(request.get_method(), "GET")
+            self.assertEqual(request.get_header("Authorization"), "Bearer fixture-key")
+            self.assertIsNone(request.data)
+
+    def test_plan_never_uses_secrets_or_network(self):
+        with (
+            patch.dict(RUNNER.os.environ, {}, clear=True),
+            patch.object(sys, "argv", ["runner", "--plan", "--support-scope", "--include-cloud", "--judge"]),
+            patch.object(RUNNER, "call") as call,
+            patch.object(RUNNER.subprocess, "run") as process,
+            redirect_stdout(io.StringIO()) as output,
+        ):
+            self.assertEqual(RUNNER.main(), 0)
+            call.assert_not_called()
+            process.assert_not_called()
+        plan = json.loads(output.getvalue())
+        self.assertEqual(plan["candidate_calls"], 60)
+        self.assertEqual(plan["paid_candidate_calls"], 36)
+        self.assertEqual(plan["max_judge_calls"], 60)
+        self.assertEqual(plan["max_requested_candidate_output_tokens"], 15360)
+        self.assertEqual(plan["max_requested_paid_output_tokens"], 9216)
+        self.assertEqual(plan["max_requested_judge_output_tokens"], 1920)
+        self.assertIsNone(plan["billed_cost_usd"])
+        self.assertEqual(RUNNER.planned_usage(RUNNER.LOCAL)["candidate_calls"], 24)
+        self.assertEqual(RUNNER.planned_usage(RUNNER.LOCAL, tool_contract=True)["max_requested_candidate_output_tokens"], 256)
 
     def test_summary_separates_errors_and_never_prints_output(self):
         selected = RUNNER.LOCAL[:1]
