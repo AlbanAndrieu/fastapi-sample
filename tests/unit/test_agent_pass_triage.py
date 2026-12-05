@@ -40,6 +40,12 @@ class AgentPassContract(unittest.TestCase):
         (top / "empty.gitconfig").write_text("", encoding="utf-8")
         (self.repo / "scripts").mkdir()
         shutil.copy2(SOURCE, self.repo / "scripts/agent-pass-triage.py")
+        (self.repo / "scripts/agent_plugins").mkdir()
+        shutil.copy2(SOURCE.parent / "agent_plugins/fastapi_roadmap.py",
+                     self.repo / "scripts/agent_plugins/fastapi_roadmap.py")
+        (self.repo / "docs").mkdir()
+        (self.repo / "docs/engineering-roadmap.md").write_text(
+            "## P0 — Priorités\n| H05 | CODED | preuve |\n| H17 | CODED | preuve |\n")
         for name in ("agent-quality-gate.sh", "agent-publish.sh"):
             (self.repo / "scripts" / name).write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
         self.fake("gh", """#!/usr/bin/env python3
