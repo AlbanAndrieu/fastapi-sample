@@ -1,5 +1,6 @@
 """Reviewed skills injected per request into the /run Deep Agent."""
 
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -8,6 +9,7 @@ from fastapi.testclient import TestClient
 from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 from langchain_core.messages import AIMessage
 
+from nabla import config_settings
 from nabla.deepagents import workflow as wf
 from nabla.main import app
 
@@ -67,9 +69,24 @@ class _CapturingModel(GenericFakeChatModel):
 def test_selected_skill_reaches_the_model_system_prompt(monkeypatch: pytest.MonkeyPatch) -> None:
     model = _CapturingModel(messages=iter([AIMessage(content="first"), AIMessage(content="second")]))
     model.system_prompts = []
-    monkeypatch.setattr(wf, "_get_workflow_llm", lambda: model)
+    monkeypatch.setattr(wf, "_get_workflow_llm", lambda *_: model)
     monkeypatch.setattr(wf, "build_openrag_mcp_tools", list)
     assert wf._invoke_agent("Who is Bababou?", ("bababou-lawyer",)) == "first"
     assert "bababou-lawyer" in model.system_prompts[-1]
     assert wf._invoke_agent("Who is Bababou?") == "second"
     assert "bababou-lawyer" not in model.system_prompts[-1]
+
+
+def test_skills_pick_their_litellm_group_only_behind_litellm(monkeypatch: pytest.MonkeyPatch) -> None:
+    settings = SimpleNamespace(litellm_url="http://litellm:4000")
+    monkeypatch.setattr(config_settings, "get_settings", lambda: settings)
+    assert wf.skill_model(("bababou-lawyer",)) == "legal"
+    assert wf.skill_model(("rss-triage", "profile-research")) == "gpt-4.1-mini"
+    assert wf.skill_model(("bababou-lawyer", "profile-research")) is None  # disagreeing skills keep the default
+    assert wf.skill_model(()) is None
+    assert not any("uncensored" in m or "abliterated" in m for m in wf.SKILL_MODELS.values())  # /run is public
+    settings.litellm_url = ""
+    assert wf.skill_model(("bababou-lawyer",)) is None  # Azure/OpenAI do not know LiteLLM groups
+    built = []
+    monkeypatch.setattr(wf, "build_chat_llm", lambda model_name=None: built.append(model_name) or model_name)
+    assert wf._get_workflow_llm("legal") == "legal" and built == ["legal"]

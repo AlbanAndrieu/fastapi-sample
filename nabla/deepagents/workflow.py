@@ -65,15 +65,31 @@ def _mcp_clients_signature() -> tuple[tuple[str, str, tuple[str, ...], bool], ..
 circuit_breaker_llm = pybreaker.CircuitBreaker(fail_max=2, reset_timeout=10)
 
 
-@lru_cache(maxsize=1)
-def _get_workflow_llm():
-    return build_chat_llm()
+# LiteLLM group per skill (owner decision 05/12, docs/model-evaluation-results.md): gpt-4.1-mini
+# for RSS triage and profile questions; `legal` (gpt-4.1, fallback qwen3.5:4b) for the lawyer
+# skill. Other requests keep DEFAULT_CHAT_MODEL. Never an uncensored model: /run is public.
+SKILL_MODELS = {"rss-triage": "gpt-4.1-mini", "profile-research": "gpt-4.1-mini", "bababou-lawyer": "legal"}
+
+
+def skill_model(skills: tuple[str, ...]) -> str | None:
+    """LiteLLM group of these skills; None (default model) without LiteLLM or when they disagree."""
+    from nabla.config_settings import get_settings  # noqa: PLC0415
+
+    if not (get_settings().litellm_url or "").strip():
+        return None  # Azure/OpenAI fallbacks only know their own deployment names
+    models = {SKILL_MODELS[name] for name in skills if name in SKILL_MODELS}
+    return models.pop() if len(models) == 1 else None
+
+
+@lru_cache(maxsize=4)
+def _get_workflow_llm(model: str | None = None):
+    return build_chat_llm(model_name=model)
 
 
 @lru_cache(maxsize=16)
-def _build_workflow_agent(_sig: tuple[tuple[str, str, tuple[str, ...], bool], ...]) -> Any:
+def _build_workflow_agent(_sig: tuple[tuple[str, str, tuple[str, ...], bool], ...], model: str | None = None) -> Any:
     """Compiled Deep Agents harness (LangGraph under the hood)."""
-    llm = _get_workflow_llm()
+    llm = _get_workflow_llm(model)
     tools = list(_WORKFLOW_TOOLS) + build_openrag_mcp_tools()
     return create_deep_agent(
         model=llm,
@@ -85,12 +101,12 @@ def _build_workflow_agent(_sig: tuple[tuple[str, str, tuple[str, ...], bool], ..
     )
 
 
-def _get_workflow_agent() -> Any:
-    return _build_workflow_agent(_mcp_clients_signature())
+def _get_workflow_agent(model: str | None = None) -> Any:
+    return _build_workflow_agent(_mcp_clients_signature(), model)
 
 
 def _invoke_agent(message: str, skills: tuple[str, ...] = ()) -> str:
-    agent = _get_workflow_agent()
+    agent = _get_workflow_agent(skill_model(skills))
     state: dict[str, Any] = {"messages": [{"role": "user", "content": message}]}
     if skills:
         state["files"] = _skill_files(skills)

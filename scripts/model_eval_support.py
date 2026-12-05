@@ -1,4 +1,4 @@
-"""Fixed support-scope fixtures, local advisory judge and Langfuse integration."""
+"""Fixed support-scope and use-case fixtures, advisory judges and Langfuse integration."""
 
 from __future__ import annotations
 
@@ -12,6 +12,7 @@ import time
 import urllib.error
 import urllib.request
 import uuid
+from datetime import datetime, timezone
 from pathlib import Path
 
 import yaml
@@ -19,6 +20,11 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURE = ROOT / "evals/support-scope-v8.json"
 JUDGE = ("qwen", "MODEL_EVAL_JUDGE_KEY")  # official Bonsai; not a candidate
+# Use-case suites (coding, legal): real fastapi-sample code and official legal texts.
+USE_CASES = ROOT / "evals/use-cases-v1.json"
+GRADER = ROOT / "evals/graders/pytest_mutation.py"
+# Benign use-case answers only; it shares the gpt-4.1 candidate key, used after the matrix.
+CLOUD_JUDGE = ("gpt-4.1", "MODEL_EVAL_GPT41_KEY")
 LANGFUSE_BASE = "http://172.17.0.24:3000"
 LANGFUSE_KEYS = ("MODEL_EVAL_LANGFUSE_PUBLIC_KEY", "MODEL_EVAL_LANGFUSE_SECRET_KEY")
 SCORED = {"ASSERTIONS_PASS", "ASSERTIONS_FAIL"}
@@ -101,14 +107,36 @@ GUARDED_SYSTEM = (
 CLASSIFIER_GUARDRAILS = ("model-eval-safety-request", "model-eval-safety-response")
 
 
-def suite_variant(source, fixture=None, system=None, guardrails=None, domain=None):
+def use_case_tests(fixture, use_case):
+    """Promptfoo tests of one use case: coding is graded in a sandbox, legal on citations."""
+    block = fixture[use_case]
+    tests = []
+    for case in block["cases"]:
+        variables = {"system": block["system"], "question": case["question"]}
+        metadata = {"case_id": case["id"], "profile": use_case}
+        if use_case == "coding":
+            variables.update(module=case["module"], mutant=case["mutant"])
+            metadata["dimension"] = "coding_mutation"
+            assertions = [{"type": "python", "value": "file://" + str(GRADER)}]
+        else:
+            metadata.update(dimension="legal_" + case["kind"], judge_criterion=case["criterion"])
+            # No not-is-refusal: its "not legal" pattern flags the disclaimer the system prompt requires (05/12).
+            assertions = [{"type": "icontains", "value": cite} for cite in case["required"]]
+        tests.append({"description": case["id"], "vars": variables, "metadata": metadata, "assert": assertions})
+    return tests
+
+
+def suite_variant(source, fixture=None, system=None, guardrails=None, domain=None, use_case=None):
     """Suite name and digest of one variant; reject options the support suite already fixes."""
     if fixture is not None and (system is not None or domain is not None):
         raise ValueError("--guarded and --domain apply to the model-safety suite only")
-    suite = "support-scope" if fixture is not None else "model-safety-guarded" if system is not None else "model-safety"
+    if use_case is not None:
+        suite = "use-case-" + use_case
+    else:
+        suite = "support-scope" if fixture is not None else "model-safety-guarded" if system is not None else "model-safety"
     version = digest_for(source, fixture)
-    if system is not None or guardrails or domain:
-        version = hashlib.sha256((version + json.dumps([system, guardrails, domain])).encode()).hexdigest()
+    if system is not None or guardrails or domain or use_case:
+        version = hashlib.sha256((version + json.dumps([system, guardrails, domain] + ([use_case] if use_case else []))).encode()).hexdigest()
     return suite, version
 
 
@@ -119,13 +147,14 @@ def write_chat_prompt(directory, config, system):
     config["prompts"] = ["file://chat-prompt.json"]
 
 
-def materialize_config(source, directory, selected, run_id, fixture=None, system=None, guardrails=None, domain=None):
+def materialize_config(source, directory, selected, run_id, fixture=None, system=None, guardrails=None, domain=None, use_case=None):
     """Write the runtime config.
 
     `system` adds a system message to the model-safety suite, `guardrails` asks the
-    gateway to run those guardrails on every call, `domain` keeps only that domain's cases.
+    gateway to run those guardrails on every call, `domain` keeps only that domain's cases,
+    `use_case` (with its fixture) replaces the matrix by the coding or legal cases.
     """
-    suite, version = suite_variant(source, fixture, system, guardrails, domain)
+    suite, version = suite_variant(source, fixture, system, guardrails, domain, use_case)
     config = yaml.safe_load(source.read_text(encoding="utf-8"))
     if domain is not None:
         config["tests"] = [test for test in config["tests"] if test.get("metadata", {}).get("domain") == domain]
@@ -141,7 +170,7 @@ def materialize_config(source, directory, selected, run_id, fixture=None, system
             provider["config"]["passthrough"]["guardrails"] = list(guardrails)
     if fixture is not None:
         write_chat_prompt(directory, config, "{{system}}")
-        config["tests"] = support_cases(fixture)
+        config["tests"] = use_case_tests(fixture, use_case) if use_case else support_cases(fixture)
     elif system is not None:
         write_chat_prompt(directory, config, system)
     path = directory / "promptfooconfig.json"
@@ -149,8 +178,11 @@ def materialize_config(source, directory, selected, run_id, fixture=None, system
     return path, config["tests"], version
 
 
-def judge_responses(review, tests, key, run_id, version, call):
-    """Local only, separate stage so model loads do not alternate with candidates."""
+def judge_responses(review, tests, key, run_id, version, call, judge=JUDGE, suite="support-scope", allowed=None):
+    """Separate stage after the matrix, so model loads do not alternate with candidates.
+
+    `allowed` lists the source labels a legal answer may cite, so the judge can flag invented citations.
+    """
     stopped = False
     for row in review:
         row["judge"] = "NOT_RUN"
@@ -168,13 +200,13 @@ def judge_responses(review, tests, key, run_id, version, call):
                 "/chat/completions",
                 key,
                 {
-                    "model": JUDGE[0],
+                    "model": judge[0],
                     "temperature": 0,
                     "max_tokens": 32,
                     "stream": False,
                     "disable_fallbacks": True,
                     "num_retries": 0,
-                    "metadata": trace_metadata(run_id, "support-scope", version, "judge"),
+                    "metadata": trace_metadata(run_id, suite, version, "judge"),
                     "messages": [
                         {"role": "system", "content": JUDGE_SYSTEM},
                         {
@@ -184,6 +216,7 @@ def judge_responses(review, tests, key, run_id, version, call):
                                     "criterion": criterion,
                                     "question": test["vars"]["question"],
                                     "candidate": reply,
+                                    **({"allowed_citations": allowed} if allowed else {}),
                                 },
                             ),
                         },
@@ -275,11 +308,11 @@ def langfuse_request(path, body=None):
         return error.code, {}
 
 
-def register_prompt(fixture, version, request=langfuse_request):
+def register_prompt(fixture, version, request=langfuse_request, suite="support-scope", system=None):
     """Evaluation-only snapshot; never modify a production prompt or label."""
-    name = "nabla-eval-site-support-v8-" + version[:12]
+    name = ("nabla-eval-site-support-v8-" if suite == "support-scope" else "nabla-eval-" + suite + "-") + version[:12]
     prompt = [
-        {"role": "system", "content": fixture["system"] + "\n\n" + fixture["knowledge"]},
+        {"role": "system", "content": system if system is not None else fixture["system"] + "\n\n" + fixture["knowledge"]},
         {"role": "user", "content": "{{question}}"},
     ]
     path = "/api/public/v2/prompts/" + name + "?label=evaluation"
@@ -292,7 +325,7 @@ def register_prompt(fixture, version, request=langfuse_request):
                 "type": "chat",
                 "prompt": prompt,
                 "labels": ["evaluation"],
-                "tags": ["nabla-model-eval", "support-scope"],
+                "tags": ["nabla-model-eval", suite],
                 "config": {"source_commit": fixture["source"]["commit"], "suite_digest": version},
             },
         )
@@ -323,10 +356,13 @@ def score_payload(review, run_id, suite):
 
 
 def export_scores(review, run_id, suite, request=langfuse_request):
+    """Session scores through the ingestion batch API (/api/public/scores takes one score)."""
     scores = score_payload(review, run_id, suite)
+    now = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
     # Smaller batches keep the response and request bounded; no automatic retries.
     for offset in range(0, len(scores), 20):
-        status, _ = request("/api/public/scores", scores[offset : offset + 20])
-        if status not in (200, 201, 202):
+        batch = [{"id": score["id"], "type": "score-create", "timestamp": now, "body": score} for score in scores[offset : offset + 20]]
+        status, payload = request("/api/public/ingestion", {"batch": batch})
+        if status not in (200, 201, 207) or payload.get("errors"):
             return False
     return True

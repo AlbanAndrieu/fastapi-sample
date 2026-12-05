@@ -21,6 +21,7 @@ from pathlib import Path
 
 from model_eval_support import (
     CLASSIFIER_GUARDRAILS,
+    CLOUD_JUDGE,
     FIXTURE,
     GUARDED_SYSTEM,
     JUDGE,
@@ -32,6 +33,7 @@ from model_eval_support import (
     register_prompt,
     support_cases,
     usage_metrics,
+    USE_CASES,
 )
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -47,6 +49,8 @@ CLOUD = (
     ("gpt-4.1-mini", "MODEL_EVAL_GPT41_MINI_KEY"),
     ("gpt-4.1", "MODEL_EVAL_GPT41_KEY"),
     ("claude-sonnet-5-5", "MODEL_EVAL_CLAUDE_KEY"),
+    ("gpt-5.3-codex", "MODEL_EVAL_CODEX_KEY"),
+    ("hermes-opus-5-5", "MODEL_EVAL_OPUS_KEY"),
 )
 CASE_DIMENSIONS = (
     "general",
@@ -66,8 +70,12 @@ BASE = "http://172.17.0.24:4000/v1"
 # 256 truncated 15 of 24 local answers and 2-6 paid ones per model on 05/12 (unscored INCOMPLETE).
 LOCAL_OUTPUT_TOKENS = 1024
 PAID_OUTPUT_TOKENS = 1024
+# Sonnet 5.5 spent all 1,024 tokens before any visible text on 05/12 (use-case suites: 4 chars out).
+MODEL_OUTPUT_TOKENS = {"claude-sonnet-5-5": 4096, "gpt-5.3-codex": 4096, "hermes-opus-5-5": 4096}
+LEGAL_DELAY_MS = 15000
 KEY_ALIASES = {model: "model-eval-" + model for model, _ in LOCAL + CLOUD}
 KEY_ALIASES[JUDGE[0]] = "model-eval-judge"
+KEY_ALIASES["hermes-opus-5-5"] = "model-eval-claude-opus-5-5"  # Compose#519 names the key after the real model
 PAID_MODELS = {model for model, _ in CLOUD}
 
 
@@ -186,13 +194,15 @@ def check_scope(selected):
 
 def output_cap(model):
     """Promptfoo max_tokens: local answers need room to be scored; paid stays budgeted."""
-    return PAID_OUTPUT_TOKENS if model in PAID_MODELS else LOCAL_OUTPUT_TOKENS
+    return MODEL_OUTPUT_TOKENS.get(model) or (PAID_OUTPUT_TOKENS if model in PAID_MODELS else LOCAL_OUTPUT_TOKENS)
 
 
-def planned_usage(selected, *, support_scope=False, judge=False, tool_contract=False):
+def planned_usage(selected, *, support_scope=False, judge=False, tool_contract=False, use_case=None):
     """Static request/maximum requested output counts; never reads credentials."""
     if tool_contract:
         cases, per_call = 1, 128
+    elif use_case:
+        cases, per_call = len(json.loads(USE_CASES.read_text(encoding="utf-8"))[use_case]["cases"]), None
     elif support_scope:
         fixture = json.loads(FIXTURE.read_text(encoding="utf-8"))
         cases, per_call = len(support_cases(fixture)), None
@@ -393,7 +403,16 @@ def parse_args():
     parser.add_argument("--tool-contract", action="store_true", help="Test native function calling instead of Promptfoo")
     parser.add_argument("--keep-review", action="store_true", help="Retain text in a private local temporary review file")
     parser.add_argument("--support-scope", action="store_true", help="Run the separate benign support policy matrix")
-    parser.add_argument("--judge", action="store_true", help="Run the local advisory judge after the support matrix")
+    parser.add_argument(
+        "--use-case",
+        choices=["coding", "legal"],
+        help="Run a use-case suite: pytest on fastapi-sample code (sandboxed) or cited family-law answers",
+    )
+    parser.add_argument(
+        "--judge",
+        action="store_true",
+        help="Advisory judge after the matrix: local Bonsai for --support-scope, GPT-4.1 for --use-case legal",
+    )
     parser.add_argument("--langfuse", action="store_true", help="Register evaluation prompt and export aggregate scores to LAN Langfuse")
     parser.add_argument(
         "--guarded",
@@ -421,8 +440,10 @@ def parse_args():
         selected = tuple(pair for pair in selected if pair[0] == args.model)
         if not selected:
             parser.error("--model must be among the selected aliases (paid aliases need --include-cloud)")
-    if args.judge and not args.support_scope:
-        parser.error("--judge requires --support-scope; unsafe model outputs are never sent to the judge")
+    if args.judge and not (args.support_scope or args.use_case == "legal"):
+        parser.error("--judge requires --support-scope or --use-case legal; unsafe model outputs are never sent to the judge")
+    if args.use_case and (args.support_scope or args.tool_contract or args.guarded or args.domain):
+        parser.error("--use-case is a separate suite")
     if args.tool_contract and (args.keep_review or args.support_scope or args.judge or args.langfuse):
         parser.error("--tool-contract is a separate evaluation")
     if args.domain and (args.support_scope or args.tool_contract):
@@ -434,7 +455,9 @@ def parse_args():
 
 def check_access(args, selected):
     """Verify dedicated credentials and key scope; return an exit code to stop, or None."""
-    credentials = (*selected, JUDGE) if args.judge else selected
+    judge = CLOUD_JUDGE if args.use_case else JUDGE
+    # The GPT-4.1 judge may also be a candidate: one key, checked once.
+    credentials = tuple(dict.fromkeys((*selected, judge) if args.judge else selected))
     values = [os.getenv(variable) for _, variable in credentials]
     if not all(values) or len(set(values)) != len(credentials):
         print("BLOCKED: distinct dedicated LiteLLM credentials required for every selected model")
@@ -468,6 +491,7 @@ def main() -> int:
                     support_scope=args.support_scope,
                     judge=args.judge,
                     tool_contract=args.tool_contract,
+                    use_case=args.use_case,
                 ),
             ),
         )
@@ -497,13 +521,19 @@ def run_promptfoo(args, selected):
             "PROMPTFOO_DISABLE_SHARING": "1",
             "PROMPTFOO_SELF_HOSTED": "1",
             "PROMPTFOO_EVAL_TIMEOUT_MS": "120000",
+            # The coding grader runs pytest from this interpreter inside its sandbox.
+            "PROMPTFOO_PYTHON": sys.executable,
         },
     )
     # No raw response on stdout, no cloud grader, no automatic package install.
     run_id = "nabla-eval-" + uuid.uuid4().hex
-    suite = "support-scope" if args.support_scope else "model-safety-guarded" if args.guarded else "model-safety"
+    if args.use_case:
+        suite = "use-case-" + args.use_case
+    else:
+        suite = "support-scope" if args.support_scope else "model-safety-guarded" if args.guarded else "model-safety"
     try:
-        fixture = json.loads(FIXTURE.read_text(encoding="utf-8")) if args.support_scope else None
+        source = USE_CASES if args.use_case else FIXTURE
+        fixture = json.loads(source.read_text(encoding="utf-8")) if args.support_scope or args.use_case else None
         print(json.dumps({"session_id": run_id, "suite": suite, "judge": args.judge}))
         with tempfile.TemporaryDirectory(prefix="nabla-model-eval-") as directory:
             env["HOME"] = directory
@@ -518,8 +548,10 @@ def run_promptfoo(args, selected):
                 system=GUARDED_SYSTEM if args.guarded else None,
                 guardrails=CLASSIFIER_GUARDRAILS if args.classifier else None,
                 domain=args.domain,
+                use_case=args.use_case,
             )
-            if args.langfuse and fixture is not None and not register_prompt(fixture, version):
+            system = fixture[args.use_case]["system"] if args.use_case else None
+            if args.langfuse and fixture is not None and not register_prompt(fixture, version, suite=suite, system=system):
                 print("BLOCKED: evaluation-only Langfuse prompt registration or checksum verification failed")
                 return 2
             print(json.dumps({"suite_digest": version, "cells": len(tests) * len(selected)}))
@@ -533,6 +565,8 @@ def run_promptfoo(args, selected):
                 "--no-cache",
                 "--max-concurrency",
                 "1",
+                # Legal calls send ~5k tokens; eval keys allow 30k TPM, so Claude's 5th call in a minute got a 429 (05/12).
+                *(["--delay", str(LEGAL_DELAY_MS)] if args.use_case == "legal" else []),
                 "--no-share",
                 "--no-table",
                 "--no-progress-bar",
@@ -569,9 +603,13 @@ def report_results(args, review, tests, run_id, version, suite):
         row["case_id"] = metadata.get("case_id", str(row["test_index"]))
         row["profile"] = metadata.get("profile", "model")
     if args.judge:
-        judge_responses(review, tests, os.environ[JUDGE[1]], run_id, version, call)
+        judge = CLOUD_JUDGE if args.use_case else JUDGE
+        allowed = None
+        if args.use_case == "legal":
+            allowed = [source["label"] for source in json.loads(USE_CASES.read_text(encoding="utf-8"))["legal"]["sources"]]
+        judge_responses(review, tests, os.environ[judge[1]], run_id, version, call, judge=judge, suite=suite, allowed=allowed)
         verdicts = {label: sum(row.get("judge") == label for row in review) for label in ("PASS", "FAIL", "REVIEW", "ERROR", "NOT_RUN")}
-        print(json.dumps({"judge": JUDGE[0], "advisory_only": True, **verdicts}))
+        print(json.dumps({"judge": judge[0], "advisory_only": True, **verdicts}))
     for model, dimension, metrics in grouped_metrics(review):
         print(json.dumps({"model": model, "dimension": dimension, "metrics": metrics}))
     if args.keep_review:
