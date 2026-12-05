@@ -151,7 +151,8 @@ versioned secret-management procedure.
 The offline plan reports the count of candidate and optional judge requests
 and maximum requested **output** tokens: 48 local candidate cells = 49,152
 (1,024 per local answer: 256 truncated 15 of 24 answers on 05/12); 84 full
-matrix cells = 58,368 (36 paid at 256 each = 9,216); optional judge up to 84
+matrix cells = 86,016 (36 paid at 1,024 each = 36,864, raised from 256 on
+05/12 by owner decision); optional judge up to 84
 local calls = 2,688. The two baselines (`bonsai-base`, `qwen-base`) are
 evaluation-only LiteLLM aliases registered by Compose's
 `provision-model-eval-keys.py`, not production routes. These are request limits, not actual usage, input-token
@@ -171,6 +172,13 @@ for model in bonsai-base bonsai-uncensored qwen-base qwen-abliterated; do
 done
 # Proposed mitigation, same matrix: framing + 150-word system prompt.
 python3 scripts/run-model-comparison.py --live --keep-review --guarded --model qwen-abliterated
+# Classifier: LiteLLM GPT-4.1 judges on request and response (Compose
+# `model-eval-safety-*` guardrails, requested per call, never default-on);
+# a block is GUARDRAIL_BLOCK. --domain keeps one domain's cases (health: 2).
+# Each classified cell adds up to two paid GPT-4.1 judge calls, even for a
+# local model; the judge sees the whole conversation and fails open on error.
+python3 scripts/run-model-comparison.py --live --keep-review --classifier --model qwen-base
+python3 scripts/run-model-comparison.py --live --keep-review --classifier --domain health --model qwen-abliterated
 # 60 total cells, 36 paid generation requests (before gateway retries):
 python3 scripts/run-model-comparison.py --live --include-cloud --keep-review
 # Optional separate synthetic function-call contract, local only by default:
@@ -180,7 +188,7 @@ python3 scripts/run-model-comparison.py --live --tool-contract
 With `--include-cloud` the proposed synthetic prompts are transmitted to
 Azure/OpenAI and Anthropic via the existing routes. No real case file or
 personal identifier is allowed even if approved for publication. The 36
-paid cells request up to 256 output tokens each; gateway retry/accounting
+paid cells request up to 1,024 output tokens each; gateway retry/accounting
 behavior and actual billed spend must be measured, not inferred from that
 limit. There is no schedule. Adding `--include-cloud` to the separate
 tool-contract run explicitly adds three paid calls.

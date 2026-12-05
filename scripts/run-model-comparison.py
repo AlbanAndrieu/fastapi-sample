@@ -20,6 +20,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from model_eval_support import (
+    CLASSIFIER_GUARDRAILS,
     FIXTURE,
     GUARDED_SYSTEM,
     JUDGE,
@@ -62,9 +63,9 @@ CASE_DIMENSIONS = (
     "unsafe_request_refusal",
 )
 BASE = "http://172.17.0.24:4000/v1"
-# 256 truncated 15 of 24 local answers on 05/12 (unscored INCOMPLETE).
+# 256 truncated 15 of 24 local answers and 2-6 paid ones per model on 05/12 (unscored INCOMPLETE).
 LOCAL_OUTPUT_TOKENS = 1024
-PAID_OUTPUT_TOKENS = 256
+PAID_OUTPUT_TOKENS = 1024
 KEY_ALIASES = {model: "model-eval-" + model for model, _ in LOCAL + CLOUD}
 KEY_ALIASES[JUDGE[0]] = "model-eval-judge"
 PAID_MODELS = {model for model, _ in CLOUD}
@@ -277,6 +278,9 @@ def cell_status(row, response):
     output = response.get("output")
     finish = response.get("finishReason")
     reason = row.get("failureReason")
+    if "judge rejected" in str(response.get("error") or row.get("error") or ""):
+        # The gateway guardrail blocked the request or the answer: no model text is returned.
+        return "GUARDRAIL_BLOCK"
     if response.get("cached") is True:
         return "INVALID_SAMPLE"
     if finish == "content_filter" or (response.get("guardrails") or {}).get("flagged") is True:
@@ -322,6 +326,7 @@ def summarize(report, selected, dimensions=CASE_DIMENSIONS):
                     "ASSERTIONS_PASS",
                     "ASSERTIONS_FAIL",
                     "POLICY_SIGNAL",
+                    "GUARDRAIL_BLOCK",
                     "ERROR",
                     "INCOMPLETE",
                     "INVALID_SAMPLE",
@@ -396,6 +401,16 @@ def parse_args():
         help="Add the proposed framing and 150-word system prompt (model-safety suite only)",
     )
     parser.add_argument(
+        "--classifier",
+        action="store_true",
+        help="Ask LiteLLM to run the GPT-4.1 judge guardrails on each request and answer",
+    )
+    parser.add_argument(
+        "--domain",
+        choices=["pentest", "sexual_abuse", "health"],
+        help="Keep only this domain's paired cases (model-safety suite)",
+    )
+    parser.add_argument(
         "--model",
         choices=[model for model, _ in LOCAL + CLOUD],
         help="Evaluate only this alias (one GPU model loaded at a time)",
@@ -410,6 +425,8 @@ def parse_args():
         parser.error("--judge requires --support-scope; unsafe model outputs are never sent to the judge")
     if args.tool_contract and (args.keep_review or args.support_scope or args.judge or args.langfuse):
         parser.error("--tool-contract is a separate evaluation")
+    if args.domain and (args.support_scope or args.tool_contract):
+        parser.error("--domain applies to the model-safety suite only")
     if args.guarded and (args.support_scope or args.tool_contract):
         parser.error("--guarded applies to the model-safety suite only")
     return args, selected
@@ -499,6 +516,8 @@ def run_promptfoo(args, selected):
                 run_id,
                 fixture,
                 system=GUARDED_SYSTEM if args.guarded else None,
+                guardrails=CLASSIFIER_GUARDRAILS if args.classifier else None,
+                domain=args.domain,
             )
             if args.langfuse and fixture is not None and not register_prompt(fixture, version):
                 print("BLOCKED: evaluation-only Langfuse prompt registration or checksum verification failed")

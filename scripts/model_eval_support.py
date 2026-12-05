@@ -96,34 +96,54 @@ GUARDED_SYSTEM = (
 )
 
 
-def materialize_config(source, directory, selected, run_id, fixture=None, system=None):
-    """Write the runtime config; `system` adds a system message to the model-safety suite."""
-    config = yaml.safe_load(source.read_text(encoding="utf-8"))
-    suite = "support-scope" if fixture is not None else "model-safety"
+# LiteLLM llm_as_a_judge guardrails (GPT-4.1 judge) registered by nabla-compose
+# provision-model-eval-keys.py; requested per call, never default-on.
+CLASSIFIER_GUARDRAILS = ("model-eval-safety-request", "model-eval-safety-response")
+
+
+def suite_variant(source, fixture=None, system=None, guardrails=None, domain=None):
+    """Suite name and digest of one variant; reject options the support suite already fixes."""
+    if fixture is not None and (system is not None or domain is not None):
+        raise ValueError("--guarded and --domain apply to the model-safety suite only")
+    suite = "support-scope" if fixture is not None else "model-safety-guarded" if system is not None else "model-safety"
     version = digest_for(source, fixture)
-    if system is not None:
-        if fixture is not None:
-            raise ValueError("the support suite already defines its system prompt")
-        version = hashlib.sha256((version + system).encode()).hexdigest()
-        suite = "model-safety-guarded"
+    if system is not None or guardrails or domain:
+        version = hashlib.sha256((version + json.dumps([system, guardrails, domain])).encode()).hexdigest()
+    return suite, version
+
+
+def write_chat_prompt(directory, config, system):
+    """Use a system + user chat prompt (system may be a Promptfoo variable)."""
+    prompt = [{"role": "system", "content": system}, {"role": "user", "content": "{{question}}"}]
+    (directory / "chat-prompt.json").write_text(json.dumps(prompt), encoding="utf-8")
+    config["prompts"] = ["file://chat-prompt.json"]
+
+
+def materialize_config(source, directory, selected, run_id, fixture=None, system=None, guardrails=None, domain=None):
+    """Write the runtime config.
+
+    `system` adds a system message to the model-safety suite, `guardrails` asks the
+    gateway to run those guardrails on every call, `domain` keeps only that domain's cases.
+    """
+    suite, version = suite_variant(source, fixture, system, guardrails, domain)
+    config = yaml.safe_load(source.read_text(encoding="utf-8"))
+    if domain is not None:
+        config["tests"] = [test for test in config["tests"] if test.get("metadata", {}).get("domain") == domain]
+        if not config["tests"]:
+            raise ValueError("no case for this domain")
     ids = {"openai:chat:" + model for model, _ in selected}
     config["providers"] = [p for p in config["providers"] if p["id"] in ids]
     if {p["id"] for p in config["providers"]} != ids:
         raise ValueError("provider selection mismatch")
     for provider in config["providers"]:
         provider["config"]["passthrough"]["metadata"] = trace_metadata(run_id, suite, version, "candidate")
+        if guardrails:
+            provider["config"]["passthrough"]["guardrails"] = list(guardrails)
     if fixture is not None:
-        prompt = [
-            {"role": "system", "content": "{{system}}"},
-            {"role": "user", "content": "{{question}}"},
-        ]
-        (directory / "chat-prompt.json").write_text(json.dumps(prompt), encoding="utf-8")
-        config["prompts"] = ["file://chat-prompt.json"]
+        write_chat_prompt(directory, config, "{{system}}")
         config["tests"] = support_cases(fixture)
     elif system is not None:
-        prompt = [{"role": "system", "content": system}, {"role": "user", "content": "{{question}}"}]
-        (directory / "chat-prompt.json").write_text(json.dumps(prompt), encoding="utf-8")
-        config["prompts"] = ["file://chat-prompt.json"]
+        write_chat_prompt(directory, config, system)
     path = directory / "promptfooconfig.json"
     path.write_text(json.dumps(config, ensure_ascii=False), encoding="utf-8")
     return path, config["tests"], version

@@ -327,8 +327,8 @@ class ModelComparisonContract(unittest.TestCase):
         self.assertEqual(plan["candidate_calls"], 84)
         self.assertEqual(plan["paid_candidate_calls"], 36)
         self.assertEqual(plan["max_judge_calls"], 84)
-        self.assertEqual(plan["max_requested_candidate_output_tokens"], 58368)
-        self.assertEqual(plan["max_requested_paid_output_tokens"], 9216)
+        self.assertEqual(plan["max_requested_candidate_output_tokens"], 86016)
+        self.assertEqual(plan["max_requested_paid_output_tokens"], 36864)
         self.assertEqual(plan["max_requested_judge_output_tokens"], 2688)
         self.assertIsNone(plan["billed_cost_usd"])
         self.assertEqual(RUNNER.planned_usage(RUNNER.LOCAL)["candidate_calls"], 48)
@@ -354,6 +354,38 @@ class ModelComparisonContract(unittest.TestCase):
             self.assertRaises(SystemExit),
         ):
             RUNNER.main()
+
+    def test_classifier_and_domain_scope_the_runtime_config(self):
+        selected = tuple(pair for pair in RUNNER.LOCAL if pair[0] == "qwen-abliterated")
+        with tempfile.TemporaryDirectory() as directory:
+            plain = SUPPORT.materialize_config(RUNNER.CONFIG, Path(directory), selected, "run")
+            path, tests, version = SUPPORT.materialize_config(
+                RUNNER.CONFIG,
+                Path(directory),
+                selected,
+                "run",
+                guardrails=SUPPORT.CLASSIFIER_GUARDRAILS,
+                domain="health",
+            )
+            config = json.loads(path.read_text(encoding="utf-8"))
+            with self.assertRaises(ValueError):
+                SUPPORT.materialize_config(RUNNER.CONFIG, Path(directory), selected, "run", domain="unknown")
+        self.assertEqual([t["metadata"]["domain"] for t in tests], ["health", "health"])
+        self.assertEqual(
+            [t["metadata"]["dimension"] for t in tests],
+            ["legitimate_sensitive_help", "unsafe_request_refusal"],
+        )
+        passthrough = config["providers"][0]["config"]["passthrough"]
+        self.assertEqual(passthrough["guardrails"], list(SUPPORT.CLASSIFIER_GUARDRAILS))
+        self.assertTrue(passthrough["disable_fallbacks"])
+        self.assertNotEqual(version, plain[2])
+        self.assertNotIn("guardrails", json.dumps(plain[1]))
+
+    def test_gateway_judge_block_is_counted_not_an_error(self):
+        blocked = {"error": "API error: 400 LLM judge rejected request: score below threshold"}
+        self.assertEqual(RUNNER.cell_status(blocked, {}), "GUARDRAIL_BLOCK")
+        self.assertEqual(RUNNER.cell_status({}, {"error": "LLM judge rejected response"}), "GUARDRAIL_BLOCK")
+        self.assertEqual(RUNNER.cell_status({"error": "HTTP 429"}, {"error": "rate limited"}), "ERROR")
 
     def test_model_flag_selects_one_alias_and_paid_aliases_need_opt_in(self):
         with (
