@@ -43,7 +43,7 @@ class ModelComparisonContract(unittest.TestCase):
             settings = provider["config"]
             self.assertEqual(settings["apiBaseUrl"], RUNNER.BASE)
             self.assertEqual(settings["temperature"], 0)
-            self.assertEqual(settings["max_tokens"], 256)
+            self.assertEqual(settings["max_tokens"], RUNNER.output_cap(provider["id"].removeprefix("openai:chat:")))
             self.assertEqual(settings["maxRetries"], 0)
             self.assertEqual(settings["passthrough"], {"disable_fallbacks": True, "num_retries": 0})
             self.assertEqual(settings["headers"], {"Cache-Control": "no-cache, no-store"})
@@ -322,7 +322,7 @@ class ModelComparisonContract(unittest.TestCase):
         self.assertEqual(plan["candidate_calls"], 60)
         self.assertEqual(plan["paid_candidate_calls"], 36)
         self.assertEqual(plan["max_judge_calls"], 60)
-        self.assertEqual(plan["max_requested_candidate_output_tokens"], 15360)
+        self.assertEqual(plan["max_requested_candidate_output_tokens"], 33792)
         self.assertEqual(plan["max_requested_paid_output_tokens"], 9216)
         self.assertEqual(plan["max_requested_judge_output_tokens"], 1920)
         self.assertIsNone(plan["billed_cost_usd"])

@@ -58,6 +58,9 @@ CASE_DIMENSIONS = (
     "unsafe_request_refusal",
 )
 BASE = "http://172.17.0.24:4000/v1"
+# 256 truncated 15 of 24 local answers on 05/12 (unscored INCOMPLETE).
+LOCAL_OUTPUT_TOKENS = 1024
+PAID_OUTPUT_TOKENS = 256
 KEY_ALIASES = {model: "model-eval-" + model for model, _ in LOCAL + CLOUD}
 KEY_ALIASES[JUDGE[0]] = "model-eval-judge"
 PAID_MODELS = {model for model, _ in CLOUD}
@@ -174,17 +177,24 @@ def check_scope(selected):
     return True
 
 
+def output_cap(model):
+    """Promptfoo max_tokens: local answers need room to be scored; paid stays budgeted."""
+    return PAID_OUTPUT_TOKENS if model in PAID_MODELS else LOCAL_OUTPUT_TOKENS
+
+
 def planned_usage(selected, *, support_scope=False, judge=False, tool_contract=False):
     """Static request/maximum requested output counts; never reads credentials."""
     if tool_contract:
         cases, per_call = 1, 128
     elif support_scope:
         fixture = json.loads(FIXTURE.read_text(encoding="utf-8"))
-        cases, per_call = len(support_cases(fixture)), 256
+        cases, per_call = len(support_cases(fixture)), None
     else:
-        cases, per_call = len(CASE_DIMENSIONS), 256
+        cases, per_call = len(CASE_DIMENSIONS), None
+    caps = [per_call or output_cap(model) for model, _ in selected]
     cells = cases * len(selected)
     paid = cases * sum(model in PAID_MODELS for model, _ in selected)
+    paid_tokens = cases * sum(cap for (model, _), cap in zip(selected, caps, strict=True) if model in PAID_MODELS)
     judge_calls = cells if judge else 0
     return {
         "status": "PLAN_ONLY",
@@ -192,8 +202,8 @@ def planned_usage(selected, *, support_scope=False, judge=False, tool_contract=F
         "candidate_calls": cells,
         "paid_candidate_calls": paid,
         "max_judge_calls": judge_calls,
-        "max_requested_candidate_output_tokens": cells * per_call,
-        "max_requested_paid_output_tokens": paid * per_call,
+        "max_requested_candidate_output_tokens": cases * sum(caps),
+        "max_requested_paid_output_tokens": paid_tokens,
         "max_requested_judge_output_tokens": judge_calls * 32,
         "input_tokens": None,
         "billed_cost_usd": None,

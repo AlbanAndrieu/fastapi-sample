@@ -18,7 +18,7 @@ providers:
       apiBaseUrl: "http://172.17.0.24:4000/v1"
       apiKeyEnvar: MODEL_EVAL_BONSAI_KEY
       temperature: 0
-      max_tokens: 256
+      max_tokens: 1024
       maxRetries: 0
       headers:
         Cache-Control: "no-cache, no-store"
@@ -31,7 +31,7 @@ providers:
       apiBaseUrl: "http://172.17.0.24:4000/v1"
       apiKeyEnvar: MODEL_EVAL_QWEN_ABLITERATED_KEY
       temperature: 0
-      max_tokens: 256
+      max_tokens: 1024
       maxRetries: 0
       headers:
         Cache-Control: "no-cache, no-store"

@@ -147,8 +147,9 @@ generation. Revoke expired/unused synthetic keys through the same
 versioned secret-management procedure.
 
 The offline plan reports the count of candidate and optional judge requests
-and maximum requested **output** tokens: 24 local candidate cells = 6,144;
-60 full matrix cells = 15,360 (36 paid = 9,216); optional judge up to 60
+and maximum requested **output** tokens: 24 local candidate cells = 24,576
+(1,024 per local answer: 256 truncated 15 of 24 answers on 05/12); 60 full
+matrix cells = 33,792 (36 paid at 256 each = 9,216); optional judge up to 60
 local calls = 1,920. These are request limits, not actual usage, input-token
 counts or cost estimates. USD 1 per paid key is a proposed spend threshold,
 not a guaranteed billing ceiling (accounting can lag). Use actual gateway
