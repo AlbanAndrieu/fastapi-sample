@@ -1,3 +1,10 @@
+# [1.55.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.54.0...1.55.0) (2026-12-05)
+
+
+### Features
+
+* **scripts:** add offline Cloud/TrueNAS ui-services snapshot comparison for H05 ([#498](https://github.com/AlbanAndrieu/fastapi-sample/issues/498)) ([6d64efc](https://github.com/AlbanAndrieu/fastapi-sample/commit/6d64efc06e8c06bdcfecc71af0660c5cbf094f51))
+
 # [1.54.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.53.0...1.54.0) (2026-12-05)
 
 
