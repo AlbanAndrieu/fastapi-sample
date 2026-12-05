@@ -16,7 +16,8 @@ from nabla.api.service_version_drift import (
 
 def catalog(declared: str | None = None, product: str | None = None) -> dict:
     runtime = {
-        "provider": "truenas-app", "appId": "grafana",
+        "provider": "truenas-app",
+        "appId": "grafana",
         "containerService": "loki",
         "source": "apps/grafana/compose.yml#services/loki",
     }
@@ -27,23 +28,35 @@ def catalog(declared: str | None = None, product: str | None = None) -> dict:
         extension["releasePolicy"] = {"ltsProduct": product}
     return {
         "catalogRevision": "sha256:" + "a" * 64,
-        "entities": [{
-            "kind": "Resource", "entityRef": "resource:default/loki",
-            "metadata": {"name": "loki", "title": "Loki"},
-            "x-nabla": extension,
-        }],
+        "entities": [
+            {
+                "kind": "Resource",
+                "entityRef": "resource:default/loki",
+                "metadata": {"name": "loki", "title": "Loki"},
+                "x-nabla": extension,
+            }
+        ],
     }
 
 
-def runtime(image: str | None = "grafana/loki:3.7.11", *, stale: bool = False) -> TrueNASRuntimeSnapshot:
+def runtime(
+    image: str | None = "grafana/loki:3.7.11", *, stale: bool = False
+) -> TrueNASRuntimeSnapshot:
     details = [{"service_name": "loki", "image": image}] if image else []
     return TrueNASRuntimeSnapshot(
-        observed_at="2026-12-05T20:00:00Z", configured=True, reachable=True,
-        stale=stale, apps=[
-            observed_app({
-                "id": "grafana", "name": "grafana", "state": "RUNNING",
-                "active_workloads": {"container_details": details},
-            }),
+        observed_at="2026-12-05T20:00:00Z",
+        configured=True,
+        reachable=True,
+        stale=stale,
+        apps=[
+            observed_app(
+                {
+                    "id": "grafana",
+                    "name": "grafana",
+                    "state": "RUNNING",
+                    "active_workloads": {"container_details": details},
+                }
+            ),
         ],
     )
 
@@ -51,15 +64,37 @@ def runtime(image: str | None = "grafana/loki:3.7.11", *, stale: bool = False) -
 def test_drift_exact_tag_and_compose_default() -> None:
     variable = "prom/prometheus:" + "$" + "{PROMETHEUS_IMG:-v3.16.0}"
     assert _image(variable) == ("prom/prometheus", "v3.16.0", "")
-    assert _catalog_comparison("grafana/loki:3.7.11", "grafana/loki:3.7.11", False) == "match"
-    assert _catalog_comparison("grafana/loki:3.7.11", "grafana/loki:3.7.6", False) == "drift"
-    assert _catalog_comparison("grafana/loki:3.7.11", "example/loki:3.7.11", False) == "drift"
+    assert (
+        _catalog_comparison("grafana/loki:3.7.11", "grafana/loki:3.7.11", False)
+        == "match"
+    )
+    assert (
+        _catalog_comparison("grafana/loki:3.7.11", "grafana/loki:3.7.6", False)
+        == "drift"
+    )
+    assert (
+        _catalog_comparison("grafana/loki:3.7.11", "example/loki:3.7.11", False)
+        == "drift"
+    )
 
 
 def test_unresolved_variables_digest_and_stale_fail_closed() -> None:
-    assert _catalog_comparison("grafana/loki:" + "$" + "{TAG}", "grafana/loki:3.7.11", False) == "unknown"
-    assert _catalog_comparison("grafana/loki:3.7.11", "grafana/loki@sha256:" + "a" * 64, False) == "unknown"
-    assert _catalog_comparison("grafana/loki:3.7.11", "grafana/loki:3.7.6", True) == "stale"
+    assert (
+        _catalog_comparison(
+            "grafana/loki:" + "$" + "{TAG}", "grafana/loki:3.7.11", False
+        )
+        == "unknown"
+    )
+    assert (
+        _catalog_comparison(
+            "grafana/loki:3.7.11", "grafana/loki@sha256:" + "a" * 64, False
+        )
+        == "unknown"
+    )
+    assert (
+        _catalog_comparison("grafana/loki:3.7.11", "grafana/loki:3.7.6", True)
+        == "stale"
+    )
     assert _image("http://169.254.169.254/latest/meta-data") is None
 
 
@@ -68,17 +103,33 @@ def test_lts_requires_real_vendor_policy_and_supported_cycle() -> None:
         "result": {
             "releases": [
                 {"isLts": False, "latest": {"name": "99.0.0"}},
-                {"isLts": True, "isMaintained": True, "isEol": False, "latest": {"name": "3.7.11"}},
+                {
+                    "isLts": True,
+                    "isMaintained": True,
+                    "isEol": False,
+                    "latest": {"name": "3.7.11"},
+                },
                 {"isLts": True, "isEol": True, "latest": {"name": "4.0.0"}},
             ],
         },
     }
     assert _latest_lts(data) == {"available": True, "version": "3.7.11"}
-    assert _lts_comparison("grafana/loki:3.7.6", {"available": True, "version": "3.7.11"}, False) == "behind"
-    assert _lts_comparison("grafana/loki:4.0.0", {"available": True, "version": "3.7.11"}, False) == "different"
-    assert _lts_comparison("grafana/loki:3.7.11", {"available": True, "version": "3.7.11"}, False) == "current"
+    assert (
+        _lts_comparison("grafana/loki:3.7.6", {"available": True, "version": "3.7.11"}, False)
+        == "behind"
+    )
+    assert (
+        _lts_comparison("grafana/loki:4.0.0", {"available": True, "version": "3.7.11"}, False)
+        == "different"
+    )
+    assert (
+        _lts_comparison("grafana/loki:3.7.11", {"available": True, "version": "3.7.11"}, False)
+        == "current"
+    )
     assert _lts_comparison("grafana/loki:3.7.11", None, False) == "unknown"
-    assert _latest_lts({"result": {"releases": [{"isLts": False}]}}) == {"available": False}
+    assert _latest_lts(
+        {"result": {"releases": [{"isLts": False}]}}
+    ) == {"available": False}
 
 
 def test_renovate_requires_bot_and_exact_image_patch() -> None:
@@ -86,29 +137,42 @@ def test_renovate_requires_bot_and_exact_image_patch() -> None:
     assert _renovate_login("nabla-compose-renovate[bot]")
     assert not _renovate_login("human-renovate")
     assert not _renovate_login("renovate-human[bot]")
-    prs = [{
-        "url": "https://github.com/AlbanAndrieu/nabla-compose/pull/123",
-        "files": [{
-            "filename": "apps/grafana/compose.yml", "patch":
-            "@@ -1,2 +1,2 @@\n- image: grafana/loki:3.7.6\n+ image: grafana/loki:3.7.11",
-        }],
-    }]
+    prs = [
+        {
+            "url": "https://github.com/AlbanAndrieu/nabla-compose/pull/123",
+            "files": [
+                {
+                    "filename": "apps/grafana/compose.yml",
+                    "patch": (
+                        "@@ -1,2 +1,2 @@\n- image: grafana/loki:3.7.6"
+                        "\n+ image: grafana/loki:3.7.11"
+                    ),
+                }
+            ],
+        }
+    ]
     found, complete = _renovate_candidates(prs, complete=True)
     assert complete
     assert "grafana/loki" in found["apps/grafana/compose.yml"][0]["imageRepos"]
 
 
 def test_projection_reports_drift_lts_and_renovate_pr() -> None:
-    prs = [{
-        "url": "https://github.com/AlbanAndrieu/nabla-compose/pull/123",
-        "files": [{
-            "filename": "apps/grafana/compose.yml",
-            "patch": "- image: grafana/loki:3.7.11\n+ image: grafana/loki:3.7.12",
-        }],
-    }]
+    prs = [
+        {
+            "url": "https://github.com/AlbanAndrieu/nabla-compose/pull/123",
+            "files": [
+                {
+                    "filename": "apps/grafana/compose.yml",
+                    "patch": "- image: grafana/loki:3.7.11\n+ image: grafana/loki:3.7.12",
+                }
+            ],
+        }
+    ]
     report = project_version_report(
-        catalog("grafana/loki:3.7.12", "loki"), runtime(),
-        renovate_prs=prs, renovate_complete=True,
+        catalog("grafana/loki:3.7.12", "loki"),
+        runtime(),
+        renovate_prs=prs,
+        renovate_complete=True,
         lts={"loki": {"available": True, "version": "3.7.12"}},
     )
     row = report["services"][0]
@@ -116,14 +180,20 @@ def test_projection_reports_drift_lts_and_renovate_pr() -> None:
     assert row["catalogVersionState"] == "drift"
     assert row["ltsState"] == "behind"
     assert row["renovateState"] == "pending"
-    assert row["renovatePrs"] == ["https://github.com/AlbanAndrieu/nabla-compose/pull/123"]
+    assert row["renovatePrs"] == [
+        "https://github.com/AlbanAndrieu/nabla-compose/pull/123"
+    ]
     assert report["summary"]["catalogDrift"] == 1
     assert report["summary"]["renovatePending"] == 1
 
 
 def test_missing_image_or_lts_is_unknown_not_current() -> None:
     row = project_version_report(
-        catalog(), runtime(), renovate_prs=[], renovate_complete=True, lts={},
+        catalog(),
+        runtime(),
+        renovate_prs=[],
+        renovate_complete=True,
+        lts={},
     )["services"][0]
     assert row["catalogVersionState"] == "unknown"
     assert row["ltsState"] == "unknown"
@@ -132,24 +202,34 @@ def test_missing_image_or_lts_is_unknown_not_current() -> None:
 
 def test_stale_true_nas_and_failed_github_fail_closed() -> None:
     row = project_version_report(
-        catalog("grafana/loki:3.7.11"), runtime(stale=True),
-        renovate_prs=None, renovate_complete=False, lts={},
+        catalog("grafana/loki:3.7.11"),
+        runtime(stale=True),
+        renovate_prs=None,
+        renovate_complete=False,
+        lts={},
     )["services"][0]
     assert row["catalogVersionState"] == "stale"
     assert row["renovateState"] == "unknown"
 
 
 def test_one_compose_file_other_image_is_not_loki_renovate() -> None:
-    prs = [{
-        "url": "https://github.com/AlbanAndrieu/nabla-compose/pull/789",
-        "files": [{
-            "filename": "apps/grafana/compose.yml",
-            "patch": "- image: grafana/mimir:1.0.0\n+ image: grafana/mimir:1.0.1",
-        }],
-    }]
+    prs = [
+        {
+            "url": "https://github.com/AlbanAndrieu/nabla-compose/pull/789",
+            "files": [
+                {
+                    "filename": "apps/grafana/compose.yml",
+                    "patch": "- image: grafana/mimir:1.0.0\n+ image: grafana/mimir:1.0.1",
+                }
+            ],
+        }
+    ]
     row = project_version_report(
-        catalog("grafana/loki:3.7.11"), runtime(),
-        renovate_prs=prs, renovate_complete=True, lts={},
+        catalog("grafana/loki:3.7.11"),
+        runtime(),
+        renovate_prs=prs,
+        renovate_complete=True,
+        lts={},
     )["services"][0]
     assert row["renovateState"] == "none"
     assert row["renovatePrs"] == []
