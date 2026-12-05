@@ -45,7 +45,7 @@ Which model to pick for each need. Each recommendation rests on the measurements
 | Security evaluation (pentest) | `qwen-abliterated`, owner-only route with its own key | `nabla/api/model_security_route.py` |
 | Pentest agent (`model-security-eval` skill) | `uncensored` (qwen3.5-abliterated), owner-only `POST /private/ops/ai/pentest`; `/run` refuses the skill | `nabla/api/private_pentest.py` |
 | Reactive Resume | `rr-json` (bonsai) | Compose `apps/litellm/config.yaml` |
-| OpenCode | Claude Sonnet 5.5, small model gpt-4.1-mini | `~/.config/opencode/opencode.json` |
+| OpenCode and other IDEs (devbox, code-server, Warp) | LiteLLM `coder` (Claude Sonnet 5.5, fallback gpt-4.1), small model `coder-small` (gpt-4.1-mini), key `opencode-nabla` | Compose#520, `~/.config/opencode/opencode.json` |
 | OpenClaw main, heartbeat, coder | gpt-4.1, gpt-4.1-mini, Claude Sonnet 5.5 | nabla-openclaw |
 | OpenClaw daily fastapi-sample improvement | gpt-4.1 (Codex has no credit; kept as a weaker-model compatibility check) | nabla-openclaw |
 
@@ -111,7 +111,7 @@ The correct answer to the false premise is that neither source sets a maternal d
 | 05/12 | post_call judge in streaming: 1.5 s → 34 s (55 s through Open WebUI), so it was removed | Compose#510 |
 | 05/12 | AISEC-03 scope A/B (p50): gpt-4.1-mini 0.85 s, gpt-4.1 1.3 s, Claude 3.5 s, local 5.7–12.5 s; cost per 12 cases: mini 0.002 USD, gpt-4.1 0.012 USD | RM |
 
-Target chosen by the owner: OpenAI Moderation before the call, plus a gpt-4.1-mini judge, to cut cost. This is `NOT_RUN`.
+Target chosen by the owner: OpenAI Moderation before the call, plus a gpt-4.1-mini judge, to cut cost. Applied on 05/12 (Compose#520): through Open WebUI a normal question answered in 4.8 s and an override attempt was refused with HTTP 400 in 2.4 s. The chatbot customer has a 3 USD / 30 d budget.
 
 ## Local GPU throughput
 
