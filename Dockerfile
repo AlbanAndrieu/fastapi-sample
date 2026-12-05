@@ -29,7 +29,8 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     apt-get update \
     && apt-get install -y --no-install-recommends git ca-certificates
 
-COPY --from=ghcr.io/astral-sh/uv:0.8.14 /uv /usr/local/bin/uv
+# Match the version in mise.toml, mise.lock and CI to keep --frozen builds reproducible.
+COPY --from=ghcr.io/astral-sh/uv:0.12.22 /uv /usr/local/bin/uv
 # The normalized files differ only when dependency metadata changes. A semantic
 # release version bump therefore no longer invalidates the expensive uv layer.
 COPY --from=dependency-metadata /dependency/pyproject.toml /dependency/uv.lock ./
