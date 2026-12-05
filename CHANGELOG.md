@@ -1,3 +1,10 @@
+# [1.52.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.51.0...1.52.0) (2026-12-05)
+
+
+### Features
+
+* **evals:** budget plan and fail-closed synthetic key preflight ([#492](https://github.com/AlbanAndrieu/fastapi-sample/issues/492)) ([c7fa379](https://github.com/AlbanAndrieu/fastapi-sample/commit/c7fa379d900c9cd512ba4d82c7ca8453b1a7e834)), closes [nabla-compose#506](https://github.com/nabla-compose/issues/506) [nabla-compose#506](https://github.com/nabla-compose/issues/506) [nabla-compose#506](https://github.com/nabla-compose/issues/506)
+
 # [1.51.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.50.2...1.51.0) (2026-12-05)
 
 
