@@ -1,3 +1,10 @@
+# [1.53.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.52.0...1.53.0) (2026-12-05)
+
+
+### Features
+
+* **agent:** discover Draft PR by exact HEAD in verification worktrees ([#495](https://github.com/AlbanAndrieu/fastapi-sample/issues/495)) ([ccbbadc](https://github.com/AlbanAndrieu/fastapi-sample/commit/ccbbadc4eb62969197ca61d31f05717b78c7a7a7))
+
 # [1.52.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.51.0...1.52.0) (2026-12-05)
 
 
