@@ -1,0 +1,358 @@
+#!/usr/bin/env python3
+"""Deterministic, fail-closed agent pass: one item, cached exact-HEAD gates, report.
+
+No third-party packages, shell interpolation, GitHub writes, LAN probes or auto-merge.
+The worker and its logs live under Git's private administrative directory.
+"""
+
+from __future__ import annotations
+
+import argparse
+import fnmatch
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+# One source for owner priorities, repository gates and remote evidence sources.
+OWNER_PRIORITY = ("PR", "MASTER_RED", "H05", "H17")
+REQUIRED_MASTER_RUNS = frozenset(("Python package", "Production Smoke"))
+REPOSITORY_GATES = {
+    "fastapi-sample": {
+        "l1": ("just", "test-local-first"),
+        "l2": ("bash", "scripts/agent-quality-gate.sh", "--fix"),
+        "l3": ("bash", "scripts/agent-publish.sh"),
+    },
+}
+SOURCES = {
+    "open_prs": ("gh", "pr", "list", "--state", "open", "--limit", "100", "--json", "number,title,headRefName,headRefOid,baseRefName,isDraft"),
+    "master_runs": ("gh", "run", "list", "--branch", "master", "--limit", "20", "--json", "headSha,status,conclusion,workflowName"),
+    "pr_checks": ("gh", "pr", "checks", "{number}", "--json", "name,state,bucket"),
+}
+WAIT_LIMIT = 110.0  # Tool yieldMs=120000; return before its 120-second ceiling.
+MAX_LOG_LINES = 30
+
+
+def run(args: tuple[str, ...] | list[str], *, timeout: float = 12) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(args, cwd=ROOT, stdin=subprocess.DEVNULL, capture_output=True,
+                          text=True, check=False, timeout=timeout)
+
+
+def git(*args: str) -> str:
+    result = run(["git", *args])
+    if result.returncode:
+        raise ValueError(f"git {' '.join(args)}: unavailable")
+    return result.stdout.strip()
+
+
+def snapshot() -> tuple[str, str, Path]:
+    sha = git("rev-parse", "HEAD")
+    branch = git("branch", "--show-current")
+    if not re.fullmatch(r"[a-f0-9]{40}", sha) or not branch or branch in ("master", "main"):
+        raise ValueError("BLOCKED: HEAD must be on a dedicated non-default branch")
+    if git("status", "--porcelain", "--untracked-files=normal"):
+        raise ValueError("BLOCKED: uncommitted or untracked worktree; commit/review first")
+    path = Path(git("rev-parse", "--git-path", "agent-pass-triage"))
+    if not path.is_absolute():
+        path = ROOT / path
+    return sha, branch, path.resolve() / sha
+
+
+def gh_json(key: str, *, number: int | None = None) -> list[dict] | None:
+    command = tuple(part.format(number=number) for part in SOURCES[key])
+    try:
+        result = run(command, timeout=12)
+        if result.returncode:
+            return None
+        value = json.loads(result.stdout)
+        return value if isinstance(value, list) and all(isinstance(e, dict) for e in value) else None
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return None
+
+
+def master_state() -> str:
+    try:
+        base = git("rev-parse", "origin/master")
+    except ValueError:
+        return "UNKNOWN"
+    runs = gh_json("master_runs")
+    if runs is None:
+        return "UNKNOWN"
+    current = [r for r in runs if r.get("headSha") == base]
+    if not current or not REQUIRED_MASTER_RUNS.issubset({str(r.get("workflowName")) for r in current}):
+        return "UNKNOWN"
+    statuses = {str(r.get("status", "")).lower() for r in current}
+    outcomes = {str(r.get("conclusion", "")).lower() for r in current}
+    if any(v in ("failure", "timed_out", "cancelled", "action_required") for v in outcomes):
+        return "RED"
+    if any(v != "completed" for v in statuses) or "" in outcomes:
+        return "PENDING"
+    return "GREEN" if outcomes == {"success"} else "UNKNOWN"
+
+
+def pr_state(branch: str) -> tuple[str, int | None]:
+    prs = gh_json("open_prs")
+    if prs is None:
+        return "UNKNOWN", None
+    sha = git("rev-parse", "HEAD")
+    matching = [p for p in prs if p.get("baseRefName") == "master" and
+                (p.get("headRefName") == branch or p.get("headRefOid") == sha)]
+    if len(matching) != 1 or not isinstance(matching[0].get("number"), int):
+        return ("NONE" if not matching else "AMBIGUOUS"), None
+    pr = matching[0]
+    return ("DRAFT" if pr.get("isDraft") is True else "OPEN"), pr["number"]
+
+
+def selection(branch: str) -> tuple[str, int | None, str]:
+    pr, number = pr_state(branch)
+    master = master_state()
+    if pr == "OPEN":
+        return "PR_DRAFT", number, master
+    if pr == "DRAFT":
+        checks = gh_json("pr_checks", number=number)
+        if checks and any(str(c.get("bucket", "")).lower() in ("fail", "cancel") for c in checks):
+            return "PR_CI_RED", number, master
+        return "PR_GATE", number, master
+    if pr in ("UNKNOWN", "AMBIGUOUS"):
+        return "PR_DISCOVERY_BLOCKED", None, master
+    if master != "GREEN":
+        return ("MASTER_RED" if master == "RED" else "MASTER_EVIDENCE"), None, master
+    # H05 precedes H17: only a versioned acceptance row can advance the queue.
+    roadmap = ROOT / "docs/engineering-roadmap.md"
+    accepted = bool(roadmap.is_file() and re.search(
+        r"(?im)^\|[^\n]*\bH05\b[^\n]*\bACCEPTED\b", roadmap.read_text(encoding="utf-8")))
+    return ("H17" if accepted else "H05"), None, master
+
+
+def gate_command(gate: str) -> tuple[str, ...]:
+    if gate == "l1":
+        changed = git("diff", "--name-only", "origin/master...HEAD").splitlines()
+        if changed and all(p.startswith("docs/") and p.endswith(".md") for p in changed):
+            return ("just", "docs-links")
+        if any(p.startswith(("nabla/api/assets/", "tests/js/")) for p in changed):
+            return ("just", "ui-quick")
+    return REPOSITORY_GATES["fastapi-sample"][gate]
+
+
+def check_guard() -> None:
+    base = git("rev-parse", "origin/master")
+    changed = git("diff", "--name-only", f"{base}...HEAD").splitlines()
+    if any(p == ".env" or p.startswith(".env.") or p.endswith((".pem", ".key")) for p in changed):
+        raise ValueError("BLOCKED: secrets-like files included in PR")
+    if any(p.startswith(".github/workflows/") for p in changed):
+        raise ValueError("BLOCKED: workflow edits require manual review outside the agent pass")
+
+
+def safe_state(path: Path) -> dict | None:
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+        return raw if isinstance(raw, dict) else None
+    except (OSError, ValueError):
+        return None
+
+
+def atomic_state(path: Path, state: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    tmp = path.with_name(path.name + f".{os.getpid()}.tmp")
+    tmp.write_text(json.dumps(state, sort_keys=True), encoding="utf-8")
+    os.replace(tmp, path)
+
+
+def worker(path: Path, sha: str, gate: str) -> int:
+    # Detached worker stores completion even if the caller's tool session expires.
+    log = path.with_suffix(".log")
+    cmd = gate_command(gate)
+    try:
+        with log.open("w", encoding="utf-8") as out:
+            done = subprocess.run(cmd, cwd=ROOT, stdin=subprocess.DEVNULL,
+                                  stdout=out, stderr=subprocess.STDOUT, check=False)
+        rc, reason = done.returncode, "process_exit"
+    except OSError:
+        rc, reason = 127, "tool_unavailable"
+    atomic_state(path, {"sha": sha, "gate": gate, "state": "DONE", "rc": rc,
+                        "reason": reason, "argv": list(cmd)})
+    return rc
+
+
+def start() -> int:
+    sha, branch, _ = snapshot()
+    check_guard()
+    item, pr, master = selection(branch)
+    print(f"HEAD={sha} BRANCH={branch} MASTER={master}")
+    print(f"ITEM={item}" + (f" PR=#{pr}" if pr else ""))
+    if item == "PR_DRAFT":
+        print(f"COMMANDE=gh pr ready --undo {pr}")
+    elif item in ("PR_GATE", "PR_CI_RED"):
+        print(f"COMMANDE=gh pr checks {pr} --json name,state,bucket")
+        print("COMMANDE=python3 scripts/agent-pass-triage.py check --gate l1")
+        print("COMMANDE=python3 scripts/agent-pass-triage.py check --gate l2")
+        print("COMMANDE=python3 scripts/agent-pass-triage.py check --gate l3")
+    elif item in ("MASTER_RED", "MASTER_EVIDENCE"):
+        print("COMMANDE=gh run list --branch master --limit 20 --json headSha,status,conclusion,workflowName")
+    elif item == "PR_DISCOVERY_BLOCKED":
+        print("COMMANDE=gh pr list --state open --json number,title,headRefName,baseRefName,isDraft")
+    else:
+        print("COMMANDE=just test-runtime-evidence")
+        print("COMMANDE=python3 scripts/agent-pass-triage.py report")
+    return 0
+
+
+def check(gate: str, wait_seconds: float) -> int:
+    sha, _, directory = snapshot()
+    check_guard()
+    directory.mkdir(parents=True, exist_ok=True, mode=0o700)
+    path = directory / (gate + ".json")
+    lock = directory / (gate + ".lock")
+    state = safe_state(path)
+    if state is None:
+        try:
+            fd = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+        except FileExistsError:
+            pass
+        else:
+            os.close(fd)
+            atomic_state(path, {"sha": sha, "gate": gate, "state": "RUNNING", "started_at": time.time()})
+            try:
+                process = subprocess.Popen([sys.executable, str(Path(__file__).resolve()), "_worker",
+                                  "--gate", gate, "--sha", sha, "--state-path", str(path)],
+                                 cwd=ROOT, stdin=subprocess.DEVNULL,
+                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                 start_new_session=True)
+                lock.write_text(str(process.pid), encoding="ascii")
+            except OSError:
+                atomic_state(path, {"sha": sha, "gate": gate, "state": "DONE", "rc": 127})
+    command = f"python3 scripts/agent-pass-triage.py check --gate {gate}"
+    deadline = time.monotonic() + min(WAIT_LIMIT, max(0, wait_seconds))
+    while True:
+        state = safe_state(path)
+        if state and state.get("sha") == sha and state.get("state") == "DONE":
+            status = "PASS" if state.get("rc") == 0 else "FAIL"
+            print(f"GATE={gate} STATE={status} HEAD={sha} EXIT={state.get('rc')}")
+            return 0 if status == "PASS" else 1
+        if state and state.get("state") == "RUNNING" and time.time() - float(state.get("started_at", time.time())) > 2:
+            try:
+                pid = int(lock.read_text(encoding="ascii"))
+                os.kill(pid, 0)  # liveness only; never send a terminating signal
+            except ProcessLookupError:
+                atomic_state(path, {"sha": sha, "gate": gate, "state": "DONE", "rc": 127,
+                                    "reason": "worker_exited_without_result"})
+                continue
+            except (OSError, ValueError):
+                pass  # lock still being written or process inaccessible
+        if time.monotonic() >= deadline:
+            print(f"GATE={gate} EN_COURS : relance exactement la même commande")
+            print(f"COMMANDE={command}")
+            return 0
+        time.sleep(min(0.1, deadline - time.monotonic()))
+
+
+def report(allow_silence: bool) -> int:
+    sha, branch, directory = snapshot()
+    check_guard()
+    item, number, master = selection(branch)
+    gate_status = {}
+    for gate in REPOSITORY_GATES["fastapi-sample"]:
+        obj = safe_state(directory / (gate + ".json"))
+        gate_status[gate] = ("TESTED" if obj and obj.get("sha") == sha and
+                             obj.get("state") == "DONE" and obj.get("rc") == 0 else
+                             "FAIL" if obj and obj.get("sha") == sha and obj.get("state") == "DONE" else "NOT_RUN")
+    ci = "UNKNOWN"
+    if number is not None:
+        checks = gh_json("pr_checks", number=number)
+        if checks:
+            buckets = {str(c.get("bucket", "")).lower() for c in checks}
+            ci = "GREEN" if buckets == {"pass"} else "RED" if buckets & {"fail", "cancel"} else "PENDING"
+    green = (item == "PR_GATE" and master == "GREEN" and ci == "GREEN"
+             and all(v == "TESTED" for v in gate_status.values()))
+    icon = "✅" if green else "❌" if master == "RED" or ci == "RED" or "FAIL" in gate_status.values() else "⏳"
+    silence = "YES" if green and allow_silence else "NO"
+    print(f"{icon} HEAD={sha} ITEM={item} MASTER={master} CI={ci} SILENCE={silence}")
+    try:
+        changed = bool(git("diff", "--name-only", "origin/master...HEAD"))
+    except ValueError:
+        changed = False
+    print("CODED=" + ("CODED" if changed else "NOT_RUN") + " TESTED=" + ("TESTED" if gate_status["l1"] == "TESTED" else "NOT_RUN")
+          + " DEPLOYED=NOT_RUN ACCEPTED=NOT_RUN")
+    print("GATES=" + json.dumps(gate_status, sort_keys=True))
+    if icon != "✅":
+        if ci == "RED" and number:
+            print(f"NEXT_ACTION=FIX_CI COMMANDE=gh pr checks {number} --json name,state,bucket")
+        elif "FAIL" in gate_status.values():
+            print("NEXT_ACTION=FIX_GATE; corriger la cause et committer avant un nouveau check")
+        elif master == "RED":
+            print("NEXT_ACTION=FIX_MASTER_RED")
+    print("PREUVE=aucun contrôle distant ne prouve un déploiement ou une réception")
+    return 0 if green else 1
+
+
+
+def inventory() -> int:
+    """List all candidate agent-loaded texts with byte sizes and possible readers."""
+    paths = git("ls-files", "-z").split("\0")
+    patterns = (
+        "AGENTS.md", "CLAUDE.md", "agents.toml", ".codex/*.toml",
+        ".agents/skills/*/SKILL.md", ".agents/skills/*/*",
+        ".opencode/agents/*.md", ".opencode/commands/*.md",
+        ".github/agents/*.md", ".github/workflows/*.yml",
+        "config/prompts/*", "nabla/deepagents/skills/*/SKILL.md",
+        ".github/ISSUE_TEMPLATE/*", ".github/pull_request_template.md", "docs/templates/*",
+        "docs/*prompt*.md", "docs/agent-execution-playbook.md",
+        "promptfooconfig.yaml", "job.nomad", "*.template", "*.prompt",
+    )
+    print("path\tbytes\tpossible_model_reader")
+    for name in sorted(p for p in paths if p and any(fnmatch.fnmatch(p, g) for g in patterns)):
+        f = ROOT / name
+        if f.is_symlink():
+            continue
+        if name == "CLAUDE.md":
+            readers = "Claude"
+        elif name.startswith(".codex/"):
+            readers = "GPT-5.3-Codex"
+        elif name.startswith(".opencode/"):
+            readers = "OpenCode-runtime-unspecified"
+        elif name.startswith(".github/") or name == "job.nomad":
+            readers = "CI-or-deployer-not-agent"
+        else:
+            readers = "GPT-4.1,GPT-5.3-Codex,Claude-conditional"
+        print(f"{name}\t{f.stat().st_size}\t{readers}")
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    sub = parser.add_subparsers(dest="action", required=True)
+    sub.add_parser("start")
+    sub.add_parser("inventory")
+    ch = sub.add_parser("check")
+    ch.add_argument("--gate", choices=tuple(REPOSITORY_GATES["fastapi-sample"]), required=True)
+    ch.add_argument("--wait", type=float, default=WAIT_LIMIT)
+    rep = sub.add_parser("report")
+    rep.add_argument("--allow-silence", action="store_true")
+    w = sub.add_parser("_worker")
+    w.add_argument("--gate", choices=tuple(REPOSITORY_GATES["fastapi-sample"]), required=True)
+    w.add_argument("--sha", required=True)
+    w.add_argument("--state-path", required=True)
+    args = parser.parse_args(argv)
+    try:
+        if args.action == "_worker":
+            return worker(Path(args.state_path), args.sha, args.gate)
+        if args.action == "inventory":
+            return inventory()
+        if args.action == "start":
+            return start()
+        if args.action == "check":
+            if not 0 <= args.wait <= WAIT_LIMIT:
+                raise ValueError("--wait must be 0..110")
+            return check(args.gate, args.wait)
+        return report(args.allow_silence)
+    except (ValueError, OSError, subprocess.TimeoutExpired) as exc:
+        print(f"⛔ {exc}; NOT_RUN; SILENCE=NO", file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
