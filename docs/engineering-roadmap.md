@@ -1,6 +1,6 @@
 # Roadmap active — FastAPI Sample
 
-> Réconciliation au **2026-12-04** · Source de vérité : ce fichier pour les travaux FastAPI **encore à réceptionner**. Base vérifiée : `master` `b6617dd817f2fd1554e65b6590253e73ccea0283`. [Historique complet figé avant consolidation](https://github.com/AlbanAndrieu/fastapi-sample/blob/64462bf225706dda86ad759b535aa1c9c6e4ff9e/docs/engineering-roadmap.md). Les mesures et incidents datés restent dans les PR, CI, issues et runbooks, et non dans cette liste active.
+> Réconciliation au **2026-12-05** · Source de vérité : ce fichier pour les travaux FastAPI **encore à réceptionner**. Base vérifiée : `master` `d8aeb77ee28c5f749d8954376f572f9343898ffb`. [Historique complet figé avant consolidation](https://github.com/AlbanAndrieu/fastapi-sample/blob/64462bf225706dda86ad759b535aa1c9c6e4ff9e/docs/engineering-roadmap.md). Les mesures et incidents datés restent dans les PR, CI, issues et runbooks, et non dans cette liste active.
 
 **États obligatoires** : `CODED` (fusionné), `TESTED` (tests au SHA exact), `DEPLOYED` (image/SHA observé), `ACCEPTED` (comportement observé avec date et provenance). `NOT_RUN`, `DENIED`, `STALE`, `NOT_MONITORED` et preuve absente ne signifient jamais `DOWN`. **Une PR ouverte, un CI vert ou un commit sur `master` ne constituent pas une recette de production.**
 
@@ -36,7 +36,7 @@
 ## P2 — Architecture et dette résiduelle
 
 - **RoutePolicy / ASGI / JWT / MCP** : couvrir signature, issuer, audience, JWKS indisponible, WebSocket/A2A et refus avant activation stricte ; aucune ouverture OWNER pour corriger l'UI.
-- **Refactoring ciblé** : `home-operations.js`, `home-operations-model.js` et diagnostics API ; extractions uniquement après mesure ou régression reproductible, pas par métrique arbitraire de lignes.
+- **Refactoring ciblé** : `home-operations.js`, `home-operations-model.js` et diagnostics API ; extractions uniquement après mesure ou régression reproductible, pas par métrique arbitraire de lignes. **2026-12-05 CODED/TESTED** : instrumentation `Accept-Language` durcie (`nabla/utils/prometheus.py`) contre en-tête absent et double enregistrement de métrique ; preuve `timeout 110 uv run pytest -q tests/unit/test_prometheus_requested_languages.py` (2 passed), commit `cc611fa4`. 
 - **Qualité des agents** : `AGENTS.md`, skill pertinent, L1 ciblé puis L2/L3 selon capacités réelles. GitHub-only : L2/L3 `NOT_RUN` si aucune exécution locale ; pas de supposition sur la workstation.
 - **IPv6 Netgear/Freebox** : différé par décision opérateur. La planification appartient à la [roadmap Compose](https://github.com/AlbanAndrieu/nabla-compose/blob/master/docs/roadmap.md).
 

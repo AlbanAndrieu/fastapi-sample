@@ -1,2 +1,3 @@
-# Default for trusted checkouts. Select the model in the client.
+# GPT Codex is a reasoning-capable model; start with medium effort.
+# Agent gateway deployment additionally sets reasoning: true for Codex.
 model_reasoning_effort = "medium"
