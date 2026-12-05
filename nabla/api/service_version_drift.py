@@ -203,7 +203,7 @@ def _cached_sources(products: set[str]) -> dict[str, Any] | None:
 
 
 async def _fetch_pr_files(
-    client: httpx.AsyncClient, number: int, headers: dict[str, str]
+    client: httpx.AsyncClient, number: int, headers: dict[str, str],
 ) -> list[dict[str, Any]] | None:
     """Never claim complete evidence when a GitHub file page is truncated."""
     try:
@@ -220,7 +220,7 @@ async def _fetch_pr_files(
 
 
 async def _fetch_renovate_prs(
-    client: httpx.AsyncClient, headers: dict[str, str]
+    client: httpx.AsyncClient, headers: dict[str, str],
 ) -> tuple[list[dict[str, Any]] | None, bool]:
     """Read only open Renovate-bot PRs from the canonical Compose repository."""
     try:
@@ -263,7 +263,7 @@ async def _fetch_renovate_prs(
 
 
 async def _fetch_lts_product(
-    client: httpx.AsyncClient, product: str
+    client: httpx.AsyncClient, product: str,
 ) -> tuple[str, dict[str, Any] | None]:
     """Unknown on network/provider failure, never invent LTS eligibility."""
     try:
@@ -296,12 +296,12 @@ async def _fetch_sources(products: set[str]) -> dict[str, Any]:
             prs, complete = await _fetch_renovate_prs(client, headers)
             lts = dict(
                 await asyncio.gather(
-                    *(_fetch_lts_product(client, p) for p in sorted(limited_products))
+                    *(_fetch_lts_product(client, p) for p in sorted(limited_products)),
                 ),
             )
         value = {"prs": prs, "complete": complete, "lts": lts}
         _source_cache.update(
-            {"expires_at": time.monotonic() + _CACHE_TTL, "value": value}
+            {"expires_at": time.monotonic() + _CACHE_TTL, "value": value},
         )
         return value
 
