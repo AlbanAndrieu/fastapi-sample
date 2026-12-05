@@ -28,6 +28,7 @@ import { installServiceOperatorDiagnostics } from "./api-service-operator-diagno
 import { installServiceProbeDetails } from "./api-service-probe-details.js";
 import { installServiceProbeHelp } from "./api-service-probe-help.js";
 import { installServiceProbePlanes } from "./api-service-probe-planes.js";
+import { installServiceVersionOverview } from "./api-service-version-evidence.js";
 import { installPfsensePortLabels } from "./api-sickz-port-labels.js";
 import { installRuntimeVersionDriftWarning } from "./api-version-drift.js";
 
@@ -37,16 +38,14 @@ async function bootstrapHealthUi() {
   // The public directory is the resilient default: even healthy /api and
   // /api/ui/* HTTP responses cannot prevent a browser MutationObserver loop.
   // Rich diagnostics remain opt-in; this query parameter grants NO owner access.
-  const fullDashboardRequested =
-    params.get("ui_full") === "1" || params.get("operator") === "1";
+  const operatorMode = params.get("operator") === "1";
+  const fullDashboardRequested = params.get("ui_full") === "1" || operatorMode;
   const publicFirst = params.get("ui_safe") === "1" || !fullDashboardRequested;
   if (publicFirst) {
     visibility.enterPublicFirstDirectory(params);
     await installPublicServiceOverview({ ownerAuthenticated: false });
     return;
   }
-  const operatorMode =
-    new URLSearchParams(window.location.search).get("operator") === "1";
   const [authenticated, readable] = await Promise.all([
     ownerSessionAvailable(),
     diagnosticsReadAvailable(),
@@ -77,6 +76,7 @@ async function bootstrapHealthUi() {
   installHealthBoardController();
   if (operatorMode) installOwnerSessionControls(() => window.location.reload());
   installServiceOperatorDiagnostics();
+  if (authenticated) installServiceVersionOverview();
   installServiceProbeDetails();
   installServiceProbeHelp();
   installServiceProbePlanes();

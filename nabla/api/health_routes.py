@@ -177,6 +177,26 @@ def _register_homelab_health_routes(app: FastAPI) -> None:
         return payload
 
     @app.get(
+        "/api/homelab/versions",
+        tags=["Homelab", "TrueNAS"],
+        summary="Private catalog image/LTS/Renovate version evidence",
+        include_in_schema=False,
+    )
+    async def get_homelab_versions(response: Response) -> dict[str, Any]:
+        """Diagnostic-only version read model; no anonymous or LAN fanout."""
+        from nabla.api.service_version_drift import build_service_version_report
+
+        response.headers.update(_PRIVATE_NO_STORE_HEADERS)
+        try:
+            return await build_service_version_report()
+        except SiteCatalogV2Unavailable:
+            raise HTTPException(
+                status_code=503,
+                detail="Authoritative Backstage v2 unavailable",
+                headers=_PRIVATE_NO_STORE_HEADERS,
+            ) from None
+
+    @app.get(
         "/api/homelab/health",
         tags=["Homelab", "Health"],
         summary="Homelab and platform health",
