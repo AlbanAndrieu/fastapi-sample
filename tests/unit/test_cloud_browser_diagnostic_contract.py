@@ -103,7 +103,9 @@ def test_browser_safe_mode_is_explicit_and_allowlisted():
     assert ui.index('get("ui_safe") === "1"') < ui.index("ownerSessionAvailable()")
     assert "await installPublicServiceOverview({ ownerAuthenticated: false })" in ui
     assert "installHealthBoardController();" in ui
-    assert "return;\n  }\n  const operatorMode =" in ui
+    # The public-first branch must return before diagnostics read access.
+    assert "return;\n  }\n  const [authenticated, readable] =" in ui
+    assert 'const operatorMode = params.get("operator") === "1";' in ui
     assert "public directory is the resilient default" in ui.lower()
     assert 'params.get("ui_full") === "1"' in ui
     assert 'params.get("operator") === "1"' in ui
