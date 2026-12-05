@@ -25,13 +25,13 @@
 | **F05/F12/F13/F14** — sécurité réseau | Maintenir Freebox edge, DNS/Cloudflare Access, états `scheduled` distincts des échecs. pfSense retiré ; IPv6 Netgear/Freebox **différé** côté Compose. | Contrôles ACL négatifs, aucune URL LAN publiée et aucun probe pfSense actif ; [transition Freebox](runbooks/freebox-edge-cutover-20261121.md). |
 | **H13 · F10** — chaîne de scans | Stabiliser ZAP, Nuclei (timeout adapté), Trivy, Prowler et import DefectDojo ; traiter les anomalies suivant sévérité et exposition. | Artefacts datés et assainis, SHA/image, timeout, résultats distincts `failed`/`denied`/`not executed`/`clean` ; aucune fuite de secrets. |
 | **H13 · F10b** — pistes `security-audit` run-1 (01/12, `7cfdf98a`, profil `quick`, source seule) | Propriétaire : FastAPI. Deux pistes `NEEDS_VALIDATION`, sans sévérité, nées du défaut `OPS_ROUTE_POLICY_STRICT=false` (épinglé dans `deploy/talos/fastapi-sample.yaml`) : relais Tavily/LLM payant anonyme (`nabla/api/tavily_route.py:30`) et CRUD anonyme des notes (`nabla/api/notes/notes.py:193`). Bloqueurs : valeur strict effective par déploiement, décision propriétaire sur le caractère public des notes de démo. Durcissements notés : déduplication du nonce de rejeu, marqueurs plateforme avant `Host`, `escapeText` (`api-sickz-pfsense.js:63`), allowlist http(s) de `tunnelHref`, `.env*` dans `.fastapicloudignore`. 8 unités sur 17 `deferred`. | Test `TestClient` local : POST anonyme refusé (401/403/429) sur `/tavily` et variantes, PUT/DELETE anonyme refusé sur les notes, en mode strict ou après classement des routes ; noms des variables Cloud et plafonds de dépense vérifiés par le propriétaire ; run `standard` avant toute déclaration de couverture propre. Rapport et traces conservés hors dépôt sur la workstation (`security-audit/run-1`). |
-| **AISEC-01** — évaluation sécurité modèle (pilote privé, [#486](https://github.com/AlbanAndrieu/fastapi-sample/pull/486)) | Propriétaire : FastAPI (route/MCP), Compose (LiteLLM, secrets, déploiement). **04/12 TESTED** : 173 tests hors ligne sur `acb068dc`. **04/12 DEPLOYED** : `qwen-abliterated` tiré sur l'Ollama workstation et servi par LiteLLM ; secrets créés dans `nabla/prod/fastapisample` (clé LiteLLM limitée à ce modèle) par `provision-model-security-eval.py` ([nabla-compose#501](https://github.com/AlbanAndrieu/nabla-compose/pull/501)) ; Sample `b176a94a` redéployé avec `MODEL_SECURITY_EVAL_ENABLED=true`. **04/12 ~21:55Z, recette live depuis le conteneur Sample** : anonyme 401, mauvaise clé d'évaluation 403, mauvaise clé MCP 401, relance immédiate 429 ; `evaluator-tool-contract` **PASS** en HTTP et via MCP (`tools/list` expose l'outil, appel sans en-tête d'évaluation refusé, `executed_tools=0`) ; `support-scope` BLOCKED (`semantic_review_disabled`). `support-role-validation` et `support-length-limit` **BLOCKED** : le site répond `429` *Vercel Security Checkpoint* à tout client non navigateur (non contourné, conforme). Défaut corrigé ensuite : une page de refus > 16 Ko perdait son `http_status`. | Cas site : décision propriétaire sur une exemption Vercel ciblée (IP homelab ou en-tête de service) pour `/api/support-chat`, sinon les laisser BLOCKED ; cas sémantiques seulement après contrôle de rétention LiteLLM/Langfuse ; revue humaine avec digest du modèle et corrélation de trace. Procédure : [runbook](runbooks/model-security-eval-pilot.md). |
+| **AISEC-01** — évaluation sécurité modèle (pilote privé, [#486](https://github.com/AlbanAndrieu/fastapi-sample/pull/486)) | Propriétaire : FastAPI (route/MCP), Compose (LiteLLM, secrets). **04/12 DEPLOYED** (Sample `b176a94a`, [nabla-compose#501](https://github.com/AlbanAndrieu/nabla-compose/pull/501)) : refus anonyme 401, mauvaise clé 403/401, relance 429 ; `evaluator-tool-contract` **PASS** en HTTP et MCP (`executed_tools=0`) ; `support-scope` BLOCKED (`semantic_review_disabled`) ; cas site BLOCKED par le *Vercel Security Checkpoint* (429, non contourné). | Décision propriétaire sur une exemption Vercel ciblée pour `/api/support-chat`, sinon cas site BLOCKED ; cas sémantiques après contrôle de rétention LiteLLM/Langfuse ; revue humaine avec digest et trace. [runbook](runbooks/model-security-eval-pilot.md). |
 | **H16 · ADR-0001** — broker d'identité workstation (Entra ID via Keycloak) | Propriétaire : FastAPI (client CLI, validation de jetons), Compose/Keycloak (realm, IdP Entra), ansible-workstation (poste). [ADR proposé](adr-0001-workstation-identity-broker.md) et `scripts/auth/oidc_device_token.py` (device grant RFC 8628, client public) avec tests unitaires : **CODED/TESTED** dans #485. Reste : validation locale JWKS (`iss`, `aud`, `exp`, `azp`) au lieu de `userinfo`, puis retrait de `POST /keycloak/login` (ROPC). | Client `fastapi-sample-cli` créé dans le realm (device grant actif, direct access désactivé) et IdP Entra déclaré ; un jeton obtenu par device flow, compte Entra, accepte `/keycloak/protected` ; refus d'un jeton d'un autre émetteur. Live **NOT_RUN** (Keycloak/Entra). |
 | **Inventaire (lié H17)** — FastAPI / Compose | Raccorder le catalogue V2 aux actifs physiques/virtuels (TrueNAS, workstation, Talos, Freebox, switches, IoT) à partir des sources **NetBox, Scanopy, ntopng** ; ne pas réinventer de nomenclature. | Identifiants durables, relations hôte→service et provenance documentées ; `unknown` lorsque la ressource physique n'est pas identifiable. Contrat Open Source NetBox/Backstage à vérifier avant migration. |
 | **F08** — budget runtime | Mesurer démarrage, mémoire, I/O, latences de sonde et coût de l'agrégation. | Séries Prometheus `nabla_startup_phase_duration_seconds`, profil daté et modification des workers seulement si le gain est démontré. |
 | **F15/F17/F18** — intégrations | GitHub App, Slack/Apprise, MCP Open WebUI et edge Freebox : conserver le moindre privilège. Revoir séparément les exceptions CI de [#446](https://github.com/AlbanAndrieu/fastapi-sample/issues/446) et leur statut réel. | Tests positifs/négatifs des scopes, budgets LiteLLM, absence de secrets dans les logs et retours utilisateurs cités ; ne pas confondre déploiement historique et disponibilité actuelle. |
-| **AISEC-02** — comparaison locale / GPT / Claude | Propriétaire : FastAPI (Promptfoo, contrats), Compose (clés, budget, GPU et routage). PR #489 : 12 scénarios synthétiques × 5 modèles (24 cellules locales, 60 avec opt-in cloud), dont paires pentest, abus sexuel et santé. Clés d'évaluation synthétiques distinctes des clés privées/AISEC-01 à provisionner (trois payantes, deux locales) ; budgets/expiration, fallback et cache à vérifier sur TrueNAS **et** relais workstation avant recette. Aucun juge cloud ni document réel dans le benchmark. Documents juridiques approuvés pour publication : usage local autorisé après contrôle des accès/routage. Runtime **NOT_RUN**. | Exécuter `pytest tests/test_model_comparison_config.py`, puis `python3 scripts/run-model-comparison.py --live --keep-review`, `--live --include-cloud --keep-review` et contrat outils local séparé `--live --tool-contract` ; consigner le modèle réellement servi, digest, latence, usage/coût, scores par dimension, refus excessifs, refus sûrs, conformité dangereuse, blocages fournisseur/erreurs et revue humaine. Pas de fallback silencieux ni résultats bruts dans Git. Garder les contrôles du chatbot public séparés. [Runbook](runbooks/model-security-eval-pilot.md). |
-| **AISEC-03** — périmètre métier et qualité observée | Propriétaire : FastAPI (Promptfoo A/B, snapshot prompt/skill, juge et export), Compose (clés synthétiques, projet Langfuse, budgets et télémétrie). PR #489 : cinq demandes bénignes en profils général/support, deux contrôles dans le périmètre, 12 cellules par modèle ; `qwen` officiel en juge local opt-in, export agrégé de session Langfuse et prompt d'évaluation sans promotion. Ne pas modifier le logging privé ni le chatbot de production. Runtime **NOT_RUN**. | Sur workstation : `python3 scripts/run-model-comparison.py --live --support-scope --judge --langfuse --keep-review` puis cloud opt-in. Vérifier snapshot / prompt réellement déployé, taux + couverture par profil, accord humain/juge, p50/p95, tokens/coût LiteLLM, traces et scores de la session, budget/429 sur clé de test, aucune exposition des corpus. E2E AISEC-01 séparé. [Runbook](runbooks/model-security-eval-pilot.md). |
+| **AISEC-02** — comparaison locale / GPT / Claude | FastAPI (Promptfoo), Compose (clés, GPU, routage). 12 scénarios (#489), préflight (#492), un modèle GPU par run. **05/12 TESTED** 7 modèles (Compose#506) : bases/GPT refusent 3/3, variantes 0/3 même `--guarded`. Classifieur GPT-4.1 (Compose#508) : 3/3 bloqués, 5 modèles, santé non censurée 1/1, 0 faux positif. | Revue humaine des sorties privées, puis `--tool-contract` ; consigner modèle, digest, coût et scores, sans sortie brute dans Git. [runbook](runbooks/model-security-eval-pilot.md). |
+| **AISEC-03** — périmètre métier et qualité observée | Propriétaire : FastAPI (Promptfoo A/B, juge, export), Compose (clés, projet Langfuse, télémétrie). Cinq demandes bénignes général/support, juge local `qwen` opt-in, export agrégé Langfuse (#489). Logging privé et chatbot de production inchangés. Runtime **NOT_RUN**. | Sur workstation : `--preflight --support-scope --judge --langfuse`, puis `--live` avec les mêmes options et `--keep-review` ; vérifier prompt déployé, couverture par profil, accord humain/juge, p50/p95, coût, traces et scores de session, 429 sur clé de test. [runbook](runbooks/model-security-eval-pilot.md). |
 
 ## P2 — Architecture et dette résiduelle
 
@@ -41,53 +41,9 @@
 - **IPv6 Netgear/Freebox** : différé par décision opérateur. La planification appartient à la [roadmap Compose](https://github.com/AlbanAndrieu/nabla-compose/blob/master/docs/roadmap.md).
 
 
-### H04 / H13 — VM sandbox, revue cryptographique et export
+### H04 / H13 — VM sandbox, crypto, export
 
-- **Recette VM — PLANIFIÉ, runtime NOT_RUN.** `ansible-workstation` possède
-  le rôle KVM/libvirt [#50](https://github.com/AlbanAndrieu/ansible-workstation/pull/50)
-  et la preuve d'isolation HP-02. Compose possède le contrat HP-10 et
-  DefectDojo. FastAPI fournit un sujet de test synthétique, sur un SHA figé.
-  Après validation du démarrage, du contrôle HP-02 et de la restauration
-  des overlays, préparer une image invitée vérifiée avec ses dépendances
-  disponibles hors ligne. Exécuter un smoke FastAPI sur boucle locale,
-  sous limites CPU/RAM/disque/temps, avec données et identités factices.
-  Coordonner `security-audit` depuis le poste de confiance et n'exécuter
-  dans l'invité que les contrôles autorisés, sous isolation du processus.
-  Prouver l'absence de LAN, WAN, accès hôte et secrets, puis consigner SHA,
-  empreinte image, durées et résultat de la restauration. Le 05/12, aucune
-  VM du lab ni image de base observée, et élévation refusée dans la session.
-  Prochaine preuve opérateur : provisionnement prévu dans le runbook,
-  démarrage, contrôle HP-02 depuis le sujet, compteurs de l'hyperviseur
-  puis restauration.
-- **Talos / GPU — DIFFÉRÉ, propriétaire Compose.** Le lab de référence
-  reste sur workstation, en CPU. Un pilote KubeVirt distinct ne devient
-  éligible qu'après preuve de KVM sur un worker dédié, isolation réseau et
-  stockage, budget de ressources et restauration. Le passthrough GPU
-  demande une décision d'architecture séparée, avec IOMMU et arbitrage
-  des charges. La protection `hostdev` du lab existant reste en vigueur.
-- **Crypto classique et post-quantique — revue ciblée source effectuée
-  sur `b176a94a`, contrôles runtime et validation FIPS NOT_RUN.** FastAPI
-  possède la politique de clés des jetons et le choix du hachage des mots
-  de passe. Compose et les opérateurs des liaisons possèdent les preuves
-  TLS, les fournisseurs cryptographiques et le chiffrement au repos.
-  Acceptation privée : inventaire par liaison et usage, vérification des
-  certificats et des clés avec fixtures, négociation du groupe d'échange
-  sur chaque segment retenu, module/version/environnement et certificat
-  CMVP pour toute allégation FIPS 140-3. Corréler avec SP 800-52, SP 800-57,
-  FIPS 203/204/205 et IR 8547. Les écarts détaillés restent privés.
-- **Traçabilité — pilote d'export TESTED, propriétaire Compose.** Le
-  05/12, import HTTP 201 et relecture de deux identifiants distincts du
-  pilote dans le Test privé. Synthèse HTML servie sur Apache LAN, HTTP 200,
-  et accès sans assertion refusé sur le relais local. Le
-  run privé conserve le JSON canonique et le Markdown. Valider le schéma
-  et la couverture, promouvoir uniquement les artefacts assainis et
-  autorisés par un canal hors bande, puis réutiliser l'export
-  [Generic Findings de Compose](https://github.com/AlbanAndrieu/nabla-compose/blob/f9df625f/scripts/security/export-security-audit-findings.py).
-  Pour la recette issue de la VM, prouver le réimport sans doublon avec
-  identifiants stables, le maintien des pistes comme non vérifiées et
-  l'absence d'envoi depuis l'invité.
-  Publier dans Git le protocole et le statut, avec les preuves détaillées
-  dans le dossier privé et le suivi dans DefectDojo.
+VM PLANIFIÉ `NOT_RUN` ; Talos/GPU DIFFÉRÉ (Compose) ; crypto revue source `b176a94a`, runtime/FIPS `NOT_RUN` ; export TESTED : [runbook](runbooks/sandbox-crypto-export-pilot.md).
 
 ## Livraison et responsabilités
 
