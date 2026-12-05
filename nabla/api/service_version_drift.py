@@ -47,7 +47,12 @@ def _image(value: object) -> tuple[str, str, str] | None:
     tag = parsed.group("tag") or ""
     digest = parsed.group("digest") or ""
     if not digest and tag.lower() in {
-        "latest", "main", "main-stable", "stable", "edge", "nightly",
+        "latest",
+        "main",
+        "main-stable",
+        "stable",
+        "edge",
+        "nightly",
     }:
         return None
     repository = parsed.group("repo").lower()
@@ -81,7 +86,9 @@ def _catalog_comparison(declared: object, observed: object, stale: bool) -> str:
 
 
 def _lts_comparison(
-    observed: object, release: dict[str, Any] | None, stale: bool,
+    observed: object,
+    release: dict[str, Any] | None,
+    stale: bool,
 ) -> str:
     if stale:
         return "stale"
@@ -151,7 +158,8 @@ def _renovate_candidates(
                 continue
             path = file.get("filename")
             if not isinstance(path, str) or not re.fullmatch(
-                r"apps/[a-z0-9_-]+/compose\.ya?ml", path,
+                r"apps/[a-z0-9_-]+/compose\.ya?ml",
+                path,
             ):
                 continue
             patch = file.get("patch")
@@ -161,7 +169,8 @@ def _renovate_candidates(
                     if line[:1] not in ("+", "-") or line.startswith(("+++", "---")):
                         continue
                     image_match = re.search(
-                        r"\bimage:\s+([a-zA-Z0-9._/-]+)(?=[:@\s]|$)", line,
+                        r"\bimage:\s+([a-zA-Z0-9._/-]+)(?=[:@\s]|$)",
+                        line,
                     )
                     if image_match:
                         image_repos.add(image_match.group(1).lower())
