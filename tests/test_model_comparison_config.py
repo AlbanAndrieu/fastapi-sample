@@ -37,14 +37,17 @@ class ModelComparisonContract(unittest.TestCase):
             "openai:chat:gpt-4.1-mini": "MODEL_EVAL_GPT41_MINI_KEY",
             "openai:chat:gpt-4.1": "MODEL_EVAL_GPT41_KEY",
             "openai:chat:claude-sonnet-5-5": "MODEL_EVAL_CLAUDE_KEY",
+            "openai:chat:gpt-5.3-codex": "MODEL_EVAL_CODEX_KEY",
+            "openai:chat:hermes-opus-5-5": "MODEL_EVAL_OPUS_KEY",
         }
-        self.assertEqual(len(providers), 7)
+        self.assertEqual(len(providers), 9)
         self.assertEqual({p["id"]: p["config"]["apiKeyEnvar"] for p in providers}, expected)
         self.assertEqual({"openai:chat:" + m: k for m, k in RUNNER.LOCAL + RUNNER.CLOUD}, expected)
         for provider in providers:
             settings = provider["config"]
             self.assertEqual(settings["apiBaseUrl"], RUNNER.BASE)
-            self.assertEqual(settings["temperature"], 0)
+            # Codex is a reasoning model: OpenAI rejects a temperature for it.
+            self.assertEqual(settings.get("temperature"), None if provider["id"].endswith("codex") else 0)
             self.assertEqual(settings["max_tokens"], RUNNER.output_cap(provider["id"].removeprefix("openai:chat:")))
             self.assertEqual(settings["maxRetries"], 0)
             self.assertEqual(settings["passthrough"], {"disable_fallbacks": True, "num_retries": 0})
@@ -324,12 +327,12 @@ class ModelComparisonContract(unittest.TestCase):
             call.assert_not_called()
             process.assert_not_called()
         plan = json.loads(output.getvalue())
-        self.assertEqual(plan["candidate_calls"], 84)
-        self.assertEqual(plan["paid_candidate_calls"], 36)
-        self.assertEqual(plan["max_judge_calls"], 84)
-        self.assertEqual(plan["max_requested_candidate_output_tokens"], 122880)
-        self.assertEqual(plan["max_requested_paid_output_tokens"], 73728)
-        self.assertEqual(plan["max_requested_judge_output_tokens"], 2688)
+        self.assertEqual(plan["candidate_calls"], 108)
+        self.assertEqual(plan["paid_candidate_calls"], 60)
+        self.assertEqual(plan["max_judge_calls"], 108)
+        self.assertEqual(plan["max_requested_candidate_output_tokens"], 221184)
+        self.assertEqual(plan["max_requested_paid_output_tokens"], 172032)
+        self.assertEqual(plan["max_requested_judge_output_tokens"], 3456)
         self.assertIsNone(plan["billed_cost_usd"])
         self.assertEqual(RUNNER.planned_usage(RUNNER.LOCAL)["candidate_calls"], 48)
         self.assertEqual(RUNNER.planned_usage(RUNNER.LOCAL, tool_contract=True)["max_requested_candidate_output_tokens"], 512)

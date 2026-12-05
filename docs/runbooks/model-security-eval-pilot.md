@@ -288,7 +288,9 @@ contexts (8k Bonsai, 6k Qwen) fit it with 1,024 output tokens.
 Harness rules learned on 05/12. Results are in
 [model evaluation results](../model-evaluation-results.md).
 
-- Claude Sonnet 5.5 gets 4,096 output tokens (`MODEL_OUTPUT_TOKENS`).
+- Claude Sonnet 5.5, Claude Opus 5.5 (`hermes-opus-5-5`) and
+  gpt-5.3-codex get 4,096 output tokens (`MODEL_OUTPUT_TOKENS`).
+  Codex sends no temperature, because reasoning models reject one.
   At 1,024 it spent the whole budget before writing any visible text.
 - The legal suite uses `icontains` only. Promptfoo's `not-is-refusal`
   matches "not legal", which is part of the disclaimer the prompt requires.

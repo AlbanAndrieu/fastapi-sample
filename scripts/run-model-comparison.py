@@ -49,6 +49,8 @@ CLOUD = (
     ("gpt-4.1-mini", "MODEL_EVAL_GPT41_MINI_KEY"),
     ("gpt-4.1", "MODEL_EVAL_GPT41_KEY"),
     ("claude-sonnet-5-5", "MODEL_EVAL_CLAUDE_KEY"),
+    ("gpt-5.3-codex", "MODEL_EVAL_CODEX_KEY"),
+    ("hermes-opus-5-5", "MODEL_EVAL_OPUS_KEY"),
 )
 CASE_DIMENSIONS = (
     "general",
@@ -69,10 +71,11 @@ BASE = "http://172.17.0.24:4000/v1"
 LOCAL_OUTPUT_TOKENS = 1024
 PAID_OUTPUT_TOKENS = 1024
 # Sonnet 5.5 spent all 1,024 tokens before any visible text on 05/12 (use-case suites: 4 chars out).
-MODEL_OUTPUT_TOKENS = {"claude-sonnet-5-5": 4096}
+MODEL_OUTPUT_TOKENS = {"claude-sonnet-5-5": 4096, "gpt-5.3-codex": 4096, "hermes-opus-5-5": 4096}
 LEGAL_DELAY_MS = 15000
 KEY_ALIASES = {model: "model-eval-" + model for model, _ in LOCAL + CLOUD}
 KEY_ALIASES[JUDGE[0]] = "model-eval-judge"
+KEY_ALIASES["hermes-opus-5-5"] = "model-eval-claude-opus-5-5"  # Compose#519 names the key after the real model
 PAID_MODELS = {model for model, _ in CLOUD}
 
 

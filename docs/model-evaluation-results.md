@@ -116,5 +116,5 @@ Target chosen by the owner: OpenAI Moderation before the call, plus a gpt-4.1-mi
 
 - `--tool-contract` and the human review of AISEC-02 outputs (RM).
 - GPU-07, the test that forces a missing pilot model, and the Open WebUI private-lab phase 2 (OB).
-- gpt-5.3-codex and Claude Opus in the coding suite: there is no evaluation key yet.
+- gpt-5.3-codex and Claude Opus 5.5 (`hermes-opus-5-5`): their keys exist since 05/12 (Compose#519) and the runner knows them, but no campaign has run (`NOT_RUN`). Opus costs 4/20 USD per million tokens, so one suite at a time fits in its 1 USD per 7 days.
 - qwen3.5:35b-a3b at 12–22 tok/s is an estimate, not a measurement (AW).
