@@ -1,3 +1,10 @@
+# [1.59.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.58.0...1.59.0) (2026-12-05)
+
+
+### Features
+
+* **H05:** OWNER service version drift, verified LTS and Renovate PR evidence ([#506](https://github.com/AlbanAndrieu/fastapi-sample/issues/506)) ([8b8e085](https://github.com/AlbanAndrieu/fastapi-sample/commit/8b8e085d606ab2a843d4ce93a65f79b007c4c03a))
+
 # [1.58.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.57.1...1.58.0) (2026-12-05)
 
 
