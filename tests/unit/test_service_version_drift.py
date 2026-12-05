@@ -93,14 +93,13 @@ def test_unresolved_variables_digest_and_stale_fail_closed() -> None:
     )
     assert (
         _catalog_comparison(
-            "grafana/loki:3.7.11", "grafana/loki@sha256:" + "a" * 64, False,
+            "grafana/loki:3.7.11",
+            "grafana/loki@sha256:" + "a" * 64,
+            False,
         )
         == "unknown"
     )
-    assert (
-        _catalog_comparison("grafana/loki:3.7.11", "grafana/loki:3.7.6", True)
-        == "stale"
-    )
+    assert _catalog_comparison("grafana/loki:3.7.11", "grafana/loki:3.7.6", True) == "stale"
     assert _image("http://169.254.169.254/latest/meta-data") is None
 
 
@@ -121,18 +120,9 @@ def test_lts_requires_real_vendor_policy_and_supported_cycle() -> None:
     }
     assert _latest_lts(data) == {"available": True, "version": "3.7.11"}
     reference = {"available": True, "version": "3.7.11"}
-    assert (
-        _lts_comparison("grafana/loki:3.7.6", reference, False)
-        == "behind"
-    )
-    assert (
-        _lts_comparison("grafana/loki:4.0.0", reference, False)
-        == "different"
-    )
-    assert (
-        _lts_comparison("grafana/loki:3.7.11", reference, False)
-        == "current"
-    )
+    assert _lts_comparison("grafana/loki:3.7.6", reference, False) == "behind"
+    assert _lts_comparison("grafana/loki:4.0.0", reference, False) == "different"
+    assert _lts_comparison("grafana/loki:3.7.11", reference, False) == "current"
     assert _lts_comparison("grafana/loki:3.7.11", None, False) == "unknown"
     assert _latest_lts(
         {"result": {"releases": [{"isLts": False}]}},
@@ -151,8 +141,7 @@ def test_renovate_requires_bot_and_exact_image_patch() -> None:
                 {
                     "filename": "apps/grafana/compose.yml",
                     "patch": (
-                        "@@ -1,2 +1,2 @@\n- image: grafana/loki:3.7.6"
-                        "\n+ image: grafana/loki:3.7.11"
+                        "@@ -1,2 +1,2 @@\n- image: grafana/loki:3.7.6\n+ image: grafana/loki:3.7.11"
                     ),
                 },
             ],
@@ -171,8 +160,7 @@ def test_projection_reports_drift_lts_and_renovate_pr() -> None:
                 {
                     "filename": "apps/grafana/compose.yml",
                     "patch": (
-                        "- image: grafana/loki:3.7.11"
-                        "\n+ image: grafana/loki:3.7.12"
+                        "- image: grafana/loki:3.7.11\n+ image: grafana/loki:3.7.12"
                     ),
                 },
             ],
@@ -230,8 +218,7 @@ def test_one_compose_file_other_image_is_not_loki_renovate() -> None:
                 {
                     "filename": "apps/grafana/compose.yml",
                     "patch": (
-                        "- image: grafana/mimir:1.0.0"
-                        "\n+ image: grafana/mimir:1.0.1"
+                        "- image: grafana/mimir:1.0.0\n+ image: grafana/mimir:1.0.1"
                     ),
                 },
             ],
