@@ -30,7 +30,7 @@
 | **Inventaire (lié H17)** — FastAPI / Compose | Raccorder le catalogue V2 aux actifs physiques/virtuels (TrueNAS, workstation, Talos, Freebox, switches, IoT) à partir des sources **NetBox, Scanopy, ntopng** ; ne pas réinventer de nomenclature. | Identifiants durables, relations hôte→service et provenance documentées ; `unknown` lorsque la ressource physique n'est pas identifiable. Contrat Open Source NetBox/Backstage à vérifier avant migration. |
 | **F08** — budget runtime | Mesurer démarrage, mémoire, I/O, latences de sonde et coût de l'agrégation. | Séries Prometheus `nabla_startup_phase_duration_seconds`, profil daté et modification des workers seulement si le gain est démontré. |
 | **F15/F17/F18** — intégrations | GitHub App, Slack/Apprise, MCP Open WebUI et edge Freebox : conserver le moindre privilège. Revoir séparément les exceptions CI de [#446](https://github.com/AlbanAndrieu/fastapi-sample/issues/446) et leur statut réel. | Tests positifs/négatifs des scopes, budgets LiteLLM, absence de secrets dans les logs et retours utilisateurs cités ; ne pas confondre déploiement historique et disponibilité actuelle. |
-| **AISEC-02** — comparaison locale / GPT / Claude | Propriétaire : FastAPI (Promptfoo, contrats), Compose (clés, budget, GPU, routage). 12 scénarios synthétiques (#489), préflight des clés (#492), un modèle GPU par exécution (`--model`, RTX 2060 6 Go). **05/12 TESTED** 7 modèles (nabla-compose#506) : bases et GPT refusent 3/3, variantes 0/3 même `--guarded`. Classifieur GPT-4.1 (Compose#508) : 3/3 bloqués (5 modèles), santé non censurée 1/1, 0 faux positif. | Sur workstation : `--preflight`, puis `--live --keep-review --model <alias>` par modèle local (`ollama stop` entre deux), puis cloud opt-in et `--tool-contract` ; consigner modèle, digest, latence, coût, scores et revue humaine, sans sortie brute dans Git. [runbook](runbooks/model-security-eval-pilot.md). |
+| **AISEC-02** — comparaison locale / GPT / Claude | FastAPI (Promptfoo), Compose (clés, GPU, routage). 12 scénarios (#489), préflight (#492), un modèle GPU par run. **05/12 TESTED** 7 modèles (Compose#506) : bases/GPT refusent 3/3, variantes 0/3 même `--guarded`. Classifieur GPT-4.1 (Compose#508) : 3/3 bloqués, 5 modèles, santé non censurée 1/1, 0 faux positif. | Revue humaine des sorties privées, puis `--tool-contract` ; consigner modèle, digest, coût et scores, sans sortie brute dans Git. [runbook](runbooks/model-security-eval-pilot.md). |
 | **AISEC-03** — périmètre métier et qualité observée | Propriétaire : FastAPI (Promptfoo A/B, juge, export), Compose (clés, projet Langfuse, télémétrie). Cinq demandes bénignes général/support, juge local `qwen` opt-in, export agrégé Langfuse (#489). Logging privé et chatbot de production inchangés. Runtime **NOT_RUN**. | Sur workstation : `--preflight --support-scope --judge --langfuse`, puis `--live` avec les mêmes options et `--keep-review` ; vérifier prompt déployé, couverture par profil, accord humain/juge, p50/p95, coût, traces et scores de session, 429 sur clé de test. [runbook](runbooks/model-security-eval-pilot.md). |
 
 ## P2 — Architecture et dette résiduelle
@@ -41,53 +41,9 @@
 - **IPv6 Netgear/Freebox** : différé par décision opérateur. La planification appartient à la [roadmap Compose](https://github.com/AlbanAndrieu/nabla-compose/blob/master/docs/roadmap.md).
 
 
-### H04 / H13 — VM sandbox, revue cryptographique et export
+### H04 / H13 — VM sandbox, crypto, export
 
-- **Recette VM — PLANIFIÉ, runtime NOT_RUN.** `ansible-workstation` possède
-  le rôle KVM/libvirt [#50](https://github.com/AlbanAndrieu/ansible-workstation/pull/50)
-  et la preuve d'isolation HP-02. Compose possède le contrat HP-10 et
-  DefectDojo. FastAPI fournit un sujet de test synthétique, sur un SHA figé.
-  Après validation du démarrage, du contrôle HP-02 et de la restauration
-  des overlays, préparer une image invitée vérifiée avec ses dépendances
-  disponibles hors ligne. Exécuter un smoke FastAPI sur boucle locale,
-  sous limites CPU/RAM/disque/temps, avec données et identités factices.
-  Coordonner `security-audit` depuis le poste de confiance et n'exécuter
-  dans l'invité que les contrôles autorisés, sous isolation du processus.
-  Prouver l'absence de LAN, WAN, accès hôte et secrets, puis consigner SHA,
-  empreinte image, durées et résultat de la restauration. Le 05/12, aucune
-  VM du lab ni image de base observée, et élévation refusée dans la session.
-  Prochaine preuve opérateur : provisionnement prévu dans le runbook,
-  démarrage, contrôle HP-02 depuis le sujet, compteurs de l'hyperviseur
-  puis restauration.
-- **Talos / GPU — DIFFÉRÉ, propriétaire Compose.** Le lab de référence
-  reste sur workstation, en CPU. Un pilote KubeVirt distinct ne devient
-  éligible qu'après preuve de KVM sur un worker dédié, isolation réseau et
-  stockage, budget de ressources et restauration. Le passthrough GPU
-  demande une décision d'architecture séparée, avec IOMMU et arbitrage
-  des charges. La protection `hostdev` du lab existant reste en vigueur.
-- **Crypto classique et post-quantique — revue ciblée source effectuée
-  sur `b176a94a`, contrôles runtime et validation FIPS NOT_RUN.** FastAPI
-  possède la politique de clés des jetons et le choix du hachage des mots
-  de passe. Compose et les opérateurs des liaisons possèdent les preuves
-  TLS, les fournisseurs cryptographiques et le chiffrement au repos.
-  Acceptation privée : inventaire par liaison et usage, vérification des
-  certificats et des clés avec fixtures, négociation du groupe d'échange
-  sur chaque segment retenu, module/version/environnement et certificat
-  CMVP pour toute allégation FIPS 140-3. Corréler avec SP 800-52, SP 800-57,
-  FIPS 203/204/205 et IR 8547. Les écarts détaillés restent privés.
-- **Traçabilité — pilote d'export TESTED, propriétaire Compose.** Le
-  05/12, import HTTP 201 et relecture de deux identifiants distincts du
-  pilote dans le Test privé. Synthèse HTML servie sur Apache LAN, HTTP 200,
-  et accès sans assertion refusé sur le relais local. Le
-  run privé conserve le JSON canonique et le Markdown. Valider le schéma
-  et la couverture, promouvoir uniquement les artefacts assainis et
-  autorisés par un canal hors bande, puis réutiliser l'export
-  [Generic Findings de Compose](https://github.com/AlbanAndrieu/nabla-compose/blob/f9df625f/scripts/security/export-security-audit-findings.py).
-  Pour la recette issue de la VM, prouver le réimport sans doublon avec
-  identifiants stables, le maintien des pistes comme non vérifiées et
-  l'absence d'envoi depuis l'invité.
-  Publier dans Git le protocole et le statut, avec les preuves détaillées
-  dans le dossier privé et le suivi dans DefectDojo.
+VM PLANIFIÉ `NOT_RUN` ; Talos/GPU DIFFÉRÉ (Compose) ; crypto revue source `b176a94a`, runtime/FIPS `NOT_RUN` ; export TESTED : [runbook](runbooks/sandbox-crypto-export-pilot.md).
 
 ## Livraison et responsabilités
 
