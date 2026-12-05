@@ -1,3 +1,10 @@
+## [1.57.1](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.57.0...1.57.1) (2026-12-05)
+
+
+### Bug Fixes
+
+* **h17:** fail closed on mismatched Backstage catalog and health revisions ([#501](https://github.com/AlbanAndrieu/fastapi-sample/issues/501)) ([666c86a](https://github.com/AlbanAndrieu/fastapi-sample/commit/666c86a4d24f8aa54667b5544b03f7b935735ad7))
+
 # [1.57.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.56.1...1.57.0) (2026-12-05)
 
 
