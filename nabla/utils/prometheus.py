@@ -255,20 +255,25 @@ class PrometheusMiddleware(BaseHTTPMiddleware):
 
 
 def http_requested_languages_total() -> Callable[[Info], None]:
-    METRIC = Counter(
-        "http_requested_languages_total",
-        "Number of times a certain language has been requested.",
-        labelnames=("langs",),
-    )
+    metric = getattr(http_requested_languages_total, "_metric", None)
+    if metric is None:
+        metric = Counter(
+            "http_requested_languages_total",
+            "Number of times a certain language has been requested.",
+            labelnames=("langs",),
+        )
+        setattr(http_requested_languages_total, "_metric", metric)
 
     def instrumentation(info: Info) -> None:
         langs = set()
-        lang_str = info.request.headers["Accept-Language"]
+        lang_str = info.request.headers.get("Accept-Language")
+        if not lang_str:
+            return
         for element in lang_str.split(","):
             element = element.split(";")[0].strip().lower()  # noqa: PLW2901
             langs.add(element)
         for language in langs:
-            METRIC.labels(language).inc()
+            metric.labels(language).inc()
 
     return instrumentation
 
