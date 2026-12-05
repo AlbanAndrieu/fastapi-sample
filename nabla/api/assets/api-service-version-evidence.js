@@ -26,7 +26,14 @@ function renderTable(panel, report, scope) {
   table.className = "service-versions-table";
   const head = document.createElement("thead");
   const headings = document.createElement("tr");
-  for (const label of ["Service", "Catalogue", "Observée", "Drift", "LTS", "Renovate"]) {
+  for (const label of [
+    "Service",
+    "Catalogue",
+    "Observée",
+    "Drift",
+    "LTS",
+    "Renovate",
+  ]) {
     const th = document.createElement("th");
     th.scope = "col";
     th.textContent = label;
@@ -41,7 +48,9 @@ function renderTable(panel, report, scope) {
     cell(row, item.declaredImage);
     cell(row, item.observedImage);
     cell(row, item.catalogVersionState);
-    const lts = item.ltsVersion ? item.ltsState + " · " + item.ltsVersion : item.ltsState;
+    const lts = item.ltsVersion
+      ? item.ltsState + " · " + item.ltsVersion
+      : item.ltsState;
     const ltsCell = cell(row, lts);
     if (item.ltsSource?.startsWith("https://endoflife.date/api/v1/products/")) {
       ltsCell.title = item.ltsSource;
@@ -49,7 +58,10 @@ function renderTable(panel, report, scope) {
     const last = cell(row, item.renovateState);
     const links = Array.isArray(item.renovatePrs) ? item.renovatePrs : [];
     for (const url of links) {
-      if (!/^https:\/\/github\.com\/AlbanAndrieu\/nabla-compose\/pull\/[0-9]+$/.test(url)) continue;
+      if (
+        !/^https:\/\/github\.com\/AlbanAndrieu\/nabla-compose\/pull\/[0-9]+$/.test(url)
+      )
+        continue;
       const link = document.createElement("a");
       link.href = url;
       link.textContent = " PR";
@@ -63,9 +75,10 @@ function renderTable(panel, report, scope) {
   wrapper.appendChild(table);
   if (!selected.length) {
     const note = document.createElement("p");
-    note.textContent = scope === "issues"
-      ? "No confirmed drift or Renovate PR in the available evidence. Unknown is not compliant."
-      : "No results for this filter.";
+    note.textContent =
+      scope === "issues"
+        ? "No confirmed drift or Renovate PR in the available evidence. Unknown is not compliant."
+        : "No results for this filter.";
     wrapper.appendChild(note);
   }
   panel.appendChild(wrapper);
@@ -84,11 +97,16 @@ function ensurePanel() {
   title.textContent = "📦 Version drift · catalog / LTS / Renovate — loading";
   title.dataset.versionSummary = "true";
   const explainer = document.createElement("p");
-  explainer.textContent = "OWNER only. An unknown or stale version is not a pass. LTS is shown only when the catalog declares a reviewed lifecycle product; Renovate requires a matching image patch.";
+  explainer.textContent =
+    "OWNER only. An unknown or stale version is not a pass. LTS is shown only when the catalog declares a reviewed lifecycle product; Renovate requires a matching image patch.";
   const filter = document.createElement("select");
   filter.setAttribute("aria-label", "Version evidence filter");
   filter.dataset.versionFilter = "true";
-  for (const [value, label] of [["issues", "Drift and pending PRs"], ["unknown", "Unverified services"], ["all", "All services"]]) {
+  for (const [value, label] of [
+    ["issues", "Drift and pending PRs"],
+    ["unknown", "Unverified services"],
+    ["all", "All services"],
+  ]) {
     const option = document.createElement("option");
     option.value = value;
     option.textContent = label;
@@ -110,20 +128,30 @@ export function installServiceVersionOverview() {
     lastAt = Date.now();
     try {
       const response = await fetch(ENDPOINT, {
-        method: "GET", credentials: "same-origin", cache: "no-store",
+        method: "GET",
+        credentials: "same-origin",
+        cache: "no-store",
         signal: AbortSignal.timeout(12_000),
       });
       if (!response.ok) throw new Error("version evidence unavailable");
       const data = await response.json();
-      if (data.model !== "homelab-service-version-drift" || !Array.isArray(data.services)) {
+      if (
+        data.model !== "homelab-service-version-drift" ||
+        !Array.isArray(data.services)
+      ) {
         throw new Error("unrecognized version evidence");
       }
       const totals = data.summary || {};
       panel.querySelector("[data-version-summary]").textContent =
-        "📦 Versions · " + (totals.catalogDrift || 0) + " catalog drift · " +
-        (totals.ltsBehind || 0) + " LTS behind · " +
-        (totals.renovatePending || 0) + " Renovate PR · " +
-        (totals.catalogUnknown || 0) + " unverified";
+        "📦 Versions · " +
+        (totals.catalogDrift || 0) +
+        " catalog drift · " +
+        (totals.ltsBehind || 0) +
+        " LTS behind · " +
+        (totals.renovatePending || 0) +
+        " Renovate PR · " +
+        (totals.catalogUnknown || 0) +
+        " unverified";
       const filter = panel.querySelector("[data-version-filter]");
       const redraw = () => renderTable(panel, data, filter.value);
       filter.onchange = redraw;
@@ -135,6 +163,8 @@ export function installServiceVersionOverview() {
       inFlight = false;
     }
   }
-  document.addEventListener("health-board-refreshed", () => { void refresh(); });
+  document.addEventListener("health-board-refreshed", () => {
+    void refresh();
+  });
   void refresh();
 }
