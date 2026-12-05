@@ -43,3 +43,8 @@ In a clean, dedicated worktree, action 1 reads this policy and action 2 **calls 
 | Redis / Sentry / DB | `redis-async-lifecycle`, `sentry-workflow`, `supabase-postgres-best-practices` when needed |
 
 Skills live in `.agents/skills/<name>/SKILL.md`, never override safety. Quick route: `just --list`, `just offline-l1`, `just ui-quick`, `just docs-links`. Historical decisions belong in Git, not always-on agent context.
+
+## Pass-triage integration
+
+For agent passes, use the reviewed [canonical engine](https://github.com/AlbanAndrieu/nabla-openclaw/blob/master/scripts/coder/devbox-pass-triage.py); [extension roadmap and contract](https://github.com/AlbanAndrieu/nabla-openclaw/pull/57). Continue to use the current scheduled-pass CLI above until its replacement has proven parity.
+Target: the common `pass-triage start --root /absolute/worktree` then `check` and `report` with that same root, with FastAPI H05/H17, evidence and existing L1/L2/L3 checks as a registered extension if needed; never a second autonomous engine. Keep existing checks and workflows until parity at the exact SHA is proven. Do not fetch or install extension code automatically; local repo policy remains authoritative. See the roadmap; plugin implementation and runtime reception are `NOT_RUN` until proven.
