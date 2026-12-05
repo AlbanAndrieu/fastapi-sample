@@ -1,3 +1,10 @@
+## [1.59.2](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.59.1...1.59.2) (2026-12-05)
+
+
+### Bug Fixes
+
+* **api:** enrich notification description, clarify French wording ([#509](https://github.com/AlbanAndrieu/fastapi-sample/issues/509)) ([f6b147e](https://github.com/AlbanAndrieu/fastapi-sample/commit/f6b147e981fb0463807056ae53d7c5dc3937b4ba))
+
 ## [1.59.1](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.59.0...1.59.1) (2026-12-05)
 
 
