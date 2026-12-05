@@ -79,3 +79,11 @@ def test_stale_board_is_allowed_but_missing_board_state_is_not(tmp_path, capsys)
     cloud = _write(tmp_path, "c.json", {**_snap([("A", "unknown")]), "boardState": None})
     assert mod.main([str(cloud), str(nas)]) == 2
     assert "boardState" in capsys.readouterr().err
+
+
+def test_expect_total_flags_unexpected_service_count(tmp_path, capsys):
+    cloud = _write(tmp_path, "c.json", _snap([("A", "ok"), ("B", "ok")]))
+    nas = _write(tmp_path, "t.json", _snap([("A", "ok")]))
+    assert mod.main([str(cloud), str(nas), "--expect-total", "2"]) == 1
+    assert "truenas compte 1 services, attendu 2" in capsys.readouterr().err
+    assert mod.main([str(cloud), str(cloud), "--expect-total", "2"]) == 0
