@@ -1,3 +1,16 @@
+# [1.51.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.50.2...1.51.0) (2026-12-05)
+
+
+### Bug Fixes
+
+* **deps-dev:** bump filelock ([#491](https://github.com/AlbanAndrieu/fastapi-sample/issues/491)) ([f8e2e04](https://github.com/AlbanAndrieu/fastapi-sample/commit/f8e2e043ea4d377383283bbb6f9029cc602ba512))
+
+
+### Features
+
+* **eval:** compare GPU/cloud safety, support scope, local judge and Langfuse ([#489](https://github.com/AlbanAndrieu/fastapi-sample/issues/489)) ([dfa06cd](https://github.com/AlbanAndrieu/fastapi-sample/commit/dfa06cdae2e0ddd647f6d1e768b9d8f7efb2923d))
+* **homelab:** validate read-only operational profile preview contract ([#490](https://github.com/AlbanAndrieu/fastapi-sample/issues/490)) ([e31dfee](https://github.com/AlbanAndrieu/fastapi-sample/commit/e31dfeec94d1cf23e2fcec188ce804aade7e94ce))
+
 ## [1.50.2](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.50.1...1.50.2) (2026-12-05)
 
 
