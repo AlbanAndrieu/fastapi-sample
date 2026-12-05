@@ -427,7 +427,9 @@ def test_public_landing_never_prompts_anonymous_visitors_for_owner_signin() -> N
     assert 'id="truenas-platform" hidden' in html
     assert 'id="runtime-topology"' in html
     assert "#owner-session-panel[hidden]" in (_ASSET_DIR / "api-health.css").read_text(encoding="utf-8")
-    assert 'new URLSearchParams(window.location.search).get("operator") === "1"' in bootstrap
+    assert "const params = new URLSearchParams(window.location.search);" in bootstrap
+    assert 'const operatorMode = params.get("operator") === "1";' in bootstrap
+    assert 'params.get("ui_full") === "1" || operatorMode' in bootstrap
     assert "visibility.applyAccessVisibility({ operatorMode, authenticated, readable });" in bootstrap
     assert "if (panel) panel.hidden = !operatorMode;" in visibility
     # #370: private sections follow diagnostics readability, not OWNER sign-in.
