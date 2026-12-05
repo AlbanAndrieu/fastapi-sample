@@ -179,19 +179,11 @@ async def _fetch_sources(products: set[str]) -> dict[str, Any]:
     """Bounded optional GitHub/EndOfLife reads, cached across owner requests."""
     global _source_cache
     now = time.monotonic()
-    if (
-        _source_cache is not None
-        and now < _source_cache[0]
-        and products <= set(_source_cache[1]["lts"])
-    ):
+    if _source_cache is not None and now < _source_cache[0] and products <= set(_source_cache[1]["lts"]):
         return _source_cache[1]
     async with _source_lock:
         now = time.monotonic()
-        if (
-            _source_cache is not None
-            and now < _source_cache[0]
-            and products <= set(_source_cache[1]["lts"])
-        ):
+        if _source_cache is not None and now < _source_cache[0] and products <= set(_source_cache[1]["lts"]):
             return _source_cache[1]
         headers = {"Accept": "application/vnd.github+json"}
         # Dedicated read-only token; do not reuse GitHub webhook or write-capable keys.
@@ -211,13 +203,7 @@ async def _fetch_sources(products: set[str]) -> dict[str, Any]:
                 reply.raise_for_status()
                 candidates = reply.json()
                 if isinstance(candidates, list):
-                    bots = [
-                        row
-                        for row in candidates
-                        if isinstance(row, dict)
-                        and isinstance(row.get("user"), dict)
-                        and _renovate_login(row["user"].get("login"))
-                    ]
+                    bots = [row for row in candidates if isinstance(row, dict) and isinstance(row.get("user"), dict) and _renovate_login(row["user"].get("login"))]
                     complete = len(candidates) < 100 and len(bots) <= _MAX_RENOVATE_PRS
                     prs = []
                     for row in bots[:_MAX_RENOVATE_PRS]:
@@ -277,7 +263,8 @@ def project_version_report(
 ) -> dict[str, Any]:
     """Deterministic, fail-closed join on complete entityRef and runtime binding."""
     prs_by_file, complete = _renovate_candidates(
-        renovate_prs, complete=renovate_complete,
+        renovate_prs,
+        complete=renovate_complete,
     )
     services: list[dict[str, Any]] = []
     for entity in catalog.get("entities", []):
@@ -290,32 +277,15 @@ def project_version_report(
         ref = entity.get("entityRef")
         extension = entity.get("x-nabla") or {}
         binding_data = extension.get("runtime") or {}
-        if (
-            not isinstance(ref, str)
-            or not isinstance(binding_data, dict)
-            or binding_data.get("provider") != "truenas-app"
-        ):
+        if not isinstance(ref, str) or not isinstance(binding_data, dict) or binding_data.get("provider") != "truenas-app":
             continue
         try:
             binding = RuntimeBinding.model_validate(
-                {
-                    key: value
-                    for key, value in binding_data.items()
-                    if key in {"provider", "appId", "containerService", "networks"}
-                },
+                {key: value for key, value in binding_data.items() if key in {"provider", "appId", "containerService", "networks"}},
             )
         except ValueError:
             continue
-        matches = (
-            [
-                (app, container)
-                for app in runtime.apps
-                for ok, container in [match_runtime_binding(app, binding)]
-                if ok
-            ]
-            if runtime.reachable
-            else []
-        )
+        matches = [(app, container) for app in runtime.apps for ok, container in [match_runtime_binding(app, binding)] if ok] if runtime.reachable else []
         ambiguous = len(matches) > 1
         app, container = matches[0] if len(matches) == 1 else (None, None)
         declared = binding_data.get("image")
