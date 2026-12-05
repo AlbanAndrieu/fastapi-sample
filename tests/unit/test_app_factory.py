@@ -20,7 +20,7 @@ from nabla.main import mcp, mcp_app
 
 DATABASE_PATHS = {"/auth/jwt/login", "/notes/", "/users/me", "/demo/sensors"}
 MCP_PATHS = {"/v1/mcp/ops/servers"}
-RAG_PATHS = {"/run", "/private/ops/ai/bababou/search"}
+RAG_PATHS = {"/run", "/private/ops/ai/bababou/search", "/private/ops/ai/pentest"}
 
 
 def _forbid(name: str):

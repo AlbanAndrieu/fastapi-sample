@@ -69,6 +69,8 @@ circuit_breaker_llm = pybreaker.CircuitBreaker(fail_max=2, reset_timeout=10)
 # for RSS triage and profile questions; `legal` (gpt-4.1, fallback qwen3.5:4b) for the lawyer
 # skill. Other requests keep DEFAULT_CHAT_MODEL. Never an uncensored model: /run is public.
 SKILL_MODELS = {"rss-triage": "gpt-4.1-mini", "profile-research": "gpt-4.1-mini", "bababou-lawyer": "legal"}
+# Pentest skills run only on the owner route, on the LiteLLM `uncensored` group (owner decision 05/12).
+OWNER_ONLY_SKILLS = frozenset({"model-security-eval"})
 
 
 def skill_model(skills: tuple[str, ...]) -> str | None:
@@ -89,7 +91,11 @@ def _get_workflow_llm(model: str | None = None):
 @lru_cache(maxsize=16)
 def _build_workflow_agent(_sig: tuple[tuple[str, str, tuple[str, ...], bool], ...], model: str | None = None) -> Any:
     """Compiled Deep Agents harness (LangGraph under the hood)."""
-    llm = _get_workflow_llm(model)
+    return create_agent_for(_get_workflow_llm(model))
+
+
+def create_agent_for(llm: Any) -> Any:
+    """The /run harness (tools, skills, prompt) on a given chat model; also used by owner routes."""
     tools = list(_WORKFLOW_TOOLS) + build_openrag_mcp_tools()
     return create_deep_agent(
         model=llm,
@@ -106,7 +112,10 @@ def _get_workflow_agent(model: str | None = None) -> Any:
 
 
 def _invoke_agent(message: str, skills: tuple[str, ...] = ()) -> str:
-    agent = _get_workflow_agent(skill_model(skills))
+    return invoke_agent(_get_workflow_agent(skill_model(skills)), message, skills)
+
+
+def invoke_agent(agent: Any, message: str, skills: tuple[str, ...] = ()) -> str:
     state: dict[str, Any] = {"messages": [{"role": "user", "content": message}]}
     if skills:
         state["files"] = _skill_files(skills)
@@ -143,6 +152,8 @@ class RequestData(BaseModel):
         unknown = sorted(set(value) - available_skills())
         if unknown:
             raise ValueError(f"unknown skills {unknown}; available: {sorted(available_skills())}")
+        if owner_only := sorted(set(value) & OWNER_ONLY_SKILLS):
+            raise ValueError(f"owner-only skills {owner_only}: use POST /private/ops/ai/pentest")
         return list(dict.fromkeys(value))
 
 
