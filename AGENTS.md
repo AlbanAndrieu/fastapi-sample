@@ -16,6 +16,11 @@
 - L0: `python3 scripts/agent-task-context.py --task auto`. Only paths/branch/first check, no network. Output limited by `AGENT_CONTEXT_MAX_PATHS` (default 12). Read at most the relevant code + one matching skill + nearest test; read full runbooks only for acceptance.
 - Prefer one coherent change and one targeted L1 test before any broad check. Review bounded *failed* CI job excerpts only, never download entire successful logs repeatedly. Do not spend tokens rereading unchanged roadmap history.
 
+
+### Agent pass (scheduled or delegated)
+
+In a clean, dedicated worktree, action 1 reads this policy and action 2 **calls a tool** to execute `python3 scripts/agent-pass-triage.py start` from the **repository worktree root**. Use the script's single ITEM and exact commands; invoke `check` identically again when it reports EN_COURS. Its `report` owns the icon and the SILENCE decision; never infer green or silence from partial results. Until the final report, every continuation must include an actual tool call (no standalone promise of a future call). Use explicit cwd for worktree or clone. Never merge. Remote-only sessions keep unexecuted workstation gates NOT_RUN.
+
 ## Mandatory execution protocol
 
 1. **Reuse an existing compatible open PR**. Inspect open PR ownership and `master`/HEAD first. If closed/merged or unrelated, use a separate reviewed branch. Preserve other agents' changes.
