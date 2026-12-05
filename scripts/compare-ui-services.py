@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from collections import Counter
 from pathlib import Path
@@ -17,6 +18,8 @@ from typing import Any
 
 STATES = ("ok", "warn", "fail", "unknown", "scheduled")
 MAX_BYTES = 5 * 1024 * 1024
+REVISION_PATTERN = re.compile(r"sha256:[0-9a-f]{64}\Z")
+BOARD_STATES = frozenset(("fresh", "stale", "pending"))
 
 
 def load_snapshot(path: Path) -> dict[str, Any]:
@@ -26,6 +29,14 @@ def load_snapshot(path: Path) -> dict[str, Any]:
     if not isinstance(data, dict) or not isinstance(data.get("services"), list):
         raise ValueError(f"{path.name}: missing 'services' list")
     return data
+
+
+def validate_snapshot(data: dict[str, Any], origin: str) -> None:
+    revision = data.get("catalogRevision")
+    if not isinstance(revision, str) or not REVISION_PATTERN.fullmatch(revision):
+        raise ValueError(f"{origin}: missing or invalid catalogRevision")
+    if data.get("boardState") not in BOARD_STATES:
+        raise ValueError(f"{origin}: missing or invalid boardState")
 
 
 def summarize(data: dict[str, Any]) -> dict[str, Any]:
@@ -43,9 +54,26 @@ def summarize(data: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _index_services(data: dict[str, Any], origin: str) -> dict[str, str]:
+    """Fail closed on duplicate or malformed names; never silently overwrite evidence."""
+    result: dict[str, str] = {}
+    for index, row in enumerate(data["services"]):
+        if not isinstance(row, dict):
+            raise ValueError(f"{origin}: invalid service row at index {index}")
+        name, state = row.get("name"), row.get("state")
+        if not isinstance(name, str) or not name.strip():
+            raise ValueError(f"{origin}: missing service name at index {index}")
+        if name in result:
+            raise ValueError(f"{origin}: duplicate service name {name!r}")
+        if state not in STATES:
+            raise ValueError(f"{origin}: invalid state for {name!r}: {state!r}")
+        result[name] = state
+    return result
+
+
 def compare(cloud: dict[str, Any], truenas: dict[str, Any]) -> dict[str, Any]:
-    c_states = {row["name"]: row["state"] for row in cloud["services"]}
-    t_states = {row["name"]: row["state"] for row in truenas["services"]}
+    c_states = _index_services(cloud, "cloud")
+    t_states = _index_services(truenas, "truenas")
     return {
         "same_revision": cloud.get("catalogRevision") == truenas.get("catalogRevision"),
         "only_cloud": sorted(set(c_states) - set(t_states)),
@@ -65,6 +93,8 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         cloud, truenas = load_snapshot(args.cloud), load_snapshot(args.truenas)
+        validate_snapshot(cloud, "cloud")
+        validate_snapshot(truenas, "truenas")
         report = {"cloud": summarize(cloud), "truenas": summarize(truenas), "diff": compare(cloud, truenas)}
     except (OSError, ValueError, KeyError) as exc:
         print(f"ERREUR: {exc}", file=sys.stderr)
