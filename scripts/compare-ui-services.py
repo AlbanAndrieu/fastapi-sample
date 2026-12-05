@@ -90,6 +90,12 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("cloud", type=Path)
     parser.add_argument("truenas", type=Path)
+    parser.add_argument(
+        "--expect-total",
+        type=int,
+        default=None,
+        help="expected number of public services in each snapshot (H05: 26); exit 1 on mismatch",
+    )
     args = parser.parse_args(argv)
     try:
         cloud, truenas = load_snapshot(args.cloud), load_snapshot(args.truenas)
@@ -101,6 +107,11 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     print(json.dumps(report, indent=2, ensure_ascii=False))
     ok = report["cloud"]["sum_matches"] and report["truenas"]["sum_matches"]
+    if args.expect_total is not None:
+        for side in ("cloud", "truenas"):
+            if report[side]["total"] != args.expect_total:
+                print(f"ERREUR: {side} compte {report[side]['total']} services, attendu {args.expect_total}", file=sys.stderr)
+                ok = False
     return 0 if ok else 1
 
 
