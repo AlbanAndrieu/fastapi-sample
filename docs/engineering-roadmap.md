@@ -36,7 +36,7 @@
 ## P2 — Architecture et dette résiduelle
 
 - **RoutePolicy / ASGI / JWT / MCP** : couvrir signature, issuer, audience, JWKS indisponible, WebSocket/A2A et refus avant activation stricte ; aucune ouverture OWNER pour corriger l'UI.
-- **Refactoring ciblé** : `home-operations.js`, `home-operations-model.js` et diagnostics API ; extractions uniquement après mesure ou régression reproductible, pas par métrique arbitraire de lignes.
+- **Refactoring ciblé** : `home-operations.js`, `home-operations-model.js` et diagnostics API ; extractions uniquement après mesure ou régression reproductible, pas par métrique arbitraire de lignes. **2026-12-05 CODED/TESTED** : instrumentation `Accept-Language` durcie (`nabla/utils/prometheus.py`) contre en-tête absent et double enregistrement de métrique ; preuve `timeout 110 uv run pytest -q tests/unit/test_prometheus_requested_languages.py` (2 passed), commit `cc611fa4`. 
 - **Qualité des agents** : `AGENTS.md`, skill pertinent, L1 ciblé puis L2/L3 selon capacités réelles. GitHub-only : L2/L3 `NOT_RUN` si aucune exécution locale ; pas de supposition sur la workstation.
 - **IPv6 Netgear/Freebox** : différé par décision opérateur. La planification appartient à la [roadmap Compose](https://github.com/AlbanAndrieu/nabla-compose/blob/master/docs/roadmap.md).
 
