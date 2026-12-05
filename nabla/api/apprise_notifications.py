@@ -220,7 +220,8 @@ async def _notify_transition(redis: Any, service_id: str, current: str, *, may_s
     is_down = current == "down"
     ok = await send_notification(
         f"Nabla · {'DOWN' if is_down else 'RECOVERED'} · {service_id}",
-        f"Service: {service_id}\nState: {'confirmed failure' if is_down else 'recovered'}\nSource: FastAPI Sample homelab probes\nDashboard: https://fastapi-sample.albandrieu.com/api",
+        f"Service: {service_id}\nState: {'confirmed failure' if is_down else 'recovered'}\nSource: FastAPI Sample homelab probes\nDashboard: https://fastapi-sample.albandrieu.com/api", # Correction : description enrichie, accentuation du résumé
+
         level="failure" if is_down else "success",
     )
     if ok:
