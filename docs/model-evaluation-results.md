@@ -43,6 +43,7 @@ Which model to pick for each need. Each recommendation rests on the measurements
 | `/run` `rss-triage`, `profile-research`, RSS relevance | gpt-4.1-mini | `nabla/deepagents/workflow.py`, `nabla/integrations/rss_relevance_live.py` |
 | `/run` `bababou-lawyer` | `legal` | `nabla/deepagents/workflow.py` |
 | Security evaluation (pentest) | `qwen-abliterated`, owner-only route with its own key | `nabla/api/model_security_route.py` |
+| Pentest agent (`model-security-eval` skill) | `uncensored` (qwen3.5-abliterated), owner-only `POST /private/ops/ai/pentest`; `/run` refuses the skill | `nabla/api/private_pentest.py` |
 | Reactive Resume | `rr-json` (bonsai) | Compose `apps/litellm/config.yaml` |
 | OpenCode | Claude Sonnet 5.5, small model gpt-4.1-mini | `~/.config/opencode/opencode.json` |
 | OpenClaw main, heartbeat, coder | gpt-4.1, gpt-4.1-mini, Claude Sonnet 5.5 | nabla-openclaw |

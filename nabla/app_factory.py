@@ -180,6 +180,10 @@ def _register_routers(app: FastAPI, *, debug: bool, features: AppFeatures) -> No
         app.include_router(ai_workflow.router, tags=["ai"])
         # OWNER-only route. No OpenRAG corpus is exposed via public /run.
         app.include_router(private_bababou_search.router)
+        from nabla.api import private_pentest
+
+        # OWNER-only (/private/ops): pentest skills on the LiteLLM uncensored group.
+        app.include_router(private_pentest.router)
     if features.mcp:
         from nabla.api import mcp_ops_route, model_security_route
 
