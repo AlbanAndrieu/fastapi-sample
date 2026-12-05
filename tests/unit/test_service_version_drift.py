@@ -34,13 +34,13 @@ def catalog(declared: str | None = None, product: str | None = None) -> dict:
                 "entityRef": "resource:default/loki",
                 "metadata": {"name": "loki", "title": "Loki"},
                 "x-nabla": extension,
-            }
+            },
         ],
     }
 
 
 def runtime(
-    image: str | None = "grafana/loki:3.7.11", *, stale: bool = False
+    image: str | None = "grafana/loki:3.7.11", *, stale: bool = False,
 ) -> TrueNASRuntimeSnapshot:
     details = [{"service_name": "loki", "image": image}] if image else []
     return TrueNASRuntimeSnapshot(
@@ -55,7 +55,7 @@ def runtime(
                     "name": "grafana",
                     "state": "RUNNING",
                     "active_workloads": {"container_details": details},
-                }
+                },
             ),
         ],
     )
@@ -87,13 +87,13 @@ def test_floating_tags_are_not_version_evidence() -> None:
 def test_unresolved_variables_digest_and_stale_fail_closed() -> None:
     assert (
         _catalog_comparison(
-            "grafana/loki:" + "$" + "{TAG}", "grafana/loki:3.7.11", False
+            "grafana/loki:" + "$" + "{TAG}", "grafana/loki:3.7.11", False,
         )
         == "unknown"
     )
     assert (
         _catalog_comparison(
-            "grafana/loki:3.7.11", "grafana/loki@sha256:" + "a" * 64, False
+            "grafana/loki:3.7.11", "grafana/loki@sha256:" + "a" * 64, False,
         )
         == "unknown"
     )

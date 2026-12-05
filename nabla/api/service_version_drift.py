@@ -81,7 +81,7 @@ def _catalog_comparison(declared: object, observed: object, stale: bool) -> str:
 
 
 def _lts_comparison(
-    observed: object, release: dict[str, Any] | None, stale: bool
+    observed: object, release: dict[str, Any] | None, stale: bool,
 ) -> str:
     if stale:
         return "stale"
@@ -151,7 +151,7 @@ def _renovate_candidates(
                 continue
             path = file.get("filename")
             if not isinstance(path, str) or not re.fullmatch(
-                r"apps/[a-z0-9_-]+/compose\.ya?ml", path
+                r"apps/[a-z0-9_-]+/compose\.ya?ml", path,
             ):
                 continue
             patch = file.get("patch")
@@ -260,7 +260,7 @@ async def _fetch_sources(products: set[str]) -> dict[str, Any]:
 
             if products:
                 lts = dict(
-                    await asyncio.gather(*(get_lts(p) for p in sorted(products)[:12]))
+                    await asyncio.gather(*(get_lts(p) for p in sorted(products)[:12])),
                 )
         value = {"prs": prs, "complete": complete, "lts": lts}
         _source_cache = (time.monotonic() + _CACHE_TTL, value)
@@ -354,7 +354,7 @@ def project_version_report(
                 "name": str(
                     (entity.get("metadata") or {}).get("title")
                     or (entity.get("metadata") or {}).get("name")
-                    or ref
+                    or ref,
                 ),
                 "catalogSource": path,
                 "appState": app.state if app is not None else None,
