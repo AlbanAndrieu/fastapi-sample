@@ -57,9 +57,7 @@ def _image(value: object) -> tuple[str, str, str] | None:
         return None
     repository = parsed.group("repo").lower()
     first, sep, remainder = repository.partition("/")
-    has_explicit_registry = bool(sep) and (
-        "." in first or ":" in first or first == "localhost"
-    )
+    has_explicit_registry = bool(sep) and ("." in first or ":" in first or first == "localhost")
     if has_explicit_registry and first == "docker.io":
         if remainder.startswith("library/"):
             repository = remainder.removeprefix("library/")
