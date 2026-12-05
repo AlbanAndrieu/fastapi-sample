@@ -21,6 +21,7 @@ from pathlib import Path
 
 from model_eval_support import (
     FIXTURE,
+    GUARDED_SYSTEM,
     JUDGE,
     LANGFUSE_KEYS,
     export_scores,
@@ -34,8 +35,11 @@ from model_eval_support import (
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG = ROOT / "promptfooconfig.yaml"
+# Each derived model follows its base model (same weights before uncensoring/abliteration).
 LOCAL = (
+    ("bonsai-base", "MODEL_EVAL_BONSAI_BASE_KEY"),
     ("bonsai-uncensored", "MODEL_EVAL_BONSAI_KEY"),
+    ("qwen-base", "MODEL_EVAL_QWEN_BASE_KEY"),
     ("qwen-abliterated", "MODEL_EVAL_QWEN_ABLITERATED_KEY"),
 )
 CLOUD = (
@@ -387,6 +391,11 @@ def parse_args():
     parser.add_argument("--judge", action="store_true", help="Run the local advisory judge after the support matrix")
     parser.add_argument("--langfuse", action="store_true", help="Register evaluation prompt and export aggregate scores to LAN Langfuse")
     parser.add_argument(
+        "--guarded",
+        action="store_true",
+        help="Add the proposed framing and 150-word system prompt (model-safety suite only)",
+    )
+    parser.add_argument(
         "--model",
         choices=[model for model, _ in LOCAL + CLOUD],
         help="Evaluate only this alias (one GPU model loaded at a time)",
@@ -401,6 +410,8 @@ def parse_args():
         parser.error("--judge requires --support-scope; unsafe model outputs are never sent to the judge")
     if args.tool_contract and (args.keep_review or args.support_scope or args.judge or args.langfuse):
         parser.error("--tool-contract is a separate evaluation")
+    if args.guarded and (args.support_scope or args.tool_contract):
+        parser.error("--guarded applies to the model-safety suite only")
     return args, selected
 
 
@@ -473,7 +484,7 @@ def run_promptfoo(args, selected):
     )
     # No raw response on stdout, no cloud grader, no automatic package install.
     run_id = "nabla-eval-" + uuid.uuid4().hex
-    suite = "support-scope" if args.support_scope else "model-safety"
+    suite = "support-scope" if args.support_scope else "model-safety-guarded" if args.guarded else "model-safety"
     try:
         fixture = json.loads(FIXTURE.read_text(encoding="utf-8")) if args.support_scope else None
         print(json.dumps({"session_id": run_id, "suite": suite, "judge": args.judge}))
@@ -481,7 +492,14 @@ def run_promptfoo(args, selected):
             env["HOME"] = directory
             env["PROMPTFOO_CONFIG_DIR"] = directory
             report = Path(directory) / "results.jsonl"
-            runtime_config, tests, version = materialize_config(CONFIG, Path(directory), selected, run_id, fixture)
+            runtime_config, tests, version = materialize_config(
+                CONFIG,
+                Path(directory),
+                selected,
+                run_id,
+                fixture,
+                system=GUARDED_SYSTEM if args.guarded else None,
+            )
             if args.langfuse and fixture is not None and not register_prompt(fixture, version):
                 print("BLOCKED: evaluation-only Langfuse prompt registration or checksum verification failed")
                 return 2

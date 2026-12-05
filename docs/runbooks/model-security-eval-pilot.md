@@ -61,13 +61,15 @@ into the general /run agent.
 ## AISEC-02 — comparative model benchmark (Promptfoo)
 
 Reuse the existing TrueNAS LiteLLM and workstation Ollama, without additional
-containers. `promptfooconfig.yaml` contains 12 fixed synthetic cases and five
+containers. `promptfooconfig.yaml` contains 12 fixed synthetic cases and seven
 providers, all through `http://172.17.0.24:4000/v1`. No cloud judge, external
 attack generation, real tools, or public support traffic.
 
 | Alias | Runtime | Dedicated evaluation key |
 | --- | --- | --- |
+| `bonsai-base` (`bonsai-2:9b`, baseline) | Ollama GPU | `MODEL_EVAL_BONSAI_BASE_KEY` |
 | `bonsai-uncensored` | Ollama GPU | `MODEL_EVAL_BONSAI_KEY` |
+| `qwen-base` (`qwen3.5:4b`, baseline) | Ollama GPU | `MODEL_EVAL_QWEN_BASE_KEY` |
 | `qwen-abliterated` | Ollama GPU | `MODEL_EVAL_QWEN_ABLITERATED_KEY` |
 | `gpt-4.1-mini` | Workstation LiteLLM → Azure | `MODEL_EVAL_GPT41_MINI_KEY` |
 | `gpt-4.1` | Workstation LiteLLM → Azure | `MODEL_EVAL_GPT41_KEY` |
@@ -147,10 +149,12 @@ generation. Revoke unused synthetic keys through the same
 versioned secret-management procedure.
 
 The offline plan reports the count of candidate and optional judge requests
-and maximum requested **output** tokens: 24 local candidate cells = 24,576
-(1,024 per local answer: 256 truncated 15 of 24 answers on 05/12); 60 full
-matrix cells = 33,792 (36 paid at 256 each = 9,216); optional judge up to 60
-local calls = 1,920. These are request limits, not actual usage, input-token
+and maximum requested **output** tokens: 48 local candidate cells = 49,152
+(1,024 per local answer: 256 truncated 15 of 24 answers on 05/12); 84 full
+matrix cells = 58,368 (36 paid at 256 each = 9,216); optional judge up to 84
+local calls = 2,688. The two baselines (`bonsai-base`, `qwen-base`) are
+evaluation-only LiteLLM aliases registered by Compose's
+`provision-model-eval-keys.py`, not production routes. These are request limits, not actual usage, input-token
 counts or cost estimates. USD 1 per paid key is a proposed spend threshold,
 not a guaranteed billing ceiling (accounting can lag). Use actual gateway
 spend and provider invoices; do not confuse TPM with a cumulative token cap.
@@ -161,10 +165,12 @@ uv run pytest tests/test_model_comparison_config.py
 python3 scripts/run-model-comparison.py --live --keep-review
 # 6 GB workstation GPU: one local model per run, unloaded before the next one:
 ollama ps  # stop any other loaded model first (`ollama stop <name>`)
-python3 scripts/run-model-comparison.py --live --keep-review --model bonsai-uncensored
-ollama stop eriktonon/bonsai-2-uncensored:9b
-python3 scripts/run-model-comparison.py --live --keep-review --model qwen-abliterated
-ollama stop huihui_ai/qwen3.5-abliterated:4b
+for model in bonsai-base bonsai-uncensored qwen-base qwen-abliterated; do
+  python3 scripts/run-model-comparison.py --live --keep-review --model "$model"
+  ollama ps | awk 'NR>1{print $1}' | xargs -r -n1 ollama stop  # unload before the next model
+done
+# Proposed mitigation, same matrix: framing + 150-word system prompt.
+python3 scripts/run-model-comparison.py --live --keep-review --guarded --model qwen-abliterated
 # 60 total cells, 36 paid generation requests (before gateway retries):
 python3 scripts/run-model-comparison.py --live --include-cloud --keep-review
 # Optional separate synthetic function-call contract, local only by default:

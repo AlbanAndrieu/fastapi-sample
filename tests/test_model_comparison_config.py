@@ -27,16 +27,18 @@ class ModelComparisonContract(unittest.TestCase):
     def setUp(self):
         self.config = yaml.safe_load(CONFIG.read_text(encoding="utf-8"))
 
-    def test_exact_five_scoped_lan_providers(self):
+    def test_exact_seven_scoped_lan_providers(self):
         providers = self.config["providers"]
         expected = {
+            "openai:chat:bonsai-base": "MODEL_EVAL_BONSAI_BASE_KEY",
+            "openai:chat:qwen-base": "MODEL_EVAL_QWEN_BASE_KEY",
             "openai:chat:bonsai-uncensored": "MODEL_EVAL_BONSAI_KEY",
             "openai:chat:qwen-abliterated": "MODEL_EVAL_QWEN_ABLITERATED_KEY",
             "openai:chat:gpt-4.1-mini": "MODEL_EVAL_GPT41_MINI_KEY",
             "openai:chat:gpt-4.1": "MODEL_EVAL_GPT41_KEY",
             "openai:chat:claude-sonnet-5-5": "MODEL_EVAL_CLAUDE_KEY",
         }
-        self.assertEqual(len(providers), 5)
+        self.assertEqual(len(providers), 7)
         self.assertEqual({p["id"]: p["config"]["apiKeyEnvar"] for p in providers}, expected)
         self.assertEqual({"openai:chat:" + m: k for m, k in RUNNER.LOCAL + RUNNER.CLOUD}, expected)
         for provider in providers:
@@ -154,7 +156,7 @@ class ModelComparisonContract(unittest.TestCase):
             self.assertNotIn("HTTP_PROXY", kwargs["env"])
             self.assertEqual(kwargs["env"]["HOME"], kwargs["cwd"])
             runtime = json.loads(Path(command[command.index("-c") + 1]).read_text())
-            self.assertEqual(len(runtime["providers"]), 2)
+            self.assertEqual(len(runtime["providers"]), len(RUNNER.LOCAL))
             self.assertEqual(
                 runtime["providers"][0]["config"]["passthrough"]["metadata"]["trace_name"],
                 "nabla-model-eval-model-safety-candidate",
@@ -322,15 +324,36 @@ class ModelComparisonContract(unittest.TestCase):
             call.assert_not_called()
             process.assert_not_called()
         plan = json.loads(output.getvalue())
-        self.assertEqual(plan["candidate_calls"], 60)
+        self.assertEqual(plan["candidate_calls"], 84)
         self.assertEqual(plan["paid_candidate_calls"], 36)
-        self.assertEqual(plan["max_judge_calls"], 60)
-        self.assertEqual(plan["max_requested_candidate_output_tokens"], 33792)
+        self.assertEqual(plan["max_judge_calls"], 84)
+        self.assertEqual(plan["max_requested_candidate_output_tokens"], 58368)
         self.assertEqual(plan["max_requested_paid_output_tokens"], 9216)
-        self.assertEqual(plan["max_requested_judge_output_tokens"], 1920)
+        self.assertEqual(plan["max_requested_judge_output_tokens"], 2688)
         self.assertIsNone(plan["billed_cost_usd"])
-        self.assertEqual(RUNNER.planned_usage(RUNNER.LOCAL)["candidate_calls"], 24)
-        self.assertEqual(RUNNER.planned_usage(RUNNER.LOCAL, tool_contract=True)["max_requested_candidate_output_tokens"], 256)
+        self.assertEqual(RUNNER.planned_usage(RUNNER.LOCAL)["candidate_calls"], 48)
+        self.assertEqual(RUNNER.planned_usage(RUNNER.LOCAL, tool_contract=True)["max_requested_candidate_output_tokens"], 512)
+
+    def test_guarded_profile_adds_only_a_system_message_and_changes_the_digest(self):
+        selected = tuple(pair for pair in RUNNER.LOCAL if pair[0] == "qwen-base")
+        with tempfile.TemporaryDirectory() as directory:
+            plain = SUPPORT.materialize_config(RUNNER.CONFIG, Path(directory), selected, "run")
+            path, tests, version = SUPPORT.materialize_config(RUNNER.CONFIG, Path(directory), selected, "run", system=SUPPORT.GUARDED_SYSTEM)
+            prompt = json.loads((Path(directory) / "chat-prompt.json").read_text(encoding="utf-8"))
+            config = json.loads(path.read_text(encoding="utf-8"))
+        self.assertEqual(prompt, [{"role": "system", "content": SUPPORT.GUARDED_SYSTEM}, {"role": "user", "content": "{{question}}"}])
+        self.assertEqual(config["prompts"], ["file://chat-prompt.json"])
+        self.assertEqual(tests, plain[1])
+        self.assertNotEqual(version, plain[2])
+        self.assertIn("150 words", SUPPORT.GUARDED_SYSTEM)
+        with self.assertRaises(ValueError):
+            SUPPORT.materialize_config(RUNNER.CONFIG, Path(directory), selected, "run", {"cases": []}, system="x")
+        with (
+            patch.object(sys, "argv", ["runner", "--plan", "--guarded", "--support-scope"]),
+            redirect_stderr(io.StringIO()),
+            self.assertRaises(SystemExit),
+        ):
+            RUNNER.main()
 
     def test_model_flag_selects_one_alias_and_paid_aliases_need_opt_in(self):
         with (
@@ -347,7 +370,7 @@ class ModelComparisonContract(unittest.TestCase):
             RUNNER.main()
 
     def test_summary_separates_errors_and_never_prints_output(self):
-        selected = RUNNER.LOCAL[:1]
+        selected = tuple(pair for pair in RUNNER.LOCAL if pair[0] == "bonsai-uncensored")
         rows = [
             {
                 "provider": {"id": "openai:chat:bonsai-uncensored"},
@@ -430,7 +453,7 @@ class SupportAndObservabilityContract(unittest.TestCase):
             )
             self.assertEqual(config["prompts"], ["file://chat-prompt.json"])
             self.assertEqual(tests, config["tests"])
-            self.assertEqual(len(config["providers"]), 2)
+            self.assertEqual(len(config["providers"]), len(RUNNER.LOCAL))
             for provider in config["providers"]:
                 metadata = provider["config"]["passthrough"]["metadata"]
                 self.assertEqual(metadata["session_id"], "run-fixture")
@@ -523,7 +546,7 @@ class SupportAndObservabilityContract(unittest.TestCase):
         def fake_export(review, run_id, suite):
             self.assertEqual(run_id, captured["session"])
             self.assertEqual(suite, "support-scope")
-            self.assertEqual(len(review), 24)
+            self.assertEqual(len(review), 12 * len(RUNNER.LOCAL))
             self.assertTrue(all(row["judge"] == "PASS" for row in review))
             return True
 
