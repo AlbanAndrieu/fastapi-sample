@@ -1,3 +1,10 @@
+## [1.50.2](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.50.1...1.50.2) (2026-12-05)
+
+
+### Bug Fixes
+
+* **security:** keep the HTTP status of large model-security refusals ([#488](https://github.com/AlbanAndrieu/fastapi-sample/issues/488)) ([3e39f11](https://github.com/AlbanAndrieu/fastapi-sample/commit/3e39f119ed4579d3ab5d4f8d8459ec4b2d578e11))
+
 ## [1.50.1](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.50.0...1.50.1) (2026-12-04)
 
 
