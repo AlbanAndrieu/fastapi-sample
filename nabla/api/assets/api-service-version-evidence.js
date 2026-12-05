@@ -10,13 +10,14 @@ function cell(row, value) {
 }
 
 function renderTable(panel, report, scope) {
-  const selected = (report.services || []).filter((item) =>
-    scope === "all" ||
-    (scope === "unknown"
-      ? item.catalogVersionState === "unknown" || item.ltsState === "unknown"
-      : VISIBLE.has(item.catalogVersionState) ||
-        VISIBLE.has(item.ltsState) ||
-        VISIBLE.has(item.renovateState)),
+  const selected = (report.services || []).filter(
+    (item) =>
+      scope === "all" ||
+      (scope === "unknown"
+        ? item.catalogVersionState === "unknown" || item.ltsState === "unknown"
+        : VISIBLE.has(item.catalogVersionState) ||
+          VISIBLE.has(item.ltsState) ||
+          VISIBLE.has(item.renovateState)),
   );
   panel.querySelector("[data-version-table]")?.remove();
   const wrapper = document.createElement("div");
@@ -49,7 +50,7 @@ function renderTable(panel, report, scope) {
     cell(row, item.observedImage);
     cell(row, item.catalogVersionState);
     const lts = item.ltsVersion
-      ? item.ltsState + " · " + item.ltsVersion
+      ? `${item.ltsState} · ${item.ltsVersion}`
       : item.ltsState;
     const ltsCell = cell(row, lts);
     if (item.ltsSource?.startsWith("https://endoflife.date/api/v1/products/")) {
@@ -59,7 +60,9 @@ function renderTable(panel, report, scope) {
     const links = Array.isArray(item.renovatePrs) ? item.renovatePrs : [];
     for (const url of links) {
       if (
-        !/^https:\/\/github\.com\/AlbanAndrieu\/nabla-compose\/pull\/[0-9]+$/.test(url)
+        !/^https:\/\/github\.com\/AlbanAndrieu\/nabla-compose\/pull\/[0-9]+$/.test(
+          url,
+        )
       )
         continue;
       const link = document.createElement("a");
