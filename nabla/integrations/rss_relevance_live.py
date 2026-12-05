@@ -27,7 +27,8 @@ from nabla.integrations.freshrss_greader import recent_public_articles
 from nabla.integrations.rss_relevance import filter_articles
 
 _ALLOWED_PROMPT_HOSTS = {"langfuse.albandrieu.com", "langfuse"}
-_MODEL = "fastapi-qwen"
+# Owner decision 05/12: gpt-4.1-mini (bonsai fallback in LiteLLM) instead of the local fastapi-qwen.
+_MODEL = "gpt-4.1-mini"
 logger = logging.getLogger(__name__)
 _PRIVATE_NETS = tuple(ip_network(value) for value in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"))
 

@@ -33,6 +33,23 @@ Which model to pick for each need. Each recommendation rests on the measurements
 | Complex legal documents | gpt-4.1 | 6/6 assertions with about 4.5k tokens of statutes in context, 0.023 USD | Claude Sonnet 5.5 (6/6, 6× the cost); qwen3.5:4b locally (6/6, about 10 s) |
 | Reliable legal citations | Claude Sonnet 5.5 or gpt-4.1, checked by a GPT-4.1 judge | judge PASS 6/6 (Claude) and 5/6 + 1 REVIEW (gpt-4.1); no invented citations | gpt-4.1-mini and Bonsai miss the false-premise case |
 
+## Routing decided by the owner (05/12)
+
+| Use | Model | Where |
+| --- | --- | --- |
+| Open WebUI chat | `bonsai` (default) | Compose `apps/openwebui/compose.yml` |
+| Open WebUI "Documents juridiques" | `legal`: gpt-4.1, fallback qwen3.5:4b | Compose `scripts/openwebui/reconcile-legal-workspace.py` |
+| Site chatbot | `site-support` on gpt-4.1-mini, behind OpenAI moderation and a gpt-4.1-mini judge | Compose `config/litellm/site-support-budget.json` |
+| `/run` `rss-triage`, `profile-research`, RSS relevance | gpt-4.1-mini | `nabla/deepagents/workflow.py`, `nabla/integrations/rss_relevance_live.py` |
+| `/run` `bababou-lawyer` | `legal` | `nabla/deepagents/workflow.py` |
+| Security evaluation (pentest) | `qwen-abliterated`, owner-only route with its own key | `nabla/api/model_security_route.py` |
+| Reactive Resume | `rr-json` (bonsai) | Compose `apps/litellm/config.yaml` |
+| OpenCode | Claude Sonnet 5.5, small model gpt-4.1-mini | `~/.config/opencode/opencode.json` |
+| OpenClaw main, heartbeat, coder | gpt-4.1, gpt-4.1-mini, Claude Sonnet 5.5 | nabla-openclaw |
+| OpenClaw daily fastapi-sample improvement | gpt-4.1 (Codex has no credit; kept as a weaker-model compatibility check) | nabla-openclaw |
+
+`/run` is public, so it never gets an uncensored model.
+
 ## Use-case suites (05/12, `--use-case`)
 
 ### Coding: pytest suites that kill a mutation
