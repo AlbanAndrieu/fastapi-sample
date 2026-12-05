@@ -40,7 +40,9 @@ def catalog(declared: str | None = None, product: str | None = None) -> dict:
 
 
 def runtime(
-    image: str | None = "grafana/loki:3.7.11", *, stale: bool = False,
+    image: str | None = "grafana/loki:3.7.11",
+    *,
+    stale: bool = False,
 ) -> TrueNASRuntimeSnapshot:
     details = [{"service_name": "loki", "image": image}] if image else []
     return TrueNASRuntimeSnapshot(
@@ -64,18 +66,9 @@ def runtime(
 def test_drift_exact_tag_and_compose_default() -> None:
     variable = "prom/prometheus:" + "$" + "{PROMETHEUS_IMG:-v3.16.0}"
     assert _image(variable) == ("prom/prometheus", "v3.16.0", "")
-    assert (
-        _catalog_comparison("grafana/loki:3.7.11", "grafana/loki:3.7.11", False)
-        == "match"
-    )
-    assert (
-        _catalog_comparison("grafana/loki:3.7.11", "grafana/loki:3.7.6", False)
-        == "drift"
-    )
-    assert (
-        _catalog_comparison("grafana/loki:3.7.11", "example/loki:3.7.11", False)
-        == "drift"
-    )
+    assert _catalog_comparison("grafana/loki:3.7.11", "grafana/loki:3.7.11", False) == "match"
+    assert _catalog_comparison("grafana/loki:3.7.11", "grafana/loki:3.7.6", False) == "drift"
+    assert _catalog_comparison("grafana/loki:3.7.11", "example/loki:3.7.11", False) == "drift"
 
 
 def test_floating_tags_are_not_version_evidence() -> None:
@@ -87,7 +80,9 @@ def test_floating_tags_are_not_version_evidence() -> None:
 def test_unresolved_variables_digest_and_stale_fail_closed() -> None:
     assert (
         _catalog_comparison(
-            "grafana/loki:" + "$" + "{TAG}", "grafana/loki:3.7.11", False,
+            "grafana/loki:" + "$" + "{TAG}",
+            "grafana/loki:3.7.11",
+            False,
         )
         == "unknown"
     )
@@ -140,9 +135,7 @@ def test_renovate_requires_bot_and_exact_image_patch() -> None:
             "files": [
                 {
                     "filename": "apps/grafana/compose.yml",
-                    "patch": (
-                        "@@ -1,2 +1,2 @@\n- image: grafana/loki:3.7.6\n+ image: grafana/loki:3.7.11"
-                    ),
+                    "patch": ("@@ -1,2 +1,2 @@\n- image: grafana/loki:3.7.6\n+ image: grafana/loki:3.7.11"),
                 },
             ],
         },
@@ -159,9 +152,7 @@ def test_projection_reports_drift_lts_and_renovate_pr() -> None:
             "files": [
                 {
                     "filename": "apps/grafana/compose.yml",
-                    "patch": (
-                        "- image: grafana/loki:3.7.11\n+ image: grafana/loki:3.7.12"
-                    ),
+                    "patch": ("- image: grafana/loki:3.7.11\n+ image: grafana/loki:3.7.12"),
                 },
             ],
         },
@@ -217,9 +208,7 @@ def test_one_compose_file_other_image_is_not_loki_renovate() -> None:
             "files": [
                 {
                     "filename": "apps/grafana/compose.yml",
-                    "patch": (
-                        "- image: grafana/mimir:1.0.0\n+ image: grafana/mimir:1.0.1"
-                    ),
+                    "patch": ("- image: grafana/mimir:1.0.0\n+ image: grafana/mimir:1.0.1"),
                 },
             ],
         },
