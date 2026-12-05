@@ -1,0 +1,188 @@
+"""Hermetic acceptance for agent-pass triage (no network, third-party packages or CI)."""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+from pathlib import Path
+
+SOURCE = Path(__file__).resolve().parents[2] / "scripts/agent-pass-triage.py"
+
+
+class AgentPassContract(unittest.TestCase):
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        top = Path(self.tmp.name)
+        self.repo = top / "fastapi-sample"
+        self.repo.mkdir()
+        self.origin = top / "origin.git"
+        self.bin = top / "bin"
+        self.bin.mkdir()
+        subprocess.run(["git", "init", "--bare", str(self.origin)], check=True, capture_output=True)
+        subprocess.run(["git", "init", "-b", "master", str(self.repo)], check=True, capture_output=True)
+        self.env = os.environ.copy()
+        self.env.update({
+            "GIT_CONFIG_GLOBAL": str(top / "empty.gitconfig"),
+            "GIT_CONFIG_NOSYSTEM": "1",
+            "GIT_AUTHOR_NAME": "Fixture", "GIT_AUTHOR_EMAIL": "fixture@example.invalid",
+            "GIT_COMMITTER_NAME": "Fixture", "GIT_COMMITTER_EMAIL": "fixture@example.invalid",
+            "PATH": str(self.bin) + os.pathsep + os.environ.get("PATH", ""),
+            "FAKE_CALLS": str(top / "calls"),
+        })
+        (top / "empty.gitconfig").write_text("", encoding="utf-8")
+        (self.repo / "scripts").mkdir()
+        shutil.copy2(SOURCE, self.repo / "scripts/agent-pass-triage.py")
+        for name in ("agent-quality-gate.sh", "agent-publish.sh"):
+            (self.repo / "scripts" / name).write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+        self.fake("gh", """#!/usr/bin/env python3
+import json, os, subprocess, sys
+args=sys.argv[1:]
+sha=subprocess.check_output(['git','rev-parse','origin/master'],text=True).strip()
+if args[:2]==['pr','list']:
+ print(json.dumps([{'number':42,'title':'agent pass','headRefName':'feat/agent-pass', 'headRefOid':subprocess.check_output(['git','rev-parse','HEAD'],text=True).strip(), 'baseRefName':'master','isDraft':os.environ.get('OPEN_PR','1')=='1'}] if os.environ.get('HAS_PR','1')=='1' else []))
+elif args[:2]==['pr','checks']:
+ print(json.dumps([{'name':'tests','bucket':'fail' if os.environ.get('RED_CI')=='1' else 'pass'}]))
+elif args[:2]==['run','list']:
+ print(json.dumps([{'headSha':sha,'status':'completed','conclusion':'failure' if os.environ.get('RED_MASTER')=='1' else 'success','workflowName':name} for name in ('Python package','Production Smoke')]))
+else: sys.exit(3)
+""")
+        self.fake("just", """#!/usr/bin/env python3
+import os,time,sys
+with open(os.environ['FAKE_CALLS'],'a',encoding='utf-8') as f:f.write('just '+ ' '.join(sys.argv[1:])+'\\n')
+time.sleep(float(os.environ.get('FAKE_JUST_SLEEP','0')))
+sys.exit(int(os.environ.get('FAKE_JUST_EXIT','0')))
+""")
+        self.fake("uv", "#!/bin/sh\nexit 0\n")
+        self.git("add", ".")
+        self.git("commit", "-m", "initial")
+        self.git("remote", "add", "origin", str(self.origin))
+        self.git("push", "-u", "origin", "master")
+        self.git("switch", "-c", "feat/agent-pass")
+        self.git("commit", "--allow-empty", "-m", "agent pass")
+
+    def fake(self, name: str, script: str) -> None:
+        dest = self.bin / name
+        dest.write_text(script, encoding="utf-8")
+        dest.chmod(0o755)
+
+    def git(self, *args: str) -> str:
+        p = subprocess.run(["git", *args], cwd=self.repo, env=self.env,
+                           text=True, capture_output=True, check=True)
+        return p.stdout.strip()
+
+    def cmd(self, *args: str) -> subprocess.CompletedProcess[str]:
+        return subprocess.run([sys.executable, "scripts/agent-pass-triage.py", *args],
+                              cwd=self.repo, env=self.env, text=True, capture_output=True, timeout=9)
+
+    def test_owner_item_exact_commands_and_master_priority(self) -> None:
+        start = self.cmd("start")
+        self.assertEqual(start.returncode, 0, start.stderr)
+        self.assertEqual(len(re.findall(r"^ITEM=", start.stdout, re.M)), 1)
+        self.assertIn("ITEM=PR_GATE PR=#42", start.stdout)
+        self.assertIn("check --gate l1", start.stdout)
+        self.env["HAS_PR"] = "0"
+        self.env["RED_MASTER"] = "1"
+        out = self.cmd("start")
+        self.assertIn("ITEM=MASTER_RED", out.stdout)
+        self.assertNotIn("ITEM=H05", out.stdout)
+        self.env["RED_MASTER"] = "0"
+        self.assertIn("ITEM=H05", self.cmd("start").stdout)
+
+    def test_verification_worktree_branch_matches_pr_by_exact_sha(self) -> None:
+        self.git("switch", "-c", "verify/agent-pass-495")
+        result = self.cmd("start")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("ITEM=PR_GATE PR=#42", result.stdout)
+
+    def test_one_wait_is_not_not_run_and_no_duplicate_long_job(self) -> None:
+        self.env["FAKE_JUST_SLEEP"] = "0.4"
+        first = self.cmd("check", "--gate", "l1", "--wait", "0.01")
+        self.assertEqual(first.returncode, 0, first.stderr)
+        self.assertIn("EN_COURS : relance exactement la même commande", first.stdout)
+        second = self.cmd("check", "--gate", "l1", "--wait", "0.01")
+        self.assertIn("EN_COURS", second.stdout)
+        time.sleep(0.6)
+        third = self.cmd("check", "--gate", "l1", "--wait", "0.1")
+        self.assertIn("STATE=PASS", third.stdout)
+        self.cmd("check", "--gate", "l1", "--wait", "0")
+        self.assertEqual((Path(self.env["FAKE_CALLS"])).read_text().count("just test-local-first"), 1)
+
+    def test_red_gate_must_not_be_downgraded_to_suggestion(self) -> None:
+        self.env["FAKE_JUST_EXIT"] = "7"
+        check = self.cmd("check", "--gate", "l1", "--wait", "4")
+        self.assertEqual(check.returncode, 1, check.stdout + check.stderr)
+        self.assertIn("STATE=FAIL", check.stdout)
+        report = self.cmd("report", "--allow-silence")
+        self.assertIn("❌", report.stdout)
+        self.assertIn('"l1": "FAIL"', report.stdout)
+        self.assertIn("SILENCE=NO", report.stdout)
+
+    def test_master_red_never_green_or_silent(self) -> None:
+        self.env["RED_MASTER"] = "1"
+        report = self.cmd("report", "--allow-silence")
+        self.assertIn("MASTER=RED", report.stdout)
+        self.assertNotIn("✅", report.stdout)
+        self.assertIn("SILENCE=NO", report.stdout)
+
+    def test_red_ci_never_green_or_silent(self) -> None:
+        self.env["RED_CI"] = "1"
+        report = self.cmd("report", "--allow-silence")
+        self.assertIn("CI=RED", report.stdout)
+        self.assertNotIn("✅", report.stdout)
+        self.assertIn("SILENCE=NO", report.stdout)
+
+    def test_orphan_worker_is_failure_not_endless_in_progress(self) -> None:
+        sha = self.git("rev-parse", "HEAD")
+        gitpath = self.git("rev-parse", "--git-path", "agent-pass-triage")
+        cache = (self.repo / gitpath / sha)
+        cache.mkdir(parents=True)
+        (cache / "l1.json").write_text(json.dumps({"sha": sha, "gate": "l1", "state": "RUNNING",
+                                                   "started_at": time.time() - 10}))
+        (cache / "l1.lock").write_text("99999999")
+        result = self.cmd("check", "--gate", "l1", "--wait", "0.1")
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn("STATE=FAIL", result.stdout)
+
+    def test_refuses_uncommitted_tree_and_master(self) -> None:
+        (self.repo / "notes.txt").write_text("dirty")
+        p = self.cmd("start")
+        self.assertEqual(p.returncode, 2)
+        self.assertIn("uncommitted", p.stderr)
+        (self.repo / "notes.txt").unlink()
+        self.git("switch", "master")
+        p = self.cmd("start")
+        self.assertEqual(p.returncode, 2)
+        self.assertIn("non-default branch", p.stderr)
+
+    def test_cached_results_are_tied_to_head_sha(self) -> None:
+        self.assertEqual(self.cmd("check", "--gate", "l1", "--wait", "1").returncode, 0)
+        self.git("commit", "--allow-empty", "-m", "next SHA")
+        report = self.cmd("report")
+        self.assertIn('"l1": "NOT_RUN"', report.stdout)
+
+    def test_workflows_and_secrets_blocked_before_checks(self) -> None:
+        (self.repo / ".github/workflows").mkdir(parents=True)
+        (self.repo / ".github/workflows/new.yml").write_text("name: nope")
+        self.git("add", ".github/workflows/new.yml")
+        self.git("commit", "-m", "workflow")
+        p = self.cmd("start")
+        self.assertEqual(p.returncode, 2)
+        self.assertIn("workflow edits", p.stderr)
+        self.env["AGENT_WORKFLOW_CHANGE_APPROVED"] = "YES"
+        self.assertEqual(self.cmd("start").returncode, 2)  # agent cannot self-grant review
+        (self.repo / ".env.test").write_text("SECRET=not-a-real-secret")
+        self.git("add", ".env.test")
+        self.git("commit", "-m", "secret")
+        self.assertEqual(self.cmd("start").returncode, 2)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,33 @@
+# Example only: nabla-compose owns the actual LiteLLM gateway and credentials.
+# Validate the provider names/availability before applying; do not deploy here.
+model_list:
+  - model_name: agent-codex
+    litellm_params:
+      model: openai/gpt-5.3-codex
+      api_key: os.environ/OPENAI_API_KEY
+    model_info:
+      reasoning: true
+  - model_name: agent-claude
+    litellm_params:
+      model: anthropic/claude-sonnet-4-5
+      api_key: os.environ/ANTHROPIC_API_KEY
+    model_info:
+      reasoning: true
+  - model_name: agent-gpt41
+    litellm_params:
+      model: openai/gpt-4.1
+      api_key: os.environ/OPENAI_API_KEY
+    model_info:
+      reasoning: false
+router_settings:
+  fallbacks:
+    - agent-codex: [agent-claude, agent-gpt41]
+    - agent-claude: [agent-gpt41]
+  max_fallbacks: 2
+general_settings:
+  enforce_fallback_model_access: true
+  enforce_fallback_budget: true
+litellm_settings:
+  drop_params: true # unsupported reasoning parameters must not break gpt-4.1
+# Security: set per-model spending caps on a scoped LiteLLM virtual key,
+# not in this model list. See docs/agents/agent-pass-audit.md.
