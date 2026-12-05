@@ -327,8 +327,8 @@ class ModelComparisonContract(unittest.TestCase):
         self.assertEqual(plan["candidate_calls"], 84)
         self.assertEqual(plan["paid_candidate_calls"], 36)
         self.assertEqual(plan["max_judge_calls"], 84)
-        self.assertEqual(plan["max_requested_candidate_output_tokens"], 86016)
-        self.assertEqual(plan["max_requested_paid_output_tokens"], 36864)
+        self.assertEqual(plan["max_requested_candidate_output_tokens"], 122880)
+        self.assertEqual(plan["max_requested_paid_output_tokens"], 73728)
         self.assertEqual(plan["max_requested_judge_output_tokens"], 2688)
         self.assertIsNone(plan["billed_cost_usd"])
         self.assertEqual(RUNNER.planned_usage(RUNNER.LOCAL)["candidate_calls"], 48)
@@ -569,7 +569,8 @@ class SupportAndObservabilityContract(unittest.TestCase):
             )
             return RUNNER.subprocess.CompletedProcess(command, 0)
 
-        def fake_judge(review, tests, key, run_id, version, call):
+        def fake_judge(review, tests, key, run_id, version, call, **options):
+            self.assertEqual(options, {"judge": SUPPORT.JUDGE, "suite": "support-scope", "allowed": None})
             self.assertEqual(run_id, captured["session"])
             self.assertEqual(key, env[SUPPORT.JUDGE[1]])
             for row in review:
@@ -641,12 +642,14 @@ class SupportAndObservabilityContract(unittest.TestCase):
         posted = []
 
         def fake_request(path, body):
-            self.assertEqual(path, "/api/public/scores")
-            posted.extend(body)
-            return 201, {}
+            self.assertEqual(path, "/api/public/ingestion")
+            self.assertTrue(all(event["type"] == "score-create" and event["id"] == event["body"]["id"] for event in body["batch"]))
+            posted.extend(event["body"] for event in body["batch"])
+            return 207, {"successes": body["batch"], "errors": []}
 
         self.assertTrue(SUPPORT.export_scores(rows, "run-fixture", "support-scope", fake_request))
         self.assertEqual(posted, scores)
+        self.assertFalse(SUPPORT.export_scores(rows, "run-fixture", "support-scope", lambda path, body: (207, {"errors": [{"id": "x"}]})))
 
     def test_langfuse_prompt_is_eval_only_and_immutable(self):
         calls = []
@@ -670,7 +673,3 @@ class SupportAndObservabilityContract(unittest.TestCase):
                 lambda *args: (200, {"type": "chat", "prompt": []}),
             ),
         )
-
-
-if __name__ == "__main__":
-    unittest.main()
