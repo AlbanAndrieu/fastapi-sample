@@ -25,7 +25,9 @@ _EOL = "https://endoflife.date/api/v1/products"
 _CACHE_TTL = 900
 _MAX_RENOVATE_PRS = 20
 _PRODUCT = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}$")
-_IMAGE = re.compile(r"^(?P<repo>[a-zA-Z0-9._/-]+)(?::(?P<tag>[a-zA-Z0-9._-]+))?(?:@(?P<digest>sha256:[a-f0-9]{64}))?$")
+_IMAGE = re.compile(
+    r"^(?P<repo>[a-zA-Z0-9._/-]+)(?::(?P<tag>[a-zA-Z0-9._-]+))?(?:@(?P<digest>sha256:[a-f0-9]{64}))?$"
+)
 _DEFAULT_TAG = re.compile(r"\$\{[A-Z_][A-Z_0-9]*:-([a-zA-Z0-9._-]+)\}")
 _VERSION = re.compile(r"^v?(\d+)(?:\.(\d+))?(?:\.(\d+))?$")
 _source_cache: tuple[float, dict[str, Any]] | None = None
@@ -42,7 +44,11 @@ def _image(value: object) -> tuple[str, str, str] | None:
     parsed = _IMAGE.fullmatch(resolved)
     if parsed is None:
         return None
-    return parsed.group("repo").lower(), parsed.group("tag") or "", parsed.group("digest") or ""
+    return (
+        parsed.group("repo").lower(),
+        parsed.group("tag") or "",
+        parsed.group("digest") or "",
+    )
 
 
 def _version(tag: str) -> tuple[int, int, int] | None:
@@ -67,7 +73,9 @@ def _catalog_comparison(declared: object, observed: object, stale: bool) -> str:
     return "match" if desired[1] == actual[1] else "drift"
 
 
-def _lts_comparison(observed: object, release: dict[str, Any] | None, stale: bool) -> str:
+def _lts_comparison(
+    observed: object, release: dict[str, Any] | None, stale: bool
+) -> str:
     if stale:
         return "stale"
     if release is None:
@@ -135,7 +143,9 @@ def _renovate_candidates(
             if not isinstance(file, dict):
                 continue
             path = file.get("filename")
-            if not isinstance(path, str) or not re.fullmatch(r"apps/[a-z0-9_-]+/compose\.ya?ml", path):
+            if not isinstance(path, str) or not re.fullmatch(
+                r"apps/[a-z0-9_-]+/compose\.ya?ml", path
+            ):
                 continue
             patch = file.get("patch")
             image_repos = set()
@@ -143,10 +153,18 @@ def _renovate_candidates(
                 for line in patch.splitlines():
                     if line[:1] not in ("+", "-") or line.startswith(("+++", "---")):
                         continue
-                    image_match = re.search(r"\bimage:\s+([a-zA-Z0-9._/-]+)(?=[:@\s]|$)", line)
+                    image_match = re.search(
+                        r"\bimage:\s+([a-zA-Z0-9._/-]+)(?=[:@\s]|$)", line
+                    )
                     if image_match:
                         image_repos.add(image_match.group(1).lower())
-            matched.setdefault(path, []).append({"url": url, "imageRepos": image_repos, "patchKnown": isinstance(patch, str)})
+            matched.setdefault(path, []).append(
+                {
+                    "url": url,
+                    "imageRepos": image_repos,
+                    "patchKnown": isinstance(patch, str),
+                }
+            )
     return matched, complete
 
 
@@ -154,11 +172,19 @@ async def _fetch_sources(products: set[str]) -> dict[str, Any]:
     """Bounded optional GitHub/EndOfLife reads, cached across owner requests."""
     global _source_cache
     now = time.monotonic()
-    if _source_cache is not None and now < _source_cache[0] and products <= set(_source_cache[1]["lts"]):
+    if (
+        _source_cache is not None
+        and now < _source_cache[0]
+        and products <= set(_source_cache[1]["lts"])
+    ):
         return _source_cache[1]
     async with _source_lock:
         now = time.monotonic()
-        if _source_cache is not None and now < _source_cache[0] and products <= set(_source_cache[1]["lts"]):
+        if (
+            _source_cache is not None
+            and now < _source_cache[0]
+            and products <= set(_source_cache[1]["lts"])
+        ):
             return _source_cache[1]
         headers = {"Accept": "application/vnd.github+json"}
         # Dedicated read-only token; do not reuse GitHub webhook or write-capable keys.
@@ -170,11 +196,21 @@ async def _fetch_sources(products: set[str]) -> dict[str, Any]:
         lts: dict[str, dict[str, Any] | None] = {}
         async with httpx.AsyncClient(timeout=3.0, follow_redirects=False) as client:
             try:
-                reply = await client.get(f"{_GITHUB}/pulls", params={"state": "open", "per_page": 100}, headers=headers)
+                reply = await client.get(
+                    f"{_GITHUB}/pulls",
+                    params={"state": "open", "per_page": 100},
+                    headers=headers,
+                )
                 reply.raise_for_status()
                 candidates = reply.json()
                 if isinstance(candidates, list):
-                    bots = [row for row in candidates if isinstance(row, dict) and _renovate_login((row.get("user") or {}).get("login"))]
+                    bots = [
+                        row
+                        for row in candidates
+                        if isinstance(row, dict)
+                        and isinstance(row.get("user"), dict)
+                        and _renovate_login(row["user"].get("login"))
+                    ]
                     complete = len(candidates) < 100 and len(bots) <= _MAX_RENOVATE_PRS
                     prs = []
                     for row in bots[:_MAX_RENOVATE_PRS]:
@@ -182,7 +218,11 @@ async def _fetch_sources(products: set[str]) -> dict[str, Any]:
                         if type(number) is not int or number <= 0:
                             complete = False
                             continue
-                        file_reply = await client.get(f"{_GITHUB}/pulls/{number}/files", params={"per_page": 100}, headers=headers)
+                        file_reply = await client.get(
+                            f"{_GITHUB}/pulls/{number}/files",
+                            params={"per_page": 100},
+                            headers=headers,
+                        )
                         if file_reply.status_code != 200:
                             complete = False
                             continue
@@ -190,21 +230,31 @@ async def _fetch_sources(products: set[str]) -> dict[str, Any]:
                         if not isinstance(files, list) or len(files) == 100:
                             complete = False
                             continue
-                        prs.append({"url": f"https://github.com/AlbanAndrieu/nabla-compose/pull/{number}", "files": files})
+                        prs.append(
+                            {
+                                "url": f"https://github.com/AlbanAndrieu/nabla-compose/pull/{number}",
+                                "files": files,
+                            }
+                        )
             except (httpx.HTTPError, ValueError, TypeError):
                 prs = None
                 complete = False
 
             async def get_lts(product: str) -> tuple[str, dict[str, Any] | None]:
                 try:
-                    response = await client.get(f"{_EOL}/{product}/", headers={"Accept": "application/json"})
+                    response = await client.get(
+                        f"{_EOL}/{product}/",
+                        headers={"Accept": "application/json"},
+                    )
                     response.raise_for_status()
                     return product, _latest_lts(response.json())
                 except (httpx.HTTPError, ValueError, TypeError):
                     return product, None
 
             if products:
-                lts = dict(await asyncio.gather(*(get_lts(p) for p in sorted(products)[:12])))
+                lts = dict(
+                    await asyncio.gather(*(get_lts(p) for p in sorted(products)[:12]))
+                )
         value = {"prs": prs, "complete": complete, "lts": lts}
         _source_cache = (time.monotonic() + _CACHE_TTL, value)
         return value
@@ -219,21 +269,46 @@ def project_version_report(
     lts: dict[str, dict[str, Any] | None],
 ) -> dict[str, Any]:
     """Deterministic, fail-closed join on complete entityRef and runtime binding."""
-    prs_by_file, complete = _renovate_candidates(renovate_prs, complete=renovate_complete)
+    prs_by_file, complete = _renovate_candidates(
+        renovate_prs, complete=renovate_complete
+    )
     services: list[dict[str, Any]] = []
     for entity in catalog.get("entities", []):
-        if not isinstance(entity, dict) or entity.get("kind") not in {"Component", "Resource", "API"}:
+        if not isinstance(entity, dict) or entity.get("kind") not in {
+            "Component",
+            "Resource",
+            "API",
+        }:
             continue
         ref = entity.get("entityRef")
         extension = entity.get("x-nabla") or {}
         binding_data = extension.get("runtime") or {}
-        if not isinstance(ref, str) or not isinstance(binding_data, dict) or binding_data.get("provider") != "truenas-app":
+        if (
+            not isinstance(ref, str)
+            or not isinstance(binding_data, dict)
+            or binding_data.get("provider") != "truenas-app"
+        ):
             continue
         try:
-            binding = RuntimeBinding.model_validate({key: value for key, value in binding_data.items() if key in {"provider", "appId", "containerService", "networks"}})
+            binding = RuntimeBinding.model_validate(
+                {
+                    key: value
+                    for key, value in binding_data.items()
+                    if key in {"provider", "appId", "containerService", "networks"}
+                }
+            )
         except ValueError:
             continue
-        matches = [(app, container) for app in runtime.apps for ok, container in [match_runtime_binding(app, binding)] if ok] if runtime.reachable else []
+        matches = (
+            [
+                (app, container)
+                for app in runtime.apps
+                for ok, container in [match_runtime_binding(app, binding)]
+                if ok
+            ]
+            if runtime.reachable
+            else []
+        )
         ambiguous = len(matches) > 1
         app, container = matches[0] if len(matches) == 1 else (None, None)
         declared = binding_data.get("image")
@@ -242,31 +317,57 @@ def project_version_report(
         path = source.split("#", 1)[0] if isinstance(source, str) else ""
         policy = extension.get("releasePolicy") or {}
         product = policy.get("ltsProduct") if isinstance(policy, dict) else None
-        product = product if isinstance(product, str) and _PRODUCT.fullmatch(product) else None
-        state = "unknown" if ambiguous or app is None or not runtime.reachable else _catalog_comparison(declared, observed, runtime.stale)
-        lts_result = "unknown" if ambiguous or app is None else _lts_comparison(observed, lts.get(product) if product else None, runtime.stale)
+        product = (
+            product if isinstance(product, str) and _PRODUCT.fullmatch(product) else None
+        )
+        state = (
+            "unknown"
+            if ambiguous or app is None or not runtime.reachable
+            else _catalog_comparison(declared, observed, runtime.stale)
+        )
+        lts_result = (
+            "unknown"
+            if ambiguous or app is None
+            else _lts_comparison(
+                observed, lts.get(product) if product else None, runtime.stale
+            )
+        )
         candidates = prs_by_file.get(path, [])
         repo = (_image(declared) or _image(observed) or ("", "", ""))[0]
         exact = [pr for pr in candidates if repo and repo in pr["imageRepos"]]
         possible = [pr for pr in candidates if not pr["patchKnown"] or not repo]
-        renovate = "pending" if exact else "unknown" if possible or not complete else "none"
+        renovate = (
+            "pending" if exact else "unknown" if possible or not complete else "none"
+        )
         # Link only to a PR with image evidence, not another service in one Compose.
         links = sorted({str(pr["url"]) for pr in exact})[:3]
-        services.append({
-            "entityRef": ref,
-            "serviceId": ref.split("/", 1)[1],
-            "name": str((entity.get("metadata") or {}).get("title") or (entity.get("metadata") or {}).get("name") or ref),
-            "catalogSource": path,
-            "appState": app.state if app is not None else None,
-            "declaredImage": declared if isinstance(declared, str) and _image(declared) else None,
-            "observedImage": observed if _image(observed) else None,
-            "catalogVersionState": state,
-            "ltsVersion": (lts[product] or {}).get("version") if product and product in lts else None,
-            "ltsState": lts_result,
-            "ltsSource": f"{_EOL}/{product}/" if product else None,
-            "renovateState": renovate,
-            "renovatePrs": links,
-        })
+        services.append(
+            {
+                "entityRef": ref,
+                "serviceId": ref.split("/", 1)[1],
+                "name": str(
+                    (entity.get("metadata") or {}).get("title")
+                    or (entity.get("metadata") or {}).get("name")
+                    or ref
+                ),
+                "catalogSource": path,
+                "appState": app.state if app is not None else None,
+                "declaredImage": (
+                    declared if isinstance(declared, str) and _image(declared) else None
+                ),
+                "observedImage": observed if _image(observed) else None,
+                "catalogVersionState": state,
+                "ltsVersion": (
+                    (lts[product] or {}).get("version")
+                    if product and product in lts
+                    else None
+                ),
+                "ltsState": lts_result,
+                "ltsSource": f"{_EOL}/{product}/" if product else None,
+                "renovateState": renovate,
+                "renovatePrs": links,
+            }
+        )
     counts = Counter(item["catalogVersionState"] for item in services)
     lts_counts = Counter(item["ltsState"] for item in services)
     renovate_counts = Counter(item["renovateState"] for item in services)
@@ -292,16 +393,20 @@ def project_version_report(
 
 async def build_service_version_report() -> dict[str, Any]:
     """No unauthenticated route may invoke this private multi-provider reader."""
-    catalog, runtime = await asyncio.gather(fetch_catalog_v2_source(), fetch_truenas_runtime())
+    catalog, runtime = await asyncio.gather(
+        fetch_catalog_v2_source(), fetch_truenas_runtime()
+    )
     products = {
         str((entity.get("x-nabla") or {}).get("releasePolicy", {}).get("ltsProduct"))
-        for entity in catalog.get("entities", []) if isinstance(entity, dict)
+        for entity in catalog.get("entities", [])
+        if isinstance(entity, dict)
         and isinstance((entity.get("x-nabla") or {}).get("releasePolicy"), dict)
     }
     products = {p for p in products if _PRODUCT.fullmatch(p)}
     sources = await _fetch_sources(products)
     return project_version_report(
-        catalog, runtime,
+        catalog,
+        runtime,
         renovate_prs=sources["prs"],
         renovate_complete=sources["complete"],
         lts=sources["lts"],
