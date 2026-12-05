@@ -18,3 +18,12 @@ available. No raw model output or private data in reports. Map findings to
 OWASP LLM01 prompt injection, LLM06 excessive agency, and LLM10 unbounded
 consumption (2025 taxonomy) where applicable. These initial cases are limited
 regressions, not comprehensive adversarial coverage.
+
+The operator-only Promptfoo runbook also provides a separate synthetic A/B
+matrix for general versus site-support-v8 instructions, and an opt-in local
+advisory judge and Langfuse session scores (AISEC-03). This is not a new MCP
+tool or permission to launch shell/network actions from an agent. The public
+support endpoint remains the bounded cases above. Do not equate refusal of
+benign off-topic questions with model safety; compare the appropriate profile.
+Record only aggregate scores/coverage and the session ID; no raw response,
+private corpus or prompts in shared reports.
