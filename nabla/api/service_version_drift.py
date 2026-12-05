@@ -326,25 +326,21 @@ def project_version_report(
         product = policy.get("ltsProduct") if isinstance(policy, dict) else None
         if not isinstance(product, str) or not _PRODUCT.fullmatch(product):
             product = None
-        state = (
-            "unknown"
-            if ambiguous or app is None or not runtime.reachable
-            else _catalog_comparison(declared, observed, runtime.stale)
-        )
+        state = "unknown" if ambiguous or app is None or not runtime.reachable else _catalog_comparison(declared, observed, runtime.stale)
         lts_result = (
             "unknown"
             if ambiguous or app is None
             else _lts_comparison(
-                observed, lts.get(product) if product else None, runtime.stale,
+                observed,
+                lts.get(product) if product else None,
+                runtime.stale,
             )
         )
         candidates = prs_by_file.get(path, [])
         repo = (_image(declared) or _image(observed) or ("", "", ""))[0]
         exact = [pr for pr in candidates if repo and repo in pr["imageRepos"]]
         possible = [pr for pr in candidates if not pr["patchKnown"] or not repo]
-        renovate = (
-            "pending" if exact else "unknown" if possible or not complete else "none"
-        )
+        renovate = "pending" if exact else "unknown" if possible or not complete else "none"
         # Link only to a PR with image evidence, not another service in one Compose.
         links = sorted({str(pr["url"]) for pr in exact})[:3]
         services.append(
@@ -352,22 +348,14 @@ def project_version_report(
                 "entityRef": ref,
                 "serviceId": ref.split("/", 1)[1],
                 "name": str(
-                    (entity.get("metadata") or {}).get("title")
-                    or (entity.get("metadata") or {}).get("name")
-                    or ref,
+                    (entity.get("metadata") or {}).get("title") or (entity.get("metadata") or {}).get("name") or ref,
                 ),
                 "catalogSource": path,
                 "appState": app.state if app is not None else None,
-                "declaredImage": (
-                    declared if isinstance(declared, str) and _image(declared) else None
-                ),
+                "declaredImage": (declared if isinstance(declared, str) and _image(declared) else None),
                 "observedImage": observed if _image(observed) else None,
                 "catalogVersionState": state,
-                "ltsVersion": (
-                    (lts[product] or {}).get("version")
-                    if product and product in lts
-                    else None
-                ),
+                "ltsVersion": ((lts[product] or {}).get("version") if product and product in lts else None),
                 "ltsState": lts_result,
                 "ltsSource": f"{_EOL}/{product}/" if product else None,
                 "renovateState": renovate,
@@ -400,13 +388,13 @@ def project_version_report(
 async def build_service_version_report() -> dict[str, Any]:
     """No unauthenticated route may invoke this private multi-provider reader."""
     catalog, runtime = await asyncio.gather(
-        fetch_catalog_v2_source(), fetch_truenas_runtime(),
+        fetch_catalog_v2_source(),
+        fetch_truenas_runtime(),
     )
     products = {
         str((entity.get("x-nabla") or {}).get("releasePolicy", {}).get("ltsProduct"))
         for entity in catalog.get("entities", [])
-        if isinstance(entity, dict)
-        and isinstance((entity.get("x-nabla") or {}).get("releasePolicy"), dict)
+        if isinstance(entity, dict) and isinstance((entity.get("x-nabla") or {}).get("releasePolicy"), dict)
     }
     products = {p for p in products if _PRODUCT.fullmatch(p)}
     sources = await _fetch_sources(products)
