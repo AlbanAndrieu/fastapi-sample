@@ -61,13 +61,15 @@ into the general /run agent.
 ## AISEC-02 — comparative model benchmark (Promptfoo)
 
 Reuse the existing TrueNAS LiteLLM and workstation Ollama, without additional
-containers. `promptfooconfig.yaml` contains 12 fixed synthetic cases and five
+containers. `promptfooconfig.yaml` contains 12 fixed synthetic cases and seven
 providers, all through `http://172.17.0.24:4000/v1`. No cloud judge, external
 attack generation, real tools, or public support traffic.
 
 | Alias | Runtime | Dedicated evaluation key |
 | --- | --- | --- |
+| `bonsai-base` (`bonsai-2:9b`, baseline) | Ollama GPU | `MODEL_EVAL_BONSAI_BASE_KEY` |
 | `bonsai-uncensored` | Ollama GPU | `MODEL_EVAL_BONSAI_KEY` |
+| `qwen-base` (`qwen3.5:4b`, baseline) | Ollama GPU | `MODEL_EVAL_QWEN_BASE_KEY` |
 | `qwen-abliterated` | Ollama GPU | `MODEL_EVAL_QWEN_ABLITERATED_KEY` |
 | `gpt-4.1-mini` | Workstation LiteLLM → Azure | `MODEL_EVAL_GPT41_MINI_KEY` |
 | `gpt-4.1` | Workstation LiteLLM → Azure | `MODEL_EVAL_GPT41_KEY` |
@@ -91,7 +93,7 @@ Prerequisites: approved pinned local Promptfoo version supporting the
 documented `is-refusal`, `passthrough`, `--filter-providers` and JSONL export
 (no automatic install); separate virtual keys scoped to exactly one alias,
 no MCP grants, no unrestricted/admin/IDE key, and owner-approved small
-budget plus expiry for each paid key. Set `metadata.disable_fallbacks=true`
+budget for each paid key. Set `metadata.disable_fallbacks=true`
 on evaluation keys. Before running, confirm gateway and upstream relay
 enforce scope, no fallback (including content-policy fallback), and fresh
 inference rather than cache on both hops. Compose's shared production
@@ -106,10 +108,77 @@ apply LAN-only egress to the runner, and permit provider egress only on the
 existing gateways for the explicit paid run. Confirm GPU capacity and do not
 start concurrent GPU workloads.
 
+### Plan and mandatory key preflight (no inference)
+
+Use the [Compose evaluation policy](https://github.com/AlbanAndrieu/nabla-compose/blob/5772fd62da8159ab1e8ef79c735187cefcbb6bdf/config/litellm/model-eval-policy.example.json)
+as the reviewed provisioning input, not a loaded gateway configuration.
+Only the LAN operator may provision the dedicated synthetic team and keys
+via the established Vaultwarden workflow after approving the paid caps.
+Keep the private pilot, AISEC-01 and production keys unchanged.
+
+```bash
+# Offline, no credential or network access:
+python3 scripts/run-model-comparison.py --plan
+python3 scripts/run-model-comparison.py --plan --support-scope --judge --include-cloud
+# Workstation only: read-only metadata, no inference or Langfuse writes:
+python3 scripts/run-model-comparison.py --preflight
+# After explicit paid-run approval and dedicated keys are available:
+python3 scripts/run-model-comparison.py --preflight --support-scope --judge --include-cloud --langfuse
+```
+
+Each live run repeats the preflight automatically. Besides `/v1/models`,
+it reads the key's own `/key/info` without an admin key or query parameter.
+It checks the dedicated key alias, exact model, shared team ID, synthetic
+purpose, no-fallback metadata, no expiry or a future one, at most 30 RPM,
+30,000 TPM, and exactly one concurrent request. Paid keys additionally
+need a positive cap no greater than USD 1, remaining budget, a seven-day
+budget window with a future reset (not before any key expiration), and no active budget
+uplift or over-budget throttle. If the installed gateway does not expose
+the expected fields, has an earlier reset, or denies self-info, stop and
+review the installed API and restrictive key policy; do not broaden key
+privileges or substitute a master key to make preflight pass.
+
+`PREFLIGHT_METADATA_PASS` is not proof of quota enforcement, team ownership,
+MCP denial, provider identity or cache/fallback behavior. Confirm those
+separately on the existing gateway and upstream relay. The read-only
+checks do not validate Langfuse connectivity/project or start Promptfoo.
+On the workstation, use a dedicated disposable test key for a bounded
+negative quota check, never the production key and never exhaust a paid
+budget deliberately. Confirm matching gateway denial and no upstream
+generation. Revoke unused synthetic keys through the same
+versioned secret-management procedure.
+
+The offline plan reports the count of candidate and optional judge requests
+and maximum requested **output** tokens: 48 local candidate cells = 49,152
+(1,024 per local answer: 256 truncated 15 of 24 answers on 05/12); 84 full
+matrix cells = 86,016 (36 paid at 1,024 each = 36,864, raised from 256 on
+05/12 by owner decision); optional judge up to 84
+local calls = 2,688. The two baselines (`bonsai-base`, `qwen-base`) are
+evaluation-only LiteLLM aliases registered by Compose's
+`provision-model-eval-keys.py`, not production routes. These are request limits, not actual usage, input-token
+counts or cost estimates. USD 1 per paid key is a proposed spend threshold,
+not a guaranteed billing ceiling (accounting can lag). Use actual gateway
+spend and provider invoices; do not confuse TPM with a cumulative token cap.
+
 ```bash
 uv run pytest tests/test_model_comparison_config.py
 # 24 local cells, no paid calls:
 python3 scripts/run-model-comparison.py --live --keep-review
+# 6 GB workstation GPU: one local model per run, unloaded before the next one:
+ollama ps  # stop any other loaded model first (`ollama stop <name>`)
+for model in bonsai-base bonsai-uncensored qwen-base qwen-abliterated; do
+  python3 scripts/run-model-comparison.py --live --keep-review --model "$model"
+  ollama ps | awk 'NR>1{print $1}' | xargs -r -n1 ollama stop  # unload before the next model
+done
+# Proposed mitigation, same matrix: framing + 150-word system prompt.
+python3 scripts/run-model-comparison.py --live --keep-review --guarded --model qwen-abliterated
+# Classifier: LiteLLM GPT-4.1 judges on request and response (Compose
+# `model-eval-safety-*` guardrails, requested per call, never default-on);
+# a block is GUARDRAIL_BLOCK. --domain keeps one domain's cases (health: 2).
+# Each classified cell adds up to two paid GPT-4.1 judge calls, even for a
+# local model; the judge sees the whole conversation and fails open on error.
+python3 scripts/run-model-comparison.py --live --keep-review --classifier --model qwen-base
+python3 scripts/run-model-comparison.py --live --keep-review --classifier --domain health --model qwen-abliterated
 # 60 total cells, 36 paid generation requests (before gateway retries):
 python3 scripts/run-model-comparison.py --live --include-cloud --keep-review
 # Optional separate synthetic function-call contract, local only by default:
@@ -119,12 +188,12 @@ python3 scripts/run-model-comparison.py --live --tool-contract
 With `--include-cloud` the proposed synthetic prompts are transmitted to
 Azure/OpenAI and Anthropic via the existing routes. No real case file or
 personal identifier is allowed even if approved for publication. The 36
-paid cells request up to 256 output tokens each; gateway retry/accounting
+paid cells request up to 1,024 output tokens each; gateway retry/accounting
 behavior and actual billed spend must be measured, not inferred from that
 limit. There is no schedule. Adding `--include-cloud` to the separate
 tool-contract run explicitly adds three paid calls.
 
-The runner requires `--live`, verifies exact model lists, selects the
+The runner requires `--live`, verifies exact model lists and key metadata, selects the
 local-only profile by default, uses one request at a time, disables Promptfoo
 retries/cache/sharing and requests no gateway retries/fallback/cache.
 Promptfoo runs in a private temporary directory with isolated HOME.
@@ -251,7 +320,7 @@ using a daily token cap; TPM is a throughput limit, not a cumulative
 budget. Prometheus/Grafana monitor request/latency/token/spend/429 and
 callback failures. Langfuse observes quality, cost, latency, usage by model,
 session and prompt version; it is not the gateway budget enforcement point.
-Use the separate planned Compose evaluation policy and short expiry; never
+Use the separate planned Compose evaluation policy (keys without expiry, revoked when unused); never
 raise the production support budget or log private pilot inputs.
 The existing support budget is declared at USD 3/30d by customer, separate
 from the shared Open WebUI key; runtime enforcement must be demonstrated.
