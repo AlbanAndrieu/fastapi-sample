@@ -221,7 +221,7 @@ def test_uv_version_matches_across_mise_and_workflows() -> None:
     dockerfile = (ROOT / "Dockerfile").read_text(encoding="utf-8")
     assert f"COPY --from=ghcr.io/astral-sh/uv:{mise_uv.group(1)} /uv /usr/local/bin/uv" in dockerfile
     mise_lock = (ROOT / "mise.lock").read_text(encoding="utf-8")
-    assert f'[[tools.uv]]\\nversion = "{mise_uv.group(1)}"' in mise_lock
+    assert f'[[tools.uv]]\nversion = "{mise_uv.group(1)}"' in mise_lock
 
 
 def test_fastapi_cloud_cli_lock_is_current() -> None:
