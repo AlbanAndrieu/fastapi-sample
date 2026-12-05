@@ -32,12 +32,50 @@ def test_reports_gaps_and_state_differences(tmp_path, capsys):
     assert out["diff"]["same_revision"] is False
 
 
-def test_unexpected_state_breaks_the_sum(tmp_path):
+def test_unexpected_state_is_rejected_as_invalid_input(tmp_path):
     cloud = _write(tmp_path, "c.json", _snap([("A", "ok"), ("B", "down")]))
     nas = _write(tmp_path, "t.json", _snap([("A", "ok")]))
-    assert mod.main([str(cloud), str(nas)]) == 1
+    assert mod.main([str(cloud), str(nas)]) == 2
 
 
 def test_invalid_input_exits_2(tmp_path):
     bad = _write(tmp_path, "c.json", {"nope": 1})
     assert mod.main([str(bad), str(bad)]) == 2
+
+
+def test_duplicate_name_cannot_hide_a_difference(tmp_path, capsys):
+    cloud = _write(tmp_path, "c.json", _snap([("A", "ok"), ("A", "fail")]))
+    nas = _write(tmp_path, "t.json", _snap([("A", "ok")]))
+    assert mod.main([str(cloud), str(nas)]) == 2
+    assert "duplicate service name" in capsys.readouterr().err
+
+
+def test_non_mapping_or_unnamed_row_is_rejected(tmp_path, capsys):
+    cloud = _write(tmp_path, "c.json", _snap([("A", "ok")]))
+    nas = _write(tmp_path, "t.json", {**_snap([]), "services": [None]})
+    assert mod.main([str(cloud), str(nas)]) == 2
+    assert "invalid service row" in capsys.readouterr().err
+
+
+def test_invalid_state_does_not_get_reported_as_a_valid_diff(tmp_path, capsys):
+    cloud = _write(tmp_path, "c.json", _snap([("A", "unknown")]))
+    nas = _write(tmp_path, "t.json", _snap([("A", "down")]))
+    assert mod.main([str(cloud), str(nas)]) == 2
+    assert "invalid state" in capsys.readouterr().err
+
+
+def test_missing_catalog_revision_is_not_considered_equal(tmp_path, capsys):
+    cloud = _write(tmp_path, "c.json", {"boardState": "fresh", "services": [{"name": "A", "state": "ok"}]})
+    nas = _write(tmp_path, "t.json", {"boardState": "fresh", "services": [{"name": "A", "state": "ok"}]})
+    assert mod.main([str(cloud), str(nas)]) == 2
+    assert "catalogRevision" in capsys.readouterr().err
+
+
+def test_stale_board_is_allowed_but_missing_board_state_is_not(tmp_path, capsys):
+    cloud = _write(tmp_path, "c.json", {**_snap([("A", "unknown")]), "boardState": "stale"})
+    nas = _write(tmp_path, "t.json", _snap([("A", "unknown")]))
+    assert mod.main([str(cloud), str(nas)]) == 0
+    assert json.loads(capsys.readouterr().out)["cloud"]["boardState"] == "stale"
+    cloud = _write(tmp_path, "c.json", {**_snap([("A", "unknown")]), "boardState": None})
+    assert mod.main([str(cloud), str(nas)]) == 2
+    assert "boardState" in capsys.readouterr().err
