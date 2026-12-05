@@ -211,7 +211,8 @@ def test_python_ci_runs_fast_gate_before_heavy_dependency_sync() -> None:
         "Run repository pytest suite after dependency sync",
     )
     assert "workflow_dispatch:" in workflow
-    assert "format('origin/{0}', github.base_ref)" in workflow
+    assert "github.event.pull_request.base.sha" in workflow
+    assert "format('origin/{0}', github.base_ref)" not in workflow
     assert "'origin/master'" in workflow
     assert "\n    needs: preflight\n" in workflow
     assert "\n    needs: build\n" in workflow

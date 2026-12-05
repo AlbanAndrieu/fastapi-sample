@@ -53,7 +53,7 @@ jobs:
         id: ci_scope
         shell: bash
         env:
-          QUALITY_BASE_REF: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || 'origin/master' }}
+          QUALITY_BASE_REF: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || 'origin/master' }}
         run: |
           set -euo pipefail
           if [[ "${GITHUB_EVENT_NAME}" == "pull_request" ]]; then
@@ -101,7 +101,7 @@ jobs:
         timeout-minutes: 20
         id: agent_preflight
         env:
-          QUALITY_BASE_REF: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || 'origin/master' }}
+          QUALITY_BASE_REF: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || 'origin/master' }}
           QUALITY_LOG_TAIL: "1000"
           UV_NO_SYNC: "1"
           SKIP: "uv-sync,uv-lock,uv-export,pytest-collect"
