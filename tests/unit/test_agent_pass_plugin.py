@@ -3,6 +3,7 @@ import importlib.util
 import json
 from pathlib import Path
 import subprocess
+import shutil
 import tempfile
 import sys
 import unittest
@@ -73,20 +74,21 @@ class FastapiPlugin(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             (root / "docs").mkdir()
+            (root / "scripts/agent_plugins").mkdir(parents=True)
+            shutil.copy2(SOURCE, root / "scripts/agent_plugins/fastapi_roadmap.py")
             with (patch.object(native, "ROOT", root),
                   patch.object(native, "pr_state", return_value=("NONE", None)),
                   patch.object(native, "master_state", return_value="GREEN")):
-                for status in ("CODED", "ACCEPTED"):
-                    text = roadmap(status)
+                for text in (roadmap("CODED"), roadmap("ACCEPTED"), roadmap("NOT ACCEPTED"),
+                             roadmap("CODED", "historique ACCEPTED"),
+                             roadmap() + "## Historique\n| H05 | ACCEPTED | ancienne preuve |"):
                     (root / PLUGIN.SOURCE).write_text(text)
                     result = PLUGIN.response(request(text))
                     self.assertEqual(native.selection("fixture")[0], result["candidates"][0]["id"])
-                # Known stricter behavior: the old regex would accept a
-                # negated marker; the pilot must not advance in this case.
-                text = roadmap("NOT ACCEPTED")
-                (root / PLUGIN.SOURCE).write_text(text)
-                self.assertEqual(native.selection("fixture")[0], "H17")
-                self.assertEqual(PLUGIN.response(request(text))["candidates"][0]["id"], "H05")
+                for text in ("", roadmap() + "| H05 | ACCEPTED | doublon |"):
+                    (root / PLUGIN.SOURCE).write_text(text)
+                    self.assertEqual(native.selection("fixture")[0], "ROADMAP_EVIDENCE")
+                    self.assertEqual(PLUGIN.response(request(text))["status"], "BLOCKED")
 
     def test_actual_roadmap(self):
         text = (SOURCE.parents[2] / "docs/engineering-roadmap.md").read_text()

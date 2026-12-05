@@ -12,6 +12,7 @@ import fnmatch
 import json
 import os
 import re
+import runpy
 import subprocess
 import sys
 import time
@@ -121,11 +122,14 @@ def selection(branch: str) -> tuple[str, int | None, str]:
         return "PR_DISCOVERY_BLOCKED", None, master
     if master != "GREEN":
         return ("MASTER_RED" if master == "RED" else "MASTER_EVIDENCE"), None, master
-    # H05 precedes H17: only a versioned acceptance row can advance the queue.
-    roadmap = ROOT / "docs/engineering-roadmap.md"
-    accepted = bool(roadmap.is_file() and re.search(
-        r"(?im)^\|[^\n]*\bH05\b[^\n]*\bACCEPTED\b", roadmap.read_text(encoding="utf-8")))
-    return ("H17" if accepted else "H05"), None, master
+    # Reuse the same facts-only rule as the common engine, rather than a
+    # second regex that accepts negative or historical acceptance markers.
+    try:
+        facts = runpy.run_path(str(ROOT / "scripts/agent_plugins/fastapi_roadmap.py"))["facts"]
+        fact = facts((ROOT / "docs/engineering-roadmap.md").read_text(encoding="utf-8"))
+    except (OSError, ValueError, KeyError):
+        fact = None
+    return (fact[0] if fact else "ROADMAP_EVIDENCE"), None, master
 
 
 def gate_command(gate: str) -> tuple[str, ...]:
@@ -195,6 +199,8 @@ def start() -> int:
         print("COMMANDE=gh run list --branch master --limit 20 --json headSha,status,conclusion,workflowName")
     elif item == "PR_DISCOVERY_BLOCKED":
         print("COMMANDE=gh pr list --state open --json number,title,headRefName,baseRefName,isDraft")
+    elif item == "ROADMAP_EVIDENCE":
+        print("COMMANDE=git show HEAD:docs/engineering-roadmap.md")
     else:
         print("COMMANDE=just test-runtime-evidence")
         print("COMMANDE=python3 scripts/agent-pass-triage.py report")
