@@ -26,7 +26,7 @@ _CACHE_TTL = 900
 _MAX_RENOVATE_PRS = 20
 _PRODUCT = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}$")
 _IMAGE = re.compile(
-    r"^(?P<repo>[a-zA-Z0-9._/-]+)(?::(?P<tag>[a-zA-Z0-9._-]+))?(?:@(?P<digest>sha256:[a-f0-9]{64}))?$"
+    r"^(?P<repo>[a-zA-Z0-9._/-]+)(?::(?P<tag>[a-zA-Z0-9._-]+))?(?:@(?P<digest>sha256:[a-f0-9]{64}))?$",
 )
 _DEFAULT_TAG = re.compile(r"\$\{[A-Z_][A-Z_0-9]*:-([a-zA-Z0-9._-]+)\}")
 _VERSION = re.compile(r"^v?(\d+)(?:\.(\d+))?(?:\.(\d+))?$")
@@ -161,7 +161,7 @@ def _renovate_candidates(
                     if line[:1] not in ("+", "-") or line.startswith(("+++", "---")):
                         continue
                     image_match = re.search(
-                        r"\bimage:\s+([a-zA-Z0-9._/-]+)(?=[:@\s]|$)", line
+                        r"\bimage:\s+([a-zA-Z0-9._/-]+)(?=[:@\s]|$)", line,
                     )
                     if image_match:
                         image_repos.add(image_match.group(1).lower())
@@ -170,7 +170,7 @@ def _renovate_candidates(
                     "url": url,
                     "imageRepos": image_repos,
                     "patchKnown": isinstance(patch, str),
-                }
+                },
             )
     return matched, complete
 
@@ -241,7 +241,7 @@ async def _fetch_sources(products: set[str]) -> dict[str, Any]:
                             {
                                 "url": f"https://github.com/AlbanAndrieu/nabla-compose/pull/{number}",
                                 "files": files,
-                            }
+                            },
                         )
             except (httpx.HTTPError, ValueError, TypeError):
                 prs = None
@@ -277,7 +277,7 @@ def project_version_report(
 ) -> dict[str, Any]:
     """Deterministic, fail-closed join on complete entityRef and runtime binding."""
     prs_by_file, complete = _renovate_candidates(
-        renovate_prs, complete=renovate_complete
+        renovate_prs, complete=renovate_complete,
     )
     services: list[dict[str, Any]] = []
     for entity in catalog.get("entities", []):
@@ -302,7 +302,7 @@ def project_version_report(
                     key: value
                     for key, value in binding_data.items()
                     if key in {"provider", "appId", "containerService", "networks"}
-                }
+                },
             )
         except ValueError:
             continue
@@ -335,7 +335,7 @@ def project_version_report(
             "unknown"
             if ambiguous or app is None
             else _lts_comparison(
-                observed, lts.get(product) if product else None, runtime.stale
+                observed, lts.get(product) if product else None, runtime.stale,
             )
         )
         candidates = prs_by_file.get(path, [])
@@ -372,7 +372,7 @@ def project_version_report(
                 "ltsSource": f"{_EOL}/{product}/" if product else None,
                 "renovateState": renovate,
                 "renovatePrs": links,
-            }
+            },
         )
     counts = Counter(item["catalogVersionState"] for item in services)
     lts_counts = Counter(item["ltsState"] for item in services)
@@ -400,7 +400,7 @@ def project_version_report(
 async def build_service_version_report() -> dict[str, Any]:
     """No unauthenticated route may invoke this private multi-provider reader."""
     catalog, runtime = await asyncio.gather(
-        fetch_catalog_v2_source(), fetch_truenas_runtime()
+        fetch_catalog_v2_source(), fetch_truenas_runtime(),
     )
     products = {
         str((entity.get("x-nabla") or {}).get("releasePolicy", {}).get("ltsProduct"))

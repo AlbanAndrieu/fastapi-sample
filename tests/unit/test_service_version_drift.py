@@ -135,7 +135,7 @@ def test_lts_requires_real_vendor_policy_and_supported_cycle() -> None:
     )
     assert _lts_comparison("grafana/loki:3.7.11", None, False) == "unknown"
     assert _latest_lts(
-        {"result": {"releases": [{"isLts": False}]}}
+        {"result": {"releases": [{"isLts": False}]}},
     ) == {"available": False}
 
 
@@ -154,9 +154,9 @@ def test_renovate_requires_bot_and_exact_image_patch() -> None:
                         "@@ -1,2 +1,2 @@\n- image: grafana/loki:3.7.6"
                         "\n+ image: grafana/loki:3.7.11"
                     ),
-                }
+                },
             ],
-        }
+        },
     ]
     found, complete = _renovate_candidates(prs, complete=True)
     assert complete
@@ -174,9 +174,9 @@ def test_projection_reports_drift_lts_and_renovate_pr() -> None:
                         "- image: grafana/loki:3.7.11"
                         "\n+ image: grafana/loki:3.7.12"
                     ),
-                }
+                },
             ],
-        }
+        },
     ]
     report = project_version_report(
         catalog("grafana/loki:3.7.12", "loki"),
@@ -191,7 +191,7 @@ def test_projection_reports_drift_lts_and_renovate_pr() -> None:
     assert row["ltsState"] == "behind"
     assert row["renovateState"] == "pending"
     assert row["renovatePrs"] == [
-        "https://github.com/AlbanAndrieu/nabla-compose/pull/123"
+        "https://github.com/AlbanAndrieu/nabla-compose/pull/123",
     ]
     assert report["summary"]["catalogDrift"] == 1
     assert report["summary"]["renovatePending"] == 1
@@ -233,9 +233,9 @@ def test_one_compose_file_other_image_is_not_loki_renovate() -> None:
                         "- image: grafana/mimir:1.0.0"
                         "\n+ image: grafana/mimir:1.0.1"
                     ),
-                }
+                },
             ],
-        }
+        },
     ]
     row = project_version_report(
         catalog("grafana/loki:3.7.11"),
