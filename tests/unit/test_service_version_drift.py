@@ -78,6 +78,12 @@ def test_drift_exact_tag_and_compose_default() -> None:
     )
 
 
+def test_floating_tags_are_not_version_evidence() -> None:
+    assert _image("ghcr.io/llm/litellm:main-stable") is None
+    assert _catalog_comparison("redis:latest", "redis:latest", False) == "unknown"
+    assert _catalog_comparison("docker.io/library/redis:8.4", "redis:8.4", False) == "match"
+
+
 def test_unresolved_variables_digest_and_stale_fail_closed() -> None:
     assert (
         _catalog_comparison(
