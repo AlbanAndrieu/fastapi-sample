@@ -1,3 +1,10 @@
+# [1.56.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.55.0...1.56.0) (2026-12-05)
+
+
+### Features
+
+* **agent:** owner-only pentest route on the uncensored LiteLLM group ([#499](https://github.com/AlbanAndrieu/fastapi-sample/issues/499)) ([96479e2](https://github.com/AlbanAndrieu/fastapi-sample/commit/96479e28a8293023fe7ce2f9f89a312865cb29b0))
+
 # [1.55.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.54.0...1.55.0) (2026-12-05)
 
 
