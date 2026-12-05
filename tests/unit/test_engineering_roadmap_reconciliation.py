@@ -39,7 +39,8 @@ def test_active_roadmap_is_short_acceptance_backlog_not_legacy_history() -> None
         "64462bf225706dda86ad759b535aa1c9c6e4ff9e",
     ):
         assert marker in text
-    assert text.index("H05") < text.index("H17")
+    p0 = text.split("## P0 —", maxsplit=1)[1].split("## P1 —", maxsplit=1)[0]
+    assert p0.index("| **H05") < p0.index("| **H17")
     assert text.count("## P0 —") == 1
     assert text.count("## P1 —") == 1
     assert text.count("## P2 —") == 1
