@@ -43,6 +43,17 @@ def test_production_branch_and_release_branch_are_master() -> None:
     assert "\n  - main\n" not in release
 
 
+def test_pr_ci_preflight_uses_immutable_event_base() -> None:
+    """An in-flight PR merge-ref is checked against its event's base, not moving master."""
+    wf = (ROOT / ".github/workflows/python.yml").read_text(encoding="utf-8")
+    expected = "QUALITY_BASE_REF: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || 'origin/master' }}"
+    assert wf.count(expected) == 2  # scope + preflight
+    assert "format('origin/{0}', github.base_ref)" not in wf
+    gate = (ROOT / "scripts/agent-quality-gate.sh").read_text(encoding="utf-8")
+    assert 'git merge-base --is-ancestor "${BASE_REF}" HEAD' in gate
+    assert "QG_BASE_STALE" in gate
+
+
 def test_python_ci_provides_required_auth_settings() -> None:
     """CI retains its tests, but no longer deploys the application."""
     python_ci = (ROOT / ".github/workflows/python.yml").read_text(encoding="utf-8")

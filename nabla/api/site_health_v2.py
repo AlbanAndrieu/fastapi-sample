@@ -213,6 +213,8 @@ def with_cloud_observations(
     http_ages: dict[str, int] | None = None,
 ) -> SiteHealthV2:
     """Join only revision-validated evidence; HTTP reachability is not workload health."""
+    if projected.catalogRevision != catalog.catalogRevision:
+        raise ValueError("catalog/health revision mismatch")
     relevant = [entity for entity in catalog.entities if entity.kind in _RELEVANT_KINDS]
     counts = Counter(entity.metadata.name for entity in relevant)
     names = {entity.entityRef: entity.metadata.name for entity in relevant if counts[entity.metadata.name] == 1}

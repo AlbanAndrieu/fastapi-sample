@@ -251,6 +251,21 @@ def test_row_entity_ref_links_a_renamed_probe_and_is_never_shared():
     assert states["component:default/garage"] == "ok"
 
 
+def test_cloud_join_fails_closed_on_catalog_revision_mismatch():
+    """Never reattribute evidence to a different Backstage snapshot."""
+    catalog = _catalog()
+    previous = project_site_health_v2(catalog, {"state": "pending"})
+    updated = catalog.model_copy(update={"catalogRevision": "sha256:" + "b" * 64})
+    with pytest.raises(ValueError, match="catalog/health revision mismatch"):
+        with_cloud_observations(
+            updated,
+            previous,
+            {"garage": ("ok", 1)},
+            {"component:default/garage": "ok"},
+            {},
+        )
+
+
 def test_cloud_relay_and_http_are_distinct_revision_bound_evidence():
     catalog = _catalog()
     pending = project_site_health_v2(catalog, {"state": "pending"})
