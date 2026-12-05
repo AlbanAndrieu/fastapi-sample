@@ -1,3 +1,10 @@
+# [1.57.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.56.1...1.57.0) (2026-12-05)
+
+
+### Features
+
+* **scripts:** add --expect-total check to Cloud/TrueNAS comparison (H05) ([#503](https://github.com/AlbanAndrieu/fastapi-sample/issues/503)) ([104706b](https://github.com/AlbanAndrieu/fastapi-sample/commit/104706ba795be03c9ae030ee35372168dd4ab455))
+
 ## [1.56.1](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.56.0...1.56.1) (2026-12-05)
 
 
