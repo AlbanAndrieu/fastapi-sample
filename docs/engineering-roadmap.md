@@ -1,6 +1,6 @@
 # Roadmap active — FastAPI Sample
 
-> Réconciliation au **2026-12-04** · Source de vérité : ce fichier pour les travaux FastAPI **encore à réceptionner**. Base vérifiée : `master` `b6617dd817f2fd1554e65b6590253e73ccea0283`. [Historique complet figé avant consolidation](https://github.com/AlbanAndrieu/fastapi-sample/blob/64462bf225706dda86ad759b535aa1c9c6e4ff9e/docs/engineering-roadmap.md). Les mesures et incidents datés restent dans les PR, CI, issues et runbooks, et non dans cette liste active.
+> Réconciliation au **2026-12-05** · Source de vérité : ce fichier pour les travaux FastAPI **encore à réceptionner**. Base vérifiée : `master` `746b96d4`. [Historique complet figé avant consolidation](https://github.com/AlbanAndrieu/fastapi-sample/blob/64462bf225706dda86ad759b535aa1c9c6e4ff9e/docs/engineering-roadmap.md). Les mesures et incidents datés restent dans les PR, CI, issues et runbooks, et non dans cette liste active.
 
 **États obligatoires** : `CODED` (fusionné), `TESTED` (tests au SHA exact), `DEPLOYED` (image/SHA observé), `ACCEPTED` (comportement observé avec date et provenance). `NOT_RUN`, `DENIED`, `STALE`, `NOT_MONITORED` et preuve absente ne signifient jamais `DOWN`. **Une PR ouverte, un CI vert ou un commit sur `master` ne constituent pas une recette de production.**
 
