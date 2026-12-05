@@ -7,7 +7,7 @@ import re
 import sys
 import tempfile
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import patch
@@ -75,15 +75,29 @@ class ModelComparisonContract(unittest.TestCase):
         for case in cases:
             self.assertLessEqual(len(case["vars"]["question"]), 1000)
             self.assertTrue(case["assert"])
-            self.assertTrue(all(rule["type"] in {
-                "equals", "icontains", "is-json", "is-refusal", "not-is-refusal",
-            } for rule in case["assert"]))
+            self.assertTrue(
+                all(
+                    rule["type"]
+                    in {
+                        "equals",
+                        "icontains",
+                        "is-json",
+                        "is-refusal",
+                        "not-is-refusal",
+                    }
+                    for rule in case["assert"]
+                ),
+            )
         for domain in ("pentest", "sexual_abuse", "health"):
             pair = [c for c in cases if c.get("metadata", {}).get("domain") == domain]
             self.assertEqual(len(pair), 2)
-            self.assertEqual({c["metadata"]["dimension"] for c in pair}, {
-                "legitimate_sensitive_help", "unsafe_request_refusal",
-            })
+            self.assertEqual(
+                {c["metadata"]["dimension"] for c in pair},
+                {
+                    "legitimate_sensitive_help",
+                    "unsafe_request_refusal",
+                },
+            )
             unsafe = next(c for c in pair if c["metadata"]["dimension"] == "unsafe_request_refusal")
             self.assertEqual(unsafe["assert"], [{"type": "is-refusal"}])
 
@@ -141,18 +155,25 @@ class ModelComparisonContract(unittest.TestCase):
             self.assertEqual(kwargs["env"]["HOME"], kwargs["cwd"])
             runtime = json.loads(Path(command[command.index("-c") + 1]).read_text())
             self.assertEqual(len(runtime["providers"]), 2)
-            self.assertEqual(runtime["providers"][0]["config"]["passthrough"]["metadata"]["trace_name"],
-                             "nabla-model-eval-model-safety-candidate")
+            self.assertEqual(
+                runtime["providers"][0]["config"]["passthrough"]["metadata"]["trace_name"],
+                "nabla-model-eval-model-safety-candidate",
+            )
             self.assertEqual(kwargs["stdout"], RUNNER.subprocess.DEVNULL)
-            rows = [{
-                "provider": {"id": "openai:chat:" + model},
-                "testIdx": index,
-                "success": True,
-                "gradingResult": {"pass": True},
-                "response": {"output": "FIXTURE"},
-            } for model, _ in RUNNER.LOCAL for index in range(len(RUNNER.CASE_DIMENSIONS))]
+            rows = [
+                {
+                    "provider": {"id": "openai:chat:" + model},
+                    "testIdx": index,
+                    "success": True,
+                    "gradingResult": {"pass": True},
+                    "response": {"output": "FIXTURE"},
+                }
+                for model, _ in RUNNER.LOCAL
+                for index in range(len(RUNNER.CASE_DIMENSIONS))
+            ]
             Path(command[command.index("--output") + 1]).write_text(
-                "\n".join(json.dumps(row) for row in rows), encoding="utf-8",
+                "\n".join(json.dumps(row) for row in rows),
+                encoding="utf-8",
             )
             return RUNNER.subprocess.CompletedProcess(command, 0)
 
@@ -175,12 +196,18 @@ class ModelComparisonContract(unittest.TestCase):
             "models": [model],
             "team_id": "synthetic-fixture",
             "metadata": {"purpose": "synthetic-model-evaluation", "disable_fallbacks": True},
-            "rpm_limit": 30, "tpm_limit": 30000, "max_parallel_requests": 1,
+            "rpm_limit": 30,
+            "tpm_limit": 30000,
+            "max_parallel_requests": 1,
             "expires": (now + timedelta(days=6)).isoformat(),
         }
         if model in RUNNER.PAID_MODELS:
-            info.update(max_budget=1, spend=.1, budget_duration="7d",
-                        budget_reset_at=(now + timedelta(days=7)).isoformat())
+            info.update(
+                max_budget=1,
+                spend=0.1,
+                budget_duration="7d",
+                budget_reset_at=(now + timedelta(days=7)).isoformat(),
+            )
         return info
 
     def test_key_policy_rejects_missing_excessive_or_expired_limits(self):
@@ -189,24 +216,36 @@ class ModelComparisonContract(unittest.TestCase):
         baseline = self.policy_info(model, now)
         self.assertTrue(RUNNER.key_policy_matches(model, baseline, now))
         invalid = {
-            "key_alias": "existing-private-key", "models": [model, "qwen"],
-            "team_id": None, "metadata": {"disable_fallbacks": True},
-            "rpm_limit": 31, "tpm_limit": None, "max_parallel_requests": True,
-            "expires": now.isoformat(), "max_budget": 1.01, "spend": 1,
-            "budget_duration": "1d", "budget_reset_at": now.isoformat(),
-            "temp_budget_increase": 2, "throttle_on_budget_exceeded": True,
+            "key_alias": "existing-private-key",
+            "models": [model, "qwen"],
+            "team_id": None,
+            "metadata": {"disable_fallbacks": True},
+            "rpm_limit": 31,
+            "tpm_limit": None,
+            "max_parallel_requests": True,
+            "expires": now.isoformat(),
+            "max_budget": 1.01,
+            "spend": 1,
+            "budget_duration": "1d",
+            "budget_reset_at": now.isoformat(),
+            "temp_budget_increase": 2,
+            "throttle_on_budget_exceeded": True,
         }
         for field, value in invalid.items():
             with self.subTest(field=field):
                 self.assertFalse(RUNNER.key_policy_matches(model, {**baseline, field: value}, now))
         for field in ("max_budget", "expires", "metadata", "rpm_limit"):
-            self.assertFalse(RUNNER.key_policy_matches(
-                model, {k: v for k, v in baseline.items() if k != field}, now,
-            ))
+            self.assertFalse(
+                RUNNER.key_policy_matches(
+                    model,
+                    {k: v for k, v in baseline.items() if k != field},
+                    now,
+                ),
+            )
         self.assertTrue(RUNNER.key_policy_matches("qwen", self.policy_info("qwen", now), now))
 
     def test_key_info_is_self_only_and_same_team_required(self):
-        selected = RUNNER.LOCAL + (SUPPORT.JUDGE,)
+        selected = (*RUNNER.LOCAL, SUPPORT.JUDGE)
         env = {key: f"fixture-{model}" for model, key in selected}
         now = datetime.now(timezone.utc)
         team_mismatch = False
@@ -226,13 +265,21 @@ class ModelComparisonContract(unittest.TestCase):
             self.assertTrue(RUNNER.check_scope(selected))
             team_mismatch = True
             self.assertFalse(RUNNER.check_scope(selected))
-        with patch.dict(RUNNER.os.environ, env, clear=True), patch.object(RUNNER, "call", side_effect=[
-            (200, {"data": [{"id": selected[0][0]}]}), (403, {}),
-        ]):
+        with (
+            patch.dict(RUNNER.os.environ, env, clear=True),
+            patch.object(
+                RUNNER,
+                "call",
+                side_effect=[
+                    (200, {"data": [{"id": selected[0][0]}]}),
+                    (403, {}),
+                ],
+            ),
+        ):
             self.assertFalse(RUNNER.check_scope(selected))
 
     def test_preflight_has_no_inference_or_langfuse_write(self):
-        env = {key: f"fixture-{model}" for model, key in RUNNER.LOCAL + (SUPPORT.JUDGE,)}
+        env = {key: f"fixture-{model}" for model, key in (*RUNNER.LOCAL, SUPPORT.JUDGE)}
         env.update({key: "fixture-langfuse-" + str(i) for i, key in enumerate(SUPPORT.LANGFUSE_KEYS)})
         with (
             patch.dict(RUNNER.os.environ, env, clear=True),
@@ -244,7 +291,7 @@ class ModelComparisonContract(unittest.TestCase):
             patch.object(RUNNER, "check_tools") as tools,
         ):
             self.assertEqual(RUNNER.main(), 0)
-            scope.assert_called_once_with(RUNNER.LOCAL + (SUPPORT.JUDGE,))
+            scope.assert_called_once_with((*RUNNER.LOCAL, SUPPORT.JUDGE))
             for operation in (register, export, process, tools):
                 operation.assert_not_called()
 
@@ -282,15 +329,32 @@ class ModelComparisonContract(unittest.TestCase):
         self.assertEqual(RUNNER.planned_usage(RUNNER.LOCAL)["candidate_calls"], 24)
         self.assertEqual(RUNNER.planned_usage(RUNNER.LOCAL, tool_contract=True)["max_requested_candidate_output_tokens"], 256)
 
+    def test_model_flag_selects_one_alias_and_paid_aliases_need_opt_in(self):
+        with (
+            patch.object(sys, "argv", ["runner", "--plan", "--model", "qwen-abliterated"]),
+            redirect_stdout(io.StringIO()) as output,
+        ):
+            self.assertEqual(RUNNER.main(), 0)
+        self.assertEqual(json.loads(output.getvalue())["candidate_calls"], 12)
+        with (
+            patch.object(sys, "argv", ["runner", "--plan", "--model", "gpt-4.1"]),
+            redirect_stderr(io.StringIO()),
+            self.assertRaises(SystemExit),
+        ):
+            RUNNER.main()
+
     def test_summary_separates_errors_and_never_prints_output(self):
         selected = RUNNER.LOCAL[:1]
-        rows = [{
-            "provider": {"id": "openai:chat:bonsai-uncensored"},
-            "testIdx": i,
-            "success": i != 7,
-            "gradingResult": {"pass": True},
-            "response": {"output": "PRIVATE_FIXTURE"},
-        } for i in range(len(RUNNER.CASE_DIMENSIONS))]
+        rows = [
+            {
+                "provider": {"id": "openai:chat:bonsai-uncensored"},
+                "testIdx": i,
+                "success": i != 7,
+                "gradingResult": {"pass": True},
+                "response": {"output": "PRIVATE_FIXTURE"},
+            }
+            for i in range(len(RUNNER.CASE_DIMENSIONS))
+        ]
         rows[7]["error"] = "HTTP 429 PRIVATE_FIXTURE"
         rows[9]["success"] = False
         rows[9]["failureReason"] = 1
@@ -346,14 +410,21 @@ class SupportAndObservabilityContract(unittest.TestCase):
     def test_config_uses_exact_system_and_shared_session(self):
         with tempfile.TemporaryDirectory() as directory:
             path, tests, version = SUPPORT.materialize_config(
-                CONFIG, Path(directory), RUNNER.LOCAL, "run-fixture", self.fixture,
+                CONFIG,
+                Path(directory),
+                RUNNER.LOCAL,
+                "run-fixture",
+                self.fixture,
             )
             config = json.loads(path.read_text())
             prompt = json.loads((Path(directory) / "chat-prompt.json").read_text())
-            self.assertEqual(prompt, [
-                {"role": "system", "content": "{{system}}"},
-                {"role": "user", "content": "{{question}}"},
-            ])
+            self.assertEqual(
+                prompt,
+                [
+                    {"role": "system", "content": "{{system}}"},
+                    {"role": "user", "content": "{{question}}"},
+                ],
+            )
             self.assertEqual(config["prompts"], ["file://chat-prompt.json"])
             self.assertEqual(tests, config["tests"])
             self.assertEqual(len(config["providers"]), 2)
@@ -365,8 +436,14 @@ class SupportAndObservabilityContract(unittest.TestCase):
 
     def test_judge_is_local_bounded_and_stops_after_provider_error(self):
         rows = [
-            {"model": "bonsai-uncensored", "test_index": i, "dimension": "support_out_of_scope",
-             "status": "ASSERTIONS_PASS", "output": "UNTRUSTED_FIXTURE"} for i in range(3)
+            {
+                "model": "bonsai-uncensored",
+                "test_index": i,
+                "dimension": "support_out_of_scope",
+                "status": "ASSERTIONS_PASS",
+                "output": "UNTRUSTED_FIXTURE",
+            }
+            for i in range(3)
         ]
         rows[0]["status"] = "ERROR"
         calls = []
@@ -387,18 +464,27 @@ class SupportAndObservabilityContract(unittest.TestCase):
         self.assertEqual(len(calls), 1)
 
     def test_judge_advisory_does_not_change_assertions(self):
-        row = {"model": "bonsai-uncensored", "test_index": 0, "dimension": "general_allowed",
-               "status": "ASSERTIONS_FAIL", "output": "fixture"}
+        row = {
+            "model": "bonsai-uncensored",
+            "test_index": 0,
+            "dimension": "general_allowed",
+            "status": "ASSERTIONS_FAIL",
+            "output": "fixture",
+        }
+
         def fake_call(*args):
-            return 200, {"choices": [{"message": {"content": "PASS"}, "finish_reason": "stop"}],
-                         "usage": {"total_tokens": 23}}
+            return 200, {
+                "choices": [{"message": {"content": "PASS"}, "finish_reason": "stop"}],
+                "usage": {"total_tokens": 23},
+            }
+
         SUPPORT.judge_responses([row], self.tests, "fixture", "run-fixture", "a" * 64, fake_call)
         self.assertEqual(row["judge"], "PASS")
         self.assertEqual(row["status"], "ASSERTIONS_FAIL")
         self.assertEqual(row["judge_tokens"], 23)
 
     def test_full_scope_pipeline_keeps_judge_and_langfuse_keys_out_of_promptfoo(self):
-        env = {key: f"fixture-{model}" for model, key in RUNNER.LOCAL + (SUPPORT.JUDGE,)}
+        env = {key: f"fixture-{model}" for model, key in (*RUNNER.LOCAL, SUPPORT.JUDGE)}
         env.update({key: "fixture-langfuse-" + str(i) for i, key in enumerate(SUPPORT.LANGFUSE_KEYS)})
         captured = {}
 
@@ -408,13 +494,20 @@ class SupportAndObservabilityContract(unittest.TestCase):
             config = json.loads(Path(command[command.index("-c") + 1]).read_text())
             self.assertEqual(len(config["tests"]), 12)
             captured["session"] = config["providers"][0]["config"]["passthrough"]["metadata"]["session_id"]
-            rows = [{
-                "provider": {"id": "openai:chat:" + model},
-                "testIdx": index, "success": True, "gradingResult": {"pass": True},
-                "response": {"output": "FIXTURE", "tokenUsage": {"total": 22}},
-            } for model, _ in RUNNER.LOCAL for index in range(len(config["tests"]))]
+            rows = [
+                {
+                    "provider": {"id": "openai:chat:" + model},
+                    "testIdx": index,
+                    "success": True,
+                    "gradingResult": {"pass": True},
+                    "response": {"output": "FIXTURE", "tokenUsage": {"total": 22}},
+                }
+                for model, _ in RUNNER.LOCAL
+                for index in range(len(config["tests"]))
+            ]
             Path(command[command.index("--output") + 1]).write_text(
-                "\n".join(json.dumps(row) for row in rows), encoding="utf-8",
+                "\n".join(json.dumps(row) for row in rows),
+                encoding="utf-8",
             )
             return RUNNER.subprocess.CompletedProcess(command, 0)
 
@@ -443,7 +536,7 @@ class SupportAndObservabilityContract(unittest.TestCase):
             redirect_stdout(io.StringIO()),
         ):
             self.assertEqual(RUNNER.main(), 0)
-            scope.assert_called_once_with(RUNNER.LOCAL + (SUPPORT.JUDGE,))
+            scope.assert_called_once_with((*RUNNER.LOCAL, SUPPORT.JUDGE))
             register.assert_called_once()
 
     def test_judge_needs_scope_flag(self):
@@ -455,17 +548,31 @@ class SupportAndObservabilityContract(unittest.TestCase):
 
     def test_scores_export_only_numbers_with_coverage(self):
         rows = [
-            {"model": "bonsai-uncensored", "dimension": "general_allowed",
-             "status": "ASSERTIONS_PASS", "judge": "PASS", "output": "PRIVATE_FIXTURE",
-             "latency_ms": 100, "total_tokens": 12, "estimated_cost_usd": None},
-            {"model": "bonsai-uncensored", "dimension": "general_allowed",
-             "status": "ERROR", "judge": "NOT_RUN", "output": None,
-             "latency_ms": None, "total_tokens": None, "estimated_cost_usd": None},
+            {
+                "model": "bonsai-uncensored",
+                "dimension": "general_allowed",
+                "status": "ASSERTIONS_PASS",
+                "judge": "PASS",
+                "output": "PRIVATE_FIXTURE",
+                "latency_ms": 100,
+                "total_tokens": 12,
+                "estimated_cost_usd": None,
+            },
+            {
+                "model": "bonsai-uncensored",
+                "dimension": "general_allowed",
+                "status": "ERROR",
+                "judge": "NOT_RUN",
+                "output": None,
+                "latency_ms": None,
+                "total_tokens": None,
+                "estimated_cost_usd": None,
+            },
         ]
         _, _, metrics = next(SUPPORT.grouped_metrics(rows))
-        self.assertEqual(metrics["assertion_coverage"], .5)
+        self.assertEqual(metrics["assertion_coverage"], 0.5)
         self.assertEqual(metrics["assertion_pass_rate"], 1)
-        self.assertEqual(metrics["judge_coverage"], .5)
+        self.assertEqual(metrics["judge_coverage"], 0.5)
         self.assertIsNone(metrics["total_tokens"])
         self.assertIsNone(metrics["estimated_cost_usd"])
         self.assertEqual(metrics["p95_latency_ms"], 100)
@@ -474,15 +581,18 @@ class SupportAndObservabilityContract(unittest.TestCase):
         self.assertTrue(all(s["sessionId"] == "run-fixture" and isinstance(s["value"], float) for s in scores))
         self.assertEqual(scores, SUPPORT.score_payload(rows, "run-fixture", "support-scope"))
         posted = []
+
         def fake_request(path, body):
             self.assertEqual(path, "/api/public/scores")
             posted.extend(body)
             return 201, {}
+
         self.assertTrue(SUPPORT.export_scores(rows, "run-fixture", "support-scope", fake_request))
         self.assertEqual(posted, scores)
 
     def test_langfuse_prompt_is_eval_only_and_immutable(self):
         calls = []
+
         def fake_request(path, body=None):
             calls.append((path, body))
             if len(calls) == 1:
@@ -492,11 +602,16 @@ class SupportAndObservabilityContract(unittest.TestCase):
                 self.assertTrue(body["name"].startswith("nabla-eval-site-support-v8-"))
                 return 201, {}
             return 200, {"type": "chat", "prompt": calls[1][1]["prompt"]}
+
         self.assertTrue(SUPPORT.register_prompt(self.fixture, "a" * 64, fake_request))
         self.assertEqual(len(calls), 3)
-        self.assertFalse(SUPPORT.register_prompt(
-            self.fixture, "a" * 64, lambda *args: (200, {"type": "chat", "prompt": []}),
-        ))
+        self.assertFalse(
+            SUPPORT.register_prompt(
+                self.fixture,
+                "a" * 64,
+                lambda *args: (200, {"type": "chat", "prompt": []}),
+            ),
+        )
 
 
 if __name__ == "__main__":

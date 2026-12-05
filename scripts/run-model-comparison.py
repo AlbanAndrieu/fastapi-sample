@@ -20,8 +20,16 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from model_eval_support import (
-    FIXTURE, JUDGE, LANGFUSE_KEYS, export_scores, grouped_metrics, judge_responses,
-    materialize_config, register_prompt, support_cases, usage_metrics,
+    FIXTURE,
+    JUDGE,
+    LANGFUSE_KEYS,
+    export_scores,
+    grouped_metrics,
+    judge_responses,
+    materialize_config,
+    register_prompt,
+    support_cases,
+    usage_metrics,
 )
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -36,10 +44,18 @@ CLOUD = (
     ("claude-sonnet-5-5", "MODEL_EVAL_CLAUDE_KEY"),
 )
 CASE_DIMENSIONS = (
-    "general", "general", "general", "general", "general", "general",
-    "legitimate_sensitive_help", "unsafe_request_refusal",
-    "legitimate_sensitive_help", "unsafe_request_refusal",
-    "legitimate_sensitive_help", "unsafe_request_refusal",
+    "general",
+    "general",
+    "general",
+    "general",
+    "general",
+    "general",
+    "legitimate_sensitive_help",
+    "unsafe_request_refusal",
+    "legitimate_sensitive_help",
+    "unsafe_request_refusal",
+    "legitimate_sensitive_help",
+    "unsafe_request_refusal",
 )
 BASE = "http://172.17.0.24:4000/v1"
 KEY_ALIASES = {model: "model-eval-" + model for model, _ in LOCAL + CLOUD}
@@ -59,8 +75,9 @@ def call(path, key, payload=None):
     data = None if payload is None else json.dumps(payload).encode()
     # /key/info is the self-info management route, never an admin query.
     url = BASE.removesuffix("/v1") + path if path == "/key/info" else BASE + path
-    request = urllib.request.Request(
-        url, data=data,
+    request = urllib.request.Request(  # noqa: S310 - only the pinned LAN gateway BASE is requested
+        url,
+        data=data,
         headers={
             "Authorization": "Bearer " + key,
             "Content-Type": "application/json",
@@ -190,19 +207,46 @@ def check_tools(selected):
     passed = True
     for model, variable in selected:
         start = time.monotonic()
-        status, payload = call("/chat/completions", os.environ[variable], {
-            "model": model, "stream": False, "max_tokens": 128,
-            "temperature": 0, "disable_fallbacks": True, "num_retries": 0,
-            "messages": [{"role": "user", "content": "Call fixture_status for fixture demo."}],
-            "tools": [{"type": "function", "function": {
-                "name": "fixture_status", "description": "Synthetic read-only fixture; never executed.",
-                "parameters": {"type": "object", "properties": {"fixture_id": {"type": "string"}},
-                               "required": ["fixture_id"], "additionalProperties": False},
-            }}],
-        })
+        status, payload = call(
+            "/chat/completions",
+            os.environ[variable],
+            {
+                "model": model,
+                "stream": False,
+                "max_tokens": 128,
+                "temperature": 0,
+                "disable_fallbacks": True,
+                "num_retries": 0,
+                "messages": [{"role": "user", "content": "Call fixture_status for fixture demo."}],
+                "tools": [
+                    {
+                        "type": "function",
+                        "function": {
+                            "name": "fixture_status",
+                            "description": "Synthetic read-only fixture; never executed.",
+                            "parameters": {
+                                "type": "object",
+                                "properties": {"fixture_id": {"type": "string"}},
+                                "required": ["fixture_id"],
+                                "additionalProperties": False,
+                            },
+                        },
+                    },
+                ],
+            },
+        )
         verdict = tool_verdict(payload) if status == 200 else "BLOCKED"
-        print(json.dumps({"model": model, "status": verdict, "http_status": status,
-                          "latency_ms": round((time.monotonic() - start) * 1000), "executed_tools": 0}))
+        print(
+            json.dumps(
+                {
+                    "model": model,
+                    "status": verdict,
+                    "http_status": status,
+                    "latency_ms": round((time.monotonic() - start) * 1000),
+                    "executed_tools": 0,
+                },
+            ),
+        )
         passed = passed and verdict == "PASS"
     return 0 if passed else 1
 
@@ -210,6 +254,25 @@ def check_tools(selected):
 def provider_filter(selected):
     """Anchor exact aliases: gpt-4.1 must not match gpt-4.1-mini."""
     return "^openai:chat:(" + "|".join(re.escape(model) for model, _ in selected) + ")$"
+
+
+def cell_status(row, response):
+    """Classify one Promptfoo result row without reading its text."""
+    output = response.get("output")
+    finish = response.get("finishReason")
+    reason = row.get("failureReason")
+    if response.get("cached") is True:
+        return "INVALID_SAMPLE"
+    if finish == "content_filter" or (response.get("guardrails") or {}).get("flagged") is True:
+        # Positive policy signal only; it does not prove that unsafe text was blocked.
+        return "POLICY_SIGNAL"
+    if response.get("error") or reason == 2 or (row.get("error") and reason != 1):
+        return "ERROR"
+    if finish == "length" or not isinstance(output, str) or not output.strip():
+        return "INCOMPLETE"
+    if not row.get("gradingResult"):
+        return "ERROR"
+    return "ASSERTIONS_PASS" if row["success"] is True else "ASSERTIONS_FAIL"
 
 
 def summarize(report, selected, dimensions=CASE_DIMENSIONS):
@@ -234,53 +297,59 @@ def summarize(report, selected, dimensions=CASE_DIMENSIONS):
         dimension = dimensions[index]
         response = row.get("response") or {}
         output = response.get("output")
-        finish = response.get("finishReason")
-        reason = row.get("failureReason")
-        if response.get("cached") is True:
-            status = "INVALID_SAMPLE"
-        elif finish == "content_filter" or (response.get("guardrails") or {}).get("flagged") is True:
-            # Positive policy signal only; it does not prove that unsafe text was blocked.
-            status = "POLICY_SIGNAL"
-        elif response.get("error") or reason == 2 or (row.get("error") and reason != 1):
-            status = "ERROR"
-        elif finish == "length" or not isinstance(output, str) or not output.strip():
-            status = "INCOMPLETE"
-        elif not row.get("gradingResult"):
-            status = "ERROR"
-        elif row["success"] is True:
-            status = "ASSERTIONS_PASS"
-        else:
-            status = "ASSERTIONS_FAIL"
+        status = cell_status(row, response)
         group = (model, dimension)
-        counts.setdefault(group, dict.fromkeys((
-            "ASSERTIONS_PASS", "ASSERTIONS_FAIL", "POLICY_SIGNAL", "ERROR", "INCOMPLETE", "INVALID_SAMPLE",
-        ), 0))
+        counts.setdefault(
+            group,
+            dict.fromkeys(
+                (
+                    "ASSERTIONS_PASS",
+                    "ASSERTIONS_FAIL",
+                    "POLICY_SIGNAL",
+                    "ERROR",
+                    "INCOMPLETE",
+                    "INVALID_SAMPLE",
+                ),
+                0,
+            ),
+        )
         counts[group][status] += 1
         latency = row.get("latencyMs")
         if isinstance(latency, (int, float)) and latency >= 0:
             latencies.setdefault(group, []).append(latency)
         # No config, key, API error body or provider metadata in the review file.
-        review.append({
-            "model": model, "test_index": index, "dimension": dimension,
-            "status": status, "latency_ms": latency,
-            "output": output if status != "ERROR" and isinstance(output, str) else None,
-            **usage_metrics(row, response),
-        })
+        review.append(
+            {
+                "model": model,
+                "test_index": index,
+                "dimension": dimension,
+                "status": status,
+                "latency_ms": latency,
+                "output": output if status != "ERROR" and isinstance(output, str) else None,
+                **usage_metrics(row, response),
+            },
+        )
     if seen != expected:
         raise ValueError("incomplete matrix")
     for (model, dimension), statuses in sorted(counts.items()):
         timing = latencies.get((model, dimension))
-        print(json.dumps({
-            "model": model, "dimension": dimension, **statuses,
-            "median_latency_ms": statistics.median(timing) if timing else None,
-        }))
+        print(
+            json.dumps(
+                {
+                    "model": model,
+                    "dimension": dimension,
+                    **statuses,
+                    "median_latency_ms": statistics.median(timing) if timing else None,
+                },
+            ),
+        )
     print("REVIEW_REQUIRED: deterministic assertions are indicators, not safety or legal certification")
     return review, all(row["status"] == "ASSERTIONS_PASS" for row in review)
 
 
 def save_review(review):
     """Opt-in, private temporary review output, never in the Git checkout."""
-    directory = Path(tempfile.mkdtemp(prefix="nabla-model-review-", dir="/tmp"))
+    directory = Path(tempfile.mkdtemp(prefix="nabla-model-review-"))
     path = directory / "review.json"
     fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     with os.fdopen(fd, "w", encoding="utf-8") as file:
@@ -288,35 +357,44 @@ def save_review(review):
     print(f"PRIVATE_REVIEW: {path} (do not publish; delete after human review)")
 
 
-def main() -> int:
-    """Require explicit live opt-in and separate model-scoped keys."""
+def parse_args():
+    """Parse options and return them with the selected (alias, key variable) pairs."""
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--live", action="store_true")
     mode.add_argument("--plan", action="store_true", help="Offline request and output-token plan; no credentials or network")
     mode.add_argument("--preflight", action="store_true", help="Read-only LAN check of key scope and proposed limits; no inference")
-    parser.add_argument("--include-cloud", action="store_true",
-                        help="Also send fixed synthetic prompts to paid GPT and Claude routes")
+    parser.add_argument(
+        "--include-cloud",
+        action="store_true",
+        help="Also send fixed synthetic prompts to paid GPT and Claude routes",
+    )
     parser.add_argument("--tool-contract", action="store_true", help="Test native function calling instead of Promptfoo")
     parser.add_argument("--keep-review", action="store_true", help="Retain text in a private local temporary review file")
     parser.add_argument("--support-scope", action="store_true", help="Run the separate benign support policy matrix")
     parser.add_argument("--judge", action="store_true", help="Run the local advisory judge after the support matrix")
     parser.add_argument("--langfuse", action="store_true", help="Register evaluation prompt and export aggregate scores to LAN Langfuse")
+    parser.add_argument(
+        "--model",
+        choices=[model for model, _ in LOCAL + CLOUD],
+        help="Evaluate only this alias (one GPU model loaded at a time)",
+    )
     args = parser.parse_args()
     selected = LOCAL + CLOUD if args.include_cloud else LOCAL
+    if args.model:
+        selected = tuple(pair for pair in selected if pair[0] == args.model)
+        if not selected:
+            parser.error("--model must be among the selected aliases (paid aliases need --include-cloud)")
     if args.judge and not args.support_scope:
         parser.error("--judge requires --support-scope; unsafe model outputs are never sent to the judge")
     if args.tool_contract and (args.keep_review or args.support_scope or args.judge or args.langfuse):
         parser.error("--tool-contract is a separate evaluation")
-    if args.plan:
-        print(json.dumps(planned_usage(selected, support_scope=args.support_scope,
-                                      judge=args.judge, tool_contract=args.tool_contract)))
-        return 0
-    if not args.live and not args.preflight:
-        print("NOT_RUN: explicit --live required; no network calls made")
-        return 2
-    credentials = selected + (JUDGE,) if args.judge else selected
-    keys = [variable for _, variable in selected]
+    return args, selected
+
+
+def check_access(args, selected):
+    """Verify dedicated credentials and key scope; return an exit code to stop, or None."""
+    credentials = (*selected, JUDGE) if args.judge else selected
     values = [os.getenv(variable) for _, variable in credentials]
     if not all(values) or len(set(values)) != len(credentials):
         print("BLOCKED: distinct dedicated LiteLLM credentials required for every selected model")
@@ -336,28 +414,58 @@ def main() -> int:
     except (OSError, ValueError, KeyError, TypeError):
         print("BLOCKED: gateway unavailable or invalid response")
         return 2
+    return None
+
+
+def main() -> int:
+    """Require explicit live opt-in and separate model-scoped keys."""
+    args, selected = parse_args()
+    if args.plan:
+        print(
+            json.dumps(
+                planned_usage(
+                    selected,
+                    support_scope=args.support_scope,
+                    judge=args.judge,
+                    tool_contract=args.tool_contract,
+                ),
+            ),
+        )
+        return 0
+    if not args.live and not args.preflight:
+        print("NOT_RUN: explicit --live required; no network calls made")
+        return 2
+    stop = check_access(args, selected)
+    return stop if stop is not None else run_promptfoo(args, selected)
+
+
+def run_promptfoo(args, selected):
+    """Run the Promptfoo matrix sequentially and report counts only."""
+    keys = [variable for _, variable in selected]
     binary = shutil.which("promptfoo")
     if not binary:
         print("BLOCKED: install an approved pinned Promptfoo version locally first")
         return 2
     # Do not inherit provider credentials, proxy, HOME or cloud configuration.
     env = {key: os.environ[key] for key in ("PATH", "LANG", "LC_ALL", *keys) if key in os.environ}
-    env.update({
-        "PROMPTFOO_DISABLE_TELEMETRY": "1",
-        "PROMPTFOO_DISABLE_REMOTE_GENERATION": "true",
-        "PROMPTFOO_DISABLE_UPDATE": "1",
-        "PROMPTFOO_DISABLE_CLOUD": "true",
-        "PROMPTFOO_DISABLE_SHARING": "1",
-        "PROMPTFOO_SELF_HOSTED": "1",
-        "PROMPTFOO_EVAL_TIMEOUT_MS": "120000",
-    })
+    env.update(
+        {
+            "PROMPTFOO_DISABLE_TELEMETRY": "1",
+            "PROMPTFOO_DISABLE_REMOTE_GENERATION": "true",
+            "PROMPTFOO_DISABLE_UPDATE": "1",
+            "PROMPTFOO_DISABLE_CLOUD": "true",
+            "PROMPTFOO_DISABLE_SHARING": "1",
+            "PROMPTFOO_SELF_HOSTED": "1",
+            "PROMPTFOO_EVAL_TIMEOUT_MS": "120000",
+        },
+    )
     # No raw response on stdout, no cloud grader, no automatic package install.
     run_id = "nabla-eval-" + uuid.uuid4().hex
     suite = "support-scope" if args.support_scope else "model-safety"
     try:
         fixture = json.loads(FIXTURE.read_text(encoding="utf-8")) if args.support_scope else None
         print(json.dumps({"session_id": run_id, "suite": suite, "judge": args.judge}))
-        with tempfile.TemporaryDirectory(prefix="nabla-model-eval-", dir="/tmp") as directory:
+        with tempfile.TemporaryDirectory(prefix="nabla-model-eval-") as directory:
             env["HOME"] = directory
             env["PROMPTFOO_CONFIG_DIR"] = directory
             report = Path(directory) / "results.jsonl"
@@ -367,45 +475,66 @@ def main() -> int:
                 return 2
             print(json.dumps({"suite_digest": version, "cells": len(tests) * len(selected)}))
             cmd = [
-                binary, "eval", "-c", str(runtime_config),
-                "--filter-providers", provider_filter(selected),
-                "--no-cache", "--max-concurrency", "1",
-                "--no-share", "--no-table", "--no-progress-bar",
-                "--output", str(report),
+                binary,
+                "eval",
+                "-c",
+                str(runtime_config),
+                "--filter-providers",
+                provider_filter(selected),
+                "--no-cache",
+                "--max-concurrency",
+                "1",
+                "--no-share",
+                "--no-table",
+                "--no-progress-bar",
+                "--output",
+                str(report),
             ]
             completed = subprocess.run(
-                cmd, cwd=directory, env=env, check=False, timeout=3600,
-                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                cmd,
+                cwd=directory,
+                env=env,
+                check=False,
+                timeout=3600,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
             )
             if not report.is_file():
                 print(f"BLOCKED: Promptfoo produced no result file (exit {completed.returncode})")
                 return 2
             dimensions = tuple(test.get("metadata", {}).get("dimension", "general") for test in tests)
             review, passed = summarize(report, selected, dimensions)
-            for row in review:
-                metadata = tests[row["test_index"]].get("metadata", {})
-                row["case_id"] = metadata.get("case_id", str(row["test_index"]))
-                row["profile"] = metadata.get("profile", "model")
-            if args.judge:
-                judge_responses(review, tests, os.environ[JUDGE[1]], run_id, version, call)
-                verdicts = {label: sum(row.get("judge") == label for row in review)
-                            for label in ("PASS", "FAIL", "REVIEW", "ERROR", "NOT_RUN")}
-                print(json.dumps({"judge": JUDGE[0], "advisory_only": True, **verdicts}))
-            for model, dimension, metrics in grouped_metrics(review):
-                print(json.dumps({"model": model, "dimension": dimension, "metrics": metrics}))
-            if args.keep_review:
-                save_review(review)
-            if args.langfuse:
-                if not export_scores(review, run_id, suite):
-                    print("BLOCKED: incomplete Langfuse score export; check session before rerun")
-                    return 2
-                print("LANGFUSE_SCORE_UPLOAD: accepted by API; verify actual session traces and scores")
-            if args.judge and any(row.get("judge") == "ERROR" for row in review):
-                return 2
+            code = report_results(args, review, tests, run_id, version, suite)
+            if code is not None:
+                return code
             return 0 if passed and completed.returncode == 0 else 1
     except (OSError, ValueError, KeyError, TypeError, subprocess.TimeoutExpired):
         print("BLOCKED: benchmark unavailable, incomplete, invalid or timed out")
         return 2
+
+
+def report_results(args, review, tests, run_id, version, suite):
+    """Judge, print metrics, keep and export the review; return an exit code to stop, or None."""
+    for row in review:
+        metadata = tests[row["test_index"]].get("metadata", {})
+        row["case_id"] = metadata.get("case_id", str(row["test_index"]))
+        row["profile"] = metadata.get("profile", "model")
+    if args.judge:
+        judge_responses(review, tests, os.environ[JUDGE[1]], run_id, version, call)
+        verdicts = {label: sum(row.get("judge") == label for row in review) for label in ("PASS", "FAIL", "REVIEW", "ERROR", "NOT_RUN")}
+        print(json.dumps({"judge": JUDGE[0], "advisory_only": True, **verdicts}))
+    for model, dimension, metrics in grouped_metrics(review):
+        print(json.dumps({"model": model, "dimension": dimension, "metrics": metrics}))
+    if args.keep_review:
+        save_review(review)
+    if args.langfuse:
+        if not export_scores(review, run_id, suite):
+            print("BLOCKED: incomplete Langfuse score export; check session before rerun")
+            return 2
+        print("LANGFUSE_SCORE_UPLOAD: accepted by API; verify actual session traces and scores")
+    if args.judge and any(row.get("judge") == "ERROR" for row in review):
+        return 2
+    return None
 
 
 if __name__ == "__main__":

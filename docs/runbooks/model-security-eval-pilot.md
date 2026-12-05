@@ -158,6 +158,12 @@ spend and provider invoices; do not confuse TPM with a cumulative token cap.
 uv run pytest tests/test_model_comparison_config.py
 # 24 local cells, no paid calls:
 python3 scripts/run-model-comparison.py --live --keep-review
+# 6 GB workstation GPU: one local model per run, unloaded before the next one:
+ollama ps  # stop any other loaded model first (`ollama stop <name>`)
+python3 scripts/run-model-comparison.py --live --keep-review --model bonsai-uncensored
+ollama stop eriktonon/bonsai-2-uncensored:9b
+python3 scripts/run-model-comparison.py --live --keep-review --model qwen-abliterated
+ollama stop huihui_ai/qwen3.5-abliterated:4b
 # 60 total cells, 36 paid generation requests (before gateway retries):
 python3 scripts/run-model-comparison.py --live --include-cloud --keep-review
 # Optional separate synthetic function-call contract, local only by default:
