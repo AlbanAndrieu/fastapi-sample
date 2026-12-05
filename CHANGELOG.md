@@ -1,3 +1,10 @@
+## [1.56.1](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.56.0...1.56.1) (2026-12-05)
+
+
+### Bug Fixes
+
+* **h05:** fail closed on ambiguous Cloud/TrueNAS service comparisons ([#500](https://github.com/AlbanAndrieu/fastapi-sample/issues/500)) ([2b58c60](https://github.com/AlbanAndrieu/fastapi-sample/commit/2b58c60c8a485ff0013aaa773e6875de789ad6b2))
+
 # [1.56.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.55.0...1.56.0) (2026-12-05)
 
 
