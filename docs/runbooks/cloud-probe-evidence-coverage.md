@@ -27,6 +27,8 @@ Ne jamais comparer un total Cloud avec un total OWNER TrueNAS provenant d'une au
 4. Après sommeil Cloud, vérifier cache Redis signé et reprise autonome : les nombres d'un ancien instantané sont explicitement historiques, jamais un vert actuel.
 5. Pour les sources Prometheus/Gatus, remonter aux métriques ou à la sonde d'origine. Une réponse `HTTP FAILED` Gatus et l'état d'un endpoint Uptime Kuma sont deux preuves distinctes ; ne pas propager un échec sans lien de dépendance.
 
+Comparaison hors ligne (CODED, `uv run pytest -q tests/unit/test_compare_ui_services.py`) : enregistrer les deux réponses `/api/ui/services` puis `python3 scripts/compare-ui-services.py cloud.json truenas.json` (somme des cinq états, écarts de services et d'état, révision).
+
 ```bash
 curl -fsS --max-time 10 https://fastapi-sample.fastapicloud.dev/api/ui/services |
   jq '{boardState, catalogRevision, total:(.services|length)}'
