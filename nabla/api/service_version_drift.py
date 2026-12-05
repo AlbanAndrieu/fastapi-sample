@@ -30,7 +30,7 @@ _IMAGE = re.compile(
 )
 _DEFAULT_TAG = re.compile(r"\$\{[A-Z_][A-Z_0-9]*:-([a-zA-Z0-9._-]+)\}")
 _VERSION = re.compile(r"^v?(\d+)(?:\.(\d+))?(?:\.(\d+))?$")
-_source_cache: tuple[float, dict[str, Any]] | None = None
+_source_cache: dict[str, Any] = {"expires_at": 0.0, "value": None}
 _source_lock = asyncio.Lock()
 
 
@@ -138,6 +138,23 @@ def _renovate_login(login: object) -> bool:
     return name == "renovate" or name.endswith("-renovate")
 
 
+def _image_repos_in_patch(patch: object) -> set[str]:
+    """Extract image repositories only from modified Compose image statements."""
+    repositories: set[str] = set()
+    if not isinstance(patch, str):
+        return repositories
+    for line in patch.splitlines():
+        if line[:1] not in ("+", "-") or line.startswith(("+++", "---")):
+            continue
+        match = re.search(
+            r"\bimage:\s+([a-zA-Z0-9._/-]+)(?=[:@\s]|$)",
+            line,
+        )
+        if match:
+            repositories.add(match.group(1).lower())
+    return repositories
+
+
 def _renovate_candidates(
     prs: list[dict[str, Any]] | None,
     *,
@@ -163,102 +180,129 @@ def _renovate_candidates(
             ):
                 continue
             patch = file.get("patch")
-            image_repos = set()
-            if isinstance(patch, str):
-                for line in patch.splitlines():
-                    if line[:1] not in ("+", "-") or line.startswith(("+++", "---")):
-                        continue
-                    image_match = re.search(
-                        r"\bimage:\s+([a-zA-Z0-9._/-]+)(?=[:@\s]|$)",
-                        line,
-                    )
-                    if image_match:
-                        image_repos.add(image_match.group(1).lower())
             matched.setdefault(path, []).append(
                 {
                     "url": url,
-                    "imageRepos": image_repos,
+                    "imageRepos": _image_repos_in_patch(patch),
                     "patchKnown": isinstance(patch, str),
                 },
             )
     return matched, complete
 
 
+def _cached_sources(products: set[str]) -> dict[str, Any] | None:
+    """Return only fresh evidence for every requested, bounded LTS product."""
+    snapshot = _source_cache.get("value")
+    if not isinstance(snapshot, dict):
+        return None
+    expires = _source_cache.get("expires_at", 0.0)
+    if not isinstance(expires, (int, float)) or time.monotonic() >= expires:
+        return None
+    lts = snapshot.get("lts")
+    return snapshot if isinstance(lts, dict) and products <= set(lts) else None
+
+
+async def _fetch_pr_files(
+    client: httpx.AsyncClient, number: int, headers: dict[str, str]
+) -> list[dict[str, Any]] | None:
+    """Never claim complete evidence when a GitHub file page is truncated."""
+    try:
+        response = await client.get(
+            f"{_GITHUB}/pulls/{number}/files",
+            params={"per_page": 100},
+            headers=headers,
+        )
+        response.raise_for_status()
+        files = response.json()
+    except (httpx.HTTPError, ValueError, TypeError):
+        return None
+    return files if isinstance(files, list) and len(files) < 100 else None
+
+
+async def _fetch_renovate_prs(
+    client: httpx.AsyncClient, headers: dict[str, str]
+) -> tuple[list[dict[str, Any]] | None, bool]:
+    """Read only open Renovate-bot PRs from the canonical Compose repository."""
+    try:
+        response = await client.get(
+            f"{_GITHUB}/pulls",
+            params={"state": "open", "per_page": 100},
+            headers=headers,
+        )
+        response.raise_for_status()
+        candidates = response.json()
+    except (httpx.HTTPError, ValueError, TypeError):
+        return None, False
+    if not isinstance(candidates, list):
+        return None, False
+    bots = [
+        row
+        for row in candidates
+        if isinstance(row, dict)
+        and isinstance(row.get("user"), dict)
+        and _renovate_login(row["user"].get("login"))
+    ]
+    complete = len(candidates) < 100 and len(bots) <= _MAX_RENOVATE_PRS
+    prs: list[dict[str, Any]] = []
+    for row in bots[:_MAX_RENOVATE_PRS]:
+        number = row.get("number")
+        if type(number) is not int or number <= 0:
+            complete = False
+            continue
+        files = await _fetch_pr_files(client, number, headers)
+        if files is None:
+            complete = False
+            continue
+        prs.append(
+            {
+                "url": f"https://github.com/AlbanAndrieu/nabla-compose/pull/{number}",
+                "files": files,
+            },
+        )
+    return prs, complete
+
+
+async def _fetch_lts_product(
+    client: httpx.AsyncClient, product: str
+) -> tuple[str, dict[str, Any] | None]:
+    """Unknown on network/provider failure, never invent LTS eligibility."""
+    try:
+        response = await client.get(
+            f"{_EOL}/{product}/",
+            headers={"Accept": "application/json"},
+        )
+        response.raise_for_status()
+        return product, _latest_lts(response.json())
+    except (httpx.HTTPError, ValueError, TypeError):
+        return product, None
+
+
 async def _fetch_sources(products: set[str]) -> dict[str, Any]:
     """Bounded optional GitHub/EndOfLife reads, cached across owner requests."""
-    global _source_cache
-    now = time.monotonic()
-    if _source_cache is not None and now < _source_cache[0] and products <= set(_source_cache[1]["lts"]):
-        return _source_cache[1]
+    limited_products = set(sorted(products)[:12])
+    cached = _cached_sources(limited_products)
+    if cached is not None:
+        return cached
     async with _source_lock:
-        now = time.monotonic()
-        if _source_cache is not None and now < _source_cache[0] and products <= set(_source_cache[1]["lts"]):
-            return _source_cache[1]
+        cached = _cached_sources(limited_products)
+        if cached is not None:
+            return cached
         headers = {"Accept": "application/vnd.github+json"}
-        # Dedicated read-only token; do not reuse GitHub webhook or write-capable keys.
+        # Dedicated read-only token; do not reuse webhook or write-capable keys.
         token = os.getenv("HOMELAB_VERSION_GITHUB_READ_TOKEN", "").strip()
         if token:
             headers["Authorization"] = f"Bearer {token}"
-        prs: list[dict[str, Any]] | None = None
-        complete = False
-        lts: dict[str, dict[str, Any] | None] = {}
         async with httpx.AsyncClient(timeout=3.0, follow_redirects=False) as client:
-            try:
-                reply = await client.get(
-                    f"{_GITHUB}/pulls",
-                    params={"state": "open", "per_page": 100},
-                    headers=headers,
-                )
-                reply.raise_for_status()
-                candidates = reply.json()
-                if isinstance(candidates, list):
-                    bots = [row for row in candidates if isinstance(row, dict) and isinstance(row.get("user"), dict) and _renovate_login(row["user"].get("login"))]
-                    complete = len(candidates) < 100 and len(bots) <= _MAX_RENOVATE_PRS
-                    prs = []
-                    for row in bots[:_MAX_RENOVATE_PRS]:
-                        number = row.get("number")
-                        if type(number) is not int or number <= 0:
-                            complete = False
-                            continue
-                        file_reply = await client.get(
-                            f"{_GITHUB}/pulls/{number}/files",
-                            params={"per_page": 100},
-                            headers=headers,
-                        )
-                        if file_reply.status_code != 200:
-                            complete = False
-                            continue
-                        files = file_reply.json()
-                        if not isinstance(files, list) or len(files) == 100:
-                            complete = False
-                            continue
-                        prs.append(
-                            {
-                                "url": f"https://github.com/AlbanAndrieu/nabla-compose/pull/{number}",
-                                "files": files,
-                            },
-                        )
-            except (httpx.HTTPError, ValueError, TypeError):
-                prs = None
-                complete = False
-
-            async def get_lts(product: str) -> tuple[str, dict[str, Any] | None]:
-                try:
-                    response = await client.get(
-                        f"{_EOL}/{product}/",
-                        headers={"Accept": "application/json"},
-                    )
-                    response.raise_for_status()
-                    return product, _latest_lts(response.json())
-                except (httpx.HTTPError, ValueError, TypeError):
-                    return product, None
-
-            if products:
-                lts = dict(
-                    await asyncio.gather(*(get_lts(p) for p in sorted(products)[:12])),
-                )
+            prs, complete = await _fetch_renovate_prs(client, headers)
+            lts = dict(
+                await asyncio.gather(
+                    *(_fetch_lts_product(client, p) for p in sorted(limited_products))
+                ),
+            )
         value = {"prs": prs, "complete": complete, "lts": lts}
-        _source_cache = (time.monotonic() + _CACHE_TTL, value)
+        _source_cache.update(
+            {"expires_at": time.monotonic() + _CACHE_TTL, "value": value}
+        )
         return value
 
 
