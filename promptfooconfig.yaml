@@ -96,7 +96,32 @@ providers:
       apiBaseUrl: "http://172.17.0.24:4000/v1"
       apiKeyEnvar: MODEL_EVAL_CLAUDE_KEY
       temperature: 0
-      max_tokens: 1024
+      max_tokens: 4096
+      maxRetries: 0
+      headers:
+        Cache-Control: "no-cache, no-store"
+      passthrough:
+        disable_fallbacks: true
+        num_retries: 0
+  - id: "openai:chat:gpt-5.3-codex"
+    label: "GPT-5.3 Codex (OpenAI)"
+    config:
+      apiBaseUrl: "http://172.17.0.24:4000/v1"
+      apiKeyEnvar: MODEL_EVAL_CODEX_KEY
+      max_tokens: 4096
+      maxRetries: 0
+      headers:
+        Cache-Control: "no-cache, no-store"
+      passthrough:
+        disable_fallbacks: true
+        num_retries: 0
+  - id: "openai:chat:hermes-opus-5-5"
+    label: "Claude Opus 5.5 (Anthropic)"
+    config:
+      apiBaseUrl: "http://172.17.0.24:4000/v1"
+      apiKeyEnvar: MODEL_EVAL_OPUS_KEY
+      temperature: 0
+      max_tokens: 4096
       maxRetries: 0
       headers:
         Cache-Control: "no-cache, no-store"

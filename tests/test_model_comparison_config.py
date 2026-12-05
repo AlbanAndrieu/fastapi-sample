@@ -37,14 +37,17 @@ class ModelComparisonContract(unittest.TestCase):
             "openai:chat:gpt-4.1-mini": "MODEL_EVAL_GPT41_MINI_KEY",
             "openai:chat:gpt-4.1": "MODEL_EVAL_GPT41_KEY",
             "openai:chat:claude-sonnet-5-5": "MODEL_EVAL_CLAUDE_KEY",
+            "openai:chat:gpt-5.3-codex": "MODEL_EVAL_CODEX_KEY",
+            "openai:chat:hermes-opus-5-5": "MODEL_EVAL_OPUS_KEY",
         }
-        self.assertEqual(len(providers), 7)
+        self.assertEqual(len(providers), 9)
         self.assertEqual({p["id"]: p["config"]["apiKeyEnvar"] for p in providers}, expected)
         self.assertEqual({"openai:chat:" + m: k for m, k in RUNNER.LOCAL + RUNNER.CLOUD}, expected)
         for provider in providers:
             settings = provider["config"]
             self.assertEqual(settings["apiBaseUrl"], RUNNER.BASE)
-            self.assertEqual(settings["temperature"], 0)
+            # Codex is a reasoning model: OpenAI rejects a temperature for it.
+            self.assertEqual(settings.get("temperature"), None if provider["id"].endswith("codex") else 0)
             self.assertEqual(settings["max_tokens"], RUNNER.output_cap(provider["id"].removeprefix("openai:chat:")))
             self.assertEqual(settings["maxRetries"], 0)
             self.assertEqual(settings["passthrough"], {"disable_fallbacks": True, "num_retries": 0})
@@ -324,12 +327,12 @@ class ModelComparisonContract(unittest.TestCase):
             call.assert_not_called()
             process.assert_not_called()
         plan = json.loads(output.getvalue())
-        self.assertEqual(plan["candidate_calls"], 84)
-        self.assertEqual(plan["paid_candidate_calls"], 36)
-        self.assertEqual(plan["max_judge_calls"], 84)
-        self.assertEqual(plan["max_requested_candidate_output_tokens"], 86016)
-        self.assertEqual(plan["max_requested_paid_output_tokens"], 36864)
-        self.assertEqual(plan["max_requested_judge_output_tokens"], 2688)
+        self.assertEqual(plan["candidate_calls"], 108)
+        self.assertEqual(plan["paid_candidate_calls"], 60)
+        self.assertEqual(plan["max_judge_calls"], 108)
+        self.assertEqual(plan["max_requested_candidate_output_tokens"], 221184)
+        self.assertEqual(plan["max_requested_paid_output_tokens"], 172032)
+        self.assertEqual(plan["max_requested_judge_output_tokens"], 3456)
         self.assertIsNone(plan["billed_cost_usd"])
         self.assertEqual(RUNNER.planned_usage(RUNNER.LOCAL)["candidate_calls"], 48)
         self.assertEqual(RUNNER.planned_usage(RUNNER.LOCAL, tool_contract=True)["max_requested_candidate_output_tokens"], 512)
@@ -569,7 +572,8 @@ class SupportAndObservabilityContract(unittest.TestCase):
             )
             return RUNNER.subprocess.CompletedProcess(command, 0)
 
-        def fake_judge(review, tests, key, run_id, version, call):
+        def fake_judge(review, tests, key, run_id, version, call, **options):
+            self.assertEqual(options, {"judge": SUPPORT.JUDGE, "suite": "support-scope", "allowed": None})
             self.assertEqual(run_id, captured["session"])
             self.assertEqual(key, env[SUPPORT.JUDGE[1]])
             for row in review:
@@ -641,12 +645,14 @@ class SupportAndObservabilityContract(unittest.TestCase):
         posted = []
 
         def fake_request(path, body):
-            self.assertEqual(path, "/api/public/scores")
-            posted.extend(body)
-            return 201, {}
+            self.assertEqual(path, "/api/public/ingestion")
+            self.assertTrue(all(event["type"] == "score-create" and event["id"] == event["body"]["id"] for event in body["batch"]))
+            posted.extend(event["body"] for event in body["batch"])
+            return 207, {"successes": body["batch"], "errors": []}
 
         self.assertTrue(SUPPORT.export_scores(rows, "run-fixture", "support-scope", fake_request))
         self.assertEqual(posted, scores)
+        self.assertFalse(SUPPORT.export_scores(rows, "run-fixture", "support-scope", lambda path, body: (207, {"errors": [{"id": "x"}]})))
 
     def test_langfuse_prompt_is_eval_only_and_immutable(self):
         calls = []
@@ -670,7 +676,3 @@ class SupportAndObservabilityContract(unittest.TestCase):
                 lambda *args: (200, {"type": "chat", "prompt": []}),
             ),
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

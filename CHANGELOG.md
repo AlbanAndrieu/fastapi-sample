@@ -1,3 +1,10 @@
+# [1.54.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.53.0...1.54.0) (2026-12-05)
+
+
+### Features
+
+* **evals:** coding and cited family-law use-case suites ([#496](https://github.com/AlbanAndrieu/fastapi-sample/issues/496)) ([d1e20be](https://github.com/AlbanAndrieu/fastapi-sample/commit/d1e20be5273b0b29470a857b7cfd2b10306c83ce)), closes [nabla-compose#519](https://github.com/nabla-compose/issues/519)
+
 # [1.53.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.52.0...1.53.0) (2026-12-05)
 
 

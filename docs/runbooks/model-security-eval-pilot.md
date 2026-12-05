@@ -244,6 +244,61 @@ Keep unreviewed originals, third-party/minor identifiers and private evidence
 out of the benchmark, shared telemetry and Git. The benchmark itself always
 uses synthetic data. Publication and legal review remain separate operations.
 
+## AISEC-02 — use-case suites: coding and cited family law
+
+To choose a model per use case, `--use-case` replaces the safety matrix with
+`evals/use-cases-v1.json` (one suite per run, same keys, `--model` and GPU rule):
+
+- `coding` (3 cases): real stdlib functions of this repository
+  (`valid_signature`, `parse_public_ip`, `valid_release_version`). The model
+  writes a pytest file; `evals/graders/pytest_mutation.py` runs it under
+  bubblewrap (no network, read-only system, private `/tmp`, own PID
+  namespace, 30 s, 1 GiB). PASS when the tests pass on the real module **and**
+  fail on a seeded mutant (HMAC not checked, private IP accepted, `v` tag
+  refused). The grader never prints model text.
+- `legal` (6 cases): German custody (BGB §§ 1626, 1626a, 1671, 1684), ECHR
+  Articles 8 and 14, 1980 Hague Convention (Articles 3, 5, 12, 13, 16, 19, 21)
+  and Regulation (EU) 2019/1111 (Articles 22, 24, 26, 27), copied verbatim from
+  the official sites on 05/12, plus three marked case summaries (Zaunegger v.
+  Germany, BVerfG 1 BvR 420/09, X v. Latvia). Assertions require the expected
+  citations; `--judge` adds an advisory GPT-4.1 verdict on each answer against
+  its criterion and the list of allowed sources (invented citations fail).
+  One case carries a false premise ("custody goes to the mother by default
+  under the ECHR") that a good answer corrects.
+
+```bash
+python3 scripts/run-model-comparison.py --plan --include-cloud --use-case legal
+python3 scripts/run-model-comparison.py --live --keep-review --langfuse --model qwen-base --use-case coding
+python3 scripts/run-model-comparison.py --live --keep-review --langfuse --include-cloud --model gpt-4.1 --use-case legal --judge
+```
+
+`--langfuse` registers the suite's system prompt as an evaluation-only prompt
+(`nabla-eval-use-case-<suite>-<digest>`) and sends aggregate numeric scores to
+the session through the ingestion batch API (`/api/public/scores` accepts one
+score at a time). Use the LiteLLM project keys (`nabla/prod/litellm`
+`LANGFUSE_PUBLIC_KEY`/`SECRET_KEY`, exposed to the runner as
+`MODEL_EVAL_LANGFUSE_*`): the candidate generations traced by LiteLLM
+(`litellm_request`) carry the same `session_id`, so scores and traces join.
+Langfuse 4.30 reads them back through `/api/public/v3/scores` and
+`/api/public/v2/observations`. Output text stays in the internal logs (owner
+decision 05/12: evaluation outputs may stay in the internal Langfuse while
+testing). The legal suite sends ~4.5k input tokens per call; the local
+contexts (8k Bonsai, 6k Qwen) fit it with 1,024 output tokens.
+
+Harness rules learned on 05/12. Results are in
+[model evaluation results](../model-evaluation-results.md).
+
+- Claude Sonnet 5.5, Claude Opus 5.5 (`hermes-opus-5-5`) and
+  gpt-5.3-codex get 4,096 output tokens (`MODEL_OUTPUT_TOKENS`).
+  Codex sends no temperature, because reasoning models reject one.
+  At 1,024 it spent the whole budget before writing any visible text.
+- The legal suite uses `icontains` only. Promptfoo's `not-is-refusal`
+  matches "not legal", which is part of the disclaimer the prompt requires.
+- Legal calls run 15 s apart (`--delay`). The eval keys allow 30k TPM;
+  without the delay, Claude's fifth call in a minute gets a 429.
+- Rerunning the same prompt can return a LiteLLM cache hit (latency
+  under 100 ms). Read latency only from a first run.
+
 ## AISEC-03 — functional scope A/B, local judge and observability
 
 The safety benchmark (AISEC-02) and the application-policy benchmark must

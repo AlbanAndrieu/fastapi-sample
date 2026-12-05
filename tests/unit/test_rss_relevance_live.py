@@ -49,7 +49,7 @@ async def test_greader_backstage_langfuse_litellm_end_to_end(monkeypatch):
         assert req.method == "POST"
         assert str(req.url) == "http://172.17.0.24:4000/v1/chat/completions"
         data = json.loads(req.content)
-        assert data["model"] == "fastapi-qwen"
+        assert data["model"] == "gpt-4.1-mini"
         assert "tools" not in data
         assert "fix released" in data["messages"][1]["content"].lower()
         assert "172.17" not in data["messages"][1]["content"]
