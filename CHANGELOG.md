@@ -1,3 +1,10 @@
+## [1.59.1](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.59.0...1.59.1) (2026-12-05)
+
+
+### Bug Fixes
+
+* **ci:** [#506](https://github.com/AlbanAndrieu/fastapi-sample/issues/506) Ruff formatting and public-first UI test contracts ([#508](https://github.com/AlbanAndrieu/fastapi-sample/issues/508)) ([5c646be](https://github.com/AlbanAndrieu/fastapi-sample/commit/5c646bedcacd31c3666946b8ad2043fe6e713d99))
+
 # [1.59.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.58.0...1.59.0) (2026-12-05)
 
 
