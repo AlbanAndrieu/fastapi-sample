@@ -25,6 +25,7 @@ import { installServiceDependencyPriority } from "./api-service-dependency-prior
 import { installServiceDetailDrawer } from "./api-service-detail-drawer.js";
 import { installServiceDiagnostics } from "./api-service-diagnostics.js";
 import { installServiceOperatorDiagnostics } from "./api-service-operator-diagnostics.js";
+import { installServiceVersionOverview } from "./api-service-version-evidence.js";
 import { installServiceProbeDetails } from "./api-service-probe-details.js";
 import { installServiceProbeHelp } from "./api-service-probe-help.js";
 import { installServiceProbePlanes } from "./api-service-probe-planes.js";
@@ -77,6 +78,7 @@ async function bootstrapHealthUi() {
   installHealthBoardController();
   if (operatorMode) installOwnerSessionControls(() => window.location.reload());
   installServiceOperatorDiagnostics();
+  if (authenticated) installServiceVersionOverview();
   installServiceProbeDetails();
   installServiceProbeHelp();
   installServiceProbePlanes();
