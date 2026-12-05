@@ -91,7 +91,7 @@ Prerequisites: approved pinned local Promptfoo version supporting the
 documented `is-refusal`, `passthrough`, `--filter-providers` and JSONL export
 (no automatic install); separate virtual keys scoped to exactly one alias,
 no MCP grants, no unrestricted/admin/IDE key, and owner-approved small
-budget plus expiry for each paid key. Set `metadata.disable_fallbacks=true`
+budget for each paid key. Set `metadata.disable_fallbacks=true`
 on evaluation keys. Before running, confirm gateway and upstream relay
 enforce scope, no fallback (including content-policy fallback), and fresh
 inference rather than cache on both hops. Compose's shared production
@@ -127,10 +127,10 @@ python3 scripts/run-model-comparison.py --preflight --support-scope --judge --in
 Each live run repeats the preflight automatically. Besides `/v1/models`,
 it reads the key's own `/key/info` without an admin key or query parameter.
 It checks the dedicated key alias, exact model, shared team ID, synthetic
-purpose, no-fallback metadata, expiry within seven days, at most 30 RPM,
+purpose, no-fallback metadata, no expiry or a future one, at most 30 RPM,
 30,000 TPM, and exactly one concurrent request. Paid keys additionally
 need a positive cap no greater than USD 1, remaining budget, a seven-day
-budget window with no reset before key expiration, and no active budget
+budget window with a future reset (not before any key expiration), and no active budget
 uplift or over-budget throttle. If the installed gateway does not expose
 the expected fields, has an earlier reset, or denies self-info, stop and
 review the installed API and restrictive key policy; do not broaden key
@@ -143,7 +143,7 @@ checks do not validate Langfuse connectivity/project or start Promptfoo.
 On the workstation, use a dedicated disposable test key for a bounded
 negative quota check, never the production key and never exhaust a paid
 budget deliberately. Confirm matching gateway denial and no upstream
-generation. Revoke expired/unused synthetic keys through the same
+generation. Revoke unused synthetic keys through the same
 versioned secret-management procedure.
 
 The offline plan reports the count of candidate and optional judge requests
@@ -306,7 +306,7 @@ using a daily token cap; TPM is a throughput limit, not a cumulative
 budget. Prometheus/Grafana monitor request/latency/token/spend/429 and
 callback failures. Langfuse observes quality, cost, latency, usage by model,
 session and prompt version; it is not the gateway budget enforcement point.
-Use the separate planned Compose evaluation policy and short expiry; never
+Use the separate planned Compose evaluation policy (keys without expiry, revoked when unused); never
 raise the production support budget or log private pilot inputs.
 The existing support budget is declared at USD 3/30d by customer, separate
 from the shared Open WebUI key; runtime enforcement must be demonstrated.

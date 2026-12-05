@@ -199,7 +199,7 @@ class ModelComparisonContract(unittest.TestCase):
             "rpm_limit": 30,
             "tpm_limit": 30000,
             "max_parallel_requests": 1,
-            "expires": (now + timedelta(days=6)).isoformat(),
+            "expires": None,
         }
         if model in RUNNER.PAID_MODELS:
             info.update(
@@ -243,6 +243,9 @@ class ModelComparisonContract(unittest.TestCase):
                 ),
             )
         self.assertTrue(RUNNER.key_policy_matches("qwen", self.policy_info("qwen", now), now))
+        future = {**baseline, "expires": (now + timedelta(days=30)).isoformat(), "budget_reset_at": (now + timedelta(days=31)).isoformat()}
+        self.assertTrue(RUNNER.key_policy_matches(model, future, now))
+        self.assertFalse(RUNNER.key_policy_matches(model, {**future, "budget_reset_at": (now + timedelta(days=7)).isoformat()}, now))
 
     def test_key_info_is_self_only_and_same_team_required(self):
         selected = (*RUNNER.LOCAL, SUPPORT.JUDGE)

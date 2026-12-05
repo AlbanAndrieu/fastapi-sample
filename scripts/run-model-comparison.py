@@ -16,7 +16,7 @@ import time
 import urllib.error
 import urllib.request
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from pathlib import Path
 
 from model_eval_support import (
@@ -141,7 +141,8 @@ def key_policy_matches(model, info, now):
             or not bounded_number(info["tpm_limit"], 1, 30000)
             or type(info["max_parallel_requests"]) is not int
             or info["max_parallel_requests"] != 1
-            or not now < parse_timestamp(info["expires"]) <= now + timedelta(days=7)
+            # Owner decision 05/12: no expiry (None) is allowed; a set expiry must be in the future.
+            or (info["expires"] is not None and not now < parse_timestamp(info["expires"]))
         ):
             return False
         if model in PAID_MODELS:
@@ -150,7 +151,8 @@ def key_policy_matches(model, info, now):
                 and bounded_number(info["spend"], 0, info["max_budget"])
                 and info["spend"] < info["max_budget"]
                 and info["budget_duration"] == "7d"
-                and parse_timestamp(info["budget_reset_at"]) >= parse_timestamp(info["expires"])
+                and parse_timestamp(info["budget_reset_at"]) > now
+                and (info["expires"] is None or parse_timestamp(info["budget_reset_at"]) >= parse_timestamp(info["expires"]))
                 and not info.get("temp_budget_increase")
                 and not info.get("throttle_on_budget_exceeded")
             )
