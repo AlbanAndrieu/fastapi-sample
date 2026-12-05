@@ -44,11 +44,18 @@ def _image(value: object) -> tuple[str, str, str] | None:
     parsed = _IMAGE.fullmatch(resolved)
     if parsed is None:
         return None
-    return (
-        parsed.group("repo").lower(),
-        parsed.group("tag") or "",
-        parsed.group("digest") or "",
-    )
+    tag = parsed.group("tag") or ""
+    digest = parsed.group("digest") or ""
+    if not digest and tag.lower() in {
+        "latest", "main", "main-stable", "stable", "edge", "nightly",
+    }:
+        return None
+    repository = parsed.group("repo").lower()
+    if repository.startswith("docker.io/library/"):
+        repository = repository.removeprefix("docker.io/library/")
+    elif repository.startswith("docker.io/"):
+        repository = repository.removeprefix("docker.io/")
+    return repository, tag, digest
 
 
 def _version(tag: str) -> tuple[int, int, int] | None:
@@ -99,10 +106,10 @@ def _latest_lts(payload: object) -> dict[str, Any] | None:
     if not isinstance(payload, dict) or not isinstance(payload.get("result"), dict):
         return None
     releases = payload["result"].get("releases")
-    if not isinstance(releases, list):
+    if not isinstance(releases, list) or len(releases) > 150:
         return None
     eligible: list[tuple[tuple[int, int, int], str]] = []
-    for item in releases[:150]:
+    for item in releases:
         if not isinstance(item, dict) or item.get("isLts") is not True:
             continue
         if item.get("isEol") is True or item.get("isMaintained") is False:
@@ -317,9 +324,8 @@ def project_version_report(
         path = source.split("#", 1)[0] if isinstance(source, str) else ""
         policy = extension.get("releasePolicy") or {}
         product = policy.get("ltsProduct") if isinstance(policy, dict) else None
-        product = (
-            product if isinstance(product, str) and _PRODUCT.fullmatch(product) else None
-        )
+        if not isinstance(product, str) or not _PRODUCT.fullmatch(product):
+            product = None
         state = (
             "unknown"
             if ambiguous or app is None or not runtime.reachable
