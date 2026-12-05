@@ -23,8 +23,10 @@ def test_version_endpoint_is_owner_only_and_not_public() -> None:
 def test_owner_only_js_does_not_run_on_public_directory() -> None:
     module = (ROOT / "nabla/api/assets/api-health.js").read_text(encoding="utf-8")
     entry = (ROOT / "nabla/api/assets/api-health-entry.js").read_text(encoding="utf-8")
-    widget = (ROOT / "nabla/api/assets/api-service-version-evidence.js").read_text(encoding="utf-8")
-    assert 'if (authenticated) installServiceVersionOverview();' in module
+    widget = (ROOT / "nabla/api/assets/api-service-version-evidence.js").read_text(
+        encoding="utf-8"
+    )
+    assert "if (authenticated) installServiceVersionOverview();" in module
     assert '"/api/homelab/versions"' in widget
     assert '"same-origin"' in widget
     assert "textContent" in widget
@@ -35,7 +37,9 @@ def test_owner_only_js_does_not_run_on_public_directory() -> None:
 
 
 def test_renovate_pr_url_is_scoped_to_approved_repo() -> None:
-    widget = (ROOT / "nabla/api/assets/api-service-version-evidence.js").read_text(encoding="utf-8")
+    widget = (ROOT / "nabla/api/assets/api-service-version-evidence.js").read_text(
+        encoding="utf-8"
+    )
     assert "AlbanAndrieu" in widget
     assert "nabla-compose" in widget
     assert 'link.rel = "noopener noreferrer"' in widget
