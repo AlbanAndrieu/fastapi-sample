@@ -1,3 +1,10 @@
+# [1.58.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.57.1...1.58.0) (2026-12-05)
+
+
+### Features
+
+* **agent:** adaptateur H05/H17 pour le moteur commun pass-triage ([#505](https://github.com/AlbanAndrieu/fastapi-sample/issues/505)) ([ddd3c8b](https://github.com/AlbanAndrieu/fastapi-sample/commit/ddd3c8b53e2732ac049268cad028353b16c21a76))
+
 ## [1.57.1](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.57.0...1.57.1) (2026-12-05)
 
 
