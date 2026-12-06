@@ -28,7 +28,9 @@ done
 case "$vantage" in
   auto)
     local_host="$(hostname -s 2>/dev/null || true)"
-    if [[ "${local_host,,}" == "truenas" ]]; then
+    # bash 3.2 (macOS) has no case-conversion expansion; lowercase with tr instead.
+    local_host="$(printf '%s' "${local_host}" | tr '[:upper:]' '[:lower:]')"
+    if [[ "${local_host}" == "truenas" ]]; then
       vantage=truenas
     else
       vantage=workstation
