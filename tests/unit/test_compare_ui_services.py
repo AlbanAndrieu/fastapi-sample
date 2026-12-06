@@ -97,3 +97,14 @@ def test_require_same_revision_fails_on_diverging_catalogs(tmp_path, capsys):
     assert "catalogRevision différente" in capsys.readouterr().err
     same = _write(tmp_path, "s.json", _snap([("A", "ok")]))
     assert mod.main([str(cloud), str(same), "--require-same-revision"]) == 0
+
+
+def test_fail_on_gap_flags_missing_service_and_state_difference(tmp_path, capsys):
+    cloud = _write(tmp_path, "c.json", _snap([("A", "ok"), ("B", "warn")]))
+    nas = _write(tmp_path, "t.json", _snap([("A", "ok"), ("B", "ok")]))
+    assert mod.main([str(cloud), str(nas)]) == 0
+    assert mod.main([str(cloud), str(nas), "--fail-on-gap"]) == 1
+    assert "0 seulement Cloud, 0 seulement TrueNAS, 1 états différents" in capsys.readouterr().err
+    short = _write(tmp_path, "s.json", _snap([("A", "ok")]))
+    assert mod.main([str(cloud), str(short), "--fail-on-gap"]) == 1
+    assert mod.main([str(cloud), str(cloud), "--fail-on-gap"]) == 0

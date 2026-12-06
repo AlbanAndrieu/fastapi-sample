@@ -101,6 +101,11 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="exit 1 when catalogRevision differs: the service gaps are then not comparable (H05)",
     )
+    parser.add_argument(
+        "--fail-on-gap",
+        action="store_true",
+        help="exit 1 when a service exists on one side only or its state differs (H05: every gap must be explained)",
+    )
     args = parser.parse_args(argv)
     try:
         cloud, truenas = load_snapshot(args.cloud), load_snapshot(args.truenas)
@@ -119,6 +124,14 @@ def main(argv: list[str] | None = None) -> int:
                 ok = False
     if args.require_same_revision and not report["diff"]["same_revision"]:
         print("ERREUR: catalogRevision différente entre Cloud et TrueNAS, écarts non comparables", file=sys.stderr)
+        ok = False
+    diff = report["diff"]
+    if args.fail_on_gap and (diff["only_cloud"] or diff["only_truenas"] or diff["state_diff"]):
+        print(
+            f"ERREUR: écarts Cloud/TrueNAS non expliqués : {len(diff['only_cloud'])} seulement Cloud, "
+            f"{len(diff['only_truenas'])} seulement TrueNAS, {len(diff['state_diff'])} états différents",
+            file=sys.stderr,
+        )
         ok = False
     return 0 if ok else 1
 

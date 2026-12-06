@@ -27,7 +27,7 @@ Ne jamais comparer un total Cloud avec un total OWNER TrueNAS provenant d'une au
 4. Après sommeil Cloud, vérifier cache Redis signé et reprise autonome : les nombres d'un ancien instantané sont explicitement historiques, jamais un vert actuel.
 5. Pour les sources Prometheus/Gatus, remonter aux métriques ou à la sonde d'origine. Une réponse `HTTP FAILED` Gatus et l'état d'un endpoint Uptime Kuma sont deux preuves distinctes ; ne pas propager un échec sans lien de dépendance.
 
-Comparaison hors ligne (CODED, `uv run pytest -q tests/unit/test_compare_ui_services.py`) : enregistrer les deux réponses `/api/ui/services` puis `python3 scripts/compare-ui-services.py cloud.json truenas.json` (somme des cinq états, écarts de services et d'état, révision). `--expect-total 26` impose le nombre de services publics ; `--require-same-revision` sort en code 1 si `catalogRevision` diffère (écarts alors non comparables).
+Comparaison hors ligne (CODED, `uv run pytest -q tests/unit/test_compare_ui_services.py`) : enregistrer les deux réponses `/api/ui/services` puis `python3 scripts/compare-ui-services.py cloud.json truenas.json` (somme des cinq états, écarts de services et d'état, révision). `--expect-total 26` impose le nombre de services publics ; `--require-same-revision` sort en code 1 si `catalogRevision` diffère (écarts alors non comparables) ; `--fail-on-gap` sort en code 1 tant qu'un service est absent d'un côté ou qu'un état diffère (écart à expliquer).
 
 ```bash
 curl -fsS --max-time 10 https://fastapi-sample.fastapicloud.dev/api/ui/services |
