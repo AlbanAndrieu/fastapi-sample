@@ -95,3 +95,11 @@ def test_scripts_avoid_bash4_case_conversion() -> None:
     for script in sorted((ROOT / "scripts").rglob("*.sh")):
         text = script.read_text(encoding="utf-8")
         assert re.search(r"\$\{[^}]*(,,|\^\^)[^}]*\}", text) is None, script
+
+
+def test_macos_compatibility_job_installs_gate_tools() -> None:
+    # scripts/ci/quality-*.sh and run-pytest-bounded.sh exit 2 without timeout/flock.
+    workflow = (ROOT / ".github/workflows/tests.yml").read_text(encoding="utf-8")
+    assert "if: runner.os == 'macOS'" in workflow
+    assert "brew install coreutils flock" in workflow
+    assert "libexec/gnubin" in workflow
