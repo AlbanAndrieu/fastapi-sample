@@ -108,3 +108,12 @@ def test_fail_on_gap_flags_missing_service_and_state_difference(tmp_path, capsys
     short = _write(tmp_path, "s.json", _snap([("A", "ok")]))
     assert mod.main([str(cloud), str(short), "--fail-on-gap"]) == 1
     assert mod.main([str(cloud), str(cloud), "--fail-on-gap"]) == 0
+
+
+def test_explained_gaps_are_ignored_by_fail_on_gap(tmp_path):
+    cloud = _write(tmp_path, "c.json", _snap([("A", "ok"), ("B", "warn"), ("C", "ok")]))
+    nas = _write(tmp_path, "t.json", _snap([("A", "ok"), ("B", "ok")]))
+    args = [str(cloud), str(nas), "--fail-on-gap"]
+    assert mod.main(args) == 1
+    assert mod.main([*args, "--explained", "B"]) == 1  # C reste non expliqué
+    assert mod.main([*args, "--explained", "B", "--explained", "C"]) == 0
