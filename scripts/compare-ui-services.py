@@ -78,11 +78,7 @@ def compare(cloud: dict[str, Any], truenas: dict[str, Any]) -> dict[str, Any]:
         "same_revision": cloud.get("catalogRevision") == truenas.get("catalogRevision"),
         "only_cloud": sorted(set(c_states) - set(t_states)),
         "only_truenas": sorted(set(t_states) - set(c_states)),
-        "state_diff": {
-            name: {"cloud": c_states[name], "truenas": t_states[name]}
-            for name in sorted(set(c_states) & set(t_states))
-            if c_states[name] != t_states[name]
-        },
+        "state_diff": {name: {"cloud": c_states[name], "truenas": t_states[name]} for name in sorted(set(c_states) & set(t_states)) if c_states[name] != t_states[name]},
     }
 
 
@@ -139,8 +135,7 @@ def main(argv: list[str] | None = None) -> int:
     state_diff = [n for n in diff["state_diff"] if n not in explained]
     if args.fail_on_gap and (only_cloud or only_truenas or state_diff):
         print(
-            f"ERREUR: écarts Cloud/TrueNAS non expliqués : {len(only_cloud)} seulement Cloud, "
-            f"{len(only_truenas)} seulement TrueNAS, {len(state_diff)} états différents",
+            f"ERREUR: écarts Cloud/TrueNAS non expliqués : {len(only_cloud)} seulement Cloud, {len(only_truenas)} seulement TrueNAS, {len(state_diff)} états différents",
             file=sys.stderr,
         )
         ok = False

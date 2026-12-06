@@ -5,7 +5,8 @@ import json
 from pathlib import Path
 
 SPEC = importlib.util.spec_from_file_location(
-    "compare_ui_services", Path(__file__).parents[2] / "scripts" / "compare-ui-services.py"
+    "compare_ui_services",
+    Path(__file__).parents[2] / "scripts" / "compare-ui-services.py",
 )
 mod = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(mod)
