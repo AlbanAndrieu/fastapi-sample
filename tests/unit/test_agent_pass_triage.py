@@ -29,43 +29,56 @@ class AgentPassContract(unittest.TestCase):
         subprocess.run(["git", "init", "--bare", str(self.origin)], check=True, capture_output=True)
         subprocess.run(["git", "init", "-b", "master", str(self.repo)], check=True, capture_output=True)
         self.env = os.environ.copy()
-        self.env.update({
-            "GIT_CONFIG_GLOBAL": str(top / "empty.gitconfig"),
-            "GIT_CONFIG_NOSYSTEM": "1",
-            "GIT_AUTHOR_NAME": "Fixture", "GIT_AUTHOR_EMAIL": "fixture@example.invalid",
-            "GIT_COMMITTER_NAME": "Fixture", "GIT_COMMITTER_EMAIL": "fixture@example.invalid",
-            "PATH": str(self.bin) + os.pathsep + os.environ.get("PATH", ""),
-            "FAKE_CALLS": str(top / "calls"),
-        })
+        self.env.update(
+            {
+                "GIT_CONFIG_GLOBAL": str(top / "empty.gitconfig"),
+                "GIT_CONFIG_NOSYSTEM": "1",
+                "GIT_AUTHOR_NAME": "Fixture",
+                "GIT_AUTHOR_EMAIL": "fixture@example.invalid",
+                "GIT_COMMITTER_NAME": "Fixture",
+                "GIT_COMMITTER_EMAIL": "fixture@example.invalid",
+                "PATH": str(self.bin) + os.pathsep + os.environ.get("PATH", ""),
+                "FAKE_CALLS": str(top / "calls"),
+            },
+        )
         (top / "empty.gitconfig").write_text("", encoding="utf-8")
         (self.repo / "scripts").mkdir()
         shutil.copy2(SOURCE, self.repo / "scripts/agent-pass-triage.py")
         (self.repo / "scripts/agent_plugins").mkdir()
-        shutil.copy2(SOURCE.parent / "agent_plugins/fastapi_roadmap.py",
-                     self.repo / "scripts/agent_plugins/fastapi_roadmap.py")
+        shutil.copy2(
+            SOURCE.parent / "agent_plugins/fastapi_roadmap.py",
+            self.repo / "scripts/agent_plugins/fastapi_roadmap.py",
+        )
         (self.repo / "docs").mkdir()
         (self.repo / "docs/engineering-roadmap.md").write_text(
-            "## P0 — Priorités\n| H05 | CODED | preuve |\n| H17 | CODED | preuve |\n")
+            "## P0 — Priorités\n| H05 | CODED | preuve |\n| H17 | CODED | preuve |\n",
+        )
         for name in ("agent-quality-gate.sh", "agent-publish.sh"):
             (self.repo / "scripts" / name).write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
-        self.fake("gh", """#!/usr/bin/env python3
+        self.fake(
+            "gh",
+            """#!/usr/bin/env python3
 import json, os, subprocess, sys
 args=sys.argv[1:]
 sha=subprocess.check_output(['git','rev-parse','origin/master'],text=True).strip()
 if args[:2]==['pr','list']:
- print(json.dumps([{'number':42,'title':'agent pass','headRefName':'feat/agent-pass', 'headRefOid':subprocess.check_output(['git','rev-parse','HEAD'],text=True).strip(), 'baseRefName':'master','isDraft':os.environ.get('OPEN_PR','1')=='1'}] if os.environ.get('HAS_PR','1')=='1' else []))
+    print(json.dumps([{'number':42,'title':'agent pass','headRefName':'feat/agent-pass', 'headRefOid':subprocess.check_output(['git','rev-parse','HEAD'],text=True).strip(), 'baseRefName':'master','isDraft':os.environ.get('OPEN_PR','1')=='1'}] if os.environ.get('HAS_PR','1')=='1' else []))
 elif args[:2]==['pr','checks']:
- print(json.dumps([{'name':'tests','bucket':'fail' if os.environ.get('RED_CI')=='1' else 'pass'}]))
+    print(json.dumps([{'name':'tests','bucket':'fail' if os.environ.get('RED_CI')=='1' else 'pass'}]))
 elif args[:2]==['run','list']:
- print(json.dumps([{'headSha':sha,'status':'completed','conclusion':'failure' if os.environ.get('RED_MASTER')=='1' else 'success','workflowName':name} for name in ('Python package','Production Smoke')]))
+    print(json.dumps([{'headSha':sha,'status':'completed','conclusion':'failure' if os.environ.get('RED_MASTER')=='1' else 'success','workflowName':name} for name in ('Python package','Production Smoke')]))
 else: sys.exit(3)
-""")
-        self.fake("just", """#!/usr/bin/env python3
+""",
+        )
+        self.fake(
+            "just",
+            """#!/usr/bin/env python3
 import os,time,sys
 with open(os.environ['FAKE_CALLS'],'a',encoding='utf-8') as f:f.write('just '+ ' '.join(sys.argv[1:])+'\\n')
 time.sleep(float(os.environ.get('FAKE_JUST_SLEEP','0')))
 sys.exit(int(os.environ.get('FAKE_JUST_EXIT','0')))
-""")
+""",
+        )
         self.fake("uv", "#!/bin/sh\nexit 0\n")
         self.git("add", ".")
         self.git("commit", "-m", "initial")
@@ -80,13 +93,26 @@ sys.exit(int(os.environ.get('FAKE_JUST_EXIT','0')))
         dest.chmod(0o755)
 
     def git(self, *args: str) -> str:
-        p = subprocess.run(["git", *args], cwd=self.repo, env=self.env,
-                           text=True, capture_output=True, check=True)
+        p = subprocess.run(
+            ["git", *args],
+            cwd=self.repo,
+            env=self.env,
+            text=True,
+            capture_output=True,
+            check=True,
+        )
         return p.stdout.strip()
 
     def cmd(self, *args: str) -> subprocess.CompletedProcess[str]:
-        return subprocess.run([sys.executable, "scripts/agent-pass-triage.py", *args],
-                              cwd=self.repo, env=self.env, text=True, capture_output=True, timeout=9)
+        return subprocess.run(
+            [sys.executable, "scripts/agent-pass-triage.py", *args],
+            cwd=self.repo,
+            env=self.env,
+            text=True,
+            capture_output=True,
+            timeout=9,
+            check=False,
+        )
 
     def test_owner_item_exact_commands_and_master_priority(self) -> None:
         start = self.cmd("start")
@@ -121,6 +147,25 @@ sys.exit(int(os.environ.get('FAKE_JUST_EXIT','0')))
         self.cmd("check", "--gate", "l1", "--wait", "0")
         self.assertEqual((Path(self.env["FAKE_CALLS"])).read_text().count("just test-local-first"), 1)
 
+    def test_gates_run_under_mise_when_the_repo_pins_it(self) -> None:
+        # Without mise the detached worker misses prek and every L2/L3 failed silently (exit 2).
+        self.fake(
+            "mise",
+            """#!/usr/bin/env python3
+import os,sys
+with open(os.environ['FAKE_CALLS'],'a',encoding='utf-8') as f:f.write('mise '+ ' '.join(sys.argv[1:])+'\\n')
+os.execvp(sys.argv[3], sys.argv[3:])
+""",
+        )
+        (self.repo / "mise.toml").write_text("[tools]\n", encoding="utf-8")
+        self.git("add", "mise.toml")
+        self.git("commit", "-m", "pin toolchain")
+        result = self.cmd("check", "--gate", "l1", "--wait", "5")
+        self.assertIn("STATE=PASS", result.stdout, result.stderr)
+        calls = Path(self.env["FAKE_CALLS"]).read_text()
+        self.assertIn("mise exec -- just test-local-first", calls)
+        self.assertIn("just test-local-first", calls)
+
     def test_red_gate_must_not_be_downgraded_to_suggestion(self) -> None:
         self.env["FAKE_JUST_EXIT"] = "7"
         check = self.cmd("check", "--gate", "l1", "--wait", "4")
@@ -148,10 +193,18 @@ sys.exit(int(os.environ.get('FAKE_JUST_EXIT','0')))
     def test_orphan_worker_is_failure_not_endless_in_progress(self) -> None:
         sha = self.git("rev-parse", "HEAD")
         gitpath = self.git("rev-parse", "--git-path", "agent-pass-triage")
-        cache = (self.repo / gitpath / sha)
+        cache = self.repo / gitpath / sha
         cache.mkdir(parents=True)
-        (cache / "l1.json").write_text(json.dumps({"sha": sha, "gate": "l1", "state": "RUNNING",
-                                                   "started_at": time.time() - 10}))
+        (cache / "l1.json").write_text(
+            json.dumps(
+                {
+                    "sha": sha,
+                    "gate": "l1",
+                    "state": "RUNNING",
+                    "started_at": time.time() - 10,
+                },
+            ),
+        )
         (cache / "l1.lock").write_text("99999999")
         result = self.cmd("check", "--gate", "l1", "--wait", "0.1")
         self.assertEqual(result.returncode, 1, result.stdout)
