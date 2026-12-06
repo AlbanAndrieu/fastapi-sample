@@ -88,3 +88,10 @@ def test_gate_avoids_bash4_array_readers() -> None:
     for script in sorted((ROOT / "scripts").rglob("*.sh")):
         text = script.read_text(encoding="utf-8")
         assert re.search(r"\b(mapfile|readarray)\s+-", text) is None, script
+
+
+def test_scripts_avoid_bash4_case_conversion() -> None:
+    # ${var,,} and ${var^^} are bash 4+: they fail on macOS /bin/bash 3.2.
+    for script in sorted((ROOT / "scripts").rglob("*.sh")):
+        text = script.read_text(encoding="utf-8")
+        assert re.search(r"\$\{[^}]*(,,|\^\^)[^}]*\}", text) is None, script

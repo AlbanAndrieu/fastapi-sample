@@ -28,7 +28,10 @@ actual="$(git -C "${source_dir}" rev-parse --verify "${commit}^{commit}" 2>/dev/
   echo '❌ requested commit is not cached locally' >&2
   exit 1
 }
-if [[ "${actual,,}" != "${commit,,}" ]]; then
+# bash 3.2 (macOS) has no case-conversion expansion; lowercase with tr instead.
+actual_lc="$(printf '%s' "${actual}" | tr '[:upper:]' '[:lower:]')"
+commit_lc="$(printf '%s' "${commit}" | tr '[:upper:]' '[:lower:]')"
+if [[ "${actual_lc}" != "${commit_lc}" ]]; then
   echo '❌ cached Git commit does not match requested SHA' >&2
   exit 1
 fi
