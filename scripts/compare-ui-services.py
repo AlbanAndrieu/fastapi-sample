@@ -96,6 +96,11 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help="expected number of public services in each snapshot (H05: 26); exit 1 on mismatch",
     )
+    parser.add_argument(
+        "--require-same-revision",
+        action="store_true",
+        help="exit 1 when catalogRevision differs: the service gaps are then not comparable (H05)",
+    )
     args = parser.parse_args(argv)
     try:
         cloud, truenas = load_snapshot(args.cloud), load_snapshot(args.truenas)
@@ -112,6 +117,9 @@ def main(argv: list[str] | None = None) -> int:
             if report[side]["total"] != args.expect_total:
                 print(f"ERREUR: {side} compte {report[side]['total']} services, attendu {args.expect_total}", file=sys.stderr)
                 ok = False
+    if args.require_same_revision and not report["diff"]["same_revision"]:
+        print("ERREUR: catalogRevision différente entre Cloud et TrueNAS, écarts non comparables", file=sys.stderr)
+        ok = False
     return 0 if ok else 1
 
 
