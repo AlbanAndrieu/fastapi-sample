@@ -1,3 +1,10 @@
+## [1.59.3](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.59.2...1.59.3) (2026-12-06)
+
+
+### Bug Fixes
+
+* **ci:** avoid bash 4 case conversion for macOS compatibility job ([#510](https://github.com/AlbanAndrieu/fastapi-sample/issues/510)) ([aaa15bd](https://github.com/AlbanAndrieu/fastapi-sample/commit/aaa15bd2b15bf9512f803ceb569c59851c742e5e))
+
 ## [1.59.2](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.59.1...1.59.2) (2026-12-05)
 
 
