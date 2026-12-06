@@ -87,3 +87,13 @@ def test_expect_total_flags_unexpected_service_count(tmp_path, capsys):
     assert mod.main([str(cloud), str(nas), "--expect-total", "2"]) == 1
     assert "truenas compte 1 services, attendu 2" in capsys.readouterr().err
     assert mod.main([str(cloud), str(cloud), "--expect-total", "2"]) == 0
+
+
+def test_require_same_revision_fails_on_diverging_catalogs(tmp_path, capsys):
+    cloud = _write(tmp_path, "c.json", _snap([("A", "ok")]))
+    nas = _write(tmp_path, "t.json", _snap([("A", "ok")], rev="sha256:" + "b" * 64))
+    assert mod.main([str(cloud), str(nas)]) == 0
+    assert mod.main([str(cloud), str(nas), "--require-same-revision"]) == 1
+    assert "catalogRevision différente" in capsys.readouterr().err
+    same = _write(tmp_path, "s.json", _snap([("A", "ok")]))
+    assert mod.main([str(cloud), str(same), "--require-same-revision"]) == 0
