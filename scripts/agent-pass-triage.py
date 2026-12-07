@@ -13,6 +13,7 @@ import json
 import os
 import re
 import runpy
+import shutil
 import subprocess
 import sys
 import time
@@ -39,8 +40,15 @@ MAX_LOG_LINES = 30
 
 
 def run(args: tuple[str, ...] | list[str], *, timeout: float = 12) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(args, cwd=ROOT, stdin=subprocess.DEVNULL, capture_output=True,
-                          text=True, check=False, timeout=timeout)
+    return subprocess.run(
+        args,
+        cwd=ROOT,
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=timeout,
+    )
 
 
 def git(*args: str) -> str:
@@ -100,8 +108,7 @@ def pr_state(branch: str) -> tuple[str, int | None]:
     if prs is None:
         return "UNKNOWN", None
     sha = git("rev-parse", "HEAD")
-    matching = [p for p in prs if p.get("baseRefName") == "master" and
-                (p.get("headRefName") == branch or p.get("headRefOid") == sha)]
+    matching = [p for p in prs if p.get("baseRefName") == "master" and (p.get("headRefName") == branch or p.get("headRefOid") == sha)]
     if len(matching) != 1 or not isinstance(matching[0].get("number"), int):
         return ("NONE" if not matching else "AMBIGUOUS"), None
     pr = matching[0]
@@ -170,15 +177,36 @@ def worker(path: Path, sha: str, gate: str) -> int:
     # Detached worker stores completion even if the caller's tool session expires.
     log = path.with_suffix(".log")
     cmd = gate_command(gate)
+    # The gates need the mise toolchain (prek, uv); a detached worker does not inherit the activated shell.
+    argv = ("mise", "exec", "--", *cmd) if (ROOT / "mise.toml").is_file() and shutil.which("mise") else cmd
     try:
         with log.open("w", encoding="utf-8") as out:
-            done = subprocess.run(cmd, cwd=ROOT, stdin=subprocess.DEVNULL,
-                                  stdout=out, stderr=subprocess.STDOUT, check=False)
+            done = subprocess.run(
+                argv,
+                cwd=ROOT,
+                stdin=subprocess.DEVNULL,
+                stdout=out,
+                stderr=subprocess.STDOUT,
+                check=False,
+            )
         rc, reason = done.returncode, "process_exit"
     except OSError:
         rc, reason = 127, "tool_unavailable"
-    atomic_state(path, {"sha": sha, "gate": gate, "state": "DONE", "rc": rc,
-                        "reason": reason, "argv": list(cmd)})
+    if rc == 75:  # EX_TEMPFAIL: another gate holds the quality lock; forget the run so the next check retries.
+        path.unlink(missing_ok=True)
+        path.with_suffix(".lock").unlink(missing_ok=True)
+        return rc
+    atomic_state(
+        path,
+        {
+            "sha": sha,
+            "gate": gate,
+            "state": "DONE",
+            "rc": rc,
+            "reason": reason,
+            "argv": list(argv),
+        },
+    )
     return rc
 
 
@@ -207,6 +235,38 @@ def start() -> int:
     return 0
 
 
+def spawn_worker(path: Path, lock: Path, sha: str, gate: str) -> None:
+    try:
+        fd = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+    except FileExistsError:
+        pass
+    else:
+        os.close(fd)
+        atomic_state(path, {"sha": sha, "gate": gate, "state": "RUNNING", "started_at": time.time()})
+        try:
+            process = subprocess.Popen(
+                [
+                    sys.executable,
+                    str(Path(__file__).resolve()),
+                    "_worker",
+                    "--gate",
+                    gate,
+                    "--sha",
+                    sha,
+                    "--state-path",
+                    str(path),
+                ],
+                cwd=ROOT,
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                start_new_session=True,
+            )
+            lock.write_text(str(process.pid), encoding="ascii")
+        except OSError:
+            atomic_state(path, {"sha": sha, "gate": gate, "state": "DONE", "rc": 127})
+
+
 def check(gate: str, wait_seconds: float) -> int:
     sha, _, directory = snapshot()
     check_guard()
@@ -215,22 +275,7 @@ def check(gate: str, wait_seconds: float) -> int:
     lock = directory / (gate + ".lock")
     state = safe_state(path)
     if state is None:
-        try:
-            fd = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
-        except FileExistsError:
-            pass
-        else:
-            os.close(fd)
-            atomic_state(path, {"sha": sha, "gate": gate, "state": "RUNNING", "started_at": time.time()})
-            try:
-                process = subprocess.Popen([sys.executable, str(Path(__file__).resolve()), "_worker",
-                                  "--gate", gate, "--sha", sha, "--state-path", str(path)],
-                                 cwd=ROOT, stdin=subprocess.DEVNULL,
-                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                                 start_new_session=True)
-                lock.write_text(str(process.pid), encoding="ascii")
-            except OSError:
-                atomic_state(path, {"sha": sha, "gate": gate, "state": "DONE", "rc": 127})
+        spawn_worker(path, lock, sha, gate)
     command = f"python3 scripts/agent-pass-triage.py check --gate {gate}"
     deadline = time.monotonic() + min(WAIT_LIMIT, max(0, wait_seconds))
     while True:
@@ -244,8 +289,16 @@ def check(gate: str, wait_seconds: float) -> int:
                 pid = int(lock.read_text(encoding="ascii"))
                 os.kill(pid, 0)  # liveness only; never send a terminating signal
             except ProcessLookupError:
-                atomic_state(path, {"sha": sha, "gate": gate, "state": "DONE", "rc": 127,
-                                    "reason": "worker_exited_without_result"})
+                atomic_state(
+                    path,
+                    {
+                        "sha": sha,
+                        "gate": gate,
+                        "state": "DONE",
+                        "rc": 127,
+                        "reason": "worker_exited_without_result",
+                    },
+                )
                 continue
             except (OSError, ValueError):
                 pass  # lock still being written or process inaccessible
@@ -263,17 +316,20 @@ def report(allow_silence: bool) -> int:
     gate_status = {}
     for gate in REPOSITORY_GATES["fastapi-sample"]:
         obj = safe_state(directory / (gate + ".json"))
-        gate_status[gate] = ("TESTED" if obj and obj.get("sha") == sha and
-                             obj.get("state") == "DONE" and obj.get("rc") == 0 else
-                             "FAIL" if obj and obj.get("sha") == sha and obj.get("state") == "DONE" else "NOT_RUN")
+        gate_status[gate] = (
+            "TESTED"
+            if obj and obj.get("sha") == sha and obj.get("state") == "DONE" and obj.get("rc") == 0
+            else "FAIL"
+            if obj and obj.get("sha") == sha and obj.get("state") == "DONE"
+            else "NOT_RUN"
+        )
     ci = "UNKNOWN"
     if number is not None:
         checks = gh_json("pr_checks", number=number)
         if checks:
             buckets = {str(c.get("bucket", "")).lower() for c in checks}
             ci = "GREEN" if buckets == {"pass"} else "RED" if buckets & {"fail", "cancel"} else "PENDING"
-    green = (item == "PR_GATE" and master == "GREEN" and ci == "GREEN"
-             and all(v == "TESTED" for v in gate_status.values()))
+    green = item == "PR_GATE" and master == "GREEN" and ci == "GREEN" and all(v == "TESTED" for v in gate_status.values())
     icon = "✅" if green else "❌" if master == "RED" or ci == "RED" or "FAIL" in gate_status.values() else "⏳"
     silence = "YES" if green and allow_silence else "NO"
     print(f"{icon} HEAD={sha} ITEM={item} MASTER={master} CI={ci} SILENCE={silence}")
@@ -281,8 +337,9 @@ def report(allow_silence: bool) -> int:
         changed = bool(git("diff", "--name-only", "origin/master...HEAD"))
     except ValueError:
         changed = False
-    print("CODED=" + ("CODED" if changed else "NOT_RUN") + " TESTED=" + ("TESTED" if gate_status["l1"] == "TESTED" else "NOT_RUN")
-          + " DEPLOYED=NOT_RUN ACCEPTED=NOT_RUN")
+    print(
+        "CODED=" + ("CODED" if changed else "NOT_RUN") + " TESTED=" + ("TESTED" if gate_status["l1"] == "TESTED" else "NOT_RUN") + " DEPLOYED=NOT_RUN ACCEPTED=NOT_RUN",
+    )
     print("GATES=" + json.dumps(gate_status, sort_keys=True))
     if icon != "✅":
         if ci == "RED" and number:
@@ -295,19 +352,31 @@ def report(allow_silence: bool) -> int:
     return 0 if green else 1
 
 
-
 def inventory() -> int:
     """List all candidate agent-loaded texts with byte sizes and possible readers."""
     paths = git("ls-files", "-z").split("\0")
     patterns = (
-        "AGENTS.md", "CLAUDE.md", "agents.toml", ".codex/*.toml",
-        ".agents/skills/*/SKILL.md", ".agents/skills/*/*",
-        ".opencode/agents/*.md", ".opencode/commands/*.md",
-        ".github/agents/*.md", ".github/workflows/*.yml",
-        "config/prompts/*", "nabla/deepagents/skills/*/SKILL.md",
-        ".github/ISSUE_TEMPLATE/*", ".github/pull_request_template.md", "docs/templates/*",
-        "docs/*prompt*.md", "docs/agent-execution-playbook.md",
-        "promptfooconfig.yaml", "job.nomad", "*.template", "*.prompt",
+        "AGENTS.md",
+        "CLAUDE.md",
+        "agents.toml",
+        ".codex/*.toml",
+        ".agents/skills/*/SKILL.md",
+        ".agents/skills/*/*",
+        ".opencode/agents/*.md",
+        ".opencode/commands/*.md",
+        ".github/agents/*.md",
+        ".github/workflows/*.yml",
+        "config/prompts/*",
+        "nabla/deepagents/skills/*/SKILL.md",
+        ".github/ISSUE_TEMPLATE/*",
+        ".github/pull_request_template.md",
+        "docs/templates/*",
+        "docs/*prompt*.md",
+        "docs/agent-execution-playbook.md",
+        "promptfooconfig.yaml",
+        "job.nomad",
+        "*.template",
+        "*.prompt",
     )
     print("path\tbytes\tpossible_model_reader")
     for name in sorted(p for p in paths if p and any(fnmatch.fnmatch(p, g) for g in patterns)):
