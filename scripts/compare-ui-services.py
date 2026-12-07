@@ -98,6 +98,11 @@ def main(argv: list[str] | None = None) -> int:
         help="exit 1 when catalogRevision differs: the service gaps are then not comparable (H05)",
     )
     parser.add_argument(
+        "--require-fresh",
+        action="store_true",
+        help="exit 1 when a snapshot boardState is not 'fresh' (stale/pending data after wake-up is not a valid reception, H05)",
+    )
+    parser.add_argument(
         "--fail-on-gap",
         action="store_true",
         help="exit 1 when a service exists on one side only or its state differs (H05: every gap must be explained)",
@@ -128,6 +133,11 @@ def main(argv: list[str] | None = None) -> int:
     if args.require_same_revision and not report["diff"]["same_revision"]:
         print("ERREUR: catalogRevision différente entre Cloud et TrueNAS, écarts non comparables", file=sys.stderr)
         ok = False
+    if args.require_fresh:
+        for side in ("cloud", "truenas"):
+            if report[side]["boardState"] != "fresh":
+                print(f"ERREUR: boardState {report[side]['boardState']!r} côté {side}, 'fresh' exigé", file=sys.stderr)
+                ok = False
     diff = report["diff"]
     explained = set(args.explained)
     only_cloud = [n for n in diff["only_cloud"] if n not in explained]

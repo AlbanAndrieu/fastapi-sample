@@ -128,3 +128,14 @@ def test_stale_explained_name_fails_on_gap(tmp_path, capsys):
     # « Typo » ou explication périmée : ne correspond à aucun écart réel.
     assert mod.main([*args, "--explained", "Typo"]) == 1
     assert "Typo" in capsys.readouterr().err
+
+
+def test_require_fresh_rejects_stale_or_pending_board(tmp_path, capsys):
+    fresh = _write(tmp_path, "t.json", _snap([("A", "ok")]))
+    for state in ("stale", "pending"):
+        cloud = _write(tmp_path, "c.json", {**_snap([("A", "ok")]), "boardState": state})
+        assert mod.main([str(cloud), str(fresh)]) == 0
+        assert mod.main([str(cloud), str(fresh), "--require-fresh"]) == 1
+        assert state in capsys.readouterr().err
+    ok = _write(tmp_path, "c.json", _snap([("A", "ok")]))
+    assert mod.main([str(ok), str(fresh), "--require-fresh"]) == 0
