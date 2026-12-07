@@ -1,3 +1,10 @@
+# [1.60.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.59.3...1.60.0) (2026-12-07)
+
+
+### Features
+
+* **h05:** --require-same-revision pour le comparateur Cloud/TrueNAS ([#511](https://github.com/AlbanAndrieu/fastapi-sample/issues/511)) ([d612784](https://github.com/AlbanAndrieu/fastapi-sample/commit/d61278417bb99fa349659a496aca3ec4cab774cb))
+
 ## [1.59.3](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.59.2...1.59.3) (2026-12-06)
 
 
