@@ -71,6 +71,20 @@ def test_access_preflight_403_is_denied_without_leaking_headers(monkeypatch, cap
     assert "test-client-secret" not in output
 
 
+def test_preflight_sends_an_explicit_user_agent(monkeypatch) -> None:
+    # The default Python-urllib agent gets HTTP 403 from Cloudflare even with a valid Access token.
+    seen = []
+
+    class RecordingOpener:
+        def open(self, request, timeout):
+            seen.append(request.get_header("User-agent"))
+            raise HTTPError(request.full_url, 403, "Forbidden", None, None)
+
+    monkeypatch.setattr(MODULE, "build_opener", lambda *args: RecordingOpener())
+    MODULE.preflight(("test-id", "test-secret"))
+    assert seen and seen[0] and not seen[0].startswith("Python-urllib")
+
+
 def test_http_500_preflight_is_not_mislabeled_as_access_denied(monkeypatch, capsys) -> None:
     class FailingOpener:
         def open(self, request, timeout):
