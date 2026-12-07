@@ -196,6 +196,19 @@ def _register_homelab_health_routes(app: FastAPI) -> None:
                 headers=_PRIVATE_NO_STORE_HEADERS,
             ) from None
 
+    @app.get("/api/homelab/crypto-evidence", include_in_schema=False)
+    async def get_crypto_evidence(request: Request) -> JSONResponse:
+        """Expose only the minimal projection to verified OWNER sessions."""
+        if not owner_ui_authenticated(request, get_settings()):
+            return JSONResponse(
+                {"detail": "OWNER session required"},
+                status_code=403,
+                headers=_PRIVATE_NO_STORE_HEADERS,
+            )
+        from nabla.api.crypto_evidence import read_crypto_evidence
+
+        return JSONResponse(read_crypto_evidence(), headers=_PRIVATE_NO_STORE_HEADERS)
+
     @app.get(
         "/api/homelab/health",
         tags=["Homelab", "Health"],

@@ -45,7 +45,7 @@
 
 ### H04 / H13 — VM sandbox, crypto, export
 
-VM PLANIFIÉ `NOT_RUN` ; Talos/GPU DIFFÉRÉ (Compose) ; CRYPTO-01 : inventaire H13, TLS sortant vérifié, agrégats OWNER à recevoir, runtime/FIPS `NOT_RUN` ; export TESTED : [runbook](runbooks/sandbox-crypto-export-pilot.md).
+VM PLANIFIÉ `NOT_RUN` ; Talos/GPU DIFFÉRÉ (Compose) ; CRYPTO-01 : inventaire H13, TLS sortant vérifié, agrégats OWNER CRYPTO-02 projetés en lecture seule depuis [Compose #544](https://github.com/AlbanAndrieu/nabla-compose/pull/544) ; montage privé dédié et recette UI/403 encore NOT_RUN, runtime/FIPS `NOT_RUN` ; export TESTED : [runbook](runbooks/sandbox-crypto-export-pilot.md).
 
 ## Livraison et responsabilités
 
