@@ -1,3 +1,15 @@
+# [1.61.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.60.0...1.61.0) (2026-12-07)
+
+
+### Bug Fixes
+
+* **ci:** install GNU timeout and flock for the macOS compatibility job ([#512](https://github.com/AlbanAndrieu/fastapi-sample/issues/512)) ([12aa25a](https://github.com/AlbanAndrieu/fastapi-sample/commit/12aa25a5f208033b33a2d5af6ec5a9dea2b13be8))
+
+
+### Features
+
+* **security:** consume private CTEM crypto evidence and fix TLS contract formatting ([#513](https://github.com/AlbanAndrieu/fastapi-sample/issues/513)) ([3bc3afa](https://github.com/AlbanAndrieu/fastapi-sample/commit/3bc3afa8db19e231b107156930b762977a608948))
+
 # [1.60.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.59.3...1.60.0) (2026-12-07)
 
 
