@@ -5,7 +5,8 @@ import json
 from pathlib import Path
 
 SPEC = importlib.util.spec_from_file_location(
-    "compare_ui_services", Path(__file__).parents[2] / "scripts" / "compare-ui-services.py"
+    "compare_ui_services",
+    Path(__file__).parents[2] / "scripts" / "compare-ui-services.py",
 )
 mod = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(mod)
@@ -87,3 +88,54 @@ def test_expect_total_flags_unexpected_service_count(tmp_path, capsys):
     assert mod.main([str(cloud), str(nas), "--expect-total", "2"]) == 1
     assert "truenas compte 1 services, attendu 2" in capsys.readouterr().err
     assert mod.main([str(cloud), str(cloud), "--expect-total", "2"]) == 0
+
+
+def test_require_same_revision_fails_on_diverging_catalogs(tmp_path, capsys):
+    cloud = _write(tmp_path, "c.json", _snap([("A", "ok")]))
+    nas = _write(tmp_path, "t.json", _snap([("A", "ok")], rev="sha256:" + "b" * 64))
+    assert mod.main([str(cloud), str(nas)]) == 0
+    assert mod.main([str(cloud), str(nas), "--require-same-revision"]) == 1
+    assert "catalogRevision différente" in capsys.readouterr().err
+    same = _write(tmp_path, "s.json", _snap([("A", "ok")]))
+    assert mod.main([str(cloud), str(same), "--require-same-revision"]) == 0
+
+
+def test_fail_on_gap_flags_missing_service_and_state_difference(tmp_path, capsys):
+    cloud = _write(tmp_path, "c.json", _snap([("A", "ok"), ("B", "warn")]))
+    nas = _write(tmp_path, "t.json", _snap([("A", "ok"), ("B", "ok")]))
+    assert mod.main([str(cloud), str(nas)]) == 0
+    assert mod.main([str(cloud), str(nas), "--fail-on-gap"]) == 1
+    assert "0 seulement Cloud, 0 seulement TrueNAS, 1 états différents" in capsys.readouterr().err
+    short = _write(tmp_path, "s.json", _snap([("A", "ok")]))
+    assert mod.main([str(cloud), str(short), "--fail-on-gap"]) == 1
+    assert mod.main([str(cloud), str(cloud), "--fail-on-gap"]) == 0
+
+
+def test_explained_gaps_are_ignored_by_fail_on_gap(tmp_path):
+    cloud = _write(tmp_path, "c.json", _snap([("A", "ok"), ("B", "warn"), ("C", "ok")]))
+    nas = _write(tmp_path, "t.json", _snap([("A", "ok"), ("B", "ok")]))
+    args = [str(cloud), str(nas), "--fail-on-gap"]
+    assert mod.main(args) == 1
+    assert mod.main([*args, "--explained", "B"]) == 1  # C reste non expliqué
+    assert mod.main([*args, "--explained", "B", "--explained", "C"]) == 0
+
+
+def test_stale_explained_name_fails_on_gap(tmp_path, capsys):
+    cloud = _write(tmp_path, "c.json", _snap([("A", "ok"), ("B", "warn")]))
+    nas = _write(tmp_path, "t.json", _snap([("A", "ok"), ("B", "ok")]))
+    args = [str(cloud), str(nas), "--fail-on-gap", "--explained", "B"]
+    assert mod.main(args) == 0
+    # « Typo » ou explication périmée : ne correspond à aucun écart réel.
+    assert mod.main([*args, "--explained", "Typo"]) == 1
+    assert "Typo" in capsys.readouterr().err
+
+
+def test_require_fresh_rejects_stale_or_pending_board(tmp_path, capsys):
+    fresh = _write(tmp_path, "t.json", _snap([("A", "ok")]))
+    for state in ("stale", "pending"):
+        cloud = _write(tmp_path, "c.json", {**_snap([("A", "ok")]), "boardState": state})
+        assert mod.main([str(cloud), str(fresh)]) == 0
+        assert mod.main([str(cloud), str(fresh), "--require-fresh"]) == 1
+        assert state in capsys.readouterr().err
+    ok = _write(tmp_path, "c.json", _snap([("A", "ok")]))
+    assert mod.main([str(ok), str(fresh), "--require-fresh"]) == 0
