@@ -78,11 +78,7 @@ def compare(cloud: dict[str, Any], truenas: dict[str, Any]) -> dict[str, Any]:
         "same_revision": cloud.get("catalogRevision") == truenas.get("catalogRevision"),
         "only_cloud": sorted(set(c_states) - set(t_states)),
         "only_truenas": sorted(set(t_states) - set(c_states)),
-        "state_diff": {
-            name: {"cloud": c_states[name], "truenas": t_states[name]}
-            for name in sorted(set(c_states) & set(t_states))
-            if c_states[name] != t_states[name]
-        },
+        "state_diff": {name: {"cloud": c_states[name], "truenas": t_states[name]} for name in sorted(set(c_states) & set(t_states)) if c_states[name] != t_states[name]},
     }
 
 
@@ -95,6 +91,28 @@ def main(argv: list[str] | None = None) -> int:
         type=int,
         default=None,
         help="expected number of public services in each snapshot (H05: 26); exit 1 on mismatch",
+    )
+    parser.add_argument(
+        "--require-same-revision",
+        action="store_true",
+        help="exit 1 when catalogRevision differs: the service gaps are then not comparable (H05)",
+    )
+    parser.add_argument(
+        "--require-fresh",
+        action="store_true",
+        help="exit 1 when a snapshot boardState is not 'fresh' (stale/pending data after wake-up is not a valid reception, H05)",
+    )
+    parser.add_argument(
+        "--fail-on-gap",
+        action="store_true",
+        help="exit 1 when a service exists on one side only or its state differs (H05: every gap must be explained)",
+    )
+    parser.add_argument(
+        "--explained",
+        action="append",
+        default=[],
+        metavar="NAME",
+        help="service name whose gap is already explained (repeatable); ignored by --fail-on-gap (H05)",
     )
     args = parser.parse_args(argv)
     try:
@@ -112,6 +130,30 @@ def main(argv: list[str] | None = None) -> int:
             if report[side]["total"] != args.expect_total:
                 print(f"ERREUR: {side} compte {report[side]['total']} services, attendu {args.expect_total}", file=sys.stderr)
                 ok = False
+    if args.require_same_revision and not report["diff"]["same_revision"]:
+        print("ERREUR: catalogRevision différente entre Cloud et TrueNAS, écarts non comparables", file=sys.stderr)
+        ok = False
+    if args.require_fresh:
+        for side in ("cloud", "truenas"):
+            if report[side]["boardState"] != "fresh":
+                print(f"ERREUR: boardState {report[side]['boardState']!r} côté {side}, 'fresh' exigé", file=sys.stderr)
+                ok = False
+    diff = report["diff"]
+    explained = set(args.explained)
+    only_cloud = [n for n in diff["only_cloud"] if n not in explained]
+    only_truenas = [n for n in diff["only_truenas"] if n not in explained]
+    state_diff = [n for n in diff["state_diff"] if n not in explained]
+    all_gaps = set(diff["only_cloud"]) | set(diff["only_truenas"]) | set(diff["state_diff"])
+    stale = sorted(explained - all_gaps)
+    if args.fail_on_gap and stale:
+        print(f"ERREUR: explications sans écart correspondant (périmées ou erronées) : {', '.join(stale)}", file=sys.stderr)
+        ok = False
+    if args.fail_on_gap and (only_cloud or only_truenas or state_diff):
+        print(
+            f"ERREUR: écarts Cloud/TrueNAS non expliqués : {len(only_cloud)} seulement Cloud, {len(only_truenas)} seulement TrueNAS, {len(state_diff)} états différents",
+            file=sys.stderr,
+        )
+        ok = False
     return 0 if ok else 1
 
 
