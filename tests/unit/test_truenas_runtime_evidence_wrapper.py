@@ -11,7 +11,10 @@ SCRIPT = ROOT / "scripts" / "truenas-runtime-evidence.sh"
 
 def test_portable_script_syntax_and_help_from_another_directory(tmp_path: Path) -> None:
     syntax = subprocess.run(
-        ["bash", "-n", str(SCRIPT)], capture_output=True, text=True, check=False
+        ["bash", "-n", str(SCRIPT)],
+        capture_output=True,
+        text=True,
+        check=False,
     )
     assert syntax.returncode == 0, syntax.stderr
     help_result = subprocess.run(
@@ -42,7 +45,7 @@ def test_vantage_selection_is_documented_and_prevents_local_docker_confusion() -
     source = SCRIPT.read_text(encoding="utf-8")
     assert "--vantage" in source
     assert "workstation" in source
-    assert 'if [[ "$vantage" != truenas ]]' in source
+    assert 'if [[ "${vantage}" != truenas ]]' in source
     assert "DOCKER_HOST" in source
     assert "DOCKER_CONTEXT" in source
     assert "ix-postgres-postgres-1" in source
@@ -80,18 +83,17 @@ def test_http_readiness_distinguishes_non_2xx_from_transport_failure() -> None:
     assert "Pyroscope readiness: recovered at this vantage" in source
 
 
-
 def test_dns_only_uses_host_vantage_without_runtime_or_docker() -> None:
     source = SCRIPT.read_text(encoding="utf-8")
     assert "--dns-only" in source
-    assert 'dns_only=1' in source
-    assert 'diagnose-homelab-dns.py' in source
-    assert '--vantage "$vantage" --resolver-context --strict' in source
-    assert source.index('if ((dns_only)); then') < source.index(
-        'if [[ ! -f "$script" ]]',
+    assert "dns_only=1" in source
+    assert "diagnose-homelab-dns.py" in source
+    assert '--vantage "${vantage}" --resolver-context --strict' in source
+    assert source.index("if ((dns_only)); then") < source.index(
+        'if [[ ! -f "${script}" ]]',
     )
-    assert source.index('if ((dns_only)); then') < source.index(
-        'python3 "$script" --url "$runtime_url"',
+    assert source.index("if ((dns_only)); then") < source.index(
+        'python3 "${script}" --url "${runtime_url}"',
     )
 
 
@@ -131,19 +133,25 @@ def test_dns_only_executes_without_api_helper(tmp_path: Path) -> None:
     assert normal.returncode == 2
     assert "FastAPI diagnostic script not found" in normal.stderr
 
+
 def test_quick_option_reduces_wait_without_changing_default() -> None:
     source = SCRIPT.read_text(encoding="utf-8")
     assert "wait_seconds=50" in source
     assert "--quick) wait_seconds=8 ;;" in source
-    assert '--wait-seconds "$wait_seconds"' in source
+    assert '--wait-seconds "${wait_seconds}"' in source
     assert subprocess.run(["bash", "-n", str(SCRIPT)], check=False).returncode == 0
 
 
 def test_agent_diagnostics_rejects_disconnected_runtime() -> None:
     agent = ROOT / "scripts" / "agent-diagnostics.sh"
-    result = subprocess.run(["bash", str(agent), "--runtime"], capture_output=True,
-                            text=True, check=False, timeout=10,
-                            env={"AGENT_EXECUTION_MODE": "offline", "PATH": "/usr/bin:/bin"})
+    result = subprocess.run(
+        ["bash", str(agent), "--runtime"],
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=10,
+        env={"AGENT_EXECUTION_MODE": "offline", "PATH": "/usr/bin:/bin"},
+    )
     assert result.returncode == 2
     assert "NOT_RUN" in result.stderr
     assert subprocess.run(["bash", "-n", str(agent)], check=False).returncode == 0

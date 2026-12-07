@@ -53,6 +53,14 @@ jobs:
           python-version: ${{ matrix.python-version }}
           version: "0.12.1"
 
+      # The quality scripts fail closed without GNU timeout and a flock
+      # supporting -n -E -o; macOS ships neither.
+      - name: Install GNU timeout and flock (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          brew install coreutils flock
+          echo "$(brew --prefix coreutils)/libexec/gnubin" >> "$GITHUB_PATH"
+
       - name: Install project dependencies
         run: uv sync --python ${{ matrix.python-version }}
 

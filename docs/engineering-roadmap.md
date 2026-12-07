@@ -1,6 +1,6 @@
 # Roadmap active — FastAPI Sample
 
-> Réconciliation au **2026-12-05** · Source de vérité : ce fichier pour les travaux FastAPI **encore à réceptionner**. [Historique complet figé avant consolidation](https://github.com/AlbanAndrieu/fastapi-sample/blob/64462bf225706dda86ad759b535aa1c9c6e4ff9e/docs/engineering-roadmap.md).
+> Réconciliation au **2026-12-05** · Source de vérité des travaux FastAPI **à réceptionner**. [Historique archivé](https://github.com/AlbanAndrieu/fastapi-sample/blob/64462bf225706dda86ad759b535aa1c9c6e4ff9e/docs/engineering-roadmap.md).
 
 > **Priorités** : H17 → H05 → H13 → H10 → H04 → H19 → H18. [Décision](roadmap-priorities-review-2026-12-05.md).
 
@@ -58,4 +58,4 @@ Pour clore un item, associer **SHA du code, image déployée, environnement, dat
 
 ## Décisions terminées — ne pas rouvrir sans régression
 
-L'ancienne météo de la racine est déplacée à `/demo/sensors` ; catalogue V2 et séparation public/OWNER sont codés, non une acceptation automatique ; pfSense n'est plus l'edge ; un échec de sonde autorisée est distinct d'un refus Cloudflare ; les données historiques sont identifiées comme telles. Les validations de PR et chronologies anciennes sont conservées dans l'[historique immuable](https://github.com/AlbanAndrieu/fastapi-sample/blob/64462bf225706dda86ad759b535aa1c9c6e4ff9e/docs/engineering-roadmap.md).
+La météo racine est déplacée à `/demo/sensors` ; catalogue V2 et séparation public/OWNER sont codés, non acceptés en production. pfSense n'est plus l'edge ; distinguer échec de sonde, refus Cloudflare et observation historique. Les anciennes validations restent dans l'[historique immuable](https://github.com/AlbanAndrieu/fastapi-sample/blob/64462bf225706dda86ad759b535aa1c9c6e4ff9e/docs/engineering-roadmap.md).
