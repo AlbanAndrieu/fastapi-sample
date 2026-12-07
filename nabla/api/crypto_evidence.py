@@ -9,6 +9,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 import json
 import os
+import re
 from pathlib import Path
 import stat
 from typing import Any
@@ -88,14 +89,27 @@ def project(data: dict[str, Any], now: datetime) -> dict[str, Any]:
                 continue
             if identity in ci or row["execution"] not in CI_STATUS:
                 return unavailable("UNVERIFIED")
-            ci[identity] = row["execution"]
+            freshness = row.get("freshness")
+            run_id = row.get("run_id")
+            head_sha = row.get("head_sha")
+            ci[identity] = {
+                "id": identity, "execution": row["execution"],
+                "freshness": freshness if freshness in {"FRESH", "STALE"} else "UNVERIFIED",
+                "run_id": run_id if type(run_id) is int and run_id > 0 else None,
+                "head_sha": head_sha if isinstance(head_sha, str)
+                and re.fullmatch(r"[a-f0-9]{40}", head_sha) else None,
+            }
         return {**unavailable("REPORT_AVAILABLE"), "observed_at": stamp.isoformat(),
                 "inventory_policy_counts": project_counts(source.get("inventory_policy_counts"), POLICY_GROUPS),
                 "incomplete_review_counts": project_counts(source.get("incomplete_review_counts"),
                                                          {"LEGACY_REVIEW", "MODE_REVIEW", "UNKNOWN_REVIEW"}),
                 "external_tls_policy_counts": tls_counts,
                 "segments": [segments[key] for key in sorted(SEGMENTS)],
-                "ci": [{"id": key, "execution": ci.get(key, "NOT_RUN")} for key in sorted(CI_IDS)]}
+                "ci": [
+                    ci.get(key, {"id": key, "execution": "NOT_RUN", "freshness": "UNVERIFIED",
+                                 "run_id": None, "head_sha": None})
+                    for key in sorted(CI_IDS)
+                ]}
     except (AttributeError, KeyError, TypeError, ValueError):
         return unavailable("UNVERIFIED")
 

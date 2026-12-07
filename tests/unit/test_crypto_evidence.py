@@ -23,7 +23,7 @@ def source():
                 for scanner, segment in sorted(MODULE["SEGMENTS"])
             ],
         },
-        "controls": [{"id": "fastapi-quality", "execution": "CI_FAILED", "url": "DO_NOT_COPY"}],
+        "controls": [{"id": "fastapi-quality", "execution": "CI_FAILED", "freshness": "STALE", "run_id": 123, "head_sha": "a" * 40, "url": "DO_NOT_COPY"}],
     }
 
 
@@ -32,7 +32,11 @@ class CryptoEvidenceTests(unittest.TestCase):
         report = MODULE["project"](source(), NOW)
         self.assertEqual(report["status"], "REPORT_AVAILABLE")
         self.assertNotIn("DO_NOT_COPY", json.dumps(report))
-        self.assertIn({"id": "fastapi-quality", "execution": "CI_FAILED"}, report["ci"])
+        row = next(item for item in report["ci"] if item["id"] == "fastapi-quality")
+        self.assertEqual(row["execution"], "CI_FAILED")
+        self.assertEqual(row["freshness"], "STALE")
+        self.assertEqual(row["head_sha"], "a" * 40)
+        self.assertEqual(row["run_id"], 123)
         self.assertFalse(report["enforcement_verified"])
 
     def test_stale_and_duplicate_rejected(self):
