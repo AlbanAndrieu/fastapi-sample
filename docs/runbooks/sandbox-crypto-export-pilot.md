@@ -48,3 +48,7 @@ la roadmap ne garde que statut, propriétaire et prochaine preuve.
   l'absence d'envoi depuis l'invité.
   Publier dans Git le protocole et le statut, avec les preuves détaillées
   dans le dossier privé et le suivi dans DefectDojo.
+
+## CRYPTO-01 — 07/12
+- Corriger les deux requêtes HTTPS demo qui désactivaient la vérification TLS ; CA interne à distribuer par propriétaire, jamais de fallback insecure.
+- Consommer les reçus privés [H13 Compose](https://github.com/AlbanAndrieu/nabla-compose/pull/542) par entityRef/catalogRevision ; exposer uniquement les agrégats OWNER (classique, PQ transport, PQ signature, UNKNOWN, fraîcheur) et absence/refus distincts. Aucune clé/empreinte, IP ou rapport brut côté public. Intégration API et recette runtime NOT_RUN.
