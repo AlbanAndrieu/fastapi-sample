@@ -118,3 +118,13 @@ def test_explained_gaps_are_ignored_by_fail_on_gap(tmp_path):
     assert mod.main(args) == 1
     assert mod.main([*args, "--explained", "B"]) == 1  # C reste non expliqué
     assert mod.main([*args, "--explained", "B", "--explained", "C"]) == 0
+
+
+def test_stale_explained_name_fails_on_gap(tmp_path, capsys):
+    cloud = _write(tmp_path, "c.json", _snap([("A", "ok"), ("B", "warn")]))
+    nas = _write(tmp_path, "t.json", _snap([("A", "ok"), ("B", "ok")]))
+    args = [str(cloud), str(nas), "--fail-on-gap", "--explained", "B"]
+    assert mod.main(args) == 0
+    # « Typo » ou explication périmée : ne correspond à aucun écart réel.
+    assert mod.main([*args, "--explained", "Typo"]) == 1
+    assert "Typo" in capsys.readouterr().err

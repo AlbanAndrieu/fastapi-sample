@@ -133,6 +133,11 @@ def main(argv: list[str] | None = None) -> int:
     only_cloud = [n for n in diff["only_cloud"] if n not in explained]
     only_truenas = [n for n in diff["only_truenas"] if n not in explained]
     state_diff = [n for n in diff["state_diff"] if n not in explained]
+    all_gaps = set(diff["only_cloud"]) | set(diff["only_truenas"]) | set(diff["state_diff"])
+    stale = sorted(explained - all_gaps)
+    if args.fail_on_gap and stale:
+        print(f"ERREUR: explications sans écart correspondant (périmées ou erronées) : {', '.join(stale)}", file=sys.stderr)
+        ok = False
     if args.fail_on_gap and (only_cloud or only_truenas or state_diff):
         print(
             f"ERREUR: écarts Cloud/TrueNAS non expliqués : {len(only_cloud)} seulement Cloud, {len(only_truenas)} seulement TrueNAS, {len(state_diff)} états différents",
