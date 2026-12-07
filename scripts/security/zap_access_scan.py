@@ -24,6 +24,8 @@ TARGETS = {
 }
 KEYS = ("CF_ACCESS_CLIENT_ID", "CF_ACCESS_CLIENT_SECRET")
 HEADERS = ("CF-Access-Client-Id", "CF-Access-Client-Secret")
+# Cloudflare answers 403 to the default "Python-urllib" agent before Access reads the token.
+USER_AGENT = "fastapi-sample-zap-preflight/1.0"
 
 
 class NoRedirect(HTTPRedirectHandler):
@@ -63,7 +65,7 @@ def preflight(values: tuple[str, str]) -> int:
     opener = build_opener(ProxyHandler({}), NoRedirect())
     for path, _, marker in TARGETS.values():
         try:
-            request = Request(ORIGIN + path, headers=dict(zip(HEADERS, values, strict=True)))  # noqa: S310 - pinned HTTPS origin
+            request = Request(ORIGIN + path, headers={**dict(zip(HEADERS, values, strict=True)), "User-Agent": USER_AGENT})  # noqa: S310 - pinned HTTPS origin
             with opener.open(request, timeout=15) as response:
                 if response.status != 200:
                     raise ValueError("unexpected HTTP status")
