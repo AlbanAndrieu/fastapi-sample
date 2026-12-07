@@ -1,3 +1,10 @@
+## [1.61.1](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.61.0...1.61.1) (2026-12-07)
+
+
+### Bug Fixes
+
+* **triage:** run pass gates under mise, retry busy-lock gates, unbreak roadmap size ([#514](https://github.com/AlbanAndrieu/fastapi-sample/issues/514)) ([e0ac4ee](https://github.com/AlbanAndrieu/fastapi-sample/commit/e0ac4ee53d100295fe578343e9294911954fd68a)), closes [#511](https://github.com/AlbanAndrieu/fastapi-sample/issues/511)
+
 # [1.61.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.60.0...1.61.0) (2026-12-07)
 
 
