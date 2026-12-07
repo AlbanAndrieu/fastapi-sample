@@ -22,7 +22,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 # One source for owner priorities, repository gates and remote evidence sources.
 OWNER_PRIORITY = ("PR", "MASTER_RED", "H05", "H17")
-REQUIRED_MASTER_RUNS = frozenset(("Python package", "Production Smoke"))
+# master-red-remediation.yml re-runs the Python/package, CodeQL and Production Smoke gates after each merge.
+REQUIRED_MASTER_RUNS = frozenset(("Master red remediation",))
+SKIP_CI_LOOKBACK = 5
 REPOSITORY_GATES = {
     "fastapi-sample": {
         "l1": ("just", "test-local-first"),
@@ -83,16 +85,32 @@ def gh_json(key: str, *, number: int | None = None) -> list[dict] | None:
         return None
 
 
+def master_candidates() -> list[str]:
+    # Release commits are pushed with [skip ci]; their gates ran on the merge commit just below.
+    shas = [git("rev-parse", "origin/master")]
+    for _ in range(SKIP_CI_LOOKBACK):
+        if "[skip ci]" not in git("log", "-1", "--format=%s", shas[-1]):
+            break
+        try:
+            shas.append(git("rev-parse", shas[-1] + "^"))
+        except ValueError:
+            break
+    return shas
+
+
 def master_state() -> str:
     try:
-        base = git("rev-parse", "origin/master")
+        candidates = master_candidates()
     except ValueError:
         return "UNKNOWN"
     runs = gh_json("master_runs")
     if runs is None:
         return "UNKNOWN"
-    current = [r for r in runs if r.get("headSha") == base]
-    if not current or not REQUIRED_MASTER_RUNS.issubset({str(r.get("workflowName")) for r in current}):
+    for sha in candidates:
+        current = [r for r in runs if r.get("headSha") == sha and str(r.get("workflowName")) in REQUIRED_MASTER_RUNS]
+        if REQUIRED_MASTER_RUNS.issubset({str(r.get("workflowName")) for r in current}):
+            break
+    else:
         return "UNKNOWN"
     statuses = {str(r.get("status", "")).lower() for r in current}
     outcomes = {str(r.get("conclusion", "")).lower() for r in current}
