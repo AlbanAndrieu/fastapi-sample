@@ -166,6 +166,18 @@ os.execvp(sys.argv[3], sys.argv[3:])
         self.assertIn("mise exec -- just test-local-first", calls)
         self.assertIn("just test-local-first", calls)
 
+    def test_busy_quality_lock_is_retried_not_cached_as_failure(self) -> None:
+        # L3 started while L2 held the quality lock exited 75 and stayed FAIL for the whole SHA.
+        publish = self.repo / "scripts/agent-publish.sh"
+        publish.write_text("#!/bin/sh\nexit 75\n", encoding="utf-8")
+        self.git("commit", "-am", "busy lock")
+        first = self.cmd("check", "--gate", "l3", "--wait", "2")
+        self.assertNotIn("STATE=FAIL", first.stdout)
+        self.assertIn("EN_COURS", first.stdout)
+        publish.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+        self.git("commit", "-am", "lock free")
+        self.assertIn("STATE=PASS", self.cmd("check", "--gate", "l3", "--wait", "5").stdout)
+
     def test_red_gate_must_not_be_downgraded_to_suggestion(self) -> None:
         self.env["FAKE_JUST_EXIT"] = "7"
         check = self.cmd("check", "--gate", "l1", "--wait", "4")

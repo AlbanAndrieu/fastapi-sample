@@ -192,6 +192,10 @@ def worker(path: Path, sha: str, gate: str) -> int:
         rc, reason = done.returncode, "process_exit"
     except OSError:
         rc, reason = 127, "tool_unavailable"
+    if rc == 75:  # EX_TEMPFAIL: another gate holds the quality lock; forget the run so the next check retries.
+        path.unlink(missing_ok=True)
+        path.with_suffix(".lock").unlink(missing_ok=True)
+        return rc
     atomic_state(
         path,
         {
