@@ -1,3 +1,11 @@
+## [1.61.3](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.61.2...1.61.3) (2026-12-08)
+
+
+### Bug Fixes
+
+* **dast:** bound the TrueNAS OpenAPI active scan inside the runner budget ([#517](https://github.com/AlbanAndrieu/fastapi-sample/issues/517)) ([a4c7a97](https://github.com/AlbanAndrieu/fastapi-sample/commit/a4c7a976b0ad8f553f90b52d6c24345816c20d10))
+* **triage:** read master health from Master red remediation, below release commits ([#515](https://github.com/AlbanAndrieu/fastapi-sample/issues/515)) ([7a852b2](https://github.com/AlbanAndrieu/fastapi-sample/commit/7a852b2215a2bdb7e8d27168a451ca5f511b9699))
+
 ## [1.61.2](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.61.1...1.61.2) (2026-12-07)
 
 
