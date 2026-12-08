@@ -73,3 +73,20 @@ SARIF dérivé comme source d'import, distinguer candidats/validés par tests
 et rescan post-merge. KPI : backlog par sévérité, premier/dernier vu, âge,
 réouvertures, MTTR des clôtures vérifiées, fraîcheur et couverture. Aucune
 fermeture à partir d'une absence ou d'une PR. P0/P1 runtime NOT_RUN.
+
+**Progression PR #518 (08/12, non fusionnée).** Un premier consommateur
+strict \`nabla/api/sast_evidence.py\` et sa route
+\`GET /api/homelab/sast-evidence\` projettent uniquement les quatre
+compteurs SARIF de Compose, avec contrôle du profil dérivé, de l'identité
+du dépôt, du format, des permissions et des doublons. Les métadonnées
+renvoyées ne sont pas un inventaire DefectDojo : \`absent\` est
+\`not_observed\`, pas \`resolved\`; import et clôture interdits.
+Six tests synthétiques ciblés réussis dans un environnement isolé
+(non équivalent à la suite du dépôt ou à la CI au SHA GitHub).
+Reste à recevoir le vrai baseline Compose #559, son schéma OASIS validé,
+l'identité \`entityRef/catalogRevision\`, les preuves de complétude, des
+scans successifs et la source DefectDojo pour le suivi des réouvertures.
+Montage privé, TestClient réel et ACL négative, L2/L3, déploiement et
+recette runtime **NOT_RUN**. Conserver la PR Draft ; ne pas activer de cron,
+nouveau collecteur, import ni remédiation IA.
+
