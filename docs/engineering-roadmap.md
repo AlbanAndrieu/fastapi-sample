@@ -97,3 +97,18 @@ provenance avant/après, clés JSON dupliquées rejetées. CODED/TESTED
 sur fixtures ; vérification HTTP/auth de production, montage et L2/L3
 NOT_RUN. P1 reste la projection des états DefectDojo réceptionnés pour
 âge, MTTR, clôtures/réouvertures; aucune inférence à partir de SARIF seul.
+
+**Préparation du futur déploiement (PR #518).** Le lecteur SARIF est
+désormais désactivé par défaut ; seul
+`HOMELAB_SAST_EVIDENCE_ENABLED=true` autorise la lecture du montage
+privé. Le contrôle `mtime` refuse les preuves de plus de 48 heures
+(ou d'horodatage futur anormal), sans élever la fraîcheur ni la
+provenance à `verified`. Tests ajoutés : activation refusée,
+montage ancien et contrôle HTTP OWNER de la route SAST avant I/O.
+[Runbook de réception et rollback](runbooks/sast-evidence-rollout.md).
+**Owner Compose** : préparer un bind RO avec droits 0600/UID et
+produire une baseline OASIS validée à partir de deux scans complets ;
+**Owner FastAPI** : L1/L2/L3 au SHA exact, ACL négative, TestClient,
+revocation, non-divulgation et observation des états ;
+**Owner DefectDojo** : réimport idempotent et réouverture avant
+tout MTTR ou état `resolved`. **DEPLOYED/ACCEPTED NOT_RUN**.
