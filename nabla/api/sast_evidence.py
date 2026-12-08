@@ -11,12 +11,14 @@ import json
 import os
 import re
 import stat
+import time
 from pathlib import Path
 from typing import Any
 
 SOURCE = Path("/run/nabla-ctem/sast-baseline.sarif")
 MAX_BYTES = 2 * 1024 * 1024
 MAX_RESULTS = 10_000
+MAX_AGE_SECONDS = 48 * 60 * 60  # File age is a warning gate, never provenance proof.
 PROJECT = "AlbanAndrieu/fastapi-sample"
 PROFILE = "opengrep-full-checkout-v1"
 SCHEMA_URI = (
@@ -176,6 +178,11 @@ def read_sast_evidence(
                 or not 0 < info.st_size <= MAX_BYTES
             ):
                 return unavailable("UNVERIFIED")
+            age_seconds = time.time() - info.st_mtime
+            if age_seconds < -300:
+                return unavailable("UNVERIFIED")
+            if age_seconds > MAX_AGE_SECONDS:
+                return unavailable("STALE_OR_MISSING_REPORT")
             raw = stream.read(MAX_BYTES + 1)
             if len(raw) != info.st_size:
                 return unavailable("UNVERIFIED")
