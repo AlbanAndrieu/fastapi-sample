@@ -59,3 +59,7 @@ Pour clore un item, associer **SHA du code, image déployée, environnement, dat
 ## Décisions terminées — ne pas rouvrir sans régression
 
 La météo racine est déplacée à `/demo/sensors` ; catalogue V2 et séparation public/OWNER sont codés, non acceptés en production. pfSense n'est plus l'edge ; distinguer échec de sonde, refus Cloudflare et observation historique. Les anciennes validations restent dans l'[historique immuable](https://github.com/AlbanAndrieu/fastapi-sample/blob/64462bf225706dda86ad759b535aa1c9c6e4ff9e/docs/engineering-roadmap.md).
+
+## H13 / SAST-01 — pilote SAST et cycle de vie (08/12)
+
+P0, sans changer l'ordre H17/H05/H13 : utiliser le [contrat commun SARIF / pilote Compose #559](https://github.com/AlbanAndrieu/nabla-compose/pull/559) dans un clone FastAPI isolé, sans nouvelle CI ni import automatique. Rapprocher par `entityRef` / `catalogRevision` et Test stable DefectDojo (scanner, branche et profil). P1 : projection OWNER des findings ouverts/nouveaux/corrigés vérifiés/réouverts, sévérité, âge, MTTR, provenance SHA et fraîcheur ; SERVICE reçoit uniquement des agrégats autorisés, aucun code, secret ou détail de finding. Ne jamais assimiler absence et correction ni compter deux fois SARIF/natif. Recette : deux commits + régression + scan interrompu et ACL négative, preuve DefectDojo indépendante. Dépendances : pilote Compose et factory OpenClaw. Scanner réel, DTO/API, L2/L3 et runtime NOT_RUN.
