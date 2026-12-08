@@ -17,6 +17,8 @@ ROOT = Path(__file__).resolve().parents[2]
 ORIGIN = "https://fastapi-sample.albandrieu.com"
 HOST_PATTERN = r"^https://fastapi-sample[.]albandrieu[.]com(?::443)?/.*$"
 IMAGE = "ghcr.io/zaproxy/zaproxy:2.17.0"
+SCAN_TIMEOUT_SECONDS = 480
+ACTIVE_SCAN_MINUTES = 5  # leaves ZAP start-up and report writing inside SCAN_TIMEOUT_SECONDS
 TARGETS = {
     "root": ("/", "web", b'class="op-eyebrow"'),
     "api": ("/api", "web", b'id="health-board"'),
@@ -156,7 +158,10 @@ def scan(target: str, values: tuple[str, str]) -> int:
             "4",
             "-s",
             "-z",
-            "-configfile /zap-auth.properties",
+            "-configfile /zap-auth.properties"
+            # Behind Cloudflare Access the active scan outlasted the 480 s budget below and
+            # left no report; ZAP stops itself first and still writes report.json.
+            + (f" -config scanner.maxScanDurationInMins={ACTIVE_SCAN_MINUTES}" if kind == "api" else ""),
         ]
         if kind == "api":
             command.extend(["-f", "openapi"])
@@ -168,7 +173,7 @@ def scan(target: str, values: tuple[str, str]) -> int:
                 check=False,
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
-                timeout=480,
+                timeout=SCAN_TIMEOUT_SECONDS,
             )
             result["scanExitCode"] = completed.returncode
             raw = work / "report.json"
@@ -176,7 +181,9 @@ def scan(target: str, values: tuple[str, str]) -> int:
                 raise ValueError("report exceeds budget")
             result["alerts"] = alert_summary(json.loads(raw.read_text(encoding="utf-8")))
             result["reportState"] = "sanitized"
-        except (OSError, ValueError, KeyError, TypeError, subprocess.TimeoutExpired):
+        except subprocess.TimeoutExpired:
+            result["reportState"] = "timeout"
+        except (OSError, ValueError, KeyError, TypeError):
             result["reportState"] = "unavailable"
         finally:
             try:
