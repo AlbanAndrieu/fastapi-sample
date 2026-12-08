@@ -149,8 +149,19 @@ def _unique_pairs(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
     return value
 
 
-def read_sast_evidence(path: Path = SOURCE) -> dict[str, Any]:
-    """Read one canonical regular file only; missing mount is NOT_RUN."""
+def read_sast_evidence(
+    path: Path = SOURCE, *, enabled: bool | None = None
+) -> dict[str, Any]:
+    """Fail closed until the read-only projection is explicitly enabled.
+
+    enabled=True is for controlled internal calls and isolated tests.
+    Production routes never supply the override: the environment flag must
+    equal the literal string "true"; all other values are disabled.
+    """
+    if enabled is None:
+        enabled = os.environ.get("HOMELAB_SAST_EVIDENCE_ENABLED") == "true"
+    if enabled is not True:
+        return unavailable("NOT_RUN")
     try:
         if not path.is_absolute() or path.parent.is_symlink() or path.parent.resolve() != path.parent:
             return unavailable("UNVERIFIED")
