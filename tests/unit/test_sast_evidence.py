@@ -108,6 +108,7 @@ class SastEvidenceTests(unittest.TestCase):
             self.assertEqual(reader(path)["status"], "NOT_RUN")
             raw = json.dumps(fixture()).encode("utf-8")
             path.write_bytes(raw)
+            path.chmod(0o644)
             self.assertEqual(reader(path)["status"], "UNVERIFIED")  # 0644
             path.chmod(0o600)
             self.assertEqual(reader(path)["status"], "OBSERVATION_ONLY")
