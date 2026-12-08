@@ -32,16 +32,18 @@ def fixture() -> dict:
                     "level": "error", "baselineState": "absent",
                 },
             ],
-            "properties": {"nabla": {
-                "profile": "opengrep-full-checkout-v1",
-                "scanner": "Opengrep", "scannerVersion": "1.12.0",
-                "repository": "AlbanAndrieu/fastapi-sample",
-                "rulesSha256": "c" * 64,
-                "beforeRevision": "d" * 40, "afterRevision": "e" * 40,
-                "beforeReportSha256": "f" * 64,
-                "afterReportSha256": "1" * 64,
-                "closureAuthorized": False, "derivedOnly": True,
-            }},
+            "properties": {
+                "nabla": {
+                    "profile": "opengrep-full-checkout-v1",
+                    "scanner": "Opengrep", "scannerVersion": "1.12.0",
+                    "repository": "AlbanAndrieu/fastapi-sample",
+                    "rulesSha256": "c" * 64,
+                    "beforeRevision": "d" * 40, "afterRevision": "e" * 40,
+                    "beforeReportSha256": "f" * 64,
+                    "afterReportSha256": "1" * 64,
+                    "closureAuthorized": False, "derivedOnly": True,
+                },
+            },
         }],
     }
 
@@ -130,8 +132,12 @@ class SastEvidenceTests(unittest.TestCase):
         self.assertIsNone(SAST["project"](fixture(), "bad-digest")["counts_by_level"])
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "baseline.sarif"
-            path.write_text(json.dumps(fixture()).replace('"version": "2.1.0"',
-                            '"version": "2.0", "version": "2.1.0"'))
+            path.write_text(
+                json.dumps(fixture()).replace(
+                    '"version": "2.1.0"',
+                    '"version": "2.0", "version": "2.1.0"',
+                ),
+            )
             path.chmod(0o600)
             result = SAST["read_sast_evidence"](path)
             self.assertEqual(result["status"], "UNVERIFIED")
@@ -145,8 +151,10 @@ class SastEvidenceTests(unittest.TestCase):
         self.assertIn("owner_ui_authenticated(request, get_settings())", block)
         self.assertIn("status_code=403", block)
         self.assertIn("_PRIVATE_NO_STORE_HEADERS", block)
-        self.assertEqual(policy["route_policy_for"]("/api/homelab/ctem-evidence").visibility.value,
-                         "OWNER")
+        self.assertEqual(
+            policy["route_policy_for"]("/api/homelab/ctem-evidence").visibility.value,
+            "OWNER",
+        )
         ctem = routes.split('"/api/homelab/ctem-evidence"', 1)[1].split("@app.get", 1)[0]
         self.assertIn("owner_ui_authenticated(request, get_settings())", ctem)
         self.assertIn("status_code=403", ctem)
