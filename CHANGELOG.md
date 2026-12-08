@@ -1,3 +1,10 @@
+## [1.61.2](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.61.1...1.61.2) (2026-12-07)
+
+
+### Bug Fixes
+
+* **dast:** send an explicit User-Agent in the TrueNAS ZAP preflight ([#516](https://github.com/AlbanAndrieu/fastapi-sample/issues/516)) ([31e8e97](https://github.com/AlbanAndrieu/fastapi-sample/commit/31e8e978782df842b1d7869a184d297ab6b0b8d4))
+
 ## [1.61.1](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.61.0...1.61.1) (2026-12-07)
 
 
