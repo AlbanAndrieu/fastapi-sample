@@ -114,7 +114,7 @@ def test_ctem_owner_gate_and_independent_sections(monkeypatch) -> None:
         return crypto_evidence.unavailable("STALE_OR_MISSING_REPORT")
 
     monkeypatch.setattr(health_routes, "owner_ui_authenticated", lambda *_args: authorized)
-    monkeypatch.setattr(health_routes, "get_settings", lambda: object())
+    monkeypatch.setattr(health_routes, "get_settings", object)
     monkeypatch.setattr(sast_evidence, "read_sast_evidence", read_sast)
     monkeypatch.setattr(crypto_evidence, "read_crypto_evidence", read_crypto)
     app = FastAPI()
@@ -139,3 +139,41 @@ def test_ctem_owner_gate_and_independent_sections(monkeypatch) -> None:
         authorized = False
         assert client.get(path).status_code == 403
         assert calls == ["sast", "crypto"]
+
+def test_sast_owner_gate_no_source_read_when_denied(monkeypatch) -> None:
+    from nabla.api import health_routes, sast_evidence
+
+    authorized = False
+    calls: list[str] = []
+
+    def reader() -> dict:
+        calls.append("read")
+        return sast_evidence.unavailable("NOT_RUN")
+
+    def authenticated(*_args) -> bool:
+        return authorized
+
+    monkeypatch.setattr(health_routes, "owner_ui_authenticated", authenticated)
+    monkeypatch.setattr(health_routes, "get_settings", object)
+    monkeypatch.setattr(sast_evidence, "read_sast_evidence", reader)
+    app = FastAPI()
+    register_health_routes(app)
+    path = "/api/homelab/sast-evidence"
+    assert path not in app.openapi()["paths"]
+    with TestClient(app) as client:
+        denied = client.get(path)
+        assert denied.status_code == 403
+        assert calls == []
+        assert "no-store" in denied.headers["cache-control"]
+        authorized = True
+        accepted = client.get(path)
+        assert accepted.status_code == 200
+        assert "no-store" in accepted.headers["cache-control"]
+        assert accepted.json()["status"] == "NOT_RUN"
+        assert accepted.json()["counts"] is None
+        assert accepted.json()["closure_authorized"] is False
+        assert calls == ["read"]
+        authorized = False
+        assert client.get(path).status_code == 403
+        assert calls == ["read"]
+
