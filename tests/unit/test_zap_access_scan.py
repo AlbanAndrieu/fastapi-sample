@@ -95,3 +95,24 @@ def test_http_500_preflight_is_not_mislabeled_as_access_denied(monkeypatch, caps
     output = capsys.readouterr().out
     assert "HTTP 500" in output
     assert "DENIED" not in output
+
+
+def test_openapi_scan_is_bounded_by_zap_before_the_runner_timeout(monkeypatch, tmp_path, capsys) -> None:
+    # Behind Access the active scan hit the 480 s subprocess timeout and left no report.
+    (tmp_path / ".zap").mkdir()
+    (tmp_path / ".zap" / "api-rules.tsv").write_text("", encoding="utf-8")
+    monkeypatch.setattr(MODULE, "ROOT", tmp_path)
+    commands = []
+
+    def fake_run(command, **kwargs):
+        commands.append(command)
+        if command[:2] == ["docker", "run"]:
+            raise MODULE.subprocess.TimeoutExpired(command, kwargs["timeout"])
+        return MODULE.subprocess.CompletedProcess(command, 0)
+
+    monkeypatch.setattr(MODULE.subprocess, "run", fake_run)
+    assert MODULE.scan("openapi", ("test-id", "test-secret")) == 3
+    zap_options = commands[0][commands[0].index("-z") + 1]
+    assert f"scanner.maxScanDurationInMins={MODULE.ACTIVE_SCAN_MINUTES}" in zap_options
+    assert MODULE.ACTIVE_SCAN_MINUTES * 60 < MODULE.SCAN_TIMEOUT_SECONDS
+    assert "report=timeout" in capsys.readouterr().out
