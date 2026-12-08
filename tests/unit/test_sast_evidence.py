@@ -3,10 +3,10 @@
 import copy
 import hashlib
 import json
-from pathlib import Path
 import runpy
 import tempfile
 import unittest
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 SAST = runpy.run_path(str(ROOT / "nabla/api/sast_evidence.py"))
