@@ -60,13 +60,13 @@ class AgentPassContract(unittest.TestCase):
             """#!/usr/bin/env python3
 import json, os, subprocess, sys
 args=sys.argv[1:]
-sha=subprocess.check_output(['git','rev-parse','origin/master'],text=True).strip()
+sha=subprocess.check_output(['git','rev-parse',os.environ.get('FAKE_MASTER_REV','origin/master')],text=True).strip()
 if args[:2]==['pr','list']:
     print(json.dumps([{'number':42,'title':'agent pass','headRefName':'feat/agent-pass', 'headRefOid':subprocess.check_output(['git','rev-parse','HEAD'],text=True).strip(), 'baseRefName':'master','isDraft':os.environ.get('OPEN_PR','1')=='1'}] if os.environ.get('HAS_PR','1')=='1' else []))
 elif args[:2]==['pr','checks']:
     print(json.dumps([{'name':'tests','bucket':'fail' if os.environ.get('RED_CI')=='1' else 'pass'}]))
 elif args[:2]==['run','list']:
-    print(json.dumps([{'headSha':sha,'status':'completed','conclusion':'failure' if os.environ.get('RED_MASTER')=='1' else 'success','workflowName':name} for name in ('Python package','Production Smoke')]))
+    print(json.dumps([{'headSha':sha,'status':'completed','conclusion':'failure' if os.environ.get('RED_MASTER')=='1' else 'success','workflowName':name} for name in ('Master red remediation',)]+[{'headSha':sha,'status':'completed','conclusion':'failure','workflowName':'Dependabot Updates'}]))
 else: sys.exit(3)
 """,
         )
@@ -194,6 +194,17 @@ os.execvp(sys.argv[3], sys.argv[3:])
         self.assertIn("MASTER=RED", report.stdout)
         self.assertNotIn("✅", report.stdout)
         self.assertIn("SILENCE=NO", report.stdout)
+
+    def test_master_reads_remediation_run_below_skip_ci_release(self) -> None:
+        # Master gates run in "Master red remediation" on the merge commit; the release commit on top is [skip ci].
+        self.git("switch", "master")
+        self.git("commit", "--allow-empty", "-m", "chore(release): 9.9.9 [skip ci]")
+        self.git("push", "origin", "master")
+        self.git("switch", "feat/agent-pass")
+        self.env["FAKE_MASTER_REV"] = "origin/master^"
+        self.assertIn("MASTER=GREEN", self.cmd("report").stdout)
+        self.env["RED_MASTER"] = "1"
+        self.assertIn("MASTER=RED", self.cmd("report").stdout)
 
     def test_red_ci_never_green_or_silent(self) -> None:
         self.env["RED_CI"] = "1"
