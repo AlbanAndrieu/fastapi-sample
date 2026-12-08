@@ -39,8 +39,8 @@ nouveau cron, clôture automatique ou changement Cloudflare.
 1. Vérifier la révision `master`, la tête de la PR, les tests requis
    et le `behind=0`. La PR est préparatoire : ne pas la fusionner
    ni désactiver les gates pour passer à la suite.
-2. Sur un **clone isolé**, exécuter `python3 -m unittest
-   tests.unit.test_sast_evidence -v` et les tests route ciblés, puis
+2. Sur un **clone isolé**, exécuter `python3 -m unittest discover
+   -s tests/unit -p 'test_sast_evidence.py' -v` et les tests route ciblés, puis
    les gates du dépôt (L1, L2, L3) avec preuve des SHAs.
 3. Côté Compose, produire la baseline avec deux vrais snapshots complets,
    corpus de règles local approuvé et validation du schéma officiel OASIS
