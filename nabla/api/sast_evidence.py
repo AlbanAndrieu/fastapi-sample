@@ -104,7 +104,7 @@ def project(data: object, digest: str) -> dict[str, Any]:
         seen: set[tuple[str, str]] = set()
         for finding in results:
             if not isinstance(finding, dict) or set(finding) != {
-                "ruleId", "fingerprints", "message", "level", "baselineState"
+                "ruleId", "fingerprints", "message", "level", "baselineState",
             }:
                 return unavailable("UNVERIFIED")
             rule = finding["ruleId"]
