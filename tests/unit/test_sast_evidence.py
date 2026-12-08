@@ -161,6 +161,18 @@ class SastEvidenceTests(unittest.TestCase):
                 self.assertEqual(reader(path)["status"], "OBSERVATION_ONLY")
             self.assertEqual(reader(path, enabled=False)["status"], "NOT_RUN")
 
+    def test_expired_evidence_is_not_current(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "baseline.sarif"
+            path.write_text(json.dumps(fixture()), encoding="utf-8")
+            path.chmod(0o600)
+            os.utime(path, (1, 1))
+            result = SAST["read_sast_evidence"](path, enabled=True)
+            self.assertEqual(result["status"], "STALE_OR_MISSING_REPORT")
+            self.assertIsNone(result["counts"])
+            self.assertEqual(result["freshness"], "UNVERIFIED")
+            self.assertFalse(result["closure_authorized"])
+
     def test_route_is_owner_only(self):
         policy = runpy.run_path(str(ROOT / "nabla/route_policy.py"))
         self.assertEqual(policy["route_policy_for"]("/api/homelab/sast-evidence").visibility.value, "OWNER")
