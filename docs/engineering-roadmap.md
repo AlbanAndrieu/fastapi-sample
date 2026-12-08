@@ -63,3 +63,13 @@ La météo racine est déplacée à `/demo/sensors` ; catalogue V2 et séparatio
 ## H13 / SAST-01 — pilote SAST et cycle de vie (08/12)
 
 P0, sans changer l'ordre H17/H05/H13 : utiliser le [contrat commun SARIF / pilote Compose #559](https://github.com/AlbanAndrieu/nabla-compose/pull/559) dans un clone FastAPI isolé, sans nouvelle CI ni import automatique. Rapprocher par `entityRef` / `catalogRevision` et Test stable DefectDojo (scanner, branche et profil). P1 : projection OWNER des findings ouverts/nouveaux/corrigés vérifiés/réouverts, sévérité, âge, MTTR, provenance SHA et fraîcheur ; SERVICE reçoit uniquement des agrégats autorisés, aucun code, secret ou détail de finding. Ne jamais assimiler absence et correction ni compter deux fois SARIF/natif. Recette : deux commits + régression + scan interrompu et ACL négative, preuve DefectDojo indépendante. Dépendances : pilote Compose et factory OpenClaw. Scanner réel, DTO/API, L2/L3 et runtime NOT_RUN.
+
+Cible « Renovate du code source » : [OASIS SARIF 2.1.0 Errata 01](https://docs.oasis-open.org/sarif/sarif/v2.1.0/sarif-v2.1.0.html)
+et [schéma officiel épinglé](https://github.com/oasis-tcs/sarif-spec/blob/1742a253eb654bf8a4ed7c60eaef7412b2c23553/sarif-2.1/schema/sarif-schema-2.1.0.json)
+privilégiés pour résultats et fixes; conserver SCA/DAST distincts. P0 : recevoir
+les baselines privées Compose (quatre états OASIS, `absent` ≠ résolu) sur deux
+commits. P1 : consommer uniquement les états DefectDojo qualifiés, pas le
+SARIF dérivé comme source d'import, distinguer candidats/validés par tests
+et rescan post-merge. KPI : backlog par sévérité, premier/dernier vu, âge,
+réouvertures, MTTR des clôtures vérifiées, fraîcheur et couverture. Aucune
+fermeture à partir d'une absence ou d'une PR. P0/P1 runtime NOT_RUN.

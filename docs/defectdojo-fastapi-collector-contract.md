@@ -65,3 +65,14 @@ Les résumés numériques ZAP TrueNAS ne sont pas des rapports ZAP natifs : ne p
 ## H13 / SAST-01 — pilote Opengrep SARIF privé (08/12)
 
 [contrat commun SARIF / pilote Compose #559](https://github.com/AlbanAndrieu/nabla-compose/pull/559) : exécuter le CLI mutualisé de Compose depuis un clone jetable et un corpus local vérifié. Rapport `opengrep.sarif` et `sast-receipt.json` privés, distincts du reçu Trivy existant ; ne pas créer de collecteur ni télécharger les règles implicitement. La comparaison émet `not_observed`, jamais `resolved`. Le parser générique SARIF et la fermeture restent interdits jusqu'à réception explicite. Maintenir CodeQL/Semgrep et tous les gates actuels; ne déduire aucune baisse du backlog depuis un rapport incomplet. NOT_RUN.
+
+Le rapport dérivé `baseline.sarif` de Compose respecte le schéma OASIS
+[épinglé](https://github.com/oasis-tcs/sarif-spec/blob/1742a253eb654bf8a4ed7c60eaef7412b2c23553/sarif-2.1/schema/sarif-schema-2.1.0.json)
+et contient `new/unchanged/updated/absent`; il ne représente **pas** un scan
+complet. Jamais de reimport de ce rapport ni de fermeture depuis cette
+projection; seul le rapport natif complet, validé, associé au Test stable
+et réceptionné peut alimenter DefectDojo. Le test d'acceptation doit
+confirmer import/réimport et réouverture sans doublon, avec empreintes,
+règles, branche, SHA du rapport et provenance contrôlés. Les fixes de règle
+SARIF ou IA restent des candidats jusqu'aux tests indépendants et au scan
+post-merge. NOT_RUN.
