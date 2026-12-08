@@ -173,6 +173,64 @@ class SastEvidenceTests(unittest.TestCase):
             self.assertEqual(result["freshness"], "UNVERIFIED")
             self.assertFalse(result["closure_authorized"])
 
+    def test_reimport_projection_and_policy_violation(self):
+        fixture = {
+            "model": "nabla-sast-reimport-v1", "project": SAST["PROJECT"],
+            "entityRef": "component:default/fastapi-sample", "catalogRevision": "sha256:" + "a" * 64,
+            "revision": "b" * 40, "report_sha256": "c" * 64, "request_key": "d" * 64,
+            "test_id": 1, "import_id": 2,
+            "action_counts": {"new": 1, "closed": 0, "reactivated": 1, "untouched": 2},
+            "runtime_verified": False, "provenance_verified": False, "closure_authorized": False,
+            "retry_authorized": False, "state": "PROCESSED_OBSERVED_UNVERIFIED",
+        }
+        project = SAST["project_reimport"]
+        result = project(fixture)
+        self.assertEqual(result["status"], fixture["state"])
+        self.assertEqual(result["action_counts"], fixture["action_counts"])
+        self.assertNotIn("request_key", result)
+        self.assertNotIn("resolved", result)
+        self.assertEqual(result["freshness"], "UNVERIFIED")
+        for field, invalid in (
+            ("test_id", True), ("import_id", None), ("revision", "bad"),
+            ("project", "another/repo"), ("closure_authorized", True),
+            ("provenance_verified", True), ("retry_authorized", True),
+            ("action_counts", {"new": 0, "closed": 1, "reactivated": 0, "untouched": 0}),
+            ("action_counts", {"new": True, "closed": 0, "reactivated": 0, "untouched": 0}),
+            ("action_counts", {"new": 10000, "closed": 0, "reactivated": 1, "untouched": 0}),
+        ):
+            self.assertEqual(project({**fixture, field: invalid})["status"], "UNVERIFIED", field)
+        self.assertEqual(project({**fixture, "raw_response": "private"})["status"], "UNVERIFIED")
+        pending = {**fixture, "state": "RECONCILE_REQUIRED", "import_id": None, "action_counts": None}
+        self.assertEqual(project(pending)["status"], "RECONCILE_REQUIRED")
+        self.assertIsNone(project(pending)["action_counts"])
+        violation = {**fixture, "state": "POLICY_VIOLATION_REVIEW_REQUIRED",
+                     "action_counts": {**fixture["action_counts"], "closed": 1}}
+        self.assertEqual(project(violation)["status"], violation["state"])
+        self.assertFalse(project(violation)["closure_authorized"])
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "sast-reimport.json"
+            reader = SAST["read_sast_reimport_evidence"]
+            self.assertEqual(reader(path, enabled=True)["status"], "NOT_RUN")
+            path.write_text(json.dumps(fixture))
+            path.chmod(0o600)
+            self.assertEqual(reader(path, enabled=True)["status"], fixture["state"])
+            link = path.with_name("hardlink.json")
+            link.hardlink_to(path)
+            self.assertEqual(reader(path, enabled=True)["status"], "UNVERIFIED")
+            link.unlink()
+            path.write_text(json.dumps(fixture).replace('"test_id": 1', '"test_id": 2, "test_id": 1'))
+            self.assertEqual(reader(path, enabled=True)["status"], "UNVERIFIED")
+            path.write_text(json.dumps(fixture))
+            with patch.dict(os.environ, {"HOMELAB_SAST_EVIDENCE_ENABLED": "false"}):
+                self.assertEqual(reader(path)["status"], "NOT_RUN")
+            with patch.dict(os.environ, {"HOMELAB_SAST_EVIDENCE_ENABLED": "true"}):
+                self.assertEqual(reader(path)["status"], fixture["state"])
+            os.utime(path, (1, 1))
+            self.assertEqual(reader(path, enabled=True)["status"], "STALE_OR_MISSING_REPORT")
+            self.assertIsNone(reader(path, enabled=True)["action_counts"])
+            path.write_text("x" * 8193)
+            self.assertIsNone(reader(path, enabled=True)["action_counts"])
+
     def test_route_is_owner_only(self):
         policy = runpy.run_path(str(ROOT / "nabla/route_policy.py"))
         self.assertEqual(policy["route_policy_for"]("/api/homelab/sast-evidence").visibility.value, "OWNER")
@@ -191,6 +249,7 @@ class SastEvidenceTests(unittest.TestCase):
         self.assertIn("_PRIVATE_NO_STORE_HEADERS", ctem)
         self.assertIn('"sast": read_sast_evidence()', ctem)
         self.assertIn('"crypto": read_crypto_evidence()', ctem)
+        self.assertIn('"sast_reimport": read_sast_reimport_evidence()', ctem)
         self.assertIn('"closure_authorized": False', ctem)
 
 

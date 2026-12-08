@@ -115,8 +115,8 @@ Ni import, ni fermeture, ni déploiement réalisés. **L2/L3 et runtime NOT_RUN.
 
 ### Vue CTEM agrégée
 
-`GET /api/homelab/ctem-evidence` réunit en lecture seule les deux
-projections existantes (`sast` et `crypto`) sous session OWNER, masquée
+`GET /api/homelab/ctem-evidence` réunit en lecture seule les
+projections privées (`sast`, `sast_reimport` et `crypto`) sous session OWNER, masquée
 d'OpenAPI, 403 sans session, no-store. Chaque section conserve son état
 indépendamment : aucun score unique, aucun PASS global, aucun scan ni
 import. Les compteurs SAST `counts_by_level` ventilent les quatre états
@@ -131,3 +131,18 @@ Les autres routes restent distinctes : `/sickz` politique d'exposition ;
 d'évaluation et mode homelab requis) ; `/api/health-board` santé.
 Pas d'exposition SERVICE/publique, ni modification du catalogue ; SCA,
 DAST, DefectDojo et cycle de vie restent à intégrer après réception.
+
+Le champ optionnel `sast_reimport` projette le reçu Compose
+`nabla-sast-reimport-v1` depuis `/run/nabla-ctem/sast-reimport.json`
+(montage lecture seule, 0600, max 8 Kio). Même opt-in
+`HOMELAB_SAST_EVIDENCE_ENABLED=true` et garde mtime 48 h que la baseline;
+le mtime ne prouve pas la fraîcheur du scan. Aucun nouveau collecteur.
+Le reçu est strictement allowlisté, sans source ni IDs individuels de
+findings; les compteurs d'actions du Test Import sont indépendants
+de ceux de la baseline (ne pas les additionner). La projection
+`PROCESSED_OBSERVED_UNVERIFIED` ne prouve ni provenance ni fraîcheur.
+`RECONCILE_REQUIRED` interdit le retry; `POLICY_VIOLATION_REVIEW_REQUIRED`
+signale une anomalie de clôture/paramétrage. `closed` désigne une action
+observée, jamais une résolution validée. Pas de MTTR, score ni changement
+d'état. Reçu absent : NOT_RUN, compteurs null; invalide : UNVERIFIED.
+Le montage et le rapprochement avec le vrai Test restent NOT_RUN.

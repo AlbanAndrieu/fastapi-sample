@@ -91,6 +91,11 @@ recette runtime **NOT_RUN**. Conserver la PR Draft ; ne pas activer de cron,
 nouveau collecteur, import ni remédiation IA.
 
 
+**P0b (CODED/TESTED sur fixtures)** : ajout de `sast_reimport` à la vue CTEM
+OWNER, lecture du reçu de rapprochement hors ligne Compose (Test Import ID,
+SHA, compteurs N/C/R/U). Pas de deuxième collecteur ni clôture ou retry;
+preuve réelle de l'import, historique et provenance NOT_RUN.
+
 **Suite SAST-01 :** P0 projection CTEM OWNER `/api/homelab/ctem-evidence`
 sans score de risque (SAST et crypto distincts), niveaux SARIF et
 provenance avant/après, clés JSON dupliquées rejetées. CODED/TESTED

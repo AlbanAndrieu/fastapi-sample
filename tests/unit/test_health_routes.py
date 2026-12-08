@@ -109,6 +109,10 @@ def test_ctem_owner_gate_and_independent_sections(monkeypatch) -> None:
         calls.append("sast")
         return sast_evidence.unavailable("NOT_RUN")
 
+    def read_reimport() -> dict:
+        calls.append("reimport")
+        return sast_evidence.reimport_unavailable("NOT_RUN")
+
     def read_crypto() -> dict:
         calls.append("crypto")
         return crypto_evidence.unavailable("STALE_OR_MISSING_REPORT")
@@ -116,6 +120,7 @@ def test_ctem_owner_gate_and_independent_sections(monkeypatch) -> None:
     monkeypatch.setattr(health_routes, "owner_ui_authenticated", lambda *_args: authorized)
     monkeypatch.setattr(health_routes, "get_settings", object)
     monkeypatch.setattr(sast_evidence, "read_sast_evidence", read_sast)
+    monkeypatch.setattr(sast_evidence, "read_sast_reimport_evidence", read_reimport)
     monkeypatch.setattr(crypto_evidence, "read_crypto_evidence", read_crypto)
     app = FastAPI()
     register_health_routes(app)
@@ -133,12 +138,14 @@ def test_ctem_owner_gate_and_independent_sections(monkeypatch) -> None:
         assert accepted.json()["status"] == "EVIDENCE_ONLY"
         assert accepted.json()["sast"]["status"] == "NOT_RUN"
         assert accepted.json()["sast"]["counts"] is None
+        assert accepted.json()["sast_reimport"]["status"] == "NOT_RUN"
+        assert accepted.json()["sast_reimport"]["action_counts"] is None
         assert accepted.json()["crypto"]["status"] == "STALE_OR_MISSING_REPORT"
         assert accepted.json()["closure_authorized"] is False
-        assert calls == ["sast", "crypto"]
+        assert calls == ["sast", "reimport", "crypto"]
         authorized = False
         assert client.get(path).status_code == 403
-        assert calls == ["sast", "crypto"]
+        assert calls == ["sast", "reimport", "crypto"]
 
 def test_sast_owner_gate_no_source_read_when_denied(monkeypatch) -> None:
     from nabla.api import health_routes, sast_evidence

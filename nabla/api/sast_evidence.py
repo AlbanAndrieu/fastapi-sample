@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any
 
 SOURCE = Path("/run/nabla-ctem/sast-baseline.sarif")
+REIMPORT_SOURCE = Path("/run/nabla-ctem/sast-reimport.json")
 MAX_BYTES = 2 * 1024 * 1024
 MAX_RESULTS = 10_000
 MAX_AGE_SECONDS = 48 * 60 * 60  # File age is a warning gate, never provenance proof.
@@ -151,43 +152,150 @@ def _unique_pairs(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
     return value
 
 
-def read_sast_evidence(
-    path: Path = SOURCE, *, enabled: bool | None = None
-) -> dict[str, Any]:
-    """Fail closed until the read-only projection is explicitly enabled.
+def _reject_constant(_value: str) -> None:
+    raise ValueError("nonfinite JSON value")
 
-    enabled=True is for controlled internal calls and isolated tests.
-    Production routes never supply the override: the environment flag must
-    equal the literal string "true"; all other values are disabled.
-    """
-    if enabled is None:
-        enabled = os.environ.get("HOMELAB_SAST_EVIDENCE_ENABLED") == "true"
-    if enabled is not True:
+
+class StaleEvidenceError(ValueError):
+    """File age exceeded the local evidence gate."""
+
+
+def _enabled(enabled: bool | None) -> bool:
+    return (os.environ.get("HOMELAB_SAST_EVIDENCE_ENABLED") == "true"
+            if enabled is None else enabled is True)
+
+
+def _read_private_json(path: Path, limit: int) -> tuple[Any, str]:
+    """Read bounded private evidence shared by both SAST projections."""
+    if not path.is_absolute() or path.parent.is_symlink() or path.parent.resolve() != path.parent:
+        raise ValueError("noncanonical path")
+    if path.parent.stat().st_mode & 0o022:
+        raise ValueError("unsafe parent")
+    with os.fdopen(os.open(path, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW), "rb") as stream:
+        info = os.fstat(stream.fileno())
+        if (
+            not stat.S_ISREG(info.st_mode)
+            or info.st_mode & 0o077
+            or info.st_uid not in {0, os.geteuid()}
+            or info.st_nlink != 1
+            or not 0 < info.st_size <= limit
+        ):
+            raise ValueError("unsafe evidence file")
+        age_seconds = time.time() - info.st_mtime
+        if age_seconds < -300:
+            raise ValueError("future evidence")
+        if age_seconds > MAX_AGE_SECONDS:
+            raise StaleEvidenceError
+        raw = stream.read(limit + 1)
+        if len(raw) != info.st_size:
+            raise ValueError("evidence size changed")
+    return json.loads(raw, object_pairs_hook=_unique_pairs, parse_constant=_reject_constant), hashlib.sha256(raw).hexdigest()
+
+
+def read_sast_evidence(path: Path = SOURCE, *, enabled: bool | None = None) -> dict[str, Any]:
+    """Fail closed until the read-only projection is explicitly enabled."""
+    if not _enabled(enabled):
         return unavailable("NOT_RUN")
     try:
-        if not path.is_absolute() or path.parent.is_symlink() or path.parent.resolve() != path.parent:
-            return unavailable("UNVERIFIED")
-        if path.parent.stat().st_mode & 0o022:
-            return unavailable("UNVERIFIED")
-        with os.fdopen(os.open(path, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW), "rb") as stream:
-            info = os.fstat(stream.fileno())
-            if (
-                not stat.S_ISREG(info.st_mode)
-                or info.st_mode & 0o077
-                or info.st_uid not in {0, os.geteuid()}
-                or not 0 < info.st_size <= MAX_BYTES
-            ):
-                return unavailable("UNVERIFIED")
-            age_seconds = time.time() - info.st_mtime
-            if age_seconds < -300:
-                return unavailable("UNVERIFIED")
-            if age_seconds > MAX_AGE_SECONDS:
-                return unavailable("STALE_OR_MISSING_REPORT")
-            raw = stream.read(MAX_BYTES + 1)
-            if len(raw) != info.st_size:
-                return unavailable("UNVERIFIED")
-        return project(json.loads(raw, object_pairs_hook=_unique_pairs), hashlib.sha256(raw).hexdigest())
+        data, digest = _read_private_json(path, MAX_BYTES)
+        return project(data, digest)
     except FileNotFoundError:
         return unavailable("NOT_RUN")
+    except StaleEvidenceError:
+        return unavailable("STALE_OR_MISSING_REPORT")
     except (OSError, ValueError, UnicodeError, RecursionError):
         return unavailable("UNVERIFIED")
+
+
+def reimport_unavailable(state: str) -> dict[str, Any]:
+    return {
+        "model": "homelab-sast-reimport-v1",
+        "status": state,
+        "revision": None,
+        "catalogRevision": None,
+        "report_sha256": None,
+        "test_id": None,
+        "import_id": None,
+        "action_counts": None,
+        "freshness": "UNVERIFIED",
+        "runtime_verified": False,
+        "provenance_verified": False,
+        "closure_authorized": False,
+        "retry_authorized": False,
+    }
+
+
+def project_reimport(data: object) -> dict[str, Any]:
+    """Project the offline Compose receipt, never claim actual import or closure."""
+    fields = {
+        "model", "project", "entityRef", "catalogRevision", "revision",
+        "report_sha256", "request_key", "test_id", "import_id", "action_counts",
+        "runtime_verified", "provenance_verified", "closure_authorized",
+        "retry_authorized", "state",
+    }
+    try:
+        if not isinstance(data, dict) or set(data) != fields:
+            return reimport_unavailable("UNVERIFIED")
+        if (
+            data["model"] != "nabla-sast-reimport-v1"
+            or data["project"] != PROJECT
+            or data["entityRef"] != "component:default/fastapi-sample"
+            or not isinstance(data["catalogRevision"], str)
+            or not re.fullmatch(r"sha256:[a-f0-9]{64}", data["catalogRevision"])
+            or not isinstance(data["revision"], str)
+            or not HEX40.fullmatch(data["revision"])
+            or any(not isinstance(data[k], str) or not HEX64.fullmatch(data[k])
+                   for k in ("report_sha256", "request_key"))
+            or any(data[k] is not False for k in ("runtime_verified", "provenance_verified",
+                                                  "closure_authorized", "retry_authorized"))
+        ):
+            return reimport_unavailable("UNVERIFIED")
+        test_id, import_id = data["test_id"], data["import_id"]
+        if type(test_id) is not int or not 0 < test_id <= 2**63 - 1:
+            return reimport_unavailable("UNVERIFIED")
+        if import_id is not None and (type(import_id) is not int or not 0 < import_id <= 2**63 - 1):
+            return reimport_unavailable("UNVERIFIED")
+        state, counts = data["state"], data["action_counts"]
+        if state == "RECONCILE_REQUIRED":
+            if counts is not None:
+                return reimport_unavailable("UNVERIFIED")
+        elif state in ("PROCESSED_OBSERVED_UNVERIFIED", "POLICY_VIOLATION_REVIEW_REQUIRED"):
+            if (
+                import_id is None
+                or not isinstance(counts, dict)
+                or set(counts) != {"new", "closed", "reactivated", "untouched"}
+                or any(type(n) is not int or not 0 <= n <= MAX_RESULTS for n in counts.values())
+                or sum(counts.values()) > MAX_RESULTS
+                or (state == "PROCESSED_OBSERVED_UNVERIFIED" and counts["closed"] != 0)
+            ):
+                return reimport_unavailable("UNVERIFIED")
+        else:
+            return reimport_unavailable("UNVERIFIED")
+        return {
+            **reimport_unavailable(state),
+            "revision": data["revision"],
+            "catalogRevision": data["catalogRevision"],
+            "report_sha256": data["report_sha256"],
+            "test_id": test_id,
+            "import_id": import_id,
+            "action_counts": counts,
+        }
+    except (KeyError, TypeError, ValueError, RecursionError):
+        return reimport_unavailable("UNVERIFIED")
+
+
+def read_sast_reimport_evidence(
+    path: Path = REIMPORT_SOURCE, *, enabled: bool | None = None
+) -> dict[str, Any]:
+    """Read optional receipt; independently unavailable rather than a zero count."""
+    if not _enabled(enabled):
+        return reimport_unavailable("NOT_RUN")
+    try:
+        data, _digest = _read_private_json(path, 8192)
+        return project_reimport(data)
+    except FileNotFoundError:
+        return reimport_unavailable("NOT_RUN")
+    except StaleEvidenceError:
+        return reimport_unavailable("STALE_OR_MISSING_REPORT")
+    except (OSError, ValueError, UnicodeError, RecursionError):
+        return reimport_unavailable("UNVERIFIED")
