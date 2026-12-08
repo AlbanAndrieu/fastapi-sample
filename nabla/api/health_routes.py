@@ -209,6 +209,31 @@ def _register_homelab_health_routes(app: FastAPI) -> None:
 
         return JSONResponse(read_crypto_evidence(), headers=_PRIVATE_NO_STORE_HEADERS)
 
+    @app.get("/api/homelab/ctem-evidence", include_in_schema=False)
+    def get_ctem_evidence(request: Request) -> JSONResponse:
+        """Read both existing private projections without computing a security score."""
+        if not owner_ui_authenticated(request, get_settings()):
+            return JSONResponse(
+                {"detail": "OWNER session required"},
+                status_code=403,
+                headers=_PRIVATE_NO_STORE_HEADERS,
+            )
+        from nabla.api.crypto_evidence import read_crypto_evidence
+        from nabla.api.sast_evidence import read_sast_evidence
+
+        # No combined health verdict: missing, stale or partial evidence is not green.
+        return JSONResponse(
+            {
+                "model": "homelab-ctem-evidence-v1",
+                "status": "EVIDENCE_ONLY",
+                "sast": read_sast_evidence(),
+                "crypto": read_crypto_evidence(),
+                "lifecycle_verified": False,
+                "closure_authorized": False,
+            },
+            headers=_PRIVATE_NO_STORE_HEADERS,
+        )
+
     @app.get("/api/homelab/sast-evidence", include_in_schema=False)
     def get_sast_evidence(request: Request) -> JSONResponse:
         """Expose safe, unverified SARIF baseline aggregates to OWNER only."""

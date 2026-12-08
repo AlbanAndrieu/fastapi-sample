@@ -112,3 +112,22 @@ Recette requise sur workstation isolée : tests de projection, TestClient
 taille et permissions, absence de fuite et refus après révocation.
 Ni import, ni fermeture, ni déploiement réalisés. **L2/L3 et runtime NOT_RUN.**
 
+
+### Vue CTEM agrégée
+
+`GET /api/homelab/ctem-evidence` réunit en lecture seule les deux
+projections existantes (`sast` et `crypto`) sous session OWNER, masquée
+d'OpenAPI, 403 sans session, no-store. Chaque section conserve son état
+indépendamment : aucun score unique, aucun PASS global, aucun scan ni
+import. Les compteurs SAST `counts_by_level` ventilent les quatre états
+par niveau SARIF (none/note/warning/error, **pas** CVSS ou sévérité
+DefectDojo) ; `before_revision` et `after_revision` indiquent les SHA
+déclarés, non attestés. Les entrées JSON avec clés dupliquées et
+propriétés inattendues sont refusées. Les compteurs restent null si la
+preuve manque. Le statut global `EVIDENCE_ONLY` n'est pas une
+certification et la clôture reste interdite.
+Les autres routes restent distinctes : `/sickz` politique d'exposition ;
+`/v1/mcp/ops/model-security/check` régressions IA préapprouvées (clé
+d'évaluation et mode homelab requis) ; `/api/health-board` santé.
+Pas d'exposition SERVICE/publique, ni modification du catalogue ; SCA,
+DAST, DefectDojo et cycle de vie restent à intégrer après réception.

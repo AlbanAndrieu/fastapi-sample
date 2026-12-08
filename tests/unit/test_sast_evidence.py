@@ -55,6 +55,10 @@ class SastEvidenceTests(unittest.TestCase):
         self.assertEqual(projection["counts"], {"new": 1, "unchanged": 0, "updated": 0, "absent": 1})
         self.assertEqual(projection["observed_current"], 1)
         self.assertEqual(projection["not_observed"], 1)
+        self.assertEqual(projection["before_revision"], "d" * 40)
+        self.assertEqual(projection["counts_by_level"]["warning"]["new"], 1)
+        self.assertEqual(projection["counts_by_level"]["error"]["absent"], 1)
+        self.assertEqual(projection["counts_by_level"]["error"]["new"], 0)
         self.assertEqual(projection["after_revision"], "e" * 40)
         self.assertNotIn("DO_NOT_COPY_PRIVATE_RULE", json.dumps(projection))
         self.assertFalse(projection["closure_authorized"])
@@ -119,6 +123,20 @@ class SastEvidenceTests(unittest.TestCase):
             path.write_bytes(b"not a sarif document")
             self.assertEqual(reader(path)["status"], "UNVERIFIED")
 
+    def test_duplicate_keys_unexpected_properties_and_unavailable_counts(self):
+        document = fixture()
+        document["runs"][0]["properties"]["untrusted"] = {"private": "do not leak"}
+        self.assertEqual(SAST["project"](document, "4" * 64)["status"], "UNVERIFIED")
+        self.assertIsNone(SAST["project"](fixture(), "bad-digest")["counts_by_level"])
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "baseline.sarif"
+            path.write_text(json.dumps(fixture()).replace('"version": "2.1.0"',
+                            '"version": "2.0", "version": "2.1.0"'))
+            path.chmod(0o600)
+            result = SAST["read_sast_evidence"](path)
+            self.assertEqual(result["status"], "UNVERIFIED")
+            self.assertIsNone(result["counts_by_level"])
+
     def test_route_is_owner_only(self):
         policy = runpy.run_path(str(ROOT / "nabla/route_policy.py"))
         self.assertEqual(policy["route_policy_for"]("/api/homelab/sast-evidence").visibility.value, "OWNER")
@@ -127,6 +145,15 @@ class SastEvidenceTests(unittest.TestCase):
         self.assertIn("owner_ui_authenticated(request, get_settings())", block)
         self.assertIn("status_code=403", block)
         self.assertIn("_PRIVATE_NO_STORE_HEADERS", block)
+        self.assertEqual(policy["route_policy_for"]("/api/homelab/ctem-evidence").visibility.value,
+                         "OWNER")
+        ctem = routes.split('"/api/homelab/ctem-evidence"', 1)[1].split("@app.get", 1)[0]
+        self.assertIn("owner_ui_authenticated(request, get_settings())", ctem)
+        self.assertIn("status_code=403", ctem)
+        self.assertIn("_PRIVATE_NO_STORE_HEADERS", ctem)
+        self.assertIn('"sast": read_sast_evidence()', ctem)
+        self.assertIn('"crypto": read_crypto_evidence()', ctem)
+        self.assertIn('"closure_authorized": False', ctem)
 
 
 if __name__ == "__main__":

@@ -90,3 +90,10 @@ Montage privé, TestClient réel et ACL négative, L2/L3, déploiement et
 recette runtime **NOT_RUN**. Conserver la PR Draft ; ne pas activer de cron,
 nouveau collecteur, import ni remédiation IA.
 
+
+**Suite SAST-01 :** P0 projection CTEM OWNER `/api/homelab/ctem-evidence`
+sans score de risque (SAST et crypto distincts), niveaux SARIF et
+provenance avant/après, clés JSON dupliquées rejetées. CODED/TESTED
+sur fixtures ; vérification HTTP/auth de production, montage et L2/L3
+NOT_RUN. P1 reste la projection des états DefectDojo réceptionnés pour
+âge, MTTR, clôtures/réouvertures; aucune inférence à partir de SARIF seul.

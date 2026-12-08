@@ -24,6 +24,7 @@ SCHEMA_URI = (
     "schemas/sarif-schema-2.1.0.json"
 )
 STATES = ("new", "unchanged", "updated", "absent")
+LEVELS = ("none", "note", "warning", "error")
 FINGERPRINT = "matchBasedId/v1"
 GENERIC_MESSAGE = "Derived observation; consult the private source report."
 HEX40 = re.compile(r"[a-f0-9]{40}\Z")
@@ -37,8 +38,10 @@ def unavailable(state: str) -> dict[str, Any]:
         "model": "homelab-sast-evidence-v1",
         "status": state,
         "counts": None,
+        "counts_by_level": None,
         "observed_current": None,
         "not_observed": None,
+        "before_revision": None,
         "after_revision": None,
         "baseline_sha256": None,
         "freshness": "UNVERIFIED",
@@ -64,7 +67,10 @@ def project(data: object, digest: str) -> dict[str, Any]:
             return unavailable("UNVERIFIED")
         if run["tool"] != {"driver": {"name": "Nabla SARIF baseline", "version": "1"}}:
             return unavailable("UNVERIFIED")
-        metadata = run["properties"]["nabla"]
+        properties = run["properties"]
+        if not isinstance(properties, dict) or set(properties) != {"nabla"}:
+            return unavailable("UNVERIFIED")
+        metadata = properties["nabla"]
         fields = {
             "profile", "scanner", "scannerVersion", "repository", "rulesSha256",
             "beforeRevision", "afterRevision", "beforeReportSha256",
@@ -91,7 +97,10 @@ def project(data: object, digest: str) -> dict[str, Any]:
         results = run["results"]
         if not isinstance(results, list) or len(results) > MAX_RESULTS:
             return unavailable("UNVERIFIED")
+        if not isinstance(digest, str) or not HEX64.fullmatch(digest):
+            return unavailable("UNVERIFIED")
         counts = dict.fromkeys(STATES, 0)
+        counts_by_level = {level: dict.fromkeys(STATES, 0) for level in LEVELS}
         seen: set[tuple[str, str]] = set()
         for finding in results:
             if not isinstance(finding, dict) or set(finding) != {
@@ -107,7 +116,7 @@ def project(data: object, digest: str) -> dict[str, Any]:
                 or not isinstance(fingerprints[FINGERPRINT], str)
                 or MATCH_ID.fullmatch(fingerprints[FINGERPRINT]) is None
                 or finding["message"] != {"text": GENERIC_MESSAGE}
-                or finding["level"] not in ("none", "note", "warning", "error")
+                or finding["level"] not in LEVELS
                 or finding["baselineState"] not in STATES
             ):
                 return unavailable("UNVERIFIED")
@@ -116,16 +125,28 @@ def project(data: object, digest: str) -> dict[str, Any]:
                 return unavailable("UNVERIFIED")
             seen.add(key)
             counts[finding["baselineState"]] += 1
+            counts_by_level[finding["level"]][finding["baselineState"]] += 1
         return {
             **unavailable("OBSERVATION_ONLY"),
             "counts": counts,
+            "counts_by_level": counts_by_level,
             "observed_current": counts["new"] + counts["unchanged"] + counts["updated"],
             "not_observed": counts["absent"],
+            "before_revision": metadata["beforeRevision"],
             "after_revision": metadata["afterRevision"],
             "baseline_sha256": digest,
         }
     except (AttributeError, KeyError, TypeError, ValueError, RecursionError):
         return unavailable("UNVERIFIED")
+
+
+def _unique_pairs(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    value: dict[str, Any] = {}
+    for key, item in pairs:
+        if key in value:
+            raise ValueError("duplicate key")
+        value[key] = item
+    return value
 
 
 def read_sast_evidence(path: Path = SOURCE) -> dict[str, Any]:
@@ -147,7 +168,7 @@ def read_sast_evidence(path: Path = SOURCE) -> dict[str, Any]:
             raw = stream.read(MAX_BYTES + 1)
             if len(raw) != info.st_size:
                 return unavailable("UNVERIFIED")
-        return project(json.loads(raw), hashlib.sha256(raw).hexdigest())
+        return project(json.loads(raw, object_pairs_hook=_unique_pairs), hashlib.sha256(raw).hexdigest())
     except FileNotFoundError:
         return unavailable("NOT_RUN")
     except (OSError, ValueError, UnicodeError, RecursionError):

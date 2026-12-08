@@ -1,6 +1,7 @@
 """FastAPI route contracts after the Site Backstage v2 catalog cutover."""
 
 from fastapi import FastAPI
+from fastapi.testclient import TestClient
 
 from nabla.api.health_routes import register_health_routes
 
@@ -96,3 +97,45 @@ def test_flag_cannot_reregister_retired_routes(test_app, monkeypatch) -> None:
     monkeypatch.setenv("HOMELAB_V1_HTTP_ENABLED", "true")
     assert "/api/homelab-services" not in _paths(test_app.app)
     assert "/api/public-homelab/v1" not in _paths(test_app.app)
+
+
+def test_ctem_owner_gate_and_independent_sections(monkeypatch) -> None:
+    from nabla.api import crypto_evidence, health_routes, sast_evidence
+
+    authorized = False
+    calls: list[str] = []
+
+    def read_sast() -> dict:
+        calls.append("sast")
+        return sast_evidence.unavailable("NOT_RUN")
+
+    def read_crypto() -> dict:
+        calls.append("crypto")
+        return crypto_evidence.unavailable("STALE_OR_MISSING_REPORT")
+
+    monkeypatch.setattr(health_routes, "owner_ui_authenticated", lambda *_args: authorized)
+    monkeypatch.setattr(health_routes, "get_settings", lambda: object())
+    monkeypatch.setattr(sast_evidence, "read_sast_evidence", read_sast)
+    monkeypatch.setattr(crypto_evidence, "read_crypto_evidence", read_crypto)
+    app = FastAPI()
+    register_health_routes(app)
+    path = "/api/homelab/ctem-evidence"
+    assert path not in app.openapi()["paths"]
+    with TestClient(app) as client:
+        denied = client.get(path)
+        assert denied.status_code == 403
+        assert calls == []
+        assert "no-store" in denied.headers["cache-control"]
+        authorized = True
+        accepted = client.get(path)
+        assert accepted.status_code == 200
+        assert "no-store" in accepted.headers["cache-control"]
+        assert accepted.json()["status"] == "EVIDENCE_ONLY"
+        assert accepted.json()["sast"]["status"] == "NOT_RUN"
+        assert accepted.json()["sast"]["counts"] is None
+        assert accepted.json()["crypto"]["status"] == "STALE_OR_MISSING_REPORT"
+        assert accepted.json()["closure_authorized"] is False
+        assert calls == ["sast", "crypto"]
+        authorized = False
+        assert client.get(path).status_code == 403
+        assert calls == ["sast", "crypto"]
