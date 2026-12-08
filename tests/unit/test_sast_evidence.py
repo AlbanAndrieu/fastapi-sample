@@ -3,10 +3,12 @@
 import copy
 import hashlib
 import json
+import os
 import runpy
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 SAST = runpy.run_path(str(ROOT / "nabla/api/sast_evidence.py"))
@@ -111,19 +113,19 @@ class SastEvidenceTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "baseline.sarif"
             reader = SAST["read_sast_evidence"]
-            self.assertEqual(reader(path)["status"], "NOT_RUN")
+            self.assertEqual(reader(path, enabled=True)["status"], "NOT_RUN")
             raw = json.dumps(fixture()).encode("utf-8")
             path.write_bytes(raw)
             path.chmod(0o644)
-            self.assertEqual(reader(path)["status"], "UNVERIFIED")  # 0644
+            self.assertEqual(reader(path, enabled=True)["status"], "UNVERIFIED")  # 0644
             path.chmod(0o600)
-            self.assertEqual(reader(path)["status"], "OBSERVATION_ONLY")
-            self.assertEqual(reader(path)["baseline_sha256"], hashlib.sha256(raw).hexdigest())
+            self.assertEqual(reader(path, enabled=True)["status"], "OBSERVATION_ONLY")
+            self.assertEqual(reader(path, enabled=True)["baseline_sha256"], hashlib.sha256(raw).hexdigest())
             link = path.with_name("symlink.sarif")
             link.symlink_to(path)
-            self.assertEqual(reader(link)["status"], "UNVERIFIED")
+            self.assertEqual(reader(link, enabled=True)["status"], "UNVERIFIED")
             path.write_bytes(b"not a sarif document")
-            self.assertEqual(reader(path)["status"], "UNVERIFIED")
+            self.assertEqual(reader(path, enabled=True)["status"], "UNVERIFIED")
 
     def test_duplicate_keys_unexpected_properties_and_unavailable_counts(self):
         document = fixture()
@@ -139,9 +141,25 @@ class SastEvidenceTests(unittest.TestCase):
                 ),
             )
             path.chmod(0o600)
-            result = SAST["read_sast_evidence"](path)
+            result = SAST["read_sast_evidence"](path, enabled=True)
             self.assertEqual(result["status"], "UNVERIFIED")
             self.assertIsNone(result["counts_by_level"])
+
+    def test_opt_in_gate_defaults_to_not_run(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "baseline.sarif"
+            path.write_text(json.dumps(fixture()), encoding="utf-8")
+            path.chmod(0o600)
+            reader = SAST["read_sast_evidence"]
+            with patch.dict(os.environ, {"HOMELAB_SAST_EVIDENCE_ENABLED": "false"}):
+                result = reader(path)
+                self.assertEqual(result["status"], "NOT_RUN")
+                self.assertIsNone(result["counts"])
+            with patch.dict(os.environ, {"HOMELAB_SAST_EVIDENCE_ENABLED": "TRUE"}):
+                self.assertEqual(reader(path)["status"], "NOT_RUN")
+            with patch.dict(os.environ, {"HOMELAB_SAST_EVIDENCE_ENABLED": "true"}):
+                self.assertEqual(reader(path)["status"], "OBSERVATION_ONLY")
+            self.assertEqual(reader(path, enabled=False)["status"], "NOT_RUN")
 
     def test_route_is_owner_only(self):
         policy = runpy.run_path(str(ROOT / "nabla/route_policy.py"))
