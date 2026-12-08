@@ -79,31 +79,31 @@ post-merge. NOT_RUN.
 
 ### Projection de preuve SARIF — FastAPI #518
 
-Un lecteur sans accès réseau (\`nabla/api/sast_evidence.py\`) n'accepte **que**
-le \`baseline.sarif\` dérivé par Compose #559, sous la forme exacte
-\`Nabla SARIF baseline\`, avec \`derivedOnly=true\` et
-\`closureAuthorized=false\`. Source facultative fixe :
-\`/run/nabla-ctem/sast-baseline.sarif\`. Le montage doit être en lecture
+Un lecteur sans accès réseau (`nabla/api/sast_evidence.py`) n'accepte **que**
+le `baseline.sarif` dérivé par Compose #559, sous la forme exacte
+`Nabla SARIF baseline`, avec `derivedOnly=true` et
+`closureAuthorized=false`. Source facultative fixe :
+`/run/nabla-ctem/sast-baseline.sarif`. Le montage doit être en lecture
 seule, appartenir à root ou à l'UID du processus, mode 0600, avec
 répertoire parent non modifiable par groupe/autres. Ne pas monter les
 rapports SARIF natifs ou les preuves contenant du code à cet emplacement.
 
-La route \`GET /api/homelab/sast-evidence\` est masquée d'OpenAPI, refuse
+La route `GET /api/homelab/sast-evidence` est masquée d'OpenAPI, refuse
 un appel sans session OWNER (403), et retourne des en-têtes privés
-\`no-store\`. Aucun SERVICE/public, aucun code, URI, fingerprint,
+`no-store`. Aucun SERVICE/public, aucun code, URI, fingerprint,
 suggestion de correctif, JWT, détail de finding ni donnée secrète
 n'est exposé. Le lecteur impose une taille maximale de 2 Mio,
 10 000 résultats maximum, le dépôt attendu, la version du protocole et
 les empreintes de forme SHA valides ; il déduplique les identités avant
-de compter \`new/unchanged/updated/absent\`. \`absent\` devient
-\`not_observed\`, **jamais** \`resolved\` ou un MTTR. Aucun état de remédiation
+de compter `new/unchanged/updated/absent`. `absent` devient
+`not_observed`, **jamais** `resolved` ou un MTTR. Aucun état de remédiation
 DefectDojo n'est déduit.
 
-En absence de montage : \`NOT_RUN\`; entrée non conforme : \`UNVERIFIED\`;
-entrée conforme au profil dérivé : \`OBSERVATION_ONLY\`, mais
-\`freshness/coverage/provenance\` demeurent \`UNVERIFIED/false\` faute
-d'attestation externe. \`import_authorized\` et \`closure_authorized\` sont
-toujours \`false\`. Le calcul d'empreinte du fichier ne prouve pas sa
+En absence de montage : `NOT_RUN`; entrée non conforme : `UNVERIFIED`;
+entrée conforme au profil dérivé : `OBSERVATION_ONLY`, mais
+`freshness/coverage/provenance` demeurent `UNVERIFIED/false` faute
+d'attestation externe. `import_authorized` et `closure_authorized` sont
+toujours `false`. Le calcul d'empreinte du fichier ne prouve pas sa
 provenance. Une validation complète du schéma officiel et des preuves
 d'exécution Compose restent indispensables avant confiance opérationnelle.
 
