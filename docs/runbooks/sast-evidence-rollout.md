@@ -7,7 +7,7 @@ nouveau cron, clôture automatique ou changement Cloudflare.
 
 ## Contrat et états
 
-- Source **unique**, fichier privé en lecture seule :
+- Source SARIF **dérivée**, fichier privé en lecture seule :
   `/run/nabla-ctem/sast-baseline.sarif`.
   Fichier **dérivé** par le CLI SARIF de [Compose #559](https://github.com/AlbanAndrieu/nabla-compose/pull/559),
   jamais un SARIF natif complet ni le reçu DefectDojo.
@@ -33,6 +33,57 @@ nouveau cron, clôture automatique ou changement Cloudflare.
   conformes : `UNVERIFIED` ; montage trop ancien :
   `STALE_OR_MISSING_REPORT`. Aucun compteur ne doit être publié
   dans les trois cas.
+
+### P0b — cohérence du reçu de réimport (pré-déploiement)
+
+Le CLI de [Compose #559](https://github.com/AlbanAndrieu/nabla-compose/pull/559)
+produit également un reçu local **distinct**, uniquement après rapprochement
+des réponses du contrôleur DefectDojo :
+`/run/nabla-ctem/sast-reimport.json`. Le consommateur FastAPI le lit dans
+les **mêmes** conditions : opt-in exact, 0600, UID approuvé, parent privé,
+moins de 48 heures ; les deux sources sont indépendamment `NOT_RUN`,
+`UNVERIFIED` ou périmées en cas d'indisponibilité.
+
+La vue OWNER `GET /api/homelab/ctem-evidence` expose
+`sast_correlation` sans information de finding ni chemin local.
+Elle rapproche exclusivement :
+- `after_revision` de la baseline et `revision` du reçu ;
+- `afterReportSha256` *déclaré* dans la baseline (projeté comme
+  `native_report_sha256`) et `report_sha256` du reçu DefectDojo.
+
+Le SHA de la **baseline dérivée** (`baseline_sha256`) n'est pas le SHA
+du **rapport natif** et ne doit pas servir à cette comparaison.
+`CORRELATED_UNVERIFIED` indique un accord formel entre deux JSON privés,
+**pas** un import vérifié, une couverture complète, une remédiation ou une
+autorisation de déploiement. `MISMATCH`, `POLICY_REVIEW_REQUIRED`,
+`RECONCILE_REQUIRED`, `UNVERIFIED`, `NOT_RUN` et
+`STALE_OR_MISSING_REPORT` bloquent toute admission automatisée.
+Une violation de politique ne doit pas être cachée par une baseline absente.
+`closure_authorized`, `import_authorized` et
+`deployment_authorized` demeurent toujours `false`.
+
+Avant tout montage et après publication d'une paire de preuves approuvée,
+exécuter depuis le checkout FastAPI **autorisé** le préflight en lecture
+seule (aucun réseau, import, scanner ou modification de fichier) :
+
+```bash
+HOMELAB_SAST_EVIDENCE_ENABLED=true \
+  python3 -m scripts.security.sast_evidence_preflight --check
+```
+
+Le préflight imprime **uniquement** les statuts, concordances booléennes
+et indicateurs de refus. Code 0 = deux pièces structurellement corrélées
+pour examen humain ; code 2 = manquant, divergent, périmé, non conforme
+ou politique à revoir. **Code 0 n'autorise aucun déploiement ou clôture.**
+Ne pas transférer dans une CI hébergée les rapports natifs ou les chemins
+réels de montage. Sans montage réel, le test local attendu est `NOT_RUN`.
+
+La configuration Compose candidate (et **non appliquée**) devra monter
+`sast-reimport.json` séparément du fichier `sast-baseline.sarif`, en
+lecture seule, avec le même UID autorisé et sans droits groupe/monde.
+Vérifier sur l'hôte le renouvellement des deux inodes en cas de publication
+atomique : un bind direct de fichier peut rester attaché à l'ancien inode.
+Le propriétaire de la mutation est **Compose**, non FastAPI.
 
 ## Phase 0 — avant toute activation
 
