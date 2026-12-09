@@ -59,3 +59,61 @@ Pour clore un item, associer **SHA du code, image déployée, environnement, dat
 ## Décisions terminées — ne pas rouvrir sans régression
 
 La météo racine est déplacée à `/demo/sensors` ; catalogue V2 et séparation public/OWNER sont codés, non acceptés en production. pfSense n'est plus l'edge ; distinguer échec de sonde, refus Cloudflare et observation historique. Les anciennes validations restent dans l'[historique immuable](https://github.com/AlbanAndrieu/fastapi-sample/blob/64462bf225706dda86ad759b535aa1c9c6e4ff9e/docs/engineering-roadmap.md).
+
+## H13 / SAST-01 — pilote SAST et cycle de vie (08/12)
+
+P0, sans changer l'ordre H17/H05/H13 : utiliser le [contrat commun SARIF / pilote Compose #559](https://github.com/AlbanAndrieu/nabla-compose/pull/559) dans un clone FastAPI isolé, sans nouvelle CI ni import automatique. Rapprocher par `entityRef` / `catalogRevision` et Test stable DefectDojo (scanner, branche et profil). P1 : projection OWNER des findings ouverts/nouveaux/corrigés vérifiés/réouverts, sévérité, âge, MTTR, provenance SHA et fraîcheur ; SERVICE reçoit uniquement des agrégats autorisés, aucun code, secret ou détail de finding. Ne jamais assimiler absence et correction ni compter deux fois SARIF/natif. Recette : deux commits + régression + scan interrompu et ACL négative, preuve DefectDojo indépendante. Dépendances : pilote Compose et factory OpenClaw. Scanner réel, DTO/API, L2/L3 et runtime NOT_RUN.
+
+Cible « Renovate du code source » : [OASIS SARIF 2.1.0 Errata 01](https://docs.oasis-open.org/sarif/sarif/v2.1.0/sarif-v2.1.0.html)
+et [schéma officiel épinglé](https://github.com/oasis-tcs/sarif-spec/blob/1742a253eb654bf8a4ed7c60eaef7412b2c23553/sarif-2.1/schema/sarif-schema-2.1.0.json)
+privilégiés pour résultats et fixes; conserver SCA/DAST distincts. P0 : recevoir
+les baselines privées Compose (quatre états OASIS, `absent` ≠ résolu) sur deux
+commits. P1 : consommer uniquement les états DefectDojo qualifiés, pas le
+SARIF dérivé comme source d'import, distinguer candidats/validés par tests
+et rescan post-merge. KPI : backlog par sévérité, premier/dernier vu, âge,
+réouvertures, MTTR des clôtures vérifiées, fraîcheur et couverture. Aucune
+fermeture à partir d'une absence ou d'une PR. P0/P1 runtime NOT_RUN.
+
+**Progression PR #518 (08/12, non fusionnée).** Un premier consommateur
+strict `nabla/api/sast_evidence.py` et sa route
+`GET /api/homelab/sast-evidence` projettent uniquement les quatre
+compteurs SARIF de Compose, avec contrôle du profil dérivé, de l'identité
+du dépôt, du format, des permissions et des doublons. Les métadonnées
+renvoyées ne sont pas un inventaire DefectDojo : `absent` est
+`not_observed`, pas `resolved`; import et clôture interdits.
+Six tests synthétiques ciblés réussis dans un environnement isolé
+(non équivalent à la suite du dépôt ou à la CI au SHA GitHub).
+Reste à recevoir le vrai baseline Compose #559, son schéma OASIS validé,
+l'identité `entityRef/catalogRevision`, les preuves de complétude, des
+scans successifs et la source DefectDojo pour le suivi des réouvertures.
+Montage privé, TestClient réel et ACL négative, L2/L3, déploiement et
+recette runtime **NOT_RUN**. Conserver la PR Draft ; ne pas activer de cron,
+nouveau collecteur, import ni remédiation IA.
+
+
+**P0b (CODED/TESTED sur fixtures)** : ajout de `sast_reimport` à la vue CTEM
+OWNER, lecture du reçu de rapprochement hors ligne Compose (Test Import ID,
+SHA, compteurs N/C/R/U). Pas de deuxième collecteur ni clôture ou retry;
+preuve réelle de l'import, historique et provenance NOT_RUN.
+
+**Suite SAST-01 :** P0 projection CTEM OWNER `/api/homelab/ctem-evidence`
+sans score de risque (SAST et crypto distincts), niveaux SARIF et
+provenance avant/après, clés JSON dupliquées rejetées. CODED/TESTED
+sur fixtures ; vérification HTTP/auth de production, montage et L2/L3
+NOT_RUN. P1 reste la projection des états DefectDojo réceptionnés pour
+âge, MTTR, clôtures/réouvertures; aucune inférence à partir de SARIF seul.
+
+**Préparation du futur déploiement (PR #518).** Le lecteur SARIF est
+désormais désactivé par défaut ; seul
+`HOMELAB_SAST_EVIDENCE_ENABLED=true` autorise la lecture du montage
+privé. Le contrôle `mtime` refuse les preuves de plus de 48 heures
+(ou d'horodatage futur anormal), sans élever la fraîcheur ni la
+provenance à `verified`. Tests ajoutés : activation refusée,
+montage ancien et contrôle HTTP OWNER de la route SAST avant I/O.
+[Runbook de réception et rollback](runbooks/sast-evidence-rollout.md).
+**Owner Compose** : préparer un bind RO avec droits 0600/UID et
+produire une baseline OASIS validée à partir de deux scans complets ;
+**Owner FastAPI** : L1/L2/L3 au SHA exact, ACL négative, TestClient,
+revocation, non-divulgation et observation des états ;
+**Owner DefectDojo** : réimport idempotent et réouverture avant
+tout MTTR ou état `resolved`. **DEPLOYED/ACCEPTED NOT_RUN**.
