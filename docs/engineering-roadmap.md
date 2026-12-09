@@ -117,3 +117,35 @@ produire une baseline OASIS validée à partir de deux scans complets ;
 revocation, non-divulgation et observation des états ;
 **Owner DefectDojo** : réimport idempotent et réouverture avant
 tout MTTR ou état `resolved`. **DEPLOYED/ACCEPTED NOT_RUN**.
+
+## H13 / F04 — attribution et préflight des scans (09/12, PR Draft)
+
+Parité avec [Bababou #307](https://github.com/AlbanAndrieu/nabla-site-bababou/pull/307)
+et le pilote [Compose #559](https://github.com/AlbanAndrieu/nabla-compose/pull/559).
+**Owner FastAPI** : corréler sans authentifier les requêtes des scanners.
+Convention de logs : `User-Agent: Nabla-Security-Scan/1.0 (fastapi-sample; OUTIL)`
+et `X-Nabla-Scan: fastapi-sample/OUTIL/RUN_ID`. Le marqueur est falsifiable :
+aucun bypass WAF, de suppression de finding ou de modification de rate-limit.
+
+| Scanners | Application / preuves à recevoir |
+| --- | --- |
+| ZAP TrueNAS Web/API/OpenAPI | Préflight authentifié et règles Replacer bornées au seul hôte ; confirmer les journaux Cloudflare sans fuite des tokens Access. |
+| ZAP Cloud Web/OpenAPI | Préflight HTTPS sans redirection, en-têtes temporaires, ZAP Replacer en fichier éphémère ; confirmer l'en-tête sur les requêtes effectives et auditer la confidentialité des artefacts ZAP existants. |
+| Nuclei (local master opt-in) | Préflight de l'origine canonique, run cohérent et `-H` HTTP ; conserver `-rl 1 -c 1` et les exclusions. |
+| httpx, testssl (probes HTTP) | Adaptateurs uniquement, sans création d'un nouveau workflow ; tester les options de chaque version avant activation. |
+| ssh-audit, pqcscan, nmap, checkdmarc | Corrélation par reçus, SHA, horodatage et IP source. Aucun en-tête dans SSH, ClientHello TLS ou DNS. |
+| BetterLeaks, Trivy, Semgrep, CodeQL, Prowler | Reçus et preuves CI / rapports natifs ; métadonnées de corrélation non authentifiantes uniquement. SARIF et OCSF inchangés. |
+
+Identifiant obligatoire pour le DAST manuel : `NABLA_SCAN_RUN_ID=manual-CHG123`
+ou `GITHUB_RUN_ID` numérique. Les erreurs 402/403/429, défenses
+Cloudflare/Vercel, réponses incohérentes et accès refusés restent
+`INCOMPLETE / NOT_RUN`, pas `PASS`. Vérifier le contrat via :
+`python3 -m pytest -q tests/unit/test_scan_attribution.py tests/unit/test_zap_access_scan.py tests/unit/test_zap_workflow_contract.py tests/unit/test_security_scan_receipt.py`.
+**CODED** sur branche ; CI, L1/L2/L3 Workstation, scans réels, déploiement
+et recette WAF **NOT_RUN** jusqu'à preuves au SHA final.
+**Owner Compose** : logs WAF/SIEM et corrélation des scans externes (#559).
+**Site Alban** : contrôlé sur `master` le 09/12 : Nuclei utilise déjà
+les mêmes marqueurs dans le préflight et le scan HTTP, ZAP Preview/Production
+utilise son hook Replacer avec un `GITHUB_RUN_ID` contrôlé ; ne pas
+créer de deuxième workflow ni de nouvelle PR sans régression démontrée.
+

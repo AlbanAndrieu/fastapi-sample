@@ -15,6 +15,11 @@ import subprocess
 
 from import_defectdojo import MAX_REPORT_BYTES, validate_prowler
 
+try:
+    from scan_attribution import scan_run_ref
+except ModuleNotFoundError:  # imported by offline tests
+    from scripts.security.scan_attribution import scan_run_ref
+
 ROOT = Path(__file__).resolve().parents[2]
 REPO = "AlbanAndrieu/fastapi-sample"
 FILENAME = "prowler-github"
@@ -94,6 +99,9 @@ def scan(out: Path, revision: str) -> int:
         "completed_at": datetime.now(timezone.utc).isoformat(),
         "reports": {target.name: hashlib.sha256(content).hexdigest()},
     }
+    # Prowler/GitHub API is not an owned HTTP target for header injection.
+    if os.environ.get("GITHUB_RUN_ID") or os.environ.get("NABLA_SCAN_RUN_ID"):
+        receipt["scan_refs"] = {"prowler": scan_run_ref("prowler")}
     (out / "scan-receipt.json").write_text(json.dumps(receipt, sort_keys=True) + "\n", encoding="utf-8")
     print(f"Prowler collected: checks requiring triage={failed}")
     return 3 if failed else 0

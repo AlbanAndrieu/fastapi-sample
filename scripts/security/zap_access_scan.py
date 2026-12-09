@@ -13,6 +13,11 @@ from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
+try:
+    from scan_attribution import http_scan_headers, verify_http_response, zap_replacer_properties
+except ModuleNotFoundError:  # imported with importlib by offline tests
+    from scripts.security.scan_attribution import http_scan_headers, verify_http_response, zap_replacer_properties
+
 ROOT = Path(__file__).resolve().parents[2]
 ORIGIN = "https://fastapi-sample.albandrieu.com"
 HOST_PATTERN = r"^https://fastapi-sample[.]albandrieu[.]com(?::443)?/.*$"
@@ -26,8 +31,7 @@ TARGETS = {
 }
 KEYS = ("CF_ACCESS_CLIENT_ID", "CF_ACCESS_CLIENT_SECRET")
 HEADERS = ("CF-Access-Client-Id", "CF-Access-Client-Secret")
-# Cloudflare answers 403 to the default "Python-urllib" agent before Access reads the token.
-USER_AGENT = "fastapi-sample-zap-preflight/1.0"
+# Cloudflare may deny Python-urllib; both preflight and ZAP use the shared scan agent.
 
 
 class NoRedirect(HTTPRedirectHandler):
@@ -44,7 +48,7 @@ def credentials() -> tuple[str, str]:
     return values[0], values[1]
 
 
-def auth_properties(values: tuple[str, str]) -> str:
+def auth_properties(values: tuple[str, str], attribution: dict[str, str] | None = None) -> str:
     """Both headers are scoped to exactly one HTTPS host."""
     lines = []
     for index, (header, value) in enumerate(zip(HEADERS, values, strict=True)):
@@ -60,15 +64,19 @@ def auth_properties(values: tuple[str, str]) -> str:
                 f"{prefix}.replacement={value}",
             ],
         )
+    if attribution is not None:
+        lines.extend(zap_replacer_properties(HOST_PATTERN, attribution, start_index=len(HEADERS)).splitlines())
     return "\n".join(lines) + "\n"
 
 
 def preflight(values: tuple[str, str]) -> int:
+    attribution = http_scan_headers("zap")
     opener = build_opener(ProxyHandler({}), NoRedirect())
     for path, _, marker in TARGETS.values():
         try:
-            request = Request(ORIGIN + path, headers={**dict(zip(HEADERS, values, strict=True)), "User-Agent": USER_AGENT})  # noqa: S310 - pinned HTTPS origin
+            request = Request(ORIGIN + path, headers={**dict(zip(HEADERS, values, strict=True)), **attribution})  # noqa: S310 - pinned HTTPS origin
             with opener.open(request, timeout=15) as response:
+                verify_http_response(response.status, response.headers)
                 if response.status != 200:
                     raise ValueError("unexpected HTTP status")
                 data = response.read(2_000_001)
@@ -119,6 +127,7 @@ def alert_summary(payload: dict) -> list[dict]:
 
 
 def scan(target: str, values: tuple[str, str]) -> int:
+    attribution = http_scan_headers("zap")
     path, kind, _ = TARGETS[target]
     report_dir = ROOT / "reports" / "dast"
     report_dir.mkdir(parents=True, exist_ok=True)
@@ -129,7 +138,7 @@ def scan(target: str, values: tuple[str, str]) -> int:
         work.mkdir()
         work.chmod(0o777)  # Bind-mounted writable directory on an ephemeral runner.
         config = root / "auth.properties"
-        config.write_text(auth_properties(values), encoding="utf-8")
+        config.write_text(auth_properties(values, attribution), encoding="utf-8")
         config.chmod(0o444)  # Enclosing directory remains private; Docker mount is read-only.
         shutil.copyfile(ROOT / ".zap" / f"{kind}-rules.tsv", work / "rules.tsv")
         name = root.name
@@ -212,7 +221,11 @@ def main() -> int:
     except ValueError:
         print("DAST Access credentials missing or malformed")
         return 2
-    return preflight(values) if args.target == "preflight" else scan(args.target, values)
+    try:
+        return preflight(values) if args.target == "preflight" else scan(args.target, values)
+    except ValueError:
+        print("DAST scan attribution unavailable; NOT_RUN")
+        return 2
 
 
 if __name__ == "__main__":

@@ -18,6 +18,17 @@ import subprocess
 import re
 import tempfile
 
+try:
+    from scan_attribution import (
+        CLOUD_HOST_PATTERN, http_scan_headers, nuclei_header_args,
+        preflight_public_origin, scan_run_ref, zap_replacer_properties,
+    )
+except ModuleNotFoundError:  # imported with importlib by offline tests
+    from scripts.security.scan_attribution import (
+        CLOUD_HOST_PATTERN, http_scan_headers, nuclei_header_args,
+        preflight_public_origin, scan_run_ref, zap_replacer_properties,
+    )
+
 ROOT = Path(__file__).resolve().parents[2]
 OWNED_TARGETS = ("https://fastapi-sample.fastapicloud.dev/",)
 
@@ -191,33 +202,48 @@ def _semgrep(path: Path) -> None:
 
 
 def _dast(path: Path) -> None:
-    # Only one explicitly approved host; no wildcard, no authenticated
-    # admin, no active ZAP API scanner and no high-rate Nuclei.
+    # DAST requires explicit master opt-in, an approved run ID and one owned
+    # origin. An access denial is incomplete coverage, never a clean scan.
     for label, target in zip(("fastapi-sample",), OWNED_TARGETS, strict=True):
+        for tool in ("zap", "nuclei"):
+            preflight_public_origin(target, tool)
         folder = path / label
         folder.mkdir(mode=0o700, exist_ok=True)
-        _run(
-            [
-                _tool("docker"),
-                "run",
-                "--rm",
-                "--network",
-                "bridge",
-                "-v",
-                f"{folder}:/zap/wrk:rw",
-                "ghcr.io/zaproxy/zaproxy:2.17.0",
-                "zap-baseline.py",
-                "-t",
-                target,
-                "-m",
-                "2",
-                "-I",
-                "-J",
-                "zap.json",
-                "-x",
-                "zap.xml",
-            ],
+        attribution = folder / "scan-attribution.properties"
+        attribution.write_text(
+            zap_replacer_properties(CLOUD_HOST_PATTERN, http_scan_headers("zap")),
+            encoding="utf-8",
         )
+        attribution.chmod(0o444)  # No credentials; read-only Docker mount.
+        try:
+            _run(
+                [
+                    _tool("docker"),
+                    "run",
+                    "--rm",
+                    "--network",
+                    "bridge",
+                    "-v",
+                    f"{folder}:/zap/wrk:rw",
+                    "-v",
+                    f"{attribution}:/zap-scan-attribution.properties:ro",
+                    "ghcr.io/zaproxy/zaproxy:2.17.0",
+                    "zap-baseline.py",
+                    "-t",
+                    target,
+                    "-m",
+                    "2",
+                    "-I",
+                    "-J",
+                    "zap.json",
+                    "-x",
+                    "zap.xml",
+                    "-z",
+                    "-configfile /zap-scan-attribution.properties",
+                ],
+            )
+        finally:
+            attribution.unlink(missing_ok=True)
         _run(
             [
                 _tool("nuclei"),
@@ -235,6 +261,7 @@ def _dast(path: Path) -> None:
                 "5",
                 "-retries",
                 "0",
+                *nuclei_header_args(),
                 "-jsonl",
                 "-o",
                 str(folder / "nuclei.jsonl"),
@@ -314,6 +341,15 @@ def _write_completed_receipt(
         "completed_at": datetime.now(timezone.utc).isoformat(),
         "reports": reports,
     }
+    # Non-HTTP scanners cannot transmit attribution headers. Correlate only
+    # by SHA/hash and optional non-authenticating run metadata in the receipt.
+    if os.environ.get("GITHUB_RUN_ID") or os.environ.get("NABLA_SCAN_RUN_ID"):
+        tools = ["betterleaks", "trivy"]
+        if mode == "master":
+            tools.append("semgrep")
+        if dast:
+            tools.extend(("zap", "nuclei"))
+        receipt["scan_refs"] = {tool: scan_run_ref(tool) for tool in tools}
     # Scanner output stays private, not a GitHub Actions artifact.
     (folder / "scan-receipt.json").write_text(
         json.dumps(receipt, sort_keys=True) + "\n",
