@@ -334,7 +334,10 @@ def correlate_sast_evidence(
         result["status"] = "NOT_RUN"
     elif "STALE_OR_MISSING_REPORT" in (baseline_state, receipt_state):
         result["status"] = "STALE_OR_MISSING_REPORT"
-    elif baseline_state == "OBSERVATION_ONLY" and receipt_state == "PROCESSED_OBSERVED_UNVERIFIED":
+    elif (
+        baseline_state == "OBSERVATION_ONLY"
+        and receipt_state == "PROCESSED_OBSERVED_UNVERIFIED"
+    ):
         revision = baseline.get("after_revision")
         report = baseline.get("native_report_sha256")
         if (
