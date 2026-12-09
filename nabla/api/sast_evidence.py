@@ -324,16 +324,16 @@ def correlate_sast_evidence(
     }
     baseline_state = baseline.get("status")
     receipt_state = receipt.get("status")
-    if "UNVERIFIED" in (baseline_state, receipt_state):
+    if receipt_state == "POLICY_VIOLATION_REVIEW_REQUIRED":
+        result["status"] = "POLICY_REVIEW_REQUIRED"
+    elif receipt_state == "RECONCILE_REQUIRED":
+        result["status"] = "RECONCILE_REQUIRED"
+    elif "UNVERIFIED" in (baseline_state, receipt_state):
         result["status"] = "UNVERIFIED"
     elif "NOT_RUN" in (baseline_state, receipt_state):
         result["status"] = "NOT_RUN"
     elif "STALE_OR_MISSING_REPORT" in (baseline_state, receipt_state):
         result["status"] = "STALE_OR_MISSING_REPORT"
-    elif receipt_state == "POLICY_VIOLATION_REVIEW_REQUIRED":
-        result["status"] = "POLICY_REVIEW_REQUIRED"
-    elif receipt_state == "RECONCILE_REQUIRED":
-        result["status"] = "RECONCILE_REQUIRED"
     elif baseline_state == "OBSERVATION_ONLY" and receipt_state == "PROCESSED_OBSERVED_UNVERIFIED":
         revision = baseline.get("after_revision")
         report = baseline.get("native_report_sha256")
