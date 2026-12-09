@@ -1,3 +1,10 @@
+# [1.62.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.61.3...1.62.0) (2026-12-09)
+
+
+### Features
+
+* **security:** H13 private SARIF baseline OWNER projection ([#518](https://github.com/AlbanAndrieu/fastapi-sample/issues/518)) ([70eafaa](https://github.com/AlbanAndrieu/fastapi-sample/commit/70eafaaca4e38651869ad82268334236763c39b2))
+
 ## [1.61.3](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.61.2...1.61.3) (2026-12-08)
 
 
