@@ -1,3 +1,10 @@
+# [1.63.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.62.0...1.63.0) (2026-12-09)
+
+
+### Features
+
+* **security:** unify ZAP/Nuclei scan attribution and fail-closed preflights ([#519](https://github.com/AlbanAndrieu/fastapi-sample/issues/519)) ([6d5e33d](https://github.com/AlbanAndrieu/fastapi-sample/commit/6d5e33df9261bc0656eb5ce8ba2d0236f33883f1)), closes [#307](https://github.com/AlbanAndrieu/fastapi-sample/issues/307)
+
 # [1.62.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.61.3...1.62.0) (2026-12-09)
 
 
