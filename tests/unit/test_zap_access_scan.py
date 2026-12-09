@@ -7,6 +7,12 @@ from urllib.error import HTTPError
 
 import pytest
 
+
+@pytest.fixture(autouse=True)
+def scan_attribution_env(monkeypatch) -> None:
+    monkeypatch.setenv("GITHUB_RUN_ID", "48169337873")
+
+
 SCRIPT = Path(__file__).resolve().parents[2] / "scripts/security/zap_access_scan.py"
 SPEC = importlib.util.spec_from_file_location("zap_access_scan", SCRIPT)
 assert SPEC is not None and SPEC.loader is not None
@@ -116,3 +122,38 @@ def test_openapi_scan_is_bounded_by_zap_before_the_runner_timeout(monkeypatch, t
     assert f"scanner.maxScanDurationInMins={MODULE.ACTIVE_SCAN_MINUTES}" in zap_options
     assert MODULE.ACTIVE_SCAN_MINUTES * 60 < MODULE.SCAN_TIMEOUT_SECONDS
     assert "report=timeout" in capsys.readouterr().out
+
+
+def test_true_nas_zap_attributes_only_same_host(monkeypatch) -> None:
+    headers = MODULE.http_scan_headers("zap")
+    data = MODULE.auth_properties(("fake-id", "fake-secret"), headers)
+    assert data.count(".url=" + MODULE.HOST_PATTERN) == 4
+    assert "fastapi-sample/zap/48169337873" in data
+    assert "CF-Access-Client-Secret" in data
+    assert "Nabla-Security-Scan/1.0" in data
+
+
+def test_http_200_waf_challenge_is_not_a_healthy_preflight(monkeypatch, capsys) -> None:
+    class ChallengeResponse:
+        status = 200
+        headers = {"cf-mitigated": "challenge"}
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, _kind, _value, _tb):
+            return False
+
+        def read(self, _max_bytes):
+            return b'class="op-eyebrow"'
+
+    class ChallengeOpener:
+        def open(self, request, timeout):
+            assert request.full_url == MODULE.ORIGIN + "/"
+            return ChallengeResponse()
+
+    monkeypatch.setattr(MODULE, "build_opener", lambda *args: ChallengeOpener())
+    assert MODULE.preflight(("test-id", "test-secret")) == 1
+    output = capsys.readouterr().out
+    assert "contract failed" in output
+    assert "challenge" not in output

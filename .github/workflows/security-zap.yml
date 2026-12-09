@@ -140,18 +140,35 @@ jobs:
           fetch-depth: 1
           persist-credentials: false
 
-      - name: Verify FastAPI Cloud DAST surfaces
+      - name: Verify Cloud DAST surfaces and prepare run attribution
         id: preflight_cloud
         continue-on-error: true
         shell: bash
         run: |
           set -euo pipefail
-          curl --fail --silent --show-error --max-redirs 0 \
-            --connect-timeout 8 --max-time 20 --retry 2 --retry-connrefused \
-            "${CLOUD_API_URL}" | grep -F 'id="health-board"' >/dev/null
-          curl --fail --silent --show-error --max-redirs 0 \
-            --connect-timeout 8 --max-time 20 --retry 2 --retry-connrefused \
-            "${CLOUD_OPENAPI_URL}" | jq -e '.openapi | type == "string"' >/dev/null
+          umask 077
+          headers="$(mktemp "${RUNNER_TEMP}/zap-cloud-headers.XXXXXX")"
+          body="$(mktemp "${RUNNER_TEMP}/zap-cloud-body.XXXXXX")"
+          trap 'rm -f -- "$headers" "$body"' EXIT
+          status="$(curl --fail --silent --show-error --max-redirs 0 --proto '=https' \
+            --connect-timeout 8 --max-time 20 --retry 0 \
+            --header "User-Agent: Nabla-Security-Scan/1.0 (fastapi-sample; zap)" \
+            --header "X-Nabla-Scan: fastapi-sample/zap/${GITHUB_RUN_ID}" \
+            --dump-header "$headers" --output "$body" --write-out '%{http_code}' \
+            -- "${CLOUD_API_URL}")"
+          python3 scripts/security/scan_attribution.py verify-response "$status" "$headers"
+          grep -F 'id="health-board"' "$body" >/dev/null
+          : > "$headers"
+          : > "$body"
+          status="$(curl --fail --silent --show-error --max-redirs 0 --proto '=https' \
+            --connect-timeout 8 --max-time 20 --retry 0 \
+            --header "User-Agent: Nabla-Security-Scan/1.0 (fastapi-sample; zap)" \
+            --header "X-Nabla-Scan: fastapi-sample/zap/${GITHUB_RUN_ID}" \
+            --dump-header "$headers" --output "$body" --write-out '%{http_code}' \
+            -- "${CLOUD_OPENAPI_URL}")"
+          python3 scripts/security/scan_attribution.py verify-response "$status" "$headers"
+          jq -e '.openapi | type == "string"' "$body" >/dev/null
+          python3 scripts/security/scan_attribution.py cloud-zap-config
 
       - name: ZAP Web baseline · FastAPI Cloud API
         id: zap_web_cloud_api
@@ -165,7 +182,7 @@ jobs:
           allow_issue_writing: false
           fail_action: true
           artifact_name: zap-web-fastapi-cloud-api
-          cmd_options: "-I -T 4 -s"
+          cmd_options: '-I -T 4 -s -z "-configfile /zap/wrk/.zap/scan-attribution.properties"'
 
       - name: ZAP OpenAPI active scan · FastAPI Cloud
         id: zap_api_cloud
@@ -180,7 +197,11 @@ jobs:
           allow_issue_writing: false
           fail_action: true
           artifact_name: zap-api-fastapi-cloud
-          cmd_options: "-I -T 4 -s"
+          cmd_options: '-I -T 4 -s -z "-configfile /zap/wrk/.zap/scan-attribution.properties"'
+
+      - name: Delete temporary attribution metadata
+        if: always()
+        run: rm -f -- .zap/scan-attribution.properties
 
       - name: Enforce Cloud ZAP production policy
         if: always()

@@ -159,3 +159,20 @@ def test_sarif_conversion_is_a_format_transform_not_rescan(
     assert len(commands) == 1
     assert commands[0][1:4] == ["convert", "--format", "sarif"]
     assert commands[0][-1] == str(tmp_path / "trivy.json")
+
+
+def test_receipt_adds_non_authenticating_run_refs_without_rescanning(
+    reports: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    revision = "a" * 40
+    monkeypatch.setattr(scan.subprocess, "run", fake_git(revision, revision))
+    monkeypatch.delenv("GITHUB_RUN_ID", raising=False)
+    monkeypatch.setenv("NABLA_SCAN_RUN_ID", "manual-AUDIT12")
+    scan._write_completed_receipt(reports, mode="master", dast=False)
+    receipt = json.loads((reports / "scan-receipt.json").read_text())
+    assert receipt["scan_refs"] == {
+        "betterleaks": "fastapi-sample/betterleaks/manual-AUDIT12",
+        "trivy": "fastapi-sample/trivy/manual-AUDIT12",
+        "semgrep": "fastapi-sample/semgrep/manual-AUDIT12",
+    }
+    assert receipt["revision"] == revision
