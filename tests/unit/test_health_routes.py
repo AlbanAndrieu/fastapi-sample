@@ -140,6 +140,8 @@ def test_ctem_owner_gate_and_independent_sections(monkeypatch) -> None:
         assert accepted.json()["sast"]["counts"] is None
         assert accepted.json()["sast_reimport"]["status"] == "NOT_RUN"
         assert accepted.json()["sast_reimport"]["action_counts"] is None
+        assert accepted.json()["sast_correlation"]["status"] == "NOT_RUN"
+        assert accepted.json()["sast_correlation"]["closure_authorized"] is False
         assert accepted.json()["crypto"]["status"] == "STALE_OR_MISSING_REPORT"
         assert accepted.json()["closure_authorized"] is False
         assert calls == ["sast", "reimport", "crypto"]
