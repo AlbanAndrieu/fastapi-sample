@@ -191,8 +191,16 @@ def _read_private_json(path: Path, limit: int) -> tuple[Any, str]:
         raw = stream.read(limit + 1)
         after = os.fstat(stream.fileno())
         # Reject in-place rewrites during the read, including equal-size edits.
-        identity = ("st_dev", "st_ino", "st_mode", "st_uid", "st_nlink",
-                    "st_size", "st_mtime_ns", "st_ctime_ns")
+        identity = (
+            "st_dev",
+            "st_ino",
+            "st_mode",
+            "st_uid",
+            "st_nlink",
+            "st_size",
+            "st_mtime_ns",
+            "st_ctime_ns",
+        )
         if len(raw) != info.st_size or any(
             getattr(info, key) != getattr(after, key) for key in identity
         ):
