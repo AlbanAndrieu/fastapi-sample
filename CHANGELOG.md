@@ -1,3 +1,10 @@
+# [1.64.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.63.0...1.64.0) (2026-12-10)
+
+
+### Features
+
+* **security:** correlate private SAST baseline and DefectDojo receipts ([#520](https://github.com/AlbanAndrieu/fastapi-sample/issues/520)) ([25c3a2e](https://github.com/AlbanAndrieu/fastapi-sample/commit/25c3a2e65b9a05179be70d1a86d986cc90a7f650))
+
 # [1.63.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.62.0...1.63.0) (2026-12-09)
 
 
