@@ -51,7 +51,18 @@ def summarize(data: dict[str, Any]) -> dict[str, Any]:
         "states": {state: counts.get(state, 0) for state in STATES},
         "sum_matches": not unexpected and sum(counts.get(s, 0) for s in STATES) == total,
         "unexpected_states": unexpected,
+        "provenance": _provenance(data),
     }
+
+
+def _provenance(data: dict[str, Any]) -> dict[str, Any]:
+    """Cache source and age of the observation; absent data stays ``None`` (never 0)."""
+    cache = data.get("probe_cache")
+    cache = cache if isinstance(cache, dict) else {}
+    age = cache.get("age_seconds")
+    valid_age = isinstance(age, (int, float)) and not isinstance(age, bool) and age >= 0
+    source = cache.get("source")
+    return {"source": source if isinstance(source, str) else None, "ageSeconds": age if valid_age else None}
 
 
 def _index_services(data: dict[str, Any], origin: str) -> dict[str, str]:
@@ -103,6 +114,12 @@ def main(argv: list[str] | None = None) -> int:
         help="exit 1 when a snapshot boardState is not 'fresh' (stale/pending data after wake-up is not a valid reception, H05)",
     )
     parser.add_argument(
+        "--max-age-seconds",
+        type=float,
+        default=None,
+        help="exit 1 when a snapshot's probe_cache age is missing or above this limit (H05: freshness after wake-up)",
+    )
+    parser.add_argument(
         "--fail-on-gap",
         action="store_true",
         help="exit 1 when a service exists on one side only or its state differs (H05: every gap must be explained)",
@@ -137,6 +154,15 @@ def main(argv: list[str] | None = None) -> int:
         for side in ("cloud", "truenas"):
             if report[side]["boardState"] != "fresh":
                 print(f"ERREUR: boardState {report[side]['boardState']!r} côté {side}, 'fresh' exigé", file=sys.stderr)
+                ok = False
+    if args.max_age_seconds is not None:
+        for side in ("cloud", "truenas"):
+            age = report[side]["provenance"]["ageSeconds"]
+            if age is None:
+                print(f"ERREUR: âge d'observation absent côté {side} (NOT_RUN, pas zéro)", file=sys.stderr)
+                ok = False
+            elif age > args.max_age_seconds:
+                print(f"ERREUR: observation {side} vieille de {age}s, maximum {args.max_age_seconds}s", file=sys.stderr)
                 ok = False
     diff = report["diff"]
     explained = set(args.explained)
