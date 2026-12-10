@@ -161,6 +161,56 @@ class SastEvidenceTests(unittest.TestCase):
                 self.assertEqual(reader(path)["status"], "OBSERVATION_ONLY")
             self.assertEqual(reader(path, enabled=False)["status"], "NOT_RUN")
 
+    def test_same_size_evidence_rewrite_during_read_is_unverified(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "baseline.sarif"
+            path.write_text(json.dumps(fixture()), encoding="utf-8")
+            path.chmod(0o600)
+            original_fstat = os.fstat
+            calls = 0
+
+            def concurrent_touch(fd):
+                nonlocal calls
+                calls += 1
+                if calls == 2:
+                    info = path.stat()
+                    os.utime(
+                        path,
+                        ns=(info.st_atime_ns, info.st_mtime_ns + 1000),
+                    )
+                return original_fstat(fd)
+
+            with patch.object(os, "fstat", side_effect=concurrent_touch):
+                result = SAST["read_sast_evidence"](path, enabled=True)
+            self.assertEqual(result["status"], "UNVERIFIED")
+            self.assertIsNone(result["counts"])
+            self.assertGreaterEqual(calls, 2)
+
+    def test_replaced_evidence_inode_during_read_is_unverified(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "baseline.sarif"
+            raw = json.dumps(fixture()).encode("utf-8")
+            path.write_bytes(raw)
+            path.chmod(0o600)
+            original_fstat = os.fstat
+            calls = 0
+
+            def concurrent_replacement(fd):
+                nonlocal calls
+                calls += 1
+                stat_before = original_fstat(fd)
+                if calls == 2:
+                    path.unlink()
+                    path.write_bytes(raw)
+                    path.chmod(0o600)
+                return stat_before
+
+            with patch.object(os, "fstat", side_effect=concurrent_replacement):
+                result = SAST["read_sast_evidence"](path, enabled=True)
+            self.assertEqual(result["status"], "UNVERIFIED")
+            self.assertIsNone(result["counts"])
+            self.assertGreaterEqual(calls, 2)
+
     def test_expired_evidence_is_not_current(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "baseline.sarif"
