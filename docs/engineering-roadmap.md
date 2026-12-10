@@ -172,3 +172,30 @@ DefectDojo → parser SARIF de la version déployée, réimport réellement
 traité/dédupliqué et vérification de réouverture avant MTTR.
 **CODED dans la PR, TESTED local non encore attesté, DEPLOYED/ACCEPTED NOT_RUN.**
 Voir [runbook P0b](runbooks/sast-evidence-rollout.md).
+
+### SAST-01 / P0c — préflight épinglé et lecture atomique (10/12)
+
+**Owner FastAPI** : après fusion de #520, la chaîne de réception
+SAST est durcie sans toucher à la CI, aux scans ni au déploiement.
+Le lecteur privé rejette un changement de métadonnées (même taille)
+et un remplacement d'inode pendant le read ; les deux observations
+restent distinctes et toutes les conclusions de provenance,
+couverture, MTTR, import et clôture restent non vérifiées.
+Le préflight local exige désormais **cinq valeurs indépendamment
+contrôlées** (SHA commit, SHA SARIF natif, SHA baseline, catalogue V2,
+ID Test DefectDojo) avant de pouvoir retourner code 0 pour
+**revue humaine uniquement**. Sans valeur, valeur partielle,
+malformée ou divergente : code 2, aucune admission automatisée.
+Tests de ces refus et des courses fichier ajoutés à la branche.
+[Recette et montage répertoire RO](runbooks/sast-evidence-rollout.md).
+
+**Bloqueur/owners :** Compose doit produire un couple de fichiers
+avec publication atomique depuis un répertoire privé, protéger la
+source et son UID, et remettre les cinq valeurs depuis un canal
+indépendamment approuvé ; FastAPI doit exécuter au SHA exact les
+tests ciblés et quality gates L1/L2/L3, puis les refus HTTP OWNER/SERVICE
+avec vrai montage ; DefectDojo doit fournir une réception
+authentifiée/traitée/anti-doublon et une preuve de réouverture.
+**CODED** dans PR Draft ; **TESTED CI / L2 / L3 / DEPLOYED /
+ACCEPTED : NOT_RUN** avant réception mesurée.
+
