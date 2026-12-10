@@ -1,3 +1,10 @@
+## [1.64.1](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.64.0...1.64.1) (2026-12-10)
+
+
+### Bug Fixes
+
+* **security:** pin SAST handoff preflight and reject evidence read races ([#521](https://github.com/AlbanAndrieu/fastapi-sample/issues/521)) ([af2044c](https://github.com/AlbanAndrieu/fastapi-sample/commit/af2044cae5d856330e047cef2765127569b28dc3))
+
 # [1.64.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.63.0...1.64.0) (2026-12-10)
 
 
