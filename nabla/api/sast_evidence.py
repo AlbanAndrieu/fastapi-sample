@@ -47,6 +47,7 @@ def unavailable(state: str) -> dict[str, Any]:
         "before_revision": None,
         "after_revision": None,
         "baseline_sha256": None,
+        "native_report_sha256": None,
         "freshness": "UNVERIFIED",
         "coverage_verified": False,
         "provenance_verified": False,
@@ -138,6 +139,7 @@ def project(data: object, digest: str) -> dict[str, Any]:
             "before_revision": metadata["beforeRevision"],
             "after_revision": metadata["afterRevision"],
             "baseline_sha256": digest,
+            "native_report_sha256": metadata["afterReportSha256"],
         }
     except (AttributeError, KeyError, TypeError, ValueError, RecursionError):
         return unavailable("UNVERIFIED")
@@ -299,3 +301,58 @@ def read_sast_reimport_evidence(
         return reimport_unavailable("STALE_OR_MISSING_REPORT")
     except (OSError, ValueError, UnicodeError, RecursionError):
         return reimport_unavailable("UNVERIFIED")
+
+
+
+def correlate_sast_evidence(
+    baseline: dict[str, Any], receipt: dict[str, Any]
+) -> dict[str, Any]:
+    """Cross-check two separately validated projections; never attest runtime.
+
+    Even two matching *declared* SHAs do not establish scanner completeness,
+    DefectDojo authenticity, import idempotence or permission to close findings.
+    """
+    result = {
+        "model": "homelab-sast-correlation-v1",
+        "status": "UNVERIFIED",
+        "revision_match": False,
+        "report_match": False,
+        "provenance_verified": False,
+        "runtime_verified": False,
+        "import_authorized": False,
+        "closure_authorized": False,
+    }
+    baseline_state = baseline.get("status")
+    receipt_state = receipt.get("status")
+    if receipt_state == "POLICY_VIOLATION_REVIEW_REQUIRED":
+        result["status"] = "POLICY_REVIEW_REQUIRED"
+    elif receipt_state == "RECONCILE_REQUIRED":
+        result["status"] = "RECONCILE_REQUIRED"
+    elif "UNVERIFIED" in (baseline_state, receipt_state):
+        result["status"] = "UNVERIFIED"
+    elif "NOT_RUN" in (baseline_state, receipt_state):
+        result["status"] = "NOT_RUN"
+    elif "STALE_OR_MISSING_REPORT" in (baseline_state, receipt_state):
+        result["status"] = "STALE_OR_MISSING_REPORT"
+    elif (
+        baseline_state == "OBSERVATION_ONLY"
+        and receipt_state == "PROCESSED_OBSERVED_UNVERIFIED"
+    ):
+        revision = baseline.get("after_revision")
+        report = baseline.get("native_report_sha256")
+        if (
+            isinstance(revision, str)
+            and HEX40.fullmatch(revision)
+            and isinstance(report, str)
+            and HEX64.fullmatch(report)
+            and isinstance(receipt.get("revision"), str)
+            and isinstance(receipt.get("report_sha256"), str)
+        ):
+            result["revision_match"] = revision == receipt["revision"]
+            result["report_match"] = report == receipt["report_sha256"]
+            result["status"] = (
+                "CORRELATED_UNVERIFIED"
+                if result["revision_match"] and result["report_match"]
+                else "MISMATCH"
+            )
+    return result

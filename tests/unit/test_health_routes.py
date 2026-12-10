@@ -140,6 +140,8 @@ def test_ctem_owner_gate_and_independent_sections(monkeypatch) -> None:
         assert accepted.json()["sast"]["counts"] is None
         assert accepted.json()["sast_reimport"]["status"] == "NOT_RUN"
         assert accepted.json()["sast_reimport"]["action_counts"] is None
+        assert accepted.json()["sast_correlation"]["status"] == "NOT_RUN"
+        assert accepted.json()["sast_correlation"]["closure_authorized"] is False
         assert accepted.json()["crypto"]["status"] == "STALE_OR_MISSING_REPORT"
         assert accepted.json()["closure_authorized"] is False
         assert calls == ["sast", "reimport", "crypto"]
@@ -183,4 +185,41 @@ def test_sast_owner_gate_no_source_read_when_denied(monkeypatch) -> None:
         authorized = False
         assert client.get(path).status_code == 403
         assert calls == ["read"]
+
+
+def test_ctem_correlates_only_matching_declared_snapshots(monkeypatch) -> None:
+    from nabla.api import crypto_evidence, health_routes, sast_evidence
+
+    baseline = {
+        **sast_evidence.unavailable("OBSERVATION_ONLY"),
+        "after_revision": "e" * 40,
+        "native_report_sha256": "1" * 64,
+    }
+    receipt = {
+        **sast_evidence.reimport_unavailable("PROCESSED_OBSERVED_UNVERIFIED"),
+        "revision": "e" * 40,
+        "report_sha256": "1" * 64,
+    }
+    monkeypatch.setattr(health_routes, "owner_ui_authenticated", lambda *_: True)
+    monkeypatch.setattr(health_routes, "get_settings", object)
+    monkeypatch.setattr(sast_evidence, "read_sast_evidence", lambda: baseline)
+    monkeypatch.setattr(sast_evidence, "read_sast_reimport_evidence", lambda: receipt)
+    monkeypatch.setattr(
+        crypto_evidence,
+        "read_crypto_evidence",
+        lambda: crypto_evidence.unavailable("NOT_RUN"),
+    )
+    app = FastAPI()
+    register_health_routes(app)
+    with TestClient(app) as client:
+        response = client.get("/api/homelab/ctem-evidence")
+        assert response.status_code == 200
+        assert "no-store" in response.headers["cache-control"]
+        correlation = response.json()["sast_correlation"]
+        assert correlation["status"] == "CORRELATED_UNVERIFIED"
+        assert correlation["revision_match"] is True
+        assert correlation["report_match"] is True
+        assert correlation["closure_authorized"] is False
+        assert correlation["runtime_verified"] is False
+        assert response.json()["lifecycle_verified"] is False
 

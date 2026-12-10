@@ -149,3 +149,26 @@ les mêmes marqueurs dans le préflight et le scan HTTP, ZAP Preview/Production
 utilise son hook Replacer avec un `GITHUB_RUN_ID` contrôlé ; ne pas
 créer de deuxième workflow ni de nouvelle PR sans régression démontrée.
 
+
+### SAST-01 / P0b — convergence des deux preuves (09/12)
+
+**Nouvelle PR Draft post-#518** : l'agrégat CTEM OWNER compare la révision
+et le SHA du **rapport Opengrep natif** déclarés par le SARIF dérivé
+Compose #559 et le reçu `sast-reimport.json` produit par le contrôleur.
+Il affiche `CORRELATED_UNVERIFIED` seulement si les deux champs
+coïncident et le reçu observé n'implique aucune clôture. Les anomalies
+`MISMATCH`, `POLICY_REVIEW_REQUIRED`, `RECONCILE_REQUIRED`,
+`NOT_RUN`, `UNVERIFIED` et les preuves périmées restent séparées.
+Un préflight local `python3 -m scripts.security.sast_evidence_preflight
+--check` est préparé pour la future réception : aucune mutation,
+aucun import/réimport et zéro autorisation de déploiement.
+
+**Owners et preuves manquantes :** Compose → deux fichiers privés
+authentifiés, liaisons SHA/ID/Test stables et montage RO avec UID
+validé, publication atomique contrôlée ; FastAPI → tests unitaires
+et TestClient négatifs au SHA exact, pre-commit/CI/L2/L3,
+absence de divulgation et activation/révocation OWNER ;
+DefectDojo → parser SARIF de la version déployée, réimport réellement
+traité/dédupliqué et vérification de réouverture avant MTTR.
+**CODED dans la PR, TESTED local non encore attesté, DEPLOYED/ACCEPTED NOT_RUN.**
+Voir [runbook P0b](runbooks/sast-evidence-rollout.md).

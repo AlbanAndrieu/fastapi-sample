@@ -219,15 +219,22 @@ def _register_homelab_health_routes(app: FastAPI) -> None:
                 headers=_PRIVATE_NO_STORE_HEADERS,
             )
         from nabla.api.crypto_evidence import read_crypto_evidence
-        from nabla.api.sast_evidence import read_sast_evidence, read_sast_reimport_evidence
+        from nabla.api.sast_evidence import (
+            correlate_sast_evidence,
+            read_sast_evidence,
+            read_sast_reimport_evidence,
+        )
 
-        # No combined health verdict: missing, stale or partial evidence is not green.
+        sast = read_sast_evidence()
+        reimport = read_sast_reimport_evidence()
+        # This is a declared SHA cross-check, not an authenticated import receipt.
         return JSONResponse(
             {
                 "model": "homelab-ctem-evidence-v1",
                 "status": "EVIDENCE_ONLY",
-                "sast": read_sast_evidence(),
-                "sast_reimport": read_sast_reimport_evidence(),
+                "sast": sast,
+                "sast_reimport": reimport,
+                "sast_correlation": correlate_sast_evidence(sast, reimport),
                 "crypto": read_crypto_evidence(),
                 "lifecycle_verified": False,
                 "closure_authorized": False,
