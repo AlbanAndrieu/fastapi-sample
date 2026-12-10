@@ -19,13 +19,15 @@ from nabla.api.sast_evidence import (
     read_sast_reimport_evidence,
 )
 
-PIN_FIELDS = frozenset({
-    "revision",
-    "native_report_sha256",
-    "baseline_sha256",
-    "catalog_revision",
-    "test_id",
-})
+PIN_FIELDS = frozenset(
+    {
+        "revision",
+        "native_report_sha256",
+        "baseline_sha256",
+        "catalog_revision",
+        "test_id",
+    }
+)
 
 
 def _valid_pins(pins: dict[str, object]) -> bool:
