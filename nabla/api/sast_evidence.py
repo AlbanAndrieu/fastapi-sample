@@ -189,8 +189,33 @@ def _read_private_json(path: Path, limit: int) -> tuple[Any, str]:
         if age_seconds > MAX_AGE_SECONDS:
             raise StaleEvidenceError
         raw = stream.read(limit + 1)
-        if len(raw) != info.st_size:
-            raise ValueError("evidence size changed")
+        after = os.fstat(stream.fileno())
+        # Reject in-place rewrites during the read, including equal-size edits.
+        identity = (
+            "st_dev",
+            "st_ino",
+            "st_mode",
+            "st_uid",
+            "st_nlink",
+            "st_size",
+            "st_mtime_ns",
+            "st_ctime_ns",
+        )
+        if len(raw) != info.st_size or any(
+            getattr(info, key) != getattr(after, key) for key in identity
+        ):
+            raise ValueError("evidence changed during read")
+        # A file bind may be atomically replaced while its old FD remains
+        # readable. Do not silently return data from a detached inode.
+        try:
+            visible = path.lstat()
+        except FileNotFoundError as exc:
+            raise ValueError("evidence disappeared during read") from exc
+        if (
+            not stat.S_ISREG(visible.st_mode)
+            or (visible.st_dev, visible.st_ino) != (info.st_dev, info.st_ino)
+        ):
+            raise ValueError("evidence replaced during read")
     return json.loads(raw, object_pairs_hook=_unique_pairs, parse_constant=_reject_constant), hashlib.sha256(raw).hexdigest()
 
 

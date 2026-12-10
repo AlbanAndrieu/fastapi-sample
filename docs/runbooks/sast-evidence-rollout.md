@@ -68,22 +68,42 @@ seule (aucun réseau, import, scanner ou modification de fichier) :
 
 ```bash
 HOMELAB_SAST_EVIDENCE_ENABLED=true \
-  python3 -m scripts.security.sast_evidence_preflight --check
+  python3 -m scripts.security.sast_evidence_preflight --check \
+    --expect-revision "$APPROVED_COMMIT_SHA" \
+    --expect-native-report-sha256 "$APPROVED_NATIVE_SARIF_SHA256" \
+    --expect-baseline-sha256 "$APPROVED_BASELINE_SHA256" \
+    --expect-catalog-revision "$APPROVED_CATALOG_REVISION" \
+    --expect-test-id "$APPROVED_DEFECTDOJO_TEST_ID"
 ```
 
-Le préflight imprime **uniquement** les statuts, concordances booléennes
-et indicateurs de refus. Code 0 = deux pièces structurellement corrélées
-pour examen humain ; code 2 = manquant, divergent, périmé, non conforme
-ou politique à revoir. **Code 0 n'autorise aucun déploiement ou clôture.**
+Le préflight imprime **uniquement** les statuts et concordances
+booléennes, jamais les empreintes/IDs attendus. Les **cinq valeurs**
+SHA du commit, SHA du SARIF natif, SHA de la baseline, révision du
+catalogue V2 et ID du Test DefectDojo doivent être obtenues et validées
+depuis des **preuves approuvées indépendantes** du contenu des deux
+fichiers montés. Un copié-collé des valeurs issues de ces seuls fichiers
+ne prouve rien. Aucun jeton ni secret n'est nécessaire.
+**Sans les cinq valeurs, sortie `PINS_REQUIRED` ou `PINS_INCOMPLETE`
+et code 2** ; valeur malformée `PINS_INVALID` et code 2 ; divergence
+`PIN_MISMATCH` et code 2. Code 0 = deux fichiers cohérents avec
+les cinq attentes déclarées, **pour examen humain seulement**.
+Il ne certifie ni la provenance ni la couverture, et n'autorise
+aucun déploiement, import ou clôture.
 Ne pas transférer dans une CI hébergée les rapports natifs ou les chemins
 réels de montage. Sans montage réel, le test local attendu est `NOT_RUN`.
 
-La configuration Compose candidate (et **non appliquée**) devra monter
-`sast-reimport.json` séparément du fichier `sast-baseline.sarif`, en
-lecture seule, avec le même UID autorisé et sans droits groupe/monde.
-Vérifier sur l'hôte le renouvellement des deux inodes en cas de publication
-atomique : un bind direct de fichier peut rester attaché à l'ancien inode.
-Le propriétaire de la mutation est **Compose**, non FastAPI.
+Pour une publication atomique, privilégier **un bind RO du répertoire**
+qui contient `sast-baseline.sarif` et `sast-reimport.json` au lieu
+de deux binds de fichiers. Le répertoire hôte est privé (mode 0700,
+UID autorisé), les fichiers réguliers sont 0600, chaque publication
+s'effectue avec un fichier temporaire privé et remplacement atomique.
+Le lecteur vérifie l'identité de l'inode **avant et après** lecture
+ainsi que la stabilité des métadonnées (taille, mtime/ctime ns, droits).
+Une publication concurrente, y compris à taille identique, doit rendre
+`UNVERIFIED`, jamais `OBSERVATION_ONLY`.
+La vérification ne remplace ni une signature cryptographique ni la
+preuve d'authenticité de Compose. Le propriétaire de la mutation
+est **Compose**, non FastAPI.
 
 ## Phase 0 — avant toute activation
 
@@ -116,19 +136,21 @@ services:
       HOMELAB_SAST_EVIDENCE_ENABLED: "true"
     volumes:
       - type: bind
-        source: /APPROVED_PRIVATE_HOST_DIRECTORY/sast-baseline.sarif
-        target: /run/nabla-ctem/sast-baseline.sarif
+        source: /APPROVED_PRIVATE_HOST_DIRECTORY
+        target: /run/nabla-ctem
         read_only: true
         bind:
           create_host_path: false
 ```
 
-L'artefact source doit déjà être un fichier régulier autorisé avec
-`0600` et UID correct. Préférer une publication atomique dans le
-répertoire privé Compose et valider sa compatibilité avec un bind mount
-de **fichier** (un remplacement d'inode ne met pas forcément à jour le
-fichier monté). Une projection qui devient périmée doit rester périmée,
-pas être recopiée en modifiant seulement le `mtime`.
+Les **deux** artefacts doivent déjà être des fichiers réguliers
+`0600`, appartenant à l'UID autorisé ; le répertoire hôte est privé
+`0700` et le montage demeure RO. Tester explicitement que la
+publication atomique par Compose est visible dans le conteneur,
+que les deux chemins restent fixes et qu'une lecture concurrente
+ne crée pas de preuve faussement corrélée.
+Une preuve périmée reste périmée : ne jamais recopier un ancien
+rapport en modifiant seulement son `mtime`.
 **Aucun volume ni variable n'est modifié par cette PR.**
 
 ## Phase 2 — recette négative et observation
