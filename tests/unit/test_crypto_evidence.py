@@ -59,6 +59,31 @@ class CryptoEvidenceTests(unittest.TestCase):
             alias.symlink_to(path)
             self.assertEqual(read(alias)["status"], "UNVERIFIED")
 
+    def test_crypto_reuses_strict_json_and_private_permission_policy(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "crypto.json"
+            read = MODULE["read_crypto_evidence"]
+            document = json.dumps(source())
+            path.write_text(document, encoding="utf-8")
+            path.chmod(0o640)
+            self.assertEqual(read(path)["status"], "UNVERIFIED")
+            path.chmod(0o600)
+            self.assertEqual(read(path)["status"], "REPORT_AVAILABLE")
+            link = path.with_name("hardlink.json")
+            link.hardlink_to(path)
+            self.assertEqual(read(path)["status"], "UNVERIFIED")
+            link.unlink()
+            path.write_text(
+                document.replace('"schema_version": 1',
+                                 '"schema_version": 1, "schema_version": 1'),
+                encoding="utf-8",
+            )
+            self.assertEqual(read(path)["status"], "UNVERIFIED")
+            path.write_text(document.replace('"schema_version": 1',
+                                             '"schema_version": NaN'),
+                            encoding="utf-8")
+            self.assertEqual(read(path)["status"], "UNVERIFIED")
+
     def test_route_owner_guard(self):
         policy = runpy.run_path(str(ROOT / "nabla/route_policy.py"))
         self.assertEqual(policy["route_policy_for"]("/api/homelab/crypto-evidence").visibility.value, "OWNER")
