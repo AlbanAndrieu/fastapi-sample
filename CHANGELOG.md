@@ -1,3 +1,10 @@
+## [1.65.1](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.65.0...1.65.1) (2026-12-11)
+
+
+### Bug Fixes
+
+* **users:** run /test/login on the sync session and turn master green ([#523](https://github.com/AlbanAndrieu/fastapi-sample/issues/523)) ([244523b](https://github.com/AlbanAndrieu/fastapi-sample/commit/244523bc66a75937edd06df795002cfc9f4e2a6c)), closes [#522](https://github.com/AlbanAndrieu/fastapi-sample/issues/522)
+
 # [1.65.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.64.1...1.65.0) (2026-12-11)
 
 
