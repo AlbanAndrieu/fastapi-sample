@@ -60,7 +60,6 @@ class PrivateEvidenceFileTests(unittest.TestCase):
     def test_duplicate_keys_nonfinite_and_oversize_are_rejected(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "sample.json"
-            path.chmod(0o600) if path.exists() else None
             for raw in ('{"x":1,"x":2}', '{"x":NaN}', '{"x":Infinity}'):
                 path.write_text(raw, encoding="utf-8")
                 path.chmod(0o600)
