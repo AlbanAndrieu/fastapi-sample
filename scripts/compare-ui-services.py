@@ -144,6 +144,8 @@ def main(argv: list[str] | None = None) -> int:
         help="service name whose gap is already explained (repeatable); ignored by --fail-on-gap (H05)",
     )
     args = parser.parse_args(argv)
+    if args.explained and not args.fail_on_gap:
+        parser.error("--explained requires --fail-on-gap (otherwise the explanation is silently ignored)")
     try:
         cloud, truenas = load_snapshot(args.cloud), load_snapshot(args.truenas)
         validate_snapshot(cloud, "cloud")

@@ -181,3 +181,14 @@ def test_max_age_limit_must_be_finite_and_non_negative(tmp_path, capsys):
         else:
             raise AssertionError(f"limite {bad!r} acceptée")
     capsys.readouterr()
+
+
+def test_explained_without_fail_on_gap_is_refused(tmp_path, capsys):
+    cloud = _write(tmp_path, "c.json", _snap([("A", "ok")]))
+    try:
+        mod.main([str(cloud), str(cloud), "--explained", "A"])
+    except SystemExit as exc:
+        assert exc.code == 2
+    else:
+        raise AssertionError("--explained sans --fail-on-gap accepté")
+    assert "--fail-on-gap" in capsys.readouterr().err
