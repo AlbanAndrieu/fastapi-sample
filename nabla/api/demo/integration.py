@@ -36,10 +36,24 @@ HTTP_CLOUD_API_URL = os.environ.get(
 
 
 @router.get("/async-data")
-@circuit_breaker_default
 async def get_async_data():
-    async with aiohttp.ClientSession() as session:
-        async with session.get("{HTTP_BIN_URL}/delay/1") as resp:
+    # Une panne de l'amont est un 503 explicite, pas un 500 (règle ZAP 10023).
+    try:
+        return await _fetch_async_data()
+    except (aiohttp.ClientError, TimeoutError, pybreaker.CircuitBreakerError) as ex:
+        logger.warning("async-data upstream unavailable: %s", type(ex).__name__)
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Upstream demo service unavailable",
+        ) from ex
+
+
+@circuit_breaker_default
+async def _fetch_async_data():
+    timeout = aiohttp.ClientTimeout(total=5)
+    async with aiohttp.ClientSession(timeout=timeout) as session:
+        async with session.get(f"{HTTP_BIN_URL}/delay/1") as resp:
+            resp.raise_for_status()
             return await resp.json()  # Asynchronous suspension without blocking the event loop
 
 
