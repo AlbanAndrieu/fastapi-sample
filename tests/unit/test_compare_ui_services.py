@@ -192,3 +192,15 @@ def test_explained_without_fail_on_gap_is_refused(tmp_path, capsys):
     else:
         raise AssertionError("--explained sans --fail-on-gap accepté")
     assert "--fail-on-gap" in capsys.readouterr().err
+
+
+def test_expect_total_must_be_positive(tmp_path, capsys):
+    cloud = _write(tmp_path, "c.json", _snap([("A", "ok")]))
+    for bad in ("0", "-1", "abc"):
+        try:
+            mod.main([str(cloud), str(cloud), "--expect-total", bad])
+        except SystemExit as exc:
+            assert exc.code == 2
+        else:
+            raise AssertionError(f"--expect-total {bad!r} accepté")
+    capsys.readouterr()

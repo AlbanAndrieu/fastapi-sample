@@ -105,13 +105,24 @@ def _max_age(value: str) -> float:
     return limit
 
 
+def _positive_int(value: str) -> int:
+    """Reject 0/negative totals: a zero expectation would validate two empty boards."""
+    try:
+        number = int(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(f"invalid integer: {value!r}") from exc
+    if number < 1:
+        raise argparse.ArgumentTypeError(f"must be an integer >= 1: {value!r}")
+    return number
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("cloud", type=Path)
     parser.add_argument("truenas", type=Path)
     parser.add_argument(
         "--expect-total",
-        type=int,
+        type=_positive_int,
         default=None,
         help="expected number of public services in each snapshot (H05: 26); exit 1 on mismatch",
     )
