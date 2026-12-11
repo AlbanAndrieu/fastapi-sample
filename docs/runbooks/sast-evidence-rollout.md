@@ -76,6 +76,40 @@ HOMELAB_SAST_EVIDENCE_ENABLED=true \
     --expect-test-id "$APPROVED_DEFECTDOJO_TEST_ID"
 ```
 
+**Mode recommandé pour la recette privée (sans pins dans les arguments) :**
+préparer un fichier JSON d'approbation **indépendant** dans un répertoire
+canonique privé de la workstation/TrueNAS autorisée, hors de
+`/run/nabla-ctem`. Les clés exactes sont `revision`,
+`native_report_sha256`, `baseline_sha256`, `catalog_revision`
+(`sha256:` suivi de 64 hexadécimaux) et `test_id` (entier strictement
+positif). Les valeurs doivent provenir d'une revue indépendante du scanner,
+du catalogue V2 et du Test DefectDojo ; ne pas recopier celles de la réponse
+CTEM. Un simple JSON signé par aucune autorité ne constitue pas une attestation.
+
+```bash
+# Exemple local uniquement, sur machine autorisée après revue humaine.
+# Le répertoire existe déjà, est canonique et non inscriptible par
+# groupe/autres ; le fichier approuvé appartient à root ou à l'UID du CLI.
+umask 077
+HOMELAB_SAST_EVIDENCE_ENABLED=true \
+  python3 -m scripts.security.sast_evidence_preflight --check \
+    --approved-pins-file /APPROVED_PRIVATE_REVIEW_DIRECTORY/approved-pins.json
+```
+
+Le fichier d'approbation doit être **régulier 0600**, avoir au plus
+8 Kio, être récent (moins de 48 heures), ne contenir ni champ supplémentaire,
+ni clé dupliquée, ni valeur JSON non finie, et ne doit pas être un lien
+symbolique. Le préflight réutilise la lecture privée bornée déjà
+appliquée aux preuves SAST ; chemin manquant ou illisible :
+`PINS_UNVERIFIED`, sortie 2, aucune action. Une fois le JSON lu,
+les attentes incomplètes ou malformées restent refusées.
+L'option `--approved-pins-file` est **exclusive** des cinq options
+`--expect-*`. Ces dernières restent disponibles pour compatibilité,
+mais leurs valeurs apparaissent dans la ligne de commande et peuvent
+être consignées par le shell ou la supervision ; privilégier le fichier
+privé de revue. Un fichier placé dans le même montage que les rapports
+n'est pas considéré comme une preuve indépendante.
+
 Le préflight imprime **uniquement** les statuts et concordances
 booléennes, jamais les empreintes/IDs attendus. Les **cinq valeurs**
 SHA du commit, SHA du SARIF natif, SHA de la baseline, révision du

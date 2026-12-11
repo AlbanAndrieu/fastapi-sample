@@ -3,8 +3,11 @@
 import contextlib
 import io
 import json
+import os
 import sys
+import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 from scripts.security import sast_evidence_preflight as preflight
@@ -127,6 +130,111 @@ class SastEvidencePreflightTests(unittest.TestCase):
             self.assertEqual(code, 2, field)
             self.assertEqual(result["state"], "PIN_MISMATCH", field)
             self.assertFalse(result["pins_match"])
+
+    def test_private_approved_pin_file_accepts_independent_expected_values(self):
+        baseline, receipt, _ = snapshots()
+        pins = expected_pins(baseline, receipt)
+        with tempfile.TemporaryDirectory() as folder:
+            approved = Path(folder) / "approved-pins.json"
+            approved.write_text(json.dumps(pins), encoding="utf-8")
+            approved.chmod(0o600)
+            code, result = run_cli(
+                baseline, receipt, ["--approved-pins-file", str(approved)]
+            )
+        self.assertEqual(code, 0)
+        self.assertTrue(result["pins_match"])
+        self.assertFalse(result["deployment_authorized"])
+        self.assertNotIn(pins["revision"], json.dumps(result))
+        self.assertNotIn(pins["baseline_sha256"], json.dumps(result))
+
+    def test_private_approved_pin_file_rejects_bad_permissions_and_symlinks(self):
+        baseline, receipt, _ = snapshots()
+        pins = expected_pins(baseline, receipt)
+        with tempfile.TemporaryDirectory() as folder:
+            approved = Path(folder) / "approved-pins.json"
+            approved.write_text(json.dumps(pins), encoding="utf-8")
+            approved.chmod(0o644)
+            code, result = run_cli(
+                baseline, receipt, ["--approved-pins-file", str(approved)]
+            )
+            self.assertEqual(code, 2)
+            self.assertEqual(result["state"], "PINS_UNVERIFIED")
+            approved.chmod(0o600)
+            link = Path(folder) / "link.json"
+            link.symlink_to(approved)
+            code, result = run_cli(
+                baseline, receipt, ["--approved-pins-file", str(link)]
+            )
+            self.assertEqual(code, 2)
+            self.assertEqual(result["state"], "PINS_UNVERIFIED")
+
+    def test_private_approved_pin_file_rejects_stale_and_duplicate_json(self):
+        baseline, receipt, _ = snapshots()
+        with tempfile.TemporaryDirectory() as folder:
+            approved = Path(folder) / "approved-pins.json"
+            approved.write_text(
+                json.dumps(expected_pins(baseline, receipt)), encoding="utf-8"
+            )
+            approved.chmod(0o600)
+            os.utime(approved, (1, 1))
+            code, result = run_cli(
+                baseline, receipt, ["--approved-pins-file", str(approved)]
+            )
+            self.assertEqual(code, 2)
+            self.assertEqual(result["state"], "PINS_UNVERIFIED")
+            approved.write_text(
+                '{"revision":"a","revision":"b"}', encoding="utf-8"
+            )
+            code, result = run_cli(
+                baseline, receipt, ["--approved-pins-file", str(approved)]
+            )
+            self.assertEqual(code, 2)
+            self.assertEqual(result["state"], "PINS_UNVERIFIED")
+
+    def test_private_approved_pin_file_cannot_share_evidence_mount(self):
+        with tempfile.TemporaryDirectory() as folder:
+            mount = Path(folder) / "evidence"
+            mount.mkdir(mode=0o700)
+            approved = mount / "approved-pins.json"
+            approved.write_text("{}", encoding="utf-8")
+            approved.chmod(0o600)
+            with patch.object(preflight, "SOURCE", mount / "baseline.sarif"):
+                self.assertIsNone(preflight.read_approved_pins(approved))
+
+    def test_missing_approved_pin_file_does_not_disclose_path(self):
+        baseline, receipt, _ = snapshots()
+        with tempfile.TemporaryDirectory() as folder:
+            private = str(Path(folder) / "missing-secret.json")
+            code, result = run_cli(
+                baseline, receipt, ["--approved-pins-file", private]
+            )
+            self.assertEqual(code, 2)
+            self.assertEqual(result["state"], "PINS_UNVERIFIED")
+            self.assertNotIn(private, json.dumps(result))
+
+    def test_approved_pin_file_excludes_explicit_cli_pins(self):
+        baseline, receipt, _ = snapshots()
+        pins = expected_pins(baseline, receipt)
+        with tempfile.TemporaryDirectory() as folder:
+            approved = Path(folder) / "approved-pins.json"
+            approved.write_text(json.dumps(pins), encoding="utf-8")
+            approved.chmod(0o600)
+            arguments = [
+                "preflight",
+                "--check",
+                "--approved-pins-file",
+                str(approved),
+                "--expect-revision",
+                pins["revision"],
+            ]
+            with (
+                patch.object(sys, "argv", arguments),
+                contextlib.redirect_stderr(io.StringIO()) as stderr,
+            ):
+                with self.assertRaises(SystemExit) as error:
+                    preflight.main()
+        self.assertEqual(error.exception.code, 2)
+        self.assertNotIn(pins["revision"], stderr.getvalue())
 
     def test_policy_violation_remains_blocked_even_with_matching_pins(self):
         baseline, receipt, _ = snapshots()
