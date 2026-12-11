@@ -1,3 +1,10 @@
+## [1.65.2](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.65.1...1.65.2) (2026-12-11)
+
+
+### Bug Fixes
+
+* css-what CVE override and /async-data 503 to clear master red ([#524](https://github.com/AlbanAndrieu/fastapi-sample/issues/524)) ([37690ef](https://github.com/AlbanAndrieu/fastapi-sample/commit/37690ef72a2e70dd370d1479e00acb39ac22391f))
+
 ## [1.65.1](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.65.0...1.65.1) (2026-12-11)
 
 
