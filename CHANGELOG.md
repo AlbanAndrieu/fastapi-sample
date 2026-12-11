@@ -1,3 +1,10 @@
+# [1.66.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.65.3...1.66.0) (2026-12-11)
+
+
+### Features
+
+* **security:** read independently approved SAST pins from private file ([#526](https://github.com/AlbanAndrieu/fastapi-sample/issues/526)) ([ec9a0e6](https://github.com/AlbanAndrieu/fastapi-sample/commit/ec9a0e6d3aa2bc92421e335f3a59c496a7489066))
+
 ## [1.65.3](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.65.2...1.65.3) (2026-12-11)
 
 
