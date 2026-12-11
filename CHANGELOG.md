@@ -1,3 +1,10 @@
+## [1.65.3](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.65.2...1.65.3) (2026-12-11)
+
+
+### Bug Fixes
+
+* **api:** serve the /error_test demo route only when ENV=dev ([#525](https://github.com/AlbanAndrieu/fastapi-sample/issues/525)) ([ce7cbd7](https://github.com/AlbanAndrieu/fastapi-sample/commit/ce7cbd7e188e55884d5c62b6593965384643e847))
+
 ## [1.65.2](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.65.1...1.65.2) (2026-12-11)
 
 
