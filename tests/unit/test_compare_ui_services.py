@@ -139,3 +139,68 @@ def test_require_fresh_rejects_stale_or_pending_board(tmp_path, capsys):
         assert state in capsys.readouterr().err
     ok = _write(tmp_path, "c.json", _snap([("A", "ok")]))
     assert mod.main([str(ok), str(fresh), "--require-fresh"]) == 0
+
+
+def _aged(rows, age, source="origin"):
+    data = _snap(rows)
+    if age is not None:
+        data["probe_cache"] = {"source": source, "age_seconds": age}
+    return data
+
+
+def test_max_age_accepts_fresh_observations_and_reports_provenance(tmp_path, capsys):
+    cloud = _write(tmp_path, "c.json", _aged([("A", "ok")], 3.5, "memory"))
+    nas = _write(tmp_path, "t.json", _aged([("A", "ok")], 0))
+    assert mod.main([str(cloud), str(nas), "--max-age-seconds", "60"]) == 0
+    out = json.loads(capsys.readouterr().out)
+    assert out["cloud"]["provenance"] == {"source": "memory", "ageSeconds": 3.5}
+    assert out["truenas"]["provenance"] == {"source": "origin", "ageSeconds": 0}
+
+
+def test_max_age_rejects_old_observation(tmp_path, capsys):
+    cloud = _write(tmp_path, "c.json", _aged([("A", "ok")], 600))
+    nas = _write(tmp_path, "t.json", _aged([("A", "ok")], 1))
+    assert mod.main([str(cloud), str(nas), "--max-age-seconds", "60"]) == 1
+    assert "cloud" in capsys.readouterr().err
+
+
+def test_max_age_missing_age_is_not_zero(tmp_path, capsys):
+    cloud = _write(tmp_path, "c.json", _aged([("A", "ok")], None))
+    nas = _write(tmp_path, "t.json", _aged([("A", "ok")], 1))
+    assert mod.main([str(cloud), str(nas), "--max-age-seconds", "60"]) == 1
+    assert json.loads(capsys.readouterr().out)["cloud"]["provenance"]["ageSeconds"] is None
+
+
+def test_max_age_limit_must_be_finite_and_non_negative(tmp_path, capsys):
+    cloud = _write(tmp_path, "c.json", _aged([("A", "ok")], 600))
+    for bad in ("nan", "inf", "-1", "abc"):
+        try:
+            mod.main([str(cloud), str(cloud), "--max-age-seconds", bad])
+        except SystemExit as exc:
+            assert exc.code == 2
+        else:
+            raise AssertionError(f"limite {bad!r} acceptée")
+    capsys.readouterr()
+
+
+def test_explained_without_fail_on_gap_is_refused(tmp_path, capsys):
+    cloud = _write(tmp_path, "c.json", _snap([("A", "ok")]))
+    try:
+        mod.main([str(cloud), str(cloud), "--explained", "A"])
+    except SystemExit as exc:
+        assert exc.code == 2
+    else:
+        raise AssertionError("--explained sans --fail-on-gap accepté")
+    assert "--fail-on-gap" in capsys.readouterr().err
+
+
+def test_expect_total_must_be_positive(tmp_path, capsys):
+    cloud = _write(tmp_path, "c.json", _snap([("A", "ok")]))
+    for bad in ("0", "-1", "abc"):
+        try:
+            mod.main([str(cloud), str(cloud), "--expect-total", bad])
+        except SystemExit as exc:
+            assert exc.code == 2
+        else:
+            raise AssertionError(f"--expect-total {bad!r} accepté")
+    capsys.readouterr()

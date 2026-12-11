@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import re
 import sys
 from collections import Counter
@@ -51,7 +52,18 @@ def summarize(data: dict[str, Any]) -> dict[str, Any]:
         "states": {state: counts.get(state, 0) for state in STATES},
         "sum_matches": not unexpected and sum(counts.get(s, 0) for s in STATES) == total,
         "unexpected_states": unexpected,
+        "provenance": _provenance(data),
     }
+
+
+def _provenance(data: dict[str, Any]) -> dict[str, Any]:
+    """Cache source and age of the observation; absent data stays ``None`` (never 0)."""
+    cache = data.get("probe_cache")
+    cache = cache if isinstance(cache, dict) else {}
+    age = cache.get("age_seconds")
+    valid_age = isinstance(age, (int, float)) and not isinstance(age, bool) and age >= 0
+    source = cache.get("source")
+    return {"source": source if isinstance(source, str) else None, "ageSeconds": age if valid_age else None}
 
 
 def _index_services(data: dict[str, Any], origin: str) -> dict[str, str]:
@@ -82,13 +94,35 @@ def compare(cloud: dict[str, Any], truenas: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _max_age(value: str) -> float:
+    """Reject NaN/inf/negative limits: ``age > nan`` is always False and would accept any age."""
+    try:
+        limit = float(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(f"invalid number: {value!r}") from exc
+    if not math.isfinite(limit) or limit < 0:
+        raise argparse.ArgumentTypeError(f"must be a finite number >= 0: {value!r}")
+    return limit
+
+
+def _positive_int(value: str) -> int:
+    """Reject 0/negative totals: a zero expectation would validate two empty boards."""
+    try:
+        number = int(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(f"invalid integer: {value!r}") from exc
+    if number < 1:
+        raise argparse.ArgumentTypeError(f"must be an integer >= 1: {value!r}")
+    return number
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("cloud", type=Path)
     parser.add_argument("truenas", type=Path)
     parser.add_argument(
         "--expect-total",
-        type=int,
+        type=_positive_int,
         default=None,
         help="expected number of public services in each snapshot (H05: 26); exit 1 on mismatch",
     )
@@ -103,6 +137,12 @@ def main(argv: list[str] | None = None) -> int:
         help="exit 1 when a snapshot boardState is not 'fresh' (stale/pending data after wake-up is not a valid reception, H05)",
     )
     parser.add_argument(
+        "--max-age-seconds",
+        type=_max_age,
+        default=None,
+        help="exit 1 when a snapshot's probe_cache age is missing or above this limit (H05: freshness after wake-up)",
+    )
+    parser.add_argument(
         "--fail-on-gap",
         action="store_true",
         help="exit 1 when a service exists on one side only or its state differs (H05: every gap must be explained)",
@@ -115,6 +155,8 @@ def main(argv: list[str] | None = None) -> int:
         help="service name whose gap is already explained (repeatable); ignored by --fail-on-gap (H05)",
     )
     args = parser.parse_args(argv)
+    if args.explained and not args.fail_on_gap:
+        parser.error("--explained requires --fail-on-gap (otherwise the explanation is silently ignored)")
     try:
         cloud, truenas = load_snapshot(args.cloud), load_snapshot(args.truenas)
         validate_snapshot(cloud, "cloud")
@@ -137,6 +179,15 @@ def main(argv: list[str] | None = None) -> int:
         for side in ("cloud", "truenas"):
             if report[side]["boardState"] != "fresh":
                 print(f"ERREUR: boardState {report[side]['boardState']!r} côté {side}, 'fresh' exigé", file=sys.stderr)
+                ok = False
+    if args.max_age_seconds is not None:
+        for side in ("cloud", "truenas"):
+            age = report[side]["provenance"]["ageSeconds"]
+            if age is None:
+                print(f"ERREUR: âge d'observation absent côté {side} (NOT_RUN, pas zéro)", file=sys.stderr)
+                ok = False
+            elif age > args.max_age_seconds:
+                print(f"ERREUR: observation {side} vieille de {age}s, maximum {args.max_age_seconds}s", file=sys.stderr)
                 ok = False
     diff = report["diff"]
     explained = set(args.explained)
