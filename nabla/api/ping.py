@@ -4,7 +4,7 @@ import time
 
 import httpx
 import pyroscope
-from fastapi import APIRouter, Response
+from fastapi import APIRouter, HTTPException, Response
 from fastapi.concurrency import run_in_threadpool
 from opentelemetry.propagate import inject
 
@@ -74,8 +74,12 @@ async def profile_me():
     return result
 
 
-@router.get("/error_test")
+# Route de démo qui plante volontairement : réservée à ENV=dev, sinon le
+# scan DAST de production la signale comme divulgation d'erreur (ZAP 10023).
+@router.get("/error_test", include_in_schema=os.environ.get("ENV") == "dev")
 async def error_test(response: Response):
+    if os.environ.get("ENV") != "dev":
+        raise HTTPException(status_code=404)
     logger.error("got error!!!!")
     raise ValueError("value error")
 
