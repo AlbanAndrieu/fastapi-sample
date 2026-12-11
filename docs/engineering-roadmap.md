@@ -59,3 +59,26 @@ Pour clore un item, associer **SHA du code, image déployée, environnement, dat
 ## Décisions terminées — ne pas rouvrir sans régression
 
 La météo racine est déplacée à `/demo/sensors` ; catalogue V2 et séparation public/OWNER sont codés, non acceptés en production. pfSense n'est plus l'edge ; distinguer échec de sonde, refus Cloudflare et observation historique. Les anciennes validations restent dans l'[historique immuable](https://github.com/AlbanAndrieu/fastapi-sample/blob/64462bf225706dda86ad759b535aa1c9c6e4ff9e/docs/engineering-roadmap.md).
+
+### SAST-01 / P0d — réception privée des attentes opérateur (12/12)
+
+**Owner FastAPI** : après fusion des PR #518/#520/#521, le préflight
+accepte un document JSON d'attentes approuvées par un canal indépendant,
+conservé hors du montage `/run/nabla-ctem` et lu en mode 0600,
+sans exposer les cinq pins via les arguments ou la sortie du CLI.
+Refus en `PINS_UNVERIFIED` si fichier absent, public, périmé,
+lié symboliquement, non canonique, trop volumineux ou invalide.
+L'option reste hors ligne et ne modifie aucun rapport, pipeline,
+contrôle DAST/SAST, état DefectDojo ou service.
+Voir le [runbook de réception](runbooks/sast-evidence-rollout.md).
+
+**Bloqueur/owners :** Compose doit fournir les artefacts canoniques
+validés OASIS et le montage RO, plus le mécanisme de publication
+atomique vérifié ; une revue indépendante doit fournir l'attestation
+des cinq valeurs (commit, deux empreintes SARIF, catalogue et ID Test) ;
+FastAPI doit recevoir les tests HTTP OWNER/SERVICE, L1/L2/L3 au SHA
+exact et le contrôle de divergence ; DefectDojo doit fournir une
+preuve d'import traité avec déduplication/réouverture. Même lorsque
+la comparaison réussit, `deployment_authorized=false` et
+`closure_authorized=false` jusqu'aux réceptions humaines.
+**CODED dans une PR Draft ; TESTED/DEPLOYED/ACCEPTED NOT_RUN.**
