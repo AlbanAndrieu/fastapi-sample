@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import re
 import sys
 from collections import Counter
@@ -93,6 +94,17 @@ def compare(cloud: dict[str, Any], truenas: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _max_age(value: str) -> float:
+    """Reject NaN/inf/negative limits: ``age > nan`` is always False and would accept any age."""
+    try:
+        limit = float(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(f"invalid number: {value!r}") from exc
+    if not math.isfinite(limit) or limit < 0:
+        raise argparse.ArgumentTypeError(f"must be a finite number >= 0: {value!r}")
+    return limit
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("cloud", type=Path)
@@ -115,7 +127,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--max-age-seconds",
-        type=float,
+        type=_max_age,
         default=None,
         help="exit 1 when a snapshot's probe_cache age is missing or above this limit (H05: freshness after wake-up)",
     )

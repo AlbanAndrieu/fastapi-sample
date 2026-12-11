@@ -169,3 +169,15 @@ def test_max_age_missing_age_is_not_zero(tmp_path, capsys):
     nas = _write(tmp_path, "t.json", _aged([("A", "ok")], 1))
     assert mod.main([str(cloud), str(nas), "--max-age-seconds", "60"]) == 1
     assert json.loads(capsys.readouterr().out)["cloud"]["provenance"]["ageSeconds"] is None
+
+
+def test_max_age_limit_must_be_finite_and_non_negative(tmp_path, capsys):
+    cloud = _write(tmp_path, "c.json", _aged([("A", "ok")], 600))
+    for bad in ("nan", "inf", "-1", "abc"):
+        try:
+            mod.main([str(cloud), str(cloud), "--max-age-seconds", bad])
+        except SystemExit as exc:
+            assert exc.code == 2
+        else:
+            raise AssertionError(f"limite {bad!r} acceptée")
+    capsys.readouterr()
