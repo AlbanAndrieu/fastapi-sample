@@ -67,14 +67,14 @@ def test_service_state_evidence_matrix(
     )
 
 
-def test_runtime_missing_with_http_200_is_drift_not_outage() -> None:
-    service = v2_service("vaultwarden", "https://vaultwarden.albandrieu.com", title="Vaultwarden", public=True, edge=None)
+def test_mongodb_runtime_missing_with_http_200_is_drift_not_outage() -> None:
+    service = v2_service("mongodb", "https://mongodb.albandrieu.com", title="MongoDB", public=True, edge=None)
     rows = build_reconciled_service_health(
         [service],
         public_results=[
             {
                 "id": service.service_id,
-                "url": "https://vaultwarden.albandrieu.com/",
+                "url": "https://mongodb.albandrieu.com/",
                 "reachable": True,
                 "http_status": 200,
                 "state": "ok",
@@ -87,7 +87,7 @@ def test_runtime_missing_with_http_200_is_drift_not_outage() -> None:
         runtime_bindings={
             service.service_id: RuntimeBinding(
                 provider="truenas-app",
-                containerService="vaultwarden",
+                containerService="mongodb",
             ),
         },
     )
