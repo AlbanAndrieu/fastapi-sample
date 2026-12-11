@@ -212,6 +212,30 @@ class SastEvidencePreflightTests(unittest.TestCase):
             self.assertEqual(result["state"], "PINS_UNVERIFIED")
             self.assertNotIn(private, json.dumps(result))
 
+    def test_approved_pin_file_excludes_explicit_cli_pins(self):
+        baseline, receipt, _ = snapshots()
+        pins = expected_pins(baseline, receipt)
+        with tempfile.TemporaryDirectory() as folder:
+            approved = Path(folder) / "approved-pins.json"
+            approved.write_text(json.dumps(pins), encoding="utf-8")
+            approved.chmod(0o600)
+            arguments = [
+                "preflight",
+                "--check",
+                "--approved-pins-file",
+                str(approved),
+                "--expect-revision",
+                pins["revision"],
+            ]
+            with (
+                patch.object(sys, "argv", arguments),
+                contextlib.redirect_stderr(io.StringIO()) as stderr,
+            ):
+                with self.assertRaises(SystemExit) as error:
+                    preflight.main()
+        self.assertEqual(error.exception.code, 2)
+        self.assertNotIn(pins["revision"], stderr.getvalue())
+
     def test_policy_violation_remains_blocked_even_with_matching_pins(self):
         baseline, receipt, _ = snapshots()
         receipt["status"] = "POLICY_VIOLATION_REVIEW_REQUIRED"
