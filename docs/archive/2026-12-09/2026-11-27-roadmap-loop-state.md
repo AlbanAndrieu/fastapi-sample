@@ -1,6 +1,6 @@
 # État de la boucle roadmap — 27/11/2026
 
-Skill `nabla-roadmap-loop`, session fastapi-sample, PR [#460](https://github.com/AlbanAndrieu/fastapi-sample/pull/460) (fusionnée), puis [#461](https://github.com/AlbanAndrieu/fastapi-sample/pull/461) (fusionnée, 1.44.2), puis la branche `refactor/agent-dead-code-20261128`. Détail des items : [roadmap, section du 27/11](../engineering-roadmap.md#2026-11-27--implémentation-de-la-roadmap--retrait-de-federationtruenas-et-tests-js).
+Skill `nabla-roadmap-loop`, session fastapi-sample, PR [#460](https://github.com/AlbanAndrieu/fastapi-sample/pull/460) (fusionnée), puis [#461](https://github.com/AlbanAndrieu/fastapi-sample/pull/461) (fusionnée, 1.44.2), puis la branche `refactor/agent-dead-code-20261128`. Détail des items : [roadmap, section du 27/11](../../engineering-roadmap.md#2026-11-27--implémentation-de-la-roadmap--retrait-de-federationtruenas-et-tests-js).
 
 ## Périmètre
 

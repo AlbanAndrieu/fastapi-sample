@@ -3,7 +3,7 @@
 Mode sprint homelab approuvé par le propriétaire le 21/11/2026. PR de la passe 1
 et 2 : [#452](https://github.com/AlbanAndrieu/fastapi-sample/pull/452), fusionnée le 21/11 à 11:58 UTC
 (`f21a9b75`) ; la suite est sur la branche `fix/roadmap-pass2-followup-20261121`.
-Périmètre : [roadmap FastAPI](../engineering-roadmap.md) et lignes du
+Périmètre : [roadmap FastAPI](../../engineering-roadmap.md) et lignes du
 portefeuille détenues par FastAPI (H06, H14, parties FastAPI de H05, H11,
 H13, H16, H17, H20, H21). Ce dépôt ne déploie ni sur TrueNAS ni sur FastAPI
 Cloud dans cette boucle : un autre agent possède ces runtimes.
@@ -28,7 +28,7 @@ Prochaine réconciliation complète (roadmaps, skills, docs, refactor) : passe 3
 - Loki ne reçoit que les jobs `pfsense` et `suricata` : les journaux
   `startup_phase` de F08 n'y sont pas.
 - Prometheus : aucune série cAdvisor, flux pfSense vides ; détail dans
-  [l'inventaire H14](dashboard-coverage-inventory.md).
+  [l'inventaire H14](../../runbooks/dashboard-coverage-inventory.md).
 
 ## Observations de la passe 2 (lecture seule, 21/11 vers 01:52 UTC)
 
