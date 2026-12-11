@@ -1,3 +1,10 @@
+# [1.65.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.64.1...1.65.0) (2026-12-11)
+
+
+### Features
+
+* **h05:** âge et provenance d'observation dans compare-ui-services ([#522](https://github.com/AlbanAndrieu/fastapi-sample/issues/522)) ([fe239a3](https://github.com/AlbanAndrieu/fastapi-sample/commit/fe239a3bd2bb0142d80d899a0234587aa5a24a0c))
+
 ## [1.64.1](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.64.0...1.64.1) (2026-12-10)
 
 
