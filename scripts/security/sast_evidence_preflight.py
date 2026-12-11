@@ -11,9 +11,12 @@ from __future__ import annotations
 import argparse
 import json
 import re
+from pathlib import Path
 from typing import Any
 
 from nabla.api.sast_evidence import (
+    SOURCE,
+    _read_private_json,
     correlate_sast_evidence,
     read_sast_evidence,
     read_sast_reimport_evidence,
@@ -47,18 +50,36 @@ def _valid_pins(pins: dict[str, object]) -> bool:
     )
 
 
+def read_approved_pins(path: Path) -> dict[str, object] | None:
+    """Read an independently reviewed private pin file without echoing it.
+
+    The expectations must live outside the untrusted SAST evidence mount.
+    This checks storage hygiene, not the authenticity of operator approval.
+    """
+    if path == SOURCE or path.is_relative_to(SOURCE.parent):
+        return None
+    try:
+        data, _digest = _read_private_json(path, 8192)
+    except (OSError, ValueError, UnicodeError, RecursionError):
+        return None
+    return data if isinstance(data, dict) else None
+
+
 def preview(
     baseline: dict[str, Any],
     receipt: dict[str, Any],
     *,
     pins: dict[str, object] | None = None,
+    pin_read_error: bool = False,
 ) -> dict[str, Any]:
     """Output only fixed statuses and booleans, never report details or pins."""
     correlation = correlate_sast_evidence(baseline, receipt)
     state = correlation["status"]
     matched = False
     if state == "CORRELATED_UNVERIFIED":
-        if pins is None:
+        if pin_read_error:
+            state = "PINS_UNVERIFIED"
+        elif pins is None:
             state = "PINS_REQUIRED"
         elif set(pins) != PIN_FIELDS or any(v is None for v in pins.values()):
             state = "PINS_INCOMPLETE"
@@ -98,6 +119,7 @@ def preview(
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true", required=True)
+    parser.add_argument("--approved-pins-file")
     parser.add_argument("--expect-revision")
     parser.add_argument("--expect-native-report-sha256")
     parser.add_argument("--expect-baseline-sha256")
@@ -111,8 +133,20 @@ def main() -> int:
         "catalog_revision": args.expect_catalog_revision,
         "test_id": args.expect_test_id,
     }
-    pins = values if any(v is not None for v in values.values()) else None
-    result = preview(read_sast_evidence(), read_sast_reimport_evidence(), pins=pins)
+    pin_read_error = False
+    if args.approved_pins_file is not None:
+        if any(value is not None for value in values.values()):
+            parser.error("--approved-pins-file cannot be mixed with --expect-*")
+        pins = read_approved_pins(Path(args.approved_pins_file))
+        pin_read_error = pins is None
+    else:
+        pins = values if any(v is not None for v in values.values()) else None
+    result = preview(
+        read_sast_evidence(),
+        read_sast_reimport_evidence(),
+        pins=pins,
+        pin_read_error=pin_read_error,
+    )
     print(json.dumps(result, sort_keys=True))
     # Code 0 permits manual review of a fully pinned *declared* correlation.
     return 0 if result["pins_match"] else 2
