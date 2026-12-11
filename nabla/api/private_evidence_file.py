@@ -48,7 +48,7 @@ def read_private_json(
         raise ValueError("noncanonical evidence path")
     if path.parent.stat().st_mode & 0o022:
         raise ValueError("unsafe evidence parent")
-    if limit <= 0 or max_age_seconds is not None and max_age_seconds <= 0:
+    if limit <= 0 or (max_age_seconds is not None and max_age_seconds <= 0):
         raise ValueError("invalid private evidence bounds")
     with os.fdopen(
         os.open(path, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW), "rb"
@@ -93,5 +93,9 @@ def read_private_json(
             or (visible.st_dev, visible.st_ino) != (info.st_dev, info.st_ino)
         ):
             raise ValueError("evidence replaced during read")
-    data = json.loads(raw, object_pairs_hook=_unique_pairs, parse_constant=_reject_constant)
+    data = json.loads(
+        raw,
+        object_pairs_hook=_unique_pairs,
+        parse_constant=_reject_constant,
+    )
     return data, hashlib.sha256(raw).hexdigest()
