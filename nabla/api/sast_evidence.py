@@ -6,14 +6,15 @@ It only exposes bounded counters from the fixed read-only private mount.
 
 from __future__ import annotations
 
-import hashlib
-import json
 import os
 import re
-import stat
-import time
 from pathlib import Path
 from typing import Any
+
+from nabla.api.private_evidence_file import (
+    StaleEvidenceError,
+    read_private_json,
+)
 
 SOURCE = Path("/run/nabla-ctem/sast-baseline.sarif")
 REIMPORT_SOURCE = Path("/run/nabla-ctem/sast-reimport.json")
@@ -145,78 +146,17 @@ def project(data: object, digest: str) -> dict[str, Any]:
         return unavailable("UNVERIFIED")
 
 
-def _unique_pairs(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
-    value: dict[str, Any] = {}
-    for key, item in pairs:
-        if key in value:
-            raise ValueError("duplicate key")
-        value[key] = item
-    return value
-
-
-def _reject_constant(_value: str) -> None:
-    raise ValueError("nonfinite JSON value")
-
-
-class StaleEvidenceError(ValueError):
-    """File age exceeded the local evidence gate."""
-
-
 def _enabled(enabled: bool | None) -> bool:
-    return (os.environ.get("HOMELAB_SAST_EVIDENCE_ENABLED") == "true"
-            if enabled is None else enabled is True)
+    return (
+        os.environ.get("HOMELAB_SAST_EVIDENCE_ENABLED") == "true"
+        if enabled is None
+        else enabled is True
+    )
 
 
 def _read_private_json(path: Path, limit: int) -> tuple[Any, str]:
-    """Read bounded private evidence shared by both SAST projections."""
-    if not path.is_absolute() or path.parent.is_symlink() or path.parent.resolve() != path.parent:
-        raise ValueError("noncanonical path")
-    if path.parent.stat().st_mode & 0o022:
-        raise ValueError("unsafe parent")
-    with os.fdopen(os.open(path, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW), "rb") as stream:
-        info = os.fstat(stream.fileno())
-        if (
-            not stat.S_ISREG(info.st_mode)
-            or info.st_mode & 0o077
-            or info.st_uid not in {0, os.geteuid()}
-            or info.st_nlink != 1
-            or not 0 < info.st_size <= limit
-        ):
-            raise ValueError("unsafe evidence file")
-        age_seconds = time.time() - info.st_mtime
-        if age_seconds < -300:
-            raise ValueError("future evidence")
-        if age_seconds > MAX_AGE_SECONDS:
-            raise StaleEvidenceError
-        raw = stream.read(limit + 1)
-        after = os.fstat(stream.fileno())
-        # Reject in-place rewrites during the read, including equal-size edits.
-        identity = (
-            "st_dev",
-            "st_ino",
-            "st_mode",
-            "st_uid",
-            "st_nlink",
-            "st_size",
-            "st_mtime_ns",
-            "st_ctime_ns",
-        )
-        if len(raw) != info.st_size or any(
-            getattr(info, key) != getattr(after, key) for key in identity
-        ):
-            raise ValueError("evidence changed during read")
-        # A file bind may be atomically replaced while its old FD remains
-        # readable. Do not silently return data from a detached inode.
-        try:
-            visible = path.lstat()
-        except FileNotFoundError as exc:
-            raise ValueError("evidence disappeared during read") from exc
-        if (
-            not stat.S_ISREG(visible.st_mode)
-            or (visible.st_dev, visible.st_ino) != (info.st_dev, info.st_ino)
-        ):
-            raise ValueError("evidence replaced during read")
-    return json.loads(raw, object_pairs_hook=_unique_pairs, parse_constant=_reject_constant), hashlib.sha256(raw).hexdigest()
+    """Compatibility boundary used by SAST and the private pin preflight."""
+    return read_private_json(path, limit, max_age_seconds=MAX_AGE_SECONDS)
 
 
 def read_sast_evidence(path: Path = SOURCE, *, enabled: bool | None = None) -> dict[str, Any]:
