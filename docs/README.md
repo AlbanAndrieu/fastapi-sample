@@ -24,6 +24,7 @@
 | RSS absent, classification IA ou publication HMAC | [FreshRSS → IA → Cloud](runbooks/freshrss-ai-publication.md) |
 | Après retrait de pfSense : Freebox et états retirés | [Freebox edge](runbooks/freebox-edge-cutover-20261121.md) |
 | Endpoint `/api` gelé au réveil Cloud | [Réveil et gel UI](runbooks/fastapi-cloud-api-ui-freeze-20261026.md) |
+| Scans DAST/SAST, attribution, SARIF et accès ZAP | [Pilote H13](h13-sast-pilot.md), [ZAP et Cloudflare Access](runbooks/zap-cloudflare-access.md), [preuves SAST](runbooks/sast-evidence-rollout.md) |
 | Cache, exposition et entrées réseau | [Sondes externes](external-probe-cache-operations.md), [Ingress TrueNAS](truenas-public-ingress.md) |
 
 Configuration et déploiement TrueNAS, secrets, Freebox et monitoring : [nabla-compose](https://github.com/AlbanAndrieu/nabla-compose), pas ce dépôt. Arbitrage inter-dépôts : [portefeuille Homelab](https://github.com/AlbanAndrieu/nabla-compose/blob/master/docs/roadmap-portfolio.md). Consommation des données dans Next.js : [nabla-site-alban](https://github.com/AlbanAndrieu/nabla-site-alban).
@@ -35,4 +36,5 @@ Configuration et déploiement TrueNAS, secrets, Freebox et monitoring : [nabla-c
 - **Incident** : événements et déductions datés. Les vieux checklists vivent sous [backlog historique](engineering-backlog.md) ou dans des commits immuables.
 - **Agent** : charger `AGENTS.md`, puis **un skill pertinent**, les sources/tests les plus proches et un seul extrait de roadmap, pas toute la documentation ; routeur `python3 scripts/agent-task-context.py --task auto`.
 - **Validation** : `just ui-quick` ou test ciblé L1, `just docs-links` pour docs, puis gates L2/L3 sur checkout autorisé. Ne jamais marquer un test `NOT_RUN` comme passé.
+- **Archives datées** : [réconciliation du 09/12](archive/2026-12-09/README.md) (états de passes, revue des priorités du 05/12).
 - **Archives immuables** : [ancienne roadmap complète](https://github.com/AlbanAndrieu/fastapi-sample/blob/64462bf225706dda86ad759b535aa1c9c6e4ff9e/docs/engineering-roadmap.md), [ancien backlog](https://github.com/AlbanAndrieu/fastapi-sample/blob/64462bf225706dda86ad759b535aa1c9c6e4ff9e/docs/engineering-backlog.md), [ancien runbook d'accueil](https://github.com/AlbanAndrieu/fastapi-sample/blob/64462bf225706dda86ad759b535aa1c9c6e4ff9e/docs/runbooks/home-operations-transition.md).

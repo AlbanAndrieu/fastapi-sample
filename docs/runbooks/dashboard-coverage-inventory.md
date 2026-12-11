@@ -40,7 +40,7 @@ d'enregistrement `nabla:*`, 44 alertes).
   heatmap FastAPI reste la vue OWNER ; seule sa source manque.
 - La recette F07 « heatmap cAdvisor OWNER » n'est pas exécutable tant que la
   source de ressources par App n'est pas choisie (question au propriétaire
-  dans [l'état de la passe](2026-11-21-roadmap-loop-state.md)).
+  dans [l'état de la passe](../archive/2026-12-09/2026-11-21-roadmap-loop-state.md)).
 - L'occupation ZFS de F07 peut s'appuyer sur `node_filesystem_*` ; la
   correspondance dataset → service (`/mnt/cpool/<service>`) est une
   convention à confirmer avant de l'afficher.

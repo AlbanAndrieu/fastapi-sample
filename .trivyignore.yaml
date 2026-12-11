@@ -4,7 +4,8 @@
 # https://github.com/npm/cli/issues/10299
 # Re-reviewed 2026-12-02: official npm CLI still bundles glob 13.0.6 and
 # minimatch 10.2.5. No compatible vendor-published replacement yet.
-# Limit the renewed dev-tool-only acceptance to 2026-12-09; do not renew without
+# Re-reviewed 2026-12-11: latest npm 12.2.3 tarball still bundles the same
+# versions and npm/cli#10299 is open. Renewed to 2026-12-22; do not renew without
 # rechecking npm CLI's published tarball, package-lock.json and Trivy results.
 vulnerabilities:
   - id: CVE-2026-118773
@@ -12,15 +13,15 @@ vulnerabilities:
       - package-lock.json
     purls:
       - pkg:npm/glob@13.0.6
-    expired_at: 2026-12-09
-    statement: npm CLI dev-only bundled glob 13.0.6; upstream npm/cli#10299 unresolved on 2026-12-02; non-bundled instances must be patched
+    expired_at: 2026-12-22
+    statement: npm CLI dev-only bundled glob 13.0.6; upstream npm/cli#10299 unresolved on 2026-12-11; non-bundled instances must be patched
   - id: CVE-2026-118764
     paths:
       - package-lock.json
     purls:
       - pkg:npm/minimatch@10.2.5
-    expired_at: 2026-12-09
-    statement: npm CLI dev-only bundled minimatch 10.2.5; upstream npm/cli#10299 unresolved on 2026-12-02; non-bundled instances must be patched
+    expired_at: 2026-12-22
+    statement: npm CLI dev-only bundled minimatch 10.2.5; upstream npm/cli#10299 unresolved on 2026-12-11; non-bundled instances must be patched
 
 misconfigurations:
   # This project publishes its own image to GitLab Container Registry. Trivy's

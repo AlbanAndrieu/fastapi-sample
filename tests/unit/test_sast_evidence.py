@@ -18,35 +18,42 @@ def fixture() -> dict:
     return {
         "$schema": SAST["SCHEMA_URI"],
         "version": "2.1.0",
-        "runs": [{
-            "tool": {"driver": {"name": "Nabla SARIF baseline", "version": "1"}},
-            "results": [
-                {
-                    "ruleId": "test.rule",
-                    "fingerprints": {"matchBasedId/v1": "a" * 128 + "_0"},
-                    "message": {"text": SAST["GENERIC_MESSAGE"]},
-                    "level": "warning", "baselineState": "new",
-                },
-                {
-                    "ruleId": "test.rule",
-                    "fingerprints": {"matchBasedId/v1": "b" * 128 + "_1"},
-                    "message": {"text": SAST["GENERIC_MESSAGE"]},
-                    "level": "error", "baselineState": "absent",
-                },
-            ],
-            "properties": {
-                "nabla": {
-                    "profile": "opengrep-full-checkout-v1",
-                    "scanner": "Opengrep", "scannerVersion": "1.12.0",
-                    "repository": "AlbanAndrieu/fastapi-sample",
-                    "rulesSha256": "c" * 64,
-                    "beforeRevision": "d" * 40, "afterRevision": "e" * 40,
-                    "beforeReportSha256": "f" * 64,
-                    "afterReportSha256": "1" * 64,
-                    "closureAuthorized": False, "derivedOnly": True,
+        "runs": [
+            {
+                "tool": {"driver": {"name": "Nabla SARIF baseline", "version": "1"}},
+                "results": [
+                    {
+                        "ruleId": "test.rule",
+                        "fingerprints": {"matchBasedId/v1": "a" * 128 + "_0"},
+                        "message": {"text": SAST["GENERIC_MESSAGE"]},
+                        "level": "warning",
+                        "baselineState": "new",
+                    },
+                    {
+                        "ruleId": "test.rule",
+                        "fingerprints": {"matchBasedId/v1": "b" * 128 + "_1"},
+                        "message": {"text": SAST["GENERIC_MESSAGE"]},
+                        "level": "error",
+                        "baselineState": "absent",
+                    },
+                ],
+                "properties": {
+                    "nabla": {
+                        "profile": "opengrep-full-checkout-v1",
+                        "scanner": "Opengrep",
+                        "scannerVersion": "1.12.0",
+                        "repository": "AlbanAndrieu/fastapi-sample",
+                        "rulesSha256": "c" * 64,
+                        "beforeRevision": "d" * 40,
+                        "afterRevision": "e" * 40,
+                        "beforeReportSha256": "f" * 64,
+                        "afterReportSha256": "1" * 64,
+                        "closureAuthorized": False,
+                        "derivedOnly": True,
+                    },
                 },
             },
-        }],
+        ],
     }
 
 
@@ -225,13 +232,21 @@ class SastEvidenceTests(unittest.TestCase):
 
     def test_reimport_projection_and_policy_violation(self):
         fixture = {
-            "model": "nabla-sast-reimport-v1", "project": SAST["PROJECT"],
-            "entityRef": "component:default/fastapi-sample", "catalogRevision": "sha256:" + "a" * 64,
-            "revision": "b" * 40, "report_sha256": "c" * 64, "request_key": "d" * 64,
-            "test_id": 1, "import_id": 2,
+            "model": "nabla-sast-reimport-v1",
+            "project": SAST["PROJECT"],
+            "entityRef": "component:default/fastapi-sample",
+            "catalogRevision": "sha256:" + "a" * 64,
+            "revision": "b" * 40,
+            "report_sha256": "c" * 64,
+            "request_key": "d" * 64,
+            "test_id": 1,
+            "import_id": 2,
             "action_counts": {"new": 1, "closed": 0, "reactivated": 1, "untouched": 2},
-            "runtime_verified": False, "provenance_verified": False, "closure_authorized": False,
-            "retry_authorized": False, "state": "PROCESSED_OBSERVED_UNVERIFIED",
+            "runtime_verified": False,
+            "provenance_verified": False,
+            "closure_authorized": False,
+            "retry_authorized": False,
+            "state": "PROCESSED_OBSERVED_UNVERIFIED",
         }
         project = SAST["project_reimport"]
         result = project(fixture)
@@ -241,9 +256,13 @@ class SastEvidenceTests(unittest.TestCase):
         self.assertNotIn("resolved", result)
         self.assertEqual(result["freshness"], "UNVERIFIED")
         for field, invalid in (
-            ("test_id", True), ("import_id", None), ("revision", "bad"),
-            ("project", "another/repo"), ("closure_authorized", True),
-            ("provenance_verified", True), ("retry_authorized", True),
+            ("test_id", True),
+            ("import_id", None),
+            ("revision", "bad"),
+            ("project", "another/repo"),
+            ("closure_authorized", True),
+            ("provenance_verified", True),
+            ("retry_authorized", True),
             ("action_counts", {"new": 0, "closed": 1, "reactivated": 0, "untouched": 0}),
             ("action_counts", {"new": True, "closed": 0, "reactivated": 0, "untouched": 0}),
             ("action_counts", {"new": 10000, "closed": 0, "reactivated": 1, "untouched": 0}),
@@ -253,8 +272,11 @@ class SastEvidenceTests(unittest.TestCase):
         pending = {**fixture, "state": "RECONCILE_REQUIRED", "import_id": None, "action_counts": None}
         self.assertEqual(project(pending)["status"], "RECONCILE_REQUIRED")
         self.assertIsNone(project(pending)["action_counts"])
-        violation = {**fixture, "state": "POLICY_VIOLATION_REVIEW_REQUIRED",
-                     "action_counts": {**fixture["action_counts"], "closed": 1}}
+        violation = {
+            **fixture,
+            "state": "POLICY_VIOLATION_REVIEW_REQUIRED",
+            "action_counts": {**fixture["action_counts"], "closed": 1},
+        }
         self.assertEqual(project(violation)["status"], violation["state"])
         self.assertFalse(project(violation)["closure_authorized"])
         with tempfile.TemporaryDirectory() as folder:
@@ -297,9 +319,11 @@ class SastEvidenceTests(unittest.TestCase):
         self.assertIn("owner_ui_authenticated(request, get_settings())", ctem)
         self.assertIn("status_code=403", ctem)
         self.assertIn("_PRIVATE_NO_STORE_HEADERS", ctem)
-        self.assertIn('"sast": read_sast_evidence()', ctem)
+        self.assertIn("sast = read_sast_evidence()", ctem)
+        self.assertIn('"sast": sast,', ctem)
+        self.assertIn("reimport = read_sast_reimport_evidence()", ctem)
+        self.assertIn('"sast_reimport": reimport,', ctem)
         self.assertIn('"crypto": read_crypto_evidence()', ctem)
-        self.assertIn('"sast_reimport": read_sast_reimport_evidence()', ctem)
         self.assertIn('"closure_authorized": False', ctem)
 
 

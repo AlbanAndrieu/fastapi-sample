@@ -4,7 +4,8 @@ import uuid
 from typing import Annotated, Optional
 
 import pybreaker
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi_cache.decorator import cache
 from fastapi_users import BaseUserManager, FastAPIUsers, UUIDIDMixin
 from fastapi_users.authentication import (
@@ -14,7 +15,6 @@ from fastapi_users.authentication import (
     JWTStrategy,
 )
 from fastapi_users.db import SQLAlchemyUserDatabase
-from jwt import PyJWTError
 
 # from fastapi_cache.decorator import cache
 from sqlalchemy import select
@@ -22,14 +22,11 @@ from sqlmodel import Session
 
 from nabla.api.auth.jwt_tokens import (
     ACCESS_TOKEN_SECRET_KEY,
-    TokenData,
     create_access_token,
-    decode_jwt,
     get_password_hash,
-    oauth2_scheme,
     verify_password,
 )
-from nabla.api.db.database import get_db, get_session
+from nabla.api.db.database import get_session
 from nabla.api.users.me import WHOAMI_HANDLE, get_me
 from nabla.api.users.models import PublicUserProfile, User, UserIn, UserOut, get_user_db
 from nabla.utils.logger import logger
@@ -123,33 +120,6 @@ async def current_user():
     return get_me()
 
 
-async def get_user_by_email(email: str):
-    return (await get_db().scalars(select(User).where(User.email == email))).first()
-
-
-async def get_current_user(token: Annotated[str, Depends(oauth2_scheme)]) -> User:
-    credentials_exception = HTTPException(
-        status_code=status.HTTP_401_UNAUTHORIZED,
-        detail="Could not validate credentials",
-        headers={"WWW-Authenticate": "Bearer"},
-    )
-    try:
-        payload = decode_jwt(token)
-        email = payload.get("sub")
-        if email is None:
-            raise credentials_exception
-        permissions = payload.get("permissions")
-        if permissions is None:
-            raise credentials_exception
-        token_data = TokenData(email=email, permissions=permissions)
-    except PyJWTError:
-        raise credentials_exception from None
-    user = await get_user_by_email(token_data.email)
-    if user is None:
-        raise credentials_exception
-    return user
-
-
 @router.get("/protected-route")
 def protected_route(user: Annotated[User, Depends(current_active_user)]):
     return f"Hello, {user.email}. You are authenticated with a cookie or a JWT."
@@ -172,8 +142,7 @@ async def validate_is_authenticated(
 @router.get("/users/{user_id}", response_model=UserOut, operation_id="user", dependencies=[Depends(validate_is_authenticated)])
 # @circuit_breaker_user
 # @cache(expire=300)  # Cache for 5 minutes to avoid repeated execution of complex SQL
-# async def get_user(user_id: int, db=Depends(get_db)):
-async def get_user(user_id: int):
+async def get_user(user_id: int, session: Annotated[Session, Depends(get_session)]):
     """
     👤 User endpoint with variable response time
     Simulates database calls with realistic latency
@@ -192,22 +161,23 @@ async def get_user(user_id: int):
         ip_address="192.168.1.1",
     )
 
-    # user = await db.get(User, user_id)
-    # return user.dict(exclude_unset=True)  # Return only non-default values to reduce serialization time
-    user = (await get_db().scalars(select(User).where(User.id == user_id))).first()
+    # get_db() was called without its engine and raised before querying (always 500).
+    user = await run_in_threadpool(session.get, User, user_id)
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
     return user
 
 
 @router.post("/users/register", response_model=UserOut, status_code=201)
-async def register(user: UserIn, session: Annotated[Session, Depends(get_session)]):
-    result = await session.execute(select(User).where(User.name == user.name))
+# Sync handlers: get_session yields a synchronous SQLModel Session (sync engine), so
+# awaiting execute() raised TypeError and every call returned 500 (ZAP 40018/10023).
+def register(user: UserIn, session: Annotated[Session, Depends(get_session)]):
+    result = session.execute(select(User).where(User.name == user.name))
     if result.scalar():
         raise HTTPException(status_code=400, detail="User already exists")
     new_user = User(name=user.name, hashed_password=get_password_hash(user.password))
     session.add(new_user)
-    await session.commit()
+    session.commit()
 
     logger.info("user_action", action="register")
     # Your registration logic
@@ -217,8 +187,8 @@ async def register(user: UserIn, session: Annotated[Session, Depends(get_session
 
 
 @router.post("/login")
-async def login(user: UserIn, session: Annotated[Session, Depends(get_session)]):
-    result = await session.execute(select(User).where(User.name == user.name))
+def login(user: UserIn, session: Annotated[Session, Depends(get_session)]):
+    result = session.execute(select(User).where(User.name == user.name))
     db_user = result.scalar()
     if not db_user or not verify_password(user.password, db_user.hashed_password):
         raise HTTPException(status_code=401, detail="Invalid credentials")
