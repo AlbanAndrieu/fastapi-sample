@@ -292,17 +292,20 @@ def send_due(now: float) -> bool:
 
 
 def inactive_rows(catalog: Any, board: object, age: int) -> list[dict[str, Any]]:
-    """Inactive services by unambiguous entity name, already public in the catalog."""
-    if not 0 <= age < TTL:
+    """Mirror the public UI's inactive classification, without a second policy.
+
+    The canonical projection excludes retired/deprecated catalog entries even
+    when no board row exists, and only excludes planned/disabled services when
+    a matching board row explicitly reports not_deployed. Names must remain
+    unambiguous; a stale relay cannot hide an active Cloud service.
+    """
+    from nabla.api.site_health_v2 import inactive_entity_refs
+
+    if type(age) is not int or not 0 <= age < TTL:
         return []
     entities = [entity for entity in catalog.entities if entity.kind in ("API", "Component", "Resource")]
     names = Counter(entity.metadata.name for entity in entities)
-
-    inactive: set[str] = set()
-    if isinstance(board, dict):
-        refs = board.get("inactiveEntityRefs")
-        if isinstance(refs, (list, tuple, set)):
-            inactive = {ref for ref in refs if isinstance(ref, str)}
+    inactive = inactive_entity_refs(entities, board)
 
     return sorted(
         (
