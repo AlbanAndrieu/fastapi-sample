@@ -44,6 +44,26 @@ curl -fsS --max-time 10 https://fastapi-sample.fastapicloud.dev/api/ui/services 
   jq '{boardState, catalogRevision, total:(.services|length)}'
 ```
 
+**Préflight H05 renforcé (12/12)** : la comparaison refuse les documents JSON
+à clés dupliquées, les nombres non finis et les noms non canoniques.
+Utiliser `--require-live-catalog` pour interdire les catalogues
+`bootstrap-snapshot` lors de la recette ; `--require-provenance` vérifie
+la présence d'une source non vide et d'un âge fini ≥ 0 dans les exports
+**enrichis autorisés**. Le endpoint public `/api/ui/services` ne publie
+pas `probe_cache` : cette option doit donc échouer sur ses réponses brutes,
+sans justifier l'ouverture de nouveaux champs privés. Pour la provenance,
+collecter une attestation OWNER séparée, avec identité du runtime, SHA,
+âge et point de vue. Les options ne certifient ni la signature d'une source
+ni l'état du déploiement.
+
+```bash
+python3 scripts/compare-ui-services.py cloud.json truenas.json \
+  --require-same-revision --require-fresh --require-live-catalog \
+  --expect-total 26 --fail-on-gap
+# Seulement avec deux exports de preuve autorisés contenant probe_cache :
+#   --require-provenance --max-age-seconds 120
+```
+
 **Fin de réception :** archive de preuve datée avec environnement, SHA/image, révision, source, refus, âge, comptes cohérents et client autorisé. Voir [recette accueil](home-operations-transition.md), [contrôle de télémétrie](fastapi-observability-acceptance.md) et [transition Freebox](freebox-edge-cutover-20261121.md).
 
 ## Historique de réception H05 — 09/12 (non actuel)

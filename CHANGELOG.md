@@ -1,3 +1,10 @@
+## [1.66.2](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.66.1...1.66.2) (2026-12-12)
+
+
+### Bug Fixes
+
+* **h05:** rebase [#529](https://github.com/AlbanAndrieu/fastapi-sample/issues/529) onto [#531](https://github.com/AlbanAndrieu/fastapi-sample/issues/531) without losing H05 and AISEC acceptance ([#529](https://github.com/AlbanAndrieu/fastapi-sample/issues/529)) ([ac73851](https://github.com/AlbanAndrieu/fastapi-sample/commit/ac738518bddbb0c4b8dfe72b9b4d232421baf4b6)), closes [529/#530](https://github.com/AlbanAndrieu/fastapi-sample/issues/530)
+
 ## [1.66.1](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.66.0...1.66.1) (2026-12-12)
 
 

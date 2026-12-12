@@ -216,7 +216,13 @@ def test_invalid_board_state_shape_returns_controlled_error(tmp_path, capsys):
 
 def test_invalid_observation_age_is_not_serialized_as_finite_evidence(tmp_path, capsys):
     nas = _write(tmp_path, "t.json", _aged([("A", "ok")], 0))
-    for age in (float("inf"), float("-inf"), float("nan"), -1, True, "1"):
+    # Nonstandard JSON constants must be refused before an observation report is built.
+    for age in (float("inf"), float("-inf"), float("nan")):
+        cloud = _write(tmp_path, "c.json", _aged([("A", "ok")], age))
+        assert mod.main([str(cloud), str(nas), "--max-age-seconds", "60"]) == 2
+        assert "ERREUR" in capsys.readouterr().err
+    # Valid JSON containing invalid age evidence retains an unknown clock.
+    for age in (-1, True, "1"):
         cloud = _write(tmp_path, "c.json", _aged([("A", "ok")], age))
         assert mod.main([str(cloud), str(nas), "--max-age-seconds", "60"]) == 1
         captured = capsys.readouterr()
@@ -233,3 +239,66 @@ def test_comparison_summary_and_diff_use_same_validated_rows(tmp_path, capsys):
     assert report["truenas"]["states"]["warn"] == 1
     assert report["cloud"]["states"]["scheduled"] == report["truenas"]["states"]["scheduled"] == 1
     assert report["diff"]["state_diff"] == {"A": {"cloud": "ok", "truenas": "warn"}}
+
+
+def test_invalid_or_ambiguous_snapshot_json_is_rejected(tmp_path, capsys):
+    nas = _write(tmp_path, "t.json", _snap([("A", "ok")]))
+    invalid = (
+        '{"boardState":"fresh","boardState":"stale","catalogRevision":"sha256:' + "a" * 64 + '","services":[]}',
+        '{"boardState":"fresh","catalogRevision":"sha256:' + "a" * 64 + '","services":[],"probe_cache":{"age_seconds":NaN}}',
+        '{"boardState":"fresh","catalogRevision":"sha256:' + "a" * 64 + '","services":[],"probe_cache":{"age_seconds":1e9999}}',
+    )
+    for sample in invalid:
+        bad = tmp_path / "c.json"
+        bad.write_text(sample, encoding="utf-8")
+        assert mod.main([str(bad), str(nas)]) == 2
+    assert "ERREUR" in capsys.readouterr().err
+
+
+def test_oversized_snapshot_is_rejected_without_full_read(tmp_path):
+    bad = tmp_path / "big.json"
+    bad.write_bytes(b" " * (mod.MAX_BYTES + 1))
+    valid = _write(tmp_path, "t.json", _snap([("A", "ok")]))
+    assert mod.main([str(bad), str(valid)]) == 2
+
+
+def test_invalid_utf8_and_noncanonical_names_fail_closed(tmp_path):
+    bad = tmp_path / "c.json"
+    valid = _write(tmp_path, "t.json", _snap([("A", "ok")]))
+    bad.write_bytes(bytes([255]))
+    assert mod.main([str(bad), str(valid)]) == 2
+    bad.write_text(json.dumps(_snap([(" A ", "ok")])), encoding="utf-8")
+    assert mod.main([str(bad), str(valid)]) == 2
+
+
+def test_live_catalog_is_required_only_when_opted_in(tmp_path, capsys):
+    live = {**_snap([("A", "ok")]), "catalogSource": "backstage-v2"}
+    fallback = {**live, "catalogSource": "bootstrap-snapshot"}
+    cloud = _write(tmp_path, "c.json", live)
+    nas = _write(tmp_path, "t.json", fallback)
+    assert mod.main([str(cloud), str(nas)]) == 0
+    assert mod.main([str(cloud), str(nas), "--require-live-catalog"]) == 1
+    assert "catalogue Backstage live" in capsys.readouterr().err
+    assert mod.main([str(cloud), str(cloud), "--require-live-catalog"]) == 0
+
+
+def test_provenance_requires_source_and_finite_age(tmp_path, capsys):
+    valid = {**_snap([("A", "ok")]), "probe_cache": {"source": "redis", "age_seconds": 2.5}}
+    cloud = _write(tmp_path, "c.json", valid)
+    nas = _write(tmp_path, "t.json", valid)
+    assert mod.main([str(cloud), str(nas), "--require-provenance"]) == 0
+    for cache in (
+        {"source": " ", "age_seconds": 0},
+        {"source": "redis", "age_seconds": -1},
+        {"source": "redis", "age_seconds": True},
+        {"source": "redis"},
+    ):
+        nas = _write(tmp_path, "t.json", {**valid, "probe_cache": cache})
+        assert mod.main([str(cloud), str(nas), "--require-provenance"]) == 1
+    assert "provenance truenas" in capsys.readouterr().err
+
+
+def test_catalog_source_unknown_is_not_accepted(tmp_path):
+    invalid = _write(tmp_path, "c.json", {**_snap([("A", "ok")]), "catalogSource": "untrusted"})
+    valid = _write(tmp_path, "t.json", _snap([("A", "ok")]))
+    assert mod.main([str(invalid), str(valid)]) == 2
