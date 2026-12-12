@@ -139,3 +139,57 @@ avec vrai montage ; DefectDojo doit fournir une réception
 authentifiée/traitée/anti-doublon et une preuve de réouverture.
 **CODED** dans PR Draft ; **TESTED CI / L2 / L3 / DEPLOYED /
 ACCEPTED : NOT_RUN** avant réception mesurée.
+
+### SAST-01 / P0d — réception privée des attentes opérateur (12/12)
+
+**Owner FastAPI** : après fusion des PR #518/#520/#521, le préflight
+accepte un document JSON d'attentes approuvées par un canal indépendant,
+conservé hors du montage `/run/nabla-ctem` et lu en mode 0600,
+sans exposer les cinq pins via les arguments ou la sortie du CLI.
+Refus en `PINS_UNVERIFIED` si fichier absent, public, périmé,
+lié symboliquement, non canonique, trop volumineux ou invalide.
+L'option reste hors ligne et ne modifie aucun rapport, pipeline,
+contrôle DAST/SAST, état DefectDojo ou service.
+Voir le [runbook de réception](runbooks/sast-evidence-rollout.md).
+
+**Bloqueur/owners :** Compose doit fournir les artefacts canoniques
+validés OASIS et le montage RO, plus le mécanisme de publication
+atomique vérifié ; une revue indépendante doit fournir l'attestation
+des cinq valeurs (commit, deux empreintes SARIF, catalogue et ID Test) ;
+FastAPI doit recevoir les tests HTTP OWNER/SERVICE, L1/L2/L3 au SHA
+exact et le contrôle de divergence ; DefectDojo doit fournir une
+preuve d'import traité avec déduplication/réouverture. Même lorsque
+la comparaison réussit, `deployment_authorized=false` et
+`closure_authorized=false` jusqu'aux réceptions humaines.
+**CODED** (#526 fusionnée) ; **TESTED/DEPLOYED/ACCEPTED NOT_RUN** pour la réception complète.
+
+### REUSE-01 — extraction des contrôles de preuves et inventaire OSS (12/12)
+
+**Owner FastAPI** : fonctions de lecture de rapports privés crypto et SARIF
+unifiées dans `nabla/api/private_evidence_file.py`, sans changer les
+contrats HTTP ni ajouter de runtime. Renforcement crypto volontaire :
+mode `0600` strict, parent canonique non inscriptible par groupe/monde,
+hardlink rejeté, JSON strict (clés dupliquées et non-finis), contrôle
+inode/métadonnées avant et après lecture. SAST garde la règle mtime 48h ;
+crypto garde son `generated_at` 24h. Tests ciblés ajoutés.
+Décisions réutilisation et alternatives reconnues :
+[carte des briques OSS](security/open-source-reuse-map.md).
+
+**Priorité locale inchangée H05 → H17** ; ce refactoring H13 n'implique
+aucune admission ni mutation en production. **Owner Compose** :
+vérifier le mode 0600 / UID des rapports déjà produits, l'isolation du
+montage et la publication atomique. Si l'ancien producteur crypto
+livre un fichier 0640, le lire devra retourner `UNVERIFIED` plutôt
+qu'affaiblir les permissions ; corriger le producteur et tester sur
+clone avant activation. **Owner FastAPI** : L1 ciblé,
+`tests/unit/test_private_evidence_file.py`,
+`tests/unit/test_crypto_evidence.py`,
+`tests/unit/test_sast_evidence.py`, `tests/unit/test_sast_preflight.py`
+puis CI L2/L3 au SHA exact, HTTP OWNER/SERVICE. **Owner DefectDojo** :
+preuves authentifiées et cycle de vie indépendants.
+**CODED** (#527 fusionnée) ; **TESTED en vrai checkout / DEPLOYED /
+ACCEPTED : NOT_RUN** avant réception mesurée.
+
+## Historique F04 — gates et DAST avant #524/#525
+
+| **F04 / H13 · F10** — FastAPI (CI/DAST), Compose/Cloudflare (accès) | **Faire converger les gates de sécurité, sans contournement**. [#483](https://github.com/AlbanAndrieu/fastapi-sample/issues/483) : ancien Trivy 17 HIGH/1 MEDIUM ; lock actuel `tar@8.0.5`, npm embarque `tar@7.5.19` (scan `NOT_RUN`). ZAP TrueNAS 09/12 ([run 48166992086](https://github.com/AlbanAndrieu/fastapi-sample/actions/runs/48166992086)) : Web vert, OpenAPI 40018/10023 = `/test/login` en 500 (`await` sur `Session` sync), corrigé par `fix/login-sync-session-20261209` ; attribution ZAP/Nuclei #519 fusionnée. **Résiduels** : `passlib`×`bcrypt` 5 (`xfail`), `/auth/register` sans moteur async, 500 `/notes/add` `/events`. | Corriger les consommateurs de `tar@7` avec lockfile régénéré et tests de compatibilité Node/npm/Vercel ; ne pas remplacer aveuglément par v8 et ne pas supprimer Trivy. Pour ZAP (Access OK), relancer sur master après fusion : 40018 absent, 10023 trié. Prouver `GitGuardian Security Checks`, tests Python et DAST sur le **SHA exact** ; conserver le statut bloquant tant qu'une étape est refusée ou non exécutée. |
