@@ -19,6 +19,21 @@
 
 **H05/H17 · #529 (12/12, CODED)** : comparateur JSON strict et index de services validé (#530), gates opt-in `--require-live-catalog` / `--require-provenance` ; Health V2 refuse un âge invalide de board stale comme preuve de santé. Compose : identité `not_deployed`/provenance datée ; FastAPI : L1/L2/L3, comparaison des 26 services à révision égale et attestation OWNER ; Site Alban : adoption V2. `TESTED/DEPLOYED/ACCEPTED NOT_RUN`. [Recette](runbooks/cloud-probe-evidence-coverage.md).
 
+**H05 / #532 — preuve d'âge du relais TrueNAS (12/12)** :
+après correction des imports et de la CI par la branche active, le
+producteur refuse désormais les instantanés `age_seconds` absents,
+négatifs, booléens ou non finis pour les lignes `inactive` et les
+observations actives sans horloge propre. Les âges fractionnaires
+sont arrondis par excès, pas tronqués. Tests négatifs synthétiques
+ajoutés dans `test_public_status_relay_age.py` ; **owner FastAPI**
+pour le SHA final et les tests Python/CodeQL ; **owner Compose** pour
+observer l'âge réel, l'UID du producteur, le drapeau
+`TRUENAS_SERVICE_STATUS_RELAY_SEND_INACTIVE` et le déploiement
+Cloud-compatible **avant** l'activation TrueNAS. Aucun masquage
+d'absence de preuve ni exemption WAF. **CODED** sur branche ;
+tests intégrés/CI, `DEPLOYED` et `ACCEPTED` non attestés sans
+résultat au SHA exact. [Runbook](runbooks/cloud-probe-evidence-coverage.md).
+
 ## P1 — Fiabilité, sécurité et budget
 
 | ID / périmètre | Prochain incrément contrôlé | Preuve d'acceptation |
