@@ -204,3 +204,32 @@ def test_expect_total_must_be_positive(tmp_path, capsys):
         else:
             raise AssertionError(f"--expect-total {bad!r} accepté")
     capsys.readouterr()
+
+
+def test_invalid_board_state_shape_returns_controlled_error(tmp_path, capsys):
+    nas = _write(tmp_path, "t.json", _snap([("A", "ok")]))
+    for value in ([], {}, 42, False):
+        cloud = _write(tmp_path, "c.json", {**_snap([("A", "ok")]), "boardState": value})
+        assert mod.main([str(cloud), str(nas)]) == 2
+        assert "boardState" in capsys.readouterr().err
+
+
+def test_invalid_observation_age_is_not_serialized_as_finite_evidence(tmp_path, capsys):
+    nas = _write(tmp_path, "t.json", _aged([("A", "ok")], 0))
+    for age in (float("inf"), float("-inf"), float("nan"), -1, True, "1"):
+        cloud = _write(tmp_path, "c.json", _aged([("A", "ok")], age))
+        assert mod.main([str(cloud), str(nas), "--max-age-seconds", "60"]) == 1
+        captured = capsys.readouterr()
+        assert json.loads(captured.out)["cloud"]["provenance"]["ageSeconds"] is None
+        assert "NOT_RUN" in captured.err
+
+
+def test_comparison_summary_and_diff_use_same_validated_rows(tmp_path, capsys):
+    cloud = _write(tmp_path, "c.json", _snap([("A", "ok"), ("B", "scheduled")]))
+    nas = _write(tmp_path, "t.json", _snap([("A", "warn"), ("B", "scheduled")]))
+    assert mod.main([str(cloud), str(nas)]) == 0
+    report = json.loads(capsys.readouterr().out)
+    assert report["cloud"]["states"]["ok"] == 1
+    assert report["truenas"]["states"]["warn"] == 1
+    assert report["cloud"]["states"]["scheduled"] == report["truenas"]["states"]["scheduled"] == 1
+    assert report["diff"]["state_diff"] == {"A": {"cloud": "ok", "truenas": "warn"}}

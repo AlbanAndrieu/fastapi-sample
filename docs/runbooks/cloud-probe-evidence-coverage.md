@@ -35,3 +35,13 @@ curl -fsS --max-time 10 https://fastapi-sample.fastapicloud.dev/api/ui/services 
 ```
 
 **Fin de réception :** archive de preuve datée avec environnement, SHA/image, révision, source, refus, âge, comptes cohérents et client autorisé. Voir [recette accueil](home-operations-transition.md), [contrôle de télémétrie](fastapi-observability-acceptance.md) et [transition Freebox](freebox-edge-cutover-20261121.md).
+
+## Historique de réception H05 — 09/12 (non actuel)
+
+| **H05 · F03/F09** — FastAPI (projection), Compose (collecte) | **Couverture et cohérence Cloud ↔ TrueNAS**. #481, #500 (comparateur fail closed : `--require-same-revision`, `--require-fresh`, `--fail-on-gap`), #522 (`--max-age-seconds` exige un âge de sonde frais, limite finie ≥ 0 ; `--expect-total` > 0 et `--explained` exige `--fail-on-gap`; provenance `source/ageSeconds`) et #506 (versions/LTS/Renovate OWNER) fusionnées, `CODED/TESTED` hors ligne. **Propriétaires** : FastAPI pour comparaison et recette, Compose pour observations TrueNAS. **Recette 09/12** : même `catalogRevision` ; TrueNAS `ae500555` fresh 148 ; Cloud 1.61.3 stale hors créneau, 222 dont 74 inactifs non filtrés. **Blocages** : Cloud ne filtre pas les inactifs (lignes `not_deployed` du board TrueNAS absentes du relais) ; Compose doit émettre `runtime.image` et un mapping `releasePolicy.ltsProduct` vérifié. | Au SHA déployé, lire `GET /api/ui/services` après veille et retour réseau ; enregistrer `boardState`, `catalogRevision`, date, `source`/âge de chaque observation et somme exacte des cinq classes d'état. Comparer **26 services publics** Cloud/TrueNAS et expliquer chaque écart (lifecycle, visibilité, sonde, révision). [Recette H05](#recette-ciblée-h05). |
+
+Un âge booléen, négatif, non numérique ou non fini est une preuve absente ;
+le comparateur émet `ageSeconds: null` et échoue avec `--max-age-seconds`.
+Un `boardState` non textuel est un document invalide (code 2). Les comptes
+et écarts sont calculés depuis le même index de services validés. Aucun
+changement de route, de sonde ou de déploiement n'est nécessaire.
