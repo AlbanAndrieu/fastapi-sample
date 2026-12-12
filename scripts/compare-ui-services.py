@@ -36,13 +36,14 @@ def validate_snapshot(data: dict[str, Any], origin: str) -> None:
     revision = data.get("catalogRevision")
     if not isinstance(revision, str) or not REVISION_PATTERN.fullmatch(revision):
         raise ValueError(f"{origin}: missing or invalid catalogRevision")
-    if data.get("boardState") not in BOARD_STATES:
+    board_state = data.get("boardState")
+    if not isinstance(board_state, str) or board_state not in BOARD_STATES:
         raise ValueError(f"{origin}: missing or invalid boardState")
 
 
-def summarize(data: dict[str, Any]) -> dict[str, Any]:
+def summarize(data: dict[str, Any], *, indexed: dict[str, str] | None = None) -> dict[str, Any]:
     rows = data["services"]
-    counts = Counter(str(row.get("state")) for row in rows if isinstance(row, dict))
+    counts = Counter(indexed.values()) if indexed is not None else Counter(str(row.get("state")) for row in rows if isinstance(row, dict))
     unexpected = sorted(set(counts) - set(STATES))
     total = len(rows)
     return {
@@ -56,12 +57,21 @@ def summarize(data: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _is_nonnegative_finite(value: Any) -> bool:
+    """Accept real finite nonnegative numbers, never bool or a numeric string."""
+    if isinstance(value, bool):
+        return False
+    if isinstance(value, int):
+        return value >= 0
+    return isinstance(value, float) and math.isfinite(value) and value >= 0
+
+
 def _provenance(data: dict[str, Any]) -> dict[str, Any]:
     """Cache source and age of the observation; absent data stays ``None`` (never 0)."""
     cache = data.get("probe_cache")
     cache = cache if isinstance(cache, dict) else {}
     age = cache.get("age_seconds")
-    valid_age = isinstance(age, (int, float)) and not isinstance(age, bool) and age >= 0
+    valid_age = _is_nonnegative_finite(age)
     source = cache.get("source")
     return {"source": source if isinstance(source, str) else None, "ageSeconds": age if valid_age else None}
 
@@ -84,8 +94,12 @@ def _index_services(data: dict[str, Any], origin: str) -> dict[str, str]:
 
 
 def compare(cloud: dict[str, Any], truenas: dict[str, Any]) -> dict[str, Any]:
-    c_states = _index_services(cloud, "cloud")
-    t_states = _index_services(truenas, "truenas")
+    return _compare_indexed(cloud, truenas, _index_services(cloud, "cloud"), _index_services(truenas, "truenas"))
+
+
+def _compare_indexed(
+    cloud: dict[str, Any], truenas: dict[str, Any], c_states: dict[str, str], t_states: dict[str, str]
+) -> dict[str, Any]:
     return {
         "same_revision": cloud.get("catalogRevision") == truenas.get("catalogRevision"),
         "only_cloud": sorted(set(c_states) - set(t_states)),
@@ -100,7 +114,7 @@ def _max_age(value: str) -> float:
         limit = float(value)
     except ValueError as exc:
         raise argparse.ArgumentTypeError(f"invalid number: {value!r}") from exc
-    if not math.isfinite(limit) or limit < 0:
+    if not _is_nonnegative_finite(limit):
         raise argparse.ArgumentTypeError(f"must be a finite number >= 0: {value!r}")
     return limit
 
@@ -161,11 +175,17 @@ def main(argv: list[str] | None = None) -> int:
         cloud, truenas = load_snapshot(args.cloud), load_snapshot(args.truenas)
         validate_snapshot(cloud, "cloud")
         validate_snapshot(truenas, "truenas")
-        report = {"cloud": summarize(cloud), "truenas": summarize(truenas), "diff": compare(cloud, truenas)}
+        c_states = _index_services(cloud, "cloud")
+        t_states = _index_services(truenas, "truenas")
+        report = {
+            "cloud": summarize(cloud, indexed=c_states),
+            "truenas": summarize(truenas, indexed=t_states),
+            "diff": _compare_indexed(cloud, truenas, c_states, t_states),
+        }
     except (OSError, ValueError, KeyError) as exc:
         print(f"ERREUR: {exc}", file=sys.stderr)
         return 2
-    print(json.dumps(report, indent=2, ensure_ascii=False))
+    print(json.dumps(report, indent=2, ensure_ascii=False, allow_nan=False))
     ok = report["cloud"]["sum_matches"] and report["truenas"]["sum_matches"]
     if args.expect_total is not None:
         for side in ("cloud", "truenas"):
