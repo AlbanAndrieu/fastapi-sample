@@ -16,6 +16,7 @@ import pytest
 
 from nabla import lifespan
 from nabla.api import public_status_relay as relay
+from nabla.api import site_health_v2, site_health_visibility, ui_public_services
 from nabla.route_policy import Credential, Visibility, route_policy_for
 
 SECRET = "f" * 32
@@ -331,9 +332,7 @@ def test_inactive_rows_use_the_same_board_policy_as_public_projection():
 
 
 def test_inactive_visibility_contract_is_shared_without_circular_import():
-    from nabla.api import site_health_v2, site_health_visibility
-
-    assert site_health_v2.inactive_entity_refs is site_health_visibility.inactive_entity_refs
+    assert ui_public_services.inactive_entity_refs is site_health_visibility.inactive_entity_refs
     assert site_health_v2.entity_row_ids is site_health_visibility.entity_row_ids
 
 

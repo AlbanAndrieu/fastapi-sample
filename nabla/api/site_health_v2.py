@@ -17,7 +17,7 @@ from nabla.api.site_architecture_catalog import (
     SiteArchitectureCatalogV2,
     fetch_site_catalog_v2,
 )
-from nabla.api.site_health_visibility import entity_row_ids, inactive_entity_refs
+from nabla.api.site_health_visibility import entity_row_ids
 
 # "scheduled": a night-window App outside its window (not an outage).
 State = Literal["ok", "warn", "fail", "unknown", "scheduled"]

@@ -28,7 +28,8 @@ from nabla.api.site_architecture_catalog import (
     load_catalog_snapshot,
     project_site_catalog_v2,
 )
-from nabla.api.site_health_v2 import inactive_entity_refs, project_site_health_v2, verified_health_by_service_id
+from nabla.api.site_health_v2 import project_site_health_v2, verified_health_by_service_id
+from nabla.api.site_health_visibility import inactive_entity_refs
 from nabla.api.runtime_environment import fastapi_cloud_runtime_detected
 
 State = Literal["ok", "warn", "fail", "unknown", "scheduled"]
