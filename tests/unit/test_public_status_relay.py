@@ -300,6 +300,36 @@ def test_inactive_rows_carry_only_retired_unambiguous_names():
     assert relay.inactive_rows(catalog, {}, relay.TTL) == []
 
 
+def test_inactive_rows_use_the_same_board_policy_as_public_projection():
+    """Only proven not-deployed aliases and retired catalog entries are hidden."""
+    catalog = SimpleNamespace(
+        entities=[
+            _lifecycle_entity("active", "production"),
+            _lifecycle_entity("planned", "planned"),
+            _lifecycle_entity("disabled", "disabled"),
+            _lifecycle_entity("retired", "retired"),
+            _lifecycle_entity("duplicate", "retired"),
+            _lifecycle_entity("duplicate", "production"),
+        ],
+    )
+    board = {
+        "homelab": {
+            "services": [
+                {"id": "runtime-alias", "entity_ref": "component:default/planned", "not_deployed": True},
+                {"id": "disabled", "not_deployed": False, "effective_state": "ok"},
+                {"id": "active", "effective_state": "ok"},
+            ],
+        },
+    }
+    assert relay.inactive_rows(catalog, board, 8) == [
+        {"id": "planned", "state": "inactive", "age": 8},
+        {"id": "retired", "state": "inactive", "age": 8},
+    ]
+    assert relay.inactive_rows(catalog, board, True) == []
+    assert relay.inactive_rows(catalog, board, -1) == []
+    assert relay.inactive_rows(catalog, board, relay.TTL) == []
+
+
 def test_schema_accepts_the_inactive_state():
     data = relay.build_payload(REVISION, [{"id": "old-wiki", "state": "inactive", "age": 1}], now=NOW)
     assert relay.validate(data, now=NOW) == data
