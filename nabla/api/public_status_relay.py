@@ -393,10 +393,7 @@ async def wake_once(app: Any) -> str:
                 rows.append({**row, "age": age})
     if _send_inactive():
         relayed = {row["id"] for row in rows}
-        rows.extend(
-            row for row in inactive_rows(catalog, board, board_age)
-            if row["id"] not in relayed
-        )
+        rows.extend(row for row in inactive_rows(catalog, board, board_age) if row["id"] not in relayed)
     return await send(rows[:MAX_ROWS], catalog.catalogRevision)
 
 
