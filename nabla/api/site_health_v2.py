@@ -125,6 +125,7 @@ def verified_health_by_service_id(board: object) -> tuple[BoardState, dict[str, 
 
 _RELEVANT_KINDS = ("Component", "Resource", "API")
 
+
 def project_site_health_v2(
     catalog: SiteArchitectureCatalogV2,
     board: object,

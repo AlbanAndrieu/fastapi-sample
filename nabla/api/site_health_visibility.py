@@ -8,6 +8,7 @@ from __future__ import annotations
 from collections import Counter
 from typing import Any
 
+
 def _unique_row_refs(board: object) -> dict[str, str]:
     """Map a Backstage ``entity_ref`` to the single board row id that declares it."""
     homelab = board.get("homelab") if isinstance(board, dict) else None
