@@ -46,6 +46,17 @@ class SiteHealthV2(BaseModel):
     observations: list[SiteHealthObservationV2] = Field(default_factory=list, max_length=6000)
 
 
+def _finite_nonnegative_age(value: object) -> float | None:
+    """Return a trusted elapsed time or None; missing/invalid is never zero."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    try:
+        checked = float(value)
+    except OverflowError:
+        return None
+    return checked if math.isfinite(checked) and checked >= 0 else None
+
+
 def _verified_state(row: object, snapshot_age_seconds: float = 0.0, *, require_age_evidence: bool = False) -> State:
     if not isinstance(row, dict):
         return "unknown"
@@ -56,9 +67,11 @@ def _verified_state(row: object, snapshot_age_seconds: float = 0.0, *, require_a
     # A cached snapshot keeps its original row ages. Advance the evidence
     # clock by the board cache age before deciding whether it is still valid.
     if isinstance(age, (int, float)) and not isinstance(age, bool) and (isinstance(limit, (int, float)) and not isinstance(limit, bool)):
-        if not math.isfinite(age) or not math.isfinite(limit):
+        checked_age = _finite_nonnegative_age(age)
+        checked_limit = _finite_nonnegative_age(limit)
+        if checked_age is None or checked_limit is None or checked_limit == 0:
             return "unknown"
-        if age < 0 or limit <= 0 or age + snapshot_age_seconds >= limit:
+        if checked_age + snapshot_age_seconds >= checked_limit:
             return "unknown"
     elif require_age_evidence:
         # A stale snapshot can only vouch for rows that carry their own probe clock.
@@ -87,8 +100,12 @@ def verified_health_by_service_id(board: object) -> tuple[BoardState, dict[str, 
     # snapshot age; rows without that evidence stay UNKNOWN. Dropping every row
     # at TTL expiry blanked the whole board between two refreshes.
 
-    raw_age = board.get("age_seconds")
-    snapshot_age_seconds = max(0.0, float(raw_age)) if isinstance(raw_age, (int, float)) and not isinstance(raw_age, bool) and math.isfinite(raw_age) else 0.0
+    snapshot_age = _finite_nonnegative_age(board.get("age_seconds"))
+    if board_state == "stale" and snapshot_age is None:
+        # Without the age of a stale board, the probe clock cannot be advanced.
+        # A missing/invalid clock is NOT equivalent to a fresh zero-second age.
+        return board_state, {}
+    snapshot_age_seconds = snapshot_age if snapshot_age is not None else 0.0
     by_id: dict[str, dict[str, Any]] = {}
     duplicates: set[str] = set()
     for row in rows:
@@ -180,13 +197,15 @@ def project_site_health_v2(
     rows = homelab.get("services", []) if isinstance(homelab, dict) else []
     by_id = {row["id"]: row for row in rows if isinstance(row, dict) and isinstance(row.get("id"), str)} if isinstance(rows, list) else {}
     raw_age = board.get("age_seconds") if isinstance(board, dict) else None
-    snapshot_age = max(0.0, float(raw_age)) if isinstance(raw_age, (int, float)) and not isinstance(raw_age, bool) and math.isfinite(raw_age) else 0.0
+    checked_age = _finite_nonnegative_age(raw_age)
+    snapshot_age = checked_age if checked_age is not None else 0.0
     observations = []
     for entry in entries:
         if entry.state == "unknown":
             continue
         age = by_id.get(mapping.get(entry.entityRef, ""), {}).get("probe_age_seconds")
-        age_seconds = math.ceil(age + snapshot_age) if isinstance(age, (int, float)) and not isinstance(age, bool) and math.isfinite(age) and age >= 0 else None
+        checked_probe_age = _finite_nonnegative_age(age)
+        age_seconds = math.ceil(checked_probe_age + snapshot_age) if checked_probe_age is not None else None
         observations.append(
             SiteHealthObservationV2(
                 entityRef=entry.entityRef,

@@ -17,6 +17,8 @@
 | **F04 / H13 · F10** — FastAPI (CI/DAST), Compose/Cloudflare (accès) | #523 corrige les sessions sync ; #524 Trivy et `/async-data`, #525 `/error_test` ; réception TrueNAS `NOT_RUN`. [#483](https://github.com/AlbanAndrieu/fastapi-sample/issues/483) : tar/npm à revalider. **Résiduels** : `passlib`×`bcrypt` 5, `/auth/register`, `/auth/request-verify-token`, `/notes/add`, `/events`, `/test/users/register`. | Rejouer Python, GitGuardian, Trivy et ZAP au SHA exact ; 40018 absent, 10023 trié sur image déployée. Pas d'exception élargie ; corriger les consommateurs npm avec lockfile et tests. [Historique](h13-sast-pilot.md). |
 | **F04 · suivi de `master`** — FastAPI | L'issue [#355](https://github.com/AlbanAndrieu/fastapi-sample/issues/355) reste un suivi distinct : un ancien échec CI n'est pas nécessairement l'état du dernier SHA. | Vérifier les checks requis et le pipeline [master-red](../scripts/ci/master_red_issue.py) sur la **tête effective de `master`** ; conserver l'attribution des interventions humaines, n'affirmer « vert » qu'après les deux runs post-fusion exigés et laisser les résultats manquants en `NOT_RUN`. |
 
+**H05/H17 · #529 (12/12, CODED)** : comparateur JSON strict et index de services validé (#530), gates opt-in `--require-live-catalog` / `--require-provenance` ; Health V2 refuse un âge invalide de board stale comme preuve de santé. Compose : identité `not_deployed`/provenance datée ; FastAPI : L1/L2/L3, comparaison des 26 services à révision égale et attestation OWNER ; Site Alban : adoption V2. `TESTED/DEPLOYED/ACCEPTED NOT_RUN`. [Recette](runbooks/cloud-probe-evidence-coverage.md).
+
 ## P1 — Fiabilité, sécurité et budget
 
 | ID / périmètre | Prochain incrément contrôlé | Preuve d'acceptation |
