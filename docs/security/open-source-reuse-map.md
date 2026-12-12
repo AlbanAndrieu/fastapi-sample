@@ -68,3 +68,18 @@ sont `NOT_RUN` tant qu'ils ne sont pas prouvés.
 - **Validation d'entrée** : [CPython json](https://docs.python.org/3/library/json.html), [Pydantic](https://github.com/pydantic/pydantic) et [python-jsonschema](https://github.com/python-jsonschema/jsonschema). Le comparateur hors ligne conserve la stdlib et une validation explicite des nombres finis ; pas de nouvelle dépendance. Pydantic pour DTO API et JSON Schema pour contrats inter-dépôts, pas de nouveau format.
 - **Index et agrégation** : [CPython collections.Counter](https://docs.python.org/3/library/collections.html#collections.Counter), [Backstage](https://github.com/backstage/backstage) pour l'identité déclarative et [Prometheus](https://github.com/prometheus/prometheus) pour les séries temporelles. Réutiliser un index de services validé pour compter et comparer ; aucune CMDB ou base de métriques supplémentaire. Un âge invalide est absent, pas zéro ; un état de board de type invalide est rejeté.
 - **Réception** : tests synthétiques du comparateur, puis preuves Cloud/TrueNAS autorisées au SHA déployé ; aucune observation en direct ni nouveau service dans cette passe.
+
+## REUSE-02 — fraîcheur des preuves H05 et catalogue H17 (12/12/2026)
+
+| Besoin commun observé | Projet libre et établi | Adoption sans nouvelle infrastructure |
+| --- | --- | --- |
+| Inventaire de services, révision et identité déclarative | [Backstage Software Catalog](https://github.com/backstage/backstage) — CNCF incubating | Garder le contrat V2 et `catalogRevision` ; seul le catalogue est déclaratif. La copie `bootstrap-snapshot` reste une *fallback*, jamais une preuve d'inventaire live. |
+| Horodatage, fraîcheur et provenance multi-sources | [OpenTelemetry](https://github.com/open-telemetry/opentelemetry-specification) — CNCF graduated ; [Prometheus](https://github.com/prometheus/prometheus) | Réutiliser les métriques/observations existantes. Les horloges manquantes/non finies ne valent jamais zéro ; ne pas créer un second entrepôt ni exposer une preuve privée via l'API publique. |
+| JSON strict des snapshots et schéma des messages | [CPython `json`](https://docs.python.org/3/library/json.html), [Pydantic](https://github.com/pydantic/pydantic), [python-jsonschema](https://github.com/python-jsonschema/jsonschema) | Privilégier les primitives stdlib du comparateur hors ligne, Pydantic pour DTO API et JSON Schema pour les artefacts versionnés ; pas de parseur de spécification maison ni de nouvelle dépendance. |
+| Rapprochement service↔machine | [NetBox](https://github.com/netbox-community/netbox) et Backstage | Le catalogue Compose garde les déclarations, NetBox les actifs ; ne jamais déduire un lien de la seule étiquette UI. |
+
+**Refactoring minimal appliqué** : un seul validateur d'âge fini partagé
+dans la projection Health V2 pour les clock probes et snapshots ;
+le comparateur H05 rejette les JSON ambigus et dispose des gates
+`--require-live-catalog` / `--require-provenance` sans changer les routes,
+services ni dépendances. Les contrôles sont indépendants des preuves runtime.
