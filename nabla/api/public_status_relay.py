@@ -25,6 +25,7 @@ from fastapi.responses import JSONResponse
 import httpx
 
 from nabla.api.runtime_environment import fastapi_cloud_runtime_detected, homelab_runtime_detected
+from nabla.api.site_health_visibility import inactive_entity_refs
 from nabla.config_settings import get_settings
 
 PATH = "/federation/services"
@@ -299,8 +300,6 @@ def inactive_rows(catalog: Any, board: object, age: int) -> list[dict[str, Any]]
     a matching board row explicitly reports not_deployed. Names must remain
     unambiguous; a stale relay cannot hide an active Cloud service.
     """
-    from nabla.api.site_health_v2 import inactive_entity_refs
-
     if type(age) is not int or not 0 <= age < TTL:
         return []
     entities = [entity for entity in catalog.entities if entity.kind in ("API", "Component", "Resource")]

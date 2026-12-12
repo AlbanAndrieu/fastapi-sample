@@ -330,6 +330,13 @@ def test_inactive_rows_use_the_same_board_policy_as_public_projection():
     assert relay.inactive_rows(catalog, board, relay.TTL) == []
 
 
+def test_inactive_visibility_contract_is_shared_without_circular_import():
+    from nabla.api import site_health_v2, site_health_visibility
+
+    assert site_health_v2.inactive_entity_refs is site_health_visibility.inactive_entity_refs
+    assert site_health_v2.entity_row_ids is site_health_visibility.entity_row_ids
+
+
 def test_schema_accepts_the_inactive_state():
     data = relay.build_payload(REVISION, [{"id": "old-wiki", "state": "inactive", "age": 1}], now=NOW)
     assert relay.validate(data, now=NOW) == data
