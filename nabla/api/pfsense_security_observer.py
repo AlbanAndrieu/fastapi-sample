@@ -6,7 +6,6 @@ import asyncio
 from dataclasses import dataclass
 import ipaddress
 import logging
-import ssl
 import time
 from typing import Any, Literal
 
@@ -14,6 +13,7 @@ import httpx
 from pydantic import ValidationError
 
 from nabla.api.external_probe_cache import get_or_refresh_probe, reset_probe_cache
+from nabla.api.health_http_errors import http_error_kind
 from nabla.api.provider_probe_policies import (
     PFSENSE_SNORT2C_CACHE_POLICY as _SNORT2C_CACHE_POLICY,
 )
@@ -103,26 +103,7 @@ def _safe_error(exc: BaseException) -> str:
 
 
 def _error_kind(exc: BaseException) -> str:
-    message = str(exc).casefold()
-    if isinstance(exc, httpx.HTTPStatusError):
-        return f"http_{exc.response.status_code}"
-    if isinstance(exc, httpx.ConnectTimeout):
-        return "connect_timeout"
-    if isinstance(exc, httpx.ReadTimeout):
-        return "read_timeout"
-    if isinstance(exc, httpx.PoolTimeout):
-        return "pool_timeout"
-    if isinstance(exc, httpx.TimeoutException):
-        return "timeout"
-    if isinstance(exc, httpx.ConnectError):
-        if any(marker in message for marker in ("certificate", "ssl", "tls")):
-            return "tls_error"
-        return "connect_error"
-    if isinstance(exc, ssl.SSLError) or any(marker in message for marker in ("certificate", "ssl", "tls")):
-        return "tls_error"
-    if isinstance(exc, OSError):
-        return "os_error"
-    return "unknown_error"
+    return http_error_kind(exc, status_code_kinds=True)
 
 
 def _read_timeout_seconds(settings: PfSenseSecuritySettings) -> float:
@@ -133,7 +114,7 @@ def _read_timeout_seconds(settings: PfSenseSecuritySettings) -> float:
 
 
 def _failure_stage(error_kind: str) -> str:
-    if error_kind in {"connect_timeout", "connect_error", "tls_error", "os_error"}:
+    if error_kind in {"connect_timeout", "connect_error", "dns_error", "tls_error", "os_error"}:
         return "connect"
     if error_kind == "pool_timeout":
         return "client_pool"
