@@ -82,3 +82,30 @@ preuve d'import traité avec déduplication/réouverture. Même lorsque
 la comparaison réussit, `deployment_authorized=false` et
 `closure_authorized=false` jusqu'aux réceptions humaines.
 **CODED dans une PR Draft ; TESTED/DEPLOYED/ACCEPTED NOT_RUN.**
+
+### REUSE-01 — extraction des contrôles de preuves et inventaire OSS (12/12)
+
+**Owner FastAPI** : fonctions de lecture de rapports privés crypto et SARIF
+unifiées dans `nabla/api/private_evidence_file.py`, sans changer les
+contrats HTTP ni ajouter de runtime. Renforcement crypto volontaire :
+mode `0600` strict, parent canonique non inscriptible par groupe/monde,
+hardlink rejeté, JSON strict (clés dupliquées et non-finis), contrôle
+inode/métadonnées avant et après lecture. SAST garde la règle mtime 48h ;
+crypto garde son `generated_at` 24h. Tests ciblés ajoutés.
+Décisions réutilisation et alternatives reconnues :
+[carte des briques OSS](security/open-source-reuse-map.md).
+
+**Priorité locale inchangée H05 → H17** ; ce refactoring H13 n'implique
+aucune admission ni mutation en production. **Owner Compose** :
+vérifier le mode 0600 / UID des rapports déjà produits, l'isolation du
+montage et la publication atomique. Si l'ancien producteur crypto
+livre un fichier 0640, le lire devra retourner `UNVERIFIED` plutôt
+qu'affaiblir les permissions ; corriger le producteur et tester sur
+clone avant activation. **Owner FastAPI** : L1 ciblé,
+`tests/unit/test_private_evidence_file.py`,
+`tests/unit/test_crypto_evidence.py`,
+`tests/unit/test_sast_evidence.py`, `tests/unit/test_sast_preflight.py`
+puis CI L2/L3 au SHA exact, HTTP OWNER/SERVICE. **Owner DefectDojo** :
+preuves authentifiées et cycle de vie indépendants.
+**CODED** dans PR Draft ; **TESTED en vrai checkout / DEPLOYED /
+ACCEPTED : NOT_RUN** avant réception mesurée.

@@ -7,12 +7,11 @@ network request or live compliance attestation is ever returned.
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
-import json
-import os
 import re
 from pathlib import Path
-import stat
 from typing import Any
+
+from nabla.api.private_evidence_file import read_private_json
 
 SOURCE = Path("/run/nabla-ctem/ctem-status.json")
 MAX_BYTES = 256_000
@@ -115,23 +114,15 @@ def project(data: dict[str, Any], now: datetime) -> dict[str, Any]:
 
 
 def read_crypto_evidence(path: Path = SOURCE) -> dict[str, Any]:
-    """Read only one bounded regular file; mount absent means NOT_RUN."""
+    """Project a private bounded report; no source claims or network requests."""
     try:
-        if path.parent.is_symlink():
-            return unavailable("UNVERIFIED")
-        with os.fdopen(os.open(path, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW), "rb") as stream:
-            info = os.fstat(stream.fileno())
-            if (not stat.S_ISREG(info.st_mode) or info.st_mode & 0o027
-                    or info.st_uid not in {0, os.geteuid()} or not 0 < info.st_size <= MAX_BYTES):
-                return unavailable("UNVERIFIED")
-            raw = stream.read(MAX_BYTES + 1)
-            if len(raw) != info.st_size:
-                return unavailable("UNVERIFIED")
-        data = json.loads(raw)
+        # The producer's generated_at field remains the 24h crypto freshness
+        # gate. File mtime is not a trusted scan timestamp.
+        data, _digest = read_private_json(path, MAX_BYTES)
         if not isinstance(data, dict):
             return unavailable("UNVERIFIED")
         return project(data, datetime.now(timezone.utc))
     except FileNotFoundError:
         return unavailable("NOT_RUN")
-    except (OSError, ValueError, UnicodeError):
+    except (OSError, ValueError, UnicodeError, RecursionError):
         return unavailable("UNVERIFIED")
