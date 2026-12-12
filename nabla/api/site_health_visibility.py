@@ -65,5 +65,3 @@ def inactive_entity_refs(entities: list[Any], board: object) -> set[str]:
     )
     mapping = entity_row_ids(entities, board)
     return {entity.entityRef for entity in entities if entity.spec.get("lifecycle") in _RETIRED_LIFECYCLES or mapping.get(entity.entityRef) in not_deployed}
-
-
