@@ -34,6 +34,7 @@ In a clean, dedicated worktree, action 1 reads this policy and action 2 **calls 
 
 | Work | Skill |
 | --- | --- |
+| Any code task (branch, tests, Draft PR) | `fastapi-sample-dev` |
 | CI, PR, L2/L3 | `local-first-quality` |
 | UI / runtime status | `homelab-runtime-status`, then nearby `tests/js/` |
 | HTTP API/DTO | `fastapi` |
