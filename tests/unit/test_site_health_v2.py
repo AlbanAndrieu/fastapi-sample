@@ -327,3 +327,46 @@ async def test_cloud_site_health_reads_passive_sources_without_starting_probes(m
     assert len(result.observations) == 3
     read.assert_awaited_once_with(catalog.catalogRevision)
     deep.assert_not_called()
+
+
+@pytest.mark.parametrize("age", [None, -1, float("nan"), float("inf"), True, "30"])
+def test_stale_snapshot_without_finite_clock_cannot_prove_health(age):
+    """Regression: a missing/nonfinite board clock must not behave like age=0."""
+    board = {
+        "state": "stale",
+        "age_seconds": age,
+        "homelab": {
+            "services": [
+                {
+                    "id": "garage",
+                    "state": "ok",
+                    "probe_age_seconds": 5,
+                    "probe_stale_after_seconds": 120,
+                },
+            ],
+        },
+    }
+    projected = project_site_health_v2(_catalog(), board)
+    assert projected.boardState == "stale"
+    assert projected.services[0].state == "unknown"
+    assert projected.observations == []
+
+
+def test_stale_snapshot_age_is_applied_to_observation_clock():
+    board = {
+        "state": "stale",
+        "age_seconds": 7.3,
+        "homelab": {
+            "services": [
+                {
+                    "id": "garage",
+                    "state": "warn",
+                    "probe_age_seconds": 2.2,
+                    "probe_stale_after_seconds": 120,
+                },
+            ],
+        },
+    }
+    projected = project_site_health_v2(_catalog(), board)
+    assert projected.services[0].state == "warn"
+    assert projected.observations[0].ageSeconds == 10
