@@ -272,3 +272,41 @@ def test_route_never_falls_through_to_review():
     assert route_policy_for("/federation/services", method="GET").visibility == Visibility.REVIEW
     # Retired on 27/11: no HMAC ingestion policy survives for the old TrueNAS aggregate path.
     assert route_policy_for("/federation/truenas", method="POST").credential is not Credential.FEDERATION_HMAC
+
+
+def _lifecycle_entity(name, lifecycle):
+    return SimpleNamespace(
+        kind="Component",
+        entityRef=f"component:default/{name}",
+        spec={"lifecycle": lifecycle},
+        metadata=SimpleNamespace(name=name, title=name.title()),
+    )
+
+
+def test_inactive_rows_carry_only_retired_unambiguous_names():
+    catalog = SimpleNamespace(
+        catalogRevision=REVISION,
+        entities=[
+            _lifecycle_entity("gatus", "production"),
+            _lifecycle_entity("old-wiki", "retired"),
+            _lifecycle_entity("legacy", "deprecated"),
+        ],
+    )
+    assert relay.inactive_rows(catalog, {}, 12) == [
+        {"id": "legacy", "state": "inactive", "age": 12},
+        {"id": "old-wiki", "state": "inactive", "age": 12},
+    ]
+    # A board older than the relay TTL proves nothing current.
+    assert relay.inactive_rows(catalog, {}, relay.TTL) == []
+
+
+def test_schema_accepts_the_inactive_state():
+    data = relay.build_payload(REVISION, [{"id": "old-wiki", "state": "inactive", "age": 1}], now=NOW)
+    assert relay.validate(data, now=NOW) == data
+
+
+def test_inactive_rows_are_off_until_cloud_accepts_them(monkeypatch):
+    monkeypatch.delenv("TRUENAS_SERVICE_STATUS_RELAY_SEND_INACTIVE", raising=False)
+    assert relay._send_inactive() is False
+    monkeypatch.setenv("TRUENAS_SERVICE_STATUS_RELAY_SEND_INACTIVE", "true")
+    assert relay._send_inactive() is True

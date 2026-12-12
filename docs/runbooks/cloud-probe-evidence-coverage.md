@@ -19,6 +19,16 @@ Ne jamais comparer un total Cloud avec un total OWNER TrueNAS provenant d'une au
 - `DENIED` (Access 302/401/403), `NOT_RUN`, `NO_SAMPLE`, `STALE` ou absence de Redis ne signifient pas `DOWN`. pfSense retiré : badge rose `Retired`, hors incidents, Freebox edge active.
 - Compter provenance, identité, dernière observation, TTL et portée avant toute promotion d'un statut.
 
+## Services inactifs relayés à Cloud
+
+Cloud ne voit pas les services déclarés mais non déployés sur TrueNAS (`not_deployed`, lifecycle `retired`/`deprecated`) : seule l'instance TrueNAS les observe et les retire déjà de sa vue publique. Le relais signé transporte donc l'état `inactive`, et Cloud retire les services concernés de `/api/ui/services`.
+
+Ordre de déploiement :
+
+1. Déployer sur Cloud une release qui accepte `inactive`. Un Cloud plus ancien rejette le payload entier dès qu'il contient un état inconnu.
+2. Ensuite seulement, mettre `TRUENAS_SERVICE_STATUS_RELAY_SEND_INACTIVE=true` dans l'environnement TrueNAS (nabla-compose), puis redémarrer l'app.
+3. Réception : au prochain créneau, le total Cloud de `/api/ui/services` baisse du nombre d'inactifs, et `scripts/compare-ui-services.py --fail-on-gap` ne signale plus ces services comme absents côté TrueNAS.
+
 ## Recette ciblée H05
 
 1. Inspecter `GET /api/ui/services` et conserver `catalogRevision`, `boardState`, effectifs. Les cinq états doivent totaliser les lignes `services`.
