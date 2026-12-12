@@ -1,3 +1,10 @@
+## [1.66.1](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.66.0...1.66.1) (2026-12-12)
+
+
+### Bug Fixes
+
+* **roadmap:** reconcile acceptance backlog and harden H05 evidence comparison ([#530](https://github.com/AlbanAndrieu/fastapi-sample/issues/530)) ([43742af](https://github.com/AlbanAndrieu/fastapi-sample/commit/43742afdfc7969cf3fe4cd6af644fad7e31585ad))
+
 # [1.66.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.65.3...1.66.0) (2026-12-11)
 
 
