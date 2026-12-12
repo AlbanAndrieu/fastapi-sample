@@ -304,16 +304,19 @@ class ModelComparisonContract(unittest.TestCase):
                 operation.assert_not_called()
 
     def test_key_info_uses_root_route_without_secret_query(self):
-        with patch.object(RUNNER.urllib.request, "build_opener") as build:
-            response = build.return_value.open.return_value.__enter__.return_value
-            response.status = 200
-            response.read.return_value = b'{"info": {}}'
+        with patch.object(RUNNER, "request_json", return_value=(200, {"info": {}})) as request:
             self.assertEqual(RUNNER.call("/key/info", "fixture-key"), (200, {"info": {}}))
-            request = build.return_value.open.call_args.args[0]
-            self.assertEqual(request.full_url, RUNNER.BASE.removesuffix("/v1") + "/key/info")
-            self.assertEqual(request.get_method(), "GET")
-            self.assertEqual(request.get_header("Authorization"), "Bearer fixture-key")
-            self.assertIsNone(request.data)
+            request.assert_called_once_with(
+                RUNNER.BASE.removesuffix("/v1"),
+                "/key/info",
+                headers={
+                    "Authorization": "Bearer fixture-key",
+                    "Content-Type": "application/json",
+                    "Cache-Control": "no-cache, no-store",
+                },
+                payload=None,
+                timeout=90,
+            )
 
     def test_plan_never_uses_secrets_or_network(self):
         with (

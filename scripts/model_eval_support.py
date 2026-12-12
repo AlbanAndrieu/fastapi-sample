@@ -9,13 +9,13 @@ import math
 import os
 import statistics
 import time
-import urllib.error
-import urllib.request
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
 import yaml
+
+from model_eval_http import request_json
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURE = ROOT / "evals/support-scope-v8.json"
@@ -283,29 +283,17 @@ def grouped_metrics(review):
         yield model, dimension, metrics
 
 
-class NoRedirect(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self, *args, **kwargs):
-        return None
-
-
 def langfuse_request(path, body=None):
     """Fixed LAN Langfuse; Basic Auth only; no proxy, redirects or raw logs."""
     public, secret = (os.environ[key] for key in LANGFUSE_KEYS)
     auth = base64.b64encode((public + ":" + secret).encode()).decode()
-    request = urllib.request.Request(  # noqa: S310 - only the pinned LAN Langfuse origin is requested
-        LANGFUSE_BASE + path,
-        data=None if body is None else json.dumps(body).encode(),
+    return request_json(
+        LANGFUSE_BASE,
+        path,
         headers={"Authorization": "Basic " + auth, "Content-Type": "application/json"},
+        payload=body,
+        timeout=30,
     )
-    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
-    try:
-        with opener.open(request, timeout=30) as response:
-            data = response.read(65537)
-            if len(data) > 65536:
-                raise ValueError("Langfuse response too large")
-            return response.status, json.loads(data) if data else {}
-    except urllib.error.HTTPError as error:
-        return error.code, {}
 
 
 def register_prompt(fixture, version, request=langfuse_request, suite="support-scope", system=None):
