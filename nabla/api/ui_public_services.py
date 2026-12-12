@@ -199,9 +199,11 @@ async def _with_relayed_states(projected: PublicUiServices, catalog: SiteArchite
         }
         reverse = {name: ident for ident, name in ref_to_name.items()}
         if len(reverse) == len(ref_to_name):
+            # TrueNAS alone sees what is not deployed: drop it, as TrueNAS does.
             services = [
                 service.model_copy(update={"state": relayed[reverse[service.name]]}) if service.name in reverse and reverse[service.name] in relayed else service
                 for service in projected.services
+                if relayed.get(reverse.get(service.name, "")) != "inactive"
             ]
             if services != projected.services:
                 # An old relayed sample is history, never a current verdict.

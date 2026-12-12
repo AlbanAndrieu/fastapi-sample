@@ -47,7 +47,9 @@ _DAILY_SENDS = 24
 _REF = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 _REVISION = re.compile(r"^sha256:[0-9a-f]{64}$")
 _SIGNATURE = re.compile(r"^sha256=[0-9a-f]{64}$")
-_STATES = frozenset({"ok", "warn", "fail", "scheduled", "unknown"})
+# "inactive": déclaré mais pas déployé sur TrueNAS (planned, disabled, retired).
+# Seul TrueNAS l'observe ; Cloud retire alors le service de sa vue publique.
+_STATES = frozenset({"ok", "warn", "fail", "scheduled", "unknown", "inactive"})
 _VIEW_ATTEMPTS = 4
 _VIEW_RETRY_SECONDS = 30.0  # The health board refreshes in the background.
 _received: dict[str, Any] | None = None
@@ -57,6 +59,14 @@ _RESPONSE_HEADERS = {"Cache-Control": "private, no-store"}
 
 def _enabled() -> bool:
     return os.getenv("TRUENAS_SERVICE_STATUS_RELAY_ENABLED", "").strip().lower() == "true"
+
+
+def _send_inactive() -> bool:
+    """Off by default: an older Cloud rejects the whole payload on an unknown state.
+
+    Turn it on in TrueNAS only once Cloud runs a release that accepts "inactive".
+    """
+    return os.getenv("TRUENAS_SERVICE_STATUS_RELAY_SEND_INACTIVE", "").strip().lower() == "true"
 
 
 def _secret() -> str:
@@ -281,6 +291,29 @@ def send_due(now: float) -> bool:
     return len(_sent_at) < _DAILY_SENDS and not (_sent_at and now - _sent_at[-1] < _MIN_GAP)
 
 
+def inactive_rows(catalog: Any, board: object, age: int) -> list[dict[str, Any]]:
+    """Inactive services by unambiguous entity name, already public in the catalog."""
+    if not 0 <= age < TTL:
+        return []
+    entities = [entity for entity in catalog.entities if entity.kind in ("API", "Component", "Resource")]
+    names = Counter(entity.metadata.name for entity in entities)
+
+    inactive: set[str] = set()
+    if isinstance(board, dict):
+        refs = board.get("inactiveEntityRefs")
+        if isinstance(refs, (list, tuple, set)):
+            inactive = {ref for ref in refs if isinstance(ref, str)}
+
+    return sorted(
+        (
+            {"id": entity.metadata.name, "state": "inactive", "age": age}
+            for entity in entities
+            if entity.entityRef in inactive and names[entity.metadata.name] == 1 and len(entity.metadata.name) <= 128 and _REF.fullmatch(entity.metadata.name)
+        ),
+        key=lambda row: row["id"],
+    )
+
+
 async def send(rows: list[dict[str, Any]], revision: str, *, transport: httpx.AsyncBaseTransport | None = None) -> str:
     """Sign and POST already public rows; this request is what wakes Cloud."""
     if not enabled_producer():
@@ -347,7 +380,11 @@ async def wake_once(app: Any) -> str:
                 age = max(0, int(board.get("age_seconds", 0)))
             if age < TTL:
                 rows.append({**row, "age": age})
-    return await send(rows, catalog.catalogRevision)
+    if _send_inactive():
+        relayed = {row["id"] for row in rows}
+        board_age = max(0, int(board.get("age_seconds", 0))) if isinstance(board, dict) else TTL
+        rows.extend(row for row in inactive_rows(catalog, board, board_age) if row["id"] not in relayed)
+    return await send(rows[:MAX_ROWS], catalog.catalogRevision)
 
 
 def next_wake(now: datetime) -> datetime:
