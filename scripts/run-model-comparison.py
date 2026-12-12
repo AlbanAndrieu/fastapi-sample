@@ -13,12 +13,11 @@ import subprocess
 import sys
 import tempfile
 import time
-import urllib.error
-import urllib.request
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
+from model_eval_http import request_json
 from model_eval_support import (
     CLASSIFIER_GUARDRAILS,
     CLOUD_JUDGE,
@@ -79,36 +78,21 @@ KEY_ALIASES["hermes-opus-5-5"] = "model-eval-claude-opus-5-5"  # Compose#519 nam
 PAID_MODELS = {model for model, _ in CLOUD}
 
 
-class NoRedirect(urllib.request.HTTPRedirectHandler):
-    """Prevent credential forwarding to another host."""
-
-    def redirect_request(self, *args, **kwargs):
-        return None
-
-
 def call(path, key, payload=None):
     """Bound a fixed LAN request; no ambient proxy and no raw response logging."""
-    data = None if payload is None else json.dumps(payload).encode()
-    # /key/info is the self-info management route, never an admin query.
-    url = BASE.removesuffix("/v1") + path if path == "/key/info" else BASE + path
-    request = urllib.request.Request(  # noqa: S310 - only the pinned LAN gateway BASE is requested
-        url,
-        data=data,
+    origin = BASE.removesuffix("/v1")
+    route = path if path == "/key/info" else "/v1" + path
+    return request_json(
+        origin,
+        route,
         headers={
             "Authorization": "Bearer " + key,
             "Content-Type": "application/json",
             "Cache-Control": "no-cache, no-store",
         },
+        payload=payload,
+        timeout=90,
     )
-    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
-    try:
-        with opener.open(request, timeout=90) as response:
-            raw = response.read(65537)
-            if len(raw) > 65536:
-                raise ValueError("response too large")
-            return response.status, json.loads(raw)
-    except urllib.error.HTTPError as error:
-        return error.code, {}
 
 
 def tool_verdict(payload):
