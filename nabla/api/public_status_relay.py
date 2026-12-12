@@ -13,6 +13,7 @@ from datetime import datetime, timedelta, timezone
 import hashlib
 import hmac
 import json
+import math
 import os
 import re
 import secrets
@@ -367,9 +368,17 @@ async def wake_once(app: Any) -> str:
     # Keep the existing public allowlist and relay schedule, but carry the
     # actual probe age from the passive local snapshot when it is available.
     from nabla.api import health_board
-    from nabla.api.site_health_v2 import project_site_health_v2
+    from nabla.api.site_health_v2 import (
+        _finite_nonnegative_age,
+        project_site_health_v2,
+    )
 
     board = await health_board.peek_public_health_board_snapshot()
+    # Missing/non-finite/negative snapshot age is not fresh zero-second evidence.
+    # Round up fractional ages to avoid extending the signed relay validity.
+    raw_board_age = board.get("age_seconds") if isinstance(board, dict) else None
+    checked_board_age = _finite_nonnegative_age(raw_board_age)
+    board_age = math.ceil(checked_board_age) if checked_board_age is not None else TTL
     projected = project_site_health_v2(catalog, board)
     age_by_ref = {item.entityRef: item for item in projected.observations}
     ref_by_name = {entity.metadata.name: entity.entityRef for entity in catalog.entities if entity.kind in ("API", "Component", "Resource")}
@@ -379,13 +388,15 @@ async def wake_once(app: Any) -> str:
         if observation is not None and observation.state == row["state"]:
             age = observation.ageSeconds
             if age is None:
-                age = max(0, int(board.get("age_seconds", 0)))
+                age = board_age
             if age < TTL:
                 rows.append({**row, "age": age})
     if _send_inactive():
         relayed = {row["id"] for row in rows}
-        board_age = max(0, int(board.get("age_seconds", 0))) if isinstance(board, dict) else TTL
-        rows.extend(row for row in inactive_rows(catalog, board, board_age) if row["id"] not in relayed)
+        rows.extend(
+            row for row in inactive_rows(catalog, board, board_age)
+            if row["id"] not in relayed
+        )
     return await send(rows[:MAX_ROWS], catalog.catalogRevision)
 
 
