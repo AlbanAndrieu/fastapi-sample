@@ -70,7 +70,7 @@ def _producer(monkeypatch, board):
     [None, True, False, -1, "10", float("nan"), float("inf"), float("-inf")],
 )
 async def test_bad_snapshot_age_cannot_promote_active_or_inactive(
-    monkeypatch, invalid_age
+    monkeypatch, invalid_age,
 ):
     board = {"state": "fresh", "age_seconds": invalid_age, "homelab": {"services": []}}
     sender = _producer(monkeypatch, board)
@@ -83,7 +83,7 @@ async def test_bad_snapshot_age_cannot_promote_active_or_inactive(
 @pytest.mark.asyncio
 @pytest.mark.parametrize("valid_age", [0.0, 0.1, 9.2, 150.25])
 async def test_fractional_board_age_rounds_up_in_both_relay_rows(
-    monkeypatch, valid_age
+    monkeypatch, valid_age,
 ):
     board = {"state": "fresh", "age_seconds": valid_age, "homelab": {"services": []}}
     sender = _producer(monkeypatch, board)
