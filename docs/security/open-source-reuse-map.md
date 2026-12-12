@@ -62,3 +62,9 @@ ni workflow de remédiation. Les fonctions de projection restent séparées.
 **États** : `CODED` sur branche de travail ; L1 sur checkout complet,
 CI au SHA final, L2/L3 Workstation, TrueNAS, DefectDojo et acceptation
 sont `NOT_RUN` tant qu'ils ne sont pas prouvés.
+
+## H05 — validation des observations et agrégation (suite)
+
+- **Validation d'entrée** : [CPython json](https://docs.python.org/3/library/json.html), [Pydantic](https://github.com/pydantic/pydantic) et [python-jsonschema](https://github.com/python-jsonschema/jsonschema). Le comparateur hors ligne conserve la stdlib et une validation explicite des nombres finis ; pas de nouvelle dépendance. Pydantic pour DTO API et JSON Schema pour contrats inter-dépôts, pas de nouveau format.
+- **Index et agrégation** : [CPython collections.Counter](https://docs.python.org/3/library/collections.html#collections.Counter), [Backstage](https://github.com/backstage/backstage) pour l'identité déclarative et [Prometheus](https://github.com/prometheus/prometheus) pour les séries temporelles. Réutiliser un index de services validé pour compter et comparer ; aucune CMDB ou base de métriques supplémentaire. Un âge invalide est absent, pas zéro ; un état de board de type invalide est rejeté.
+- **Réception** : tests synthétiques du comparateur, puis preuves Cloud/TrueNAS autorisées au SHA déployé ; aucune observation en direct ni nouveau service dans cette passe.
