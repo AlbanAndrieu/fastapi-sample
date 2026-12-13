@@ -65,7 +65,7 @@ export function installOwnerSessionControls(onAuthenticated) {
     state.textContent = authenticated
       ? activeProvider === "cloudflare_access"
         ? "Owner authorized via Cloudflare Access."
-        : "Owner authorized (20 minute session). Use Open detailed diagnostics for service probes."
+        : "Owner session active (20 minutes). Detailed diagnostics are available."
       : readable
         ? "Owner locked. Read-only diagnostics permitted; sign in for OWNER access."
         : "Owner locked. Public service status remains available.";
@@ -77,7 +77,7 @@ export function installOwnerSessionControls(onAuthenticated) {
     logout.textContent =
       activeProvider === "cloudflare_access"
         ? "Sign out of Cloudflare Access"
-        : "Lock diagnostics";
+        : "End owner session";
     form.hidden = true;
     input.value = "";
     if (previousAuthentication !== authenticated) {

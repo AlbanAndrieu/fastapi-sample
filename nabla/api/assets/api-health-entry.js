@@ -27,13 +27,16 @@ function enterPublicDirectory({ allowAdvancedLink = false } = {}) {
     });
   const heading = document.getElementById("health-summary-text");
   if (heading) {
-    heading.textContent = allowAdvancedLink
-      ? "Public service directory · detailed diagnostics available on request"
-      : "Safe mode · public service directory only · probes not loaded";
+    heading.textContent = safeMode
+      ? "Safe mode · public service directory only · probes not loaded"
+      : richMode
+        ? "Loading detailed diagnostics… Public service directory remains available."
+        : "Public service directory · detailed diagnostics available on request";
   }
 
   if (
     allowAdvancedLink &&
+    !richMode &&
     heading &&
     !document.getElementById("health-full-dashboard-link")
   ) {
