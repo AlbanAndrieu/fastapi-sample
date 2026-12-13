@@ -1,3 +1,10 @@
+# [1.67.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.66.2...1.67.0) (2026-12-13)
+
+
+### Features
+
+* **h05:** relay inactive services so Cloud hides them like TrueNAS ([#532](https://github.com/AlbanAndrieu/fastapi-sample/issues/532)) ([bf8ad7a](https://github.com/AlbanAndrieu/fastapi-sample/commit/bf8ad7a5293444443d496e1f07ae0f450feebd1c))
+
 ## [1.66.2](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.66.1...1.66.2) (2026-12-12)
 
 
