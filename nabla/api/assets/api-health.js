@@ -1,4 +1,3 @@
-import { installCryptoEvidenceOverview } from "./api-crypto-evidence.js";
 import { installGlobalServiceFilter } from "./api-global-service-filter.js";
 import { installHealthBoardController } from "./api-health-controller.js";
 import { installHealthOperatorUx } from "./api-health-operator-ux.js";
@@ -29,7 +28,7 @@ import { installServiceOperatorDiagnostics } from "./api-service-operator-diagno
 import { installServiceProbeDetails } from "./api-service-probe-details.js";
 import { installServiceProbeHelp } from "./api-service-probe-help.js";
 import { installServiceProbePlanes } from "./api-service-probe-planes.js";
-import { installServiceVersionOverview } from "./api-service-version-evidence.js";
+import { installOwnerEvidenceOverviews } from "./api-owner-evidence-overviews.js";
 import { installPfsensePortLabels } from "./api-sickz-port-labels.js";
 import { installRuntimeVersionDriftWarning } from "./api-version-drift.js";
 
@@ -77,10 +76,7 @@ async function bootstrapHealthUi() {
   installHealthBoardController();
   if (operatorMode) installOwnerSessionControls(() => window.location.reload());
   installServiceOperatorDiagnostics();
-  if (authenticated) {
-    installServiceVersionOverview();
-    installCryptoEvidenceOverview();
-  }
+  if (authenticated) installOwnerEvidenceOverviews();
   installServiceProbeDetails();
   installServiceProbeHelp();
   installServiceProbePlanes();
