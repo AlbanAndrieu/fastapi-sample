@@ -54,10 +54,10 @@ export function summarizeCryptoEvidence(data) {
       !/^[A-Z_]{1,40}$/.test(segment.coverage)
     ) {
       return {
-      status: "UNVERIFIED",
-      summary: "Invalid evidence contract",
-      rows: [],
-    };
+        status: "UNVERIFIED",
+        summary: "Invalid evidence contract",
+        rows: [],
+      };
     }
     rows.push({
       label: `${segment.id} · ${segment.segment}`,
@@ -75,7 +75,11 @@ export function summarizeCryptoEvidence(data) {
   const tls = [];
   if (raw !== null && raw !== undefined) {
     if (typeof raw !== "object" || Array.isArray(raw)) {
-      return { status: "UNVERIFIED", summary: "Invalid TLS evidence", rows: [] };
+      return {
+        status: "UNVERIFIED",
+        summary: "Invalid TLS evidence",
+        rows: [],
+      };
     }
     for (const [key, count] of Object.entries(raw)) {
       if (
@@ -83,7 +87,11 @@ export function summarizeCryptoEvidence(data) {
         !Number.isSafeInteger(count) ||
         count < 0
       ) {
-        return { status: "UNVERIFIED", summary: "Invalid TLS evidence", rows: [] };
+        return {
+          status: "UNVERIFIED",
+          summary: "Invalid TLS evidence",
+          rows: [],
+        };
       }
       tls.push({ label: key, count });
     }
@@ -114,11 +122,7 @@ function render(panel, data) {
   item(body, evidence.summary, "p");
   if (evidence.status !== "REPORT_AVAILABLE") return;
   item(body, `Observed UTC: ${evidence.observedAt || "unverified"}`, "p");
-  item(
-    body,
-    "Scanner coverage (NOT_RUN, stale or incomplete ≠ healthy):",
-    "p",
-  );
+  item(body, "Scanner coverage (NOT_RUN, stale or incomplete ≠ healthy):", "p");
   const list = item(body, "", "ul");
   for (const row of evidence.rows) {
     item(list, `${row.label} — ${row.coverage}`);
