@@ -43,7 +43,7 @@ def identity(monkeypatch):
         keycloak_server_url=SERVER,
         keycloak_realm="nabla",
         keycloak_owner_subjects=SUBJECT,
-        keycloak_owner_clients="fastapi-sample-owner,fastapi-sample-cli",
+        keycloak_owner_clients="fastapi-sample,fastapi-sample-cli",
         ops_access_issuer=None,
         ops_access_aud=None,
         ops_access_owner_subjects=None,
@@ -57,7 +57,7 @@ def identity(monkeypatch):
 
     def signed(key=private, **overrides):
         now = int(time.time())
-        claims = {"iss": ISSUER, "aud": "account", "sub": SUBJECT, "typ": "Bearer", "azp": "fastapi-sample-owner", "iat": now - 1, "exp": now + 120}
+        claims = {"iss": ISSUER, "aud": "account", "sub": SUBJECT, "typ": "Bearer", "azp": "fastapi-sample", "iat": now - 1, "exp": now + 120}
         claims.update(overrides)
         return jwt.encode(claims, key, algorithm="RS256", headers={"kid": "kc-kid"})
 
@@ -131,7 +131,7 @@ def test_pkce_login_then_callback_mints_the_owner_cookie(identity, monkeypatch):
     target = urlsplit(login.headers["location"])
     query = parse_qs(target.query)
     assert f"{target.scheme}://{target.netloc}{target.path}" == ISSUER + "/protocol/openid-connect/auth"
-    assert query["client_id"] == ["fastapi-sample-owner"]
+    assert query["client_id"] == ["fastapi-sample"]
     assert query["code_challenge_method"] == ["S256"]
     assert query["redirect_uri"] == ["https://sample.fixture.test/api/ui/session/keycloak/callback"]
     state = query["state"][0]

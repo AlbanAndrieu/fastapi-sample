@@ -15,7 +15,7 @@ from nabla.config_settings import get_settings
 
 CERTS_PATH = "/protocol/openid-connect/certs"
 # Client public du realm pour la connexion navigateur (Authorization Code + PKCE).
-BROWSER_CLIENT_ID = "fastapi-sample-owner"
+BROWSER_CLIENT_ID = "fastapi-sample"
 _REALM = re.compile(r"[A-Za-z0-9_-]{1,64}")
 
 
