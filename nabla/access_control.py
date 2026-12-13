@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING
 
 from fastapi.responses import JSONResponse
 
-from nabla.api.owner_ui_session import cloudflare_ui_owner, owner_cookie_write_allowed, owner_ui_authenticated
+from nabla.api.owner_ui_session import cloudflare_ui_owner, keycloak_ui_owner, owner_cookie_write_allowed, owner_ui_authenticated, request_bearer
 from nabla.cloudflare_ops_access import (
     OwnerConfigError,
     OwnerKeysUnavailable,
@@ -21,6 +21,7 @@ from nabla.cloudflare_ops_access import (
     verify_owner_token,
 )
 from nabla.config_settings import APIDeploymentSettings, get_settings
+from nabla.keycloak_owner_access import keycloak_owner_enabled, verify_keycloak_owner_token
 from nabla.diagnostics_readonly_mode import public_diagnostics_readonly_enabled
 from nabla.homelab_trusted_ip import owner_source_permitted
 from nabla.route_policy import Credential, RoutePolicy, Visibility, route_policy_for
@@ -102,8 +103,13 @@ async def _authorize_owner(
     settings: APIDeploymentSettings,
 ) -> Response | None:
     """Require a verified human JWT AND an approved network source."""
+    assertion = assertion_from_headers(request.headers)
+    bearer = request_bearer(request)
     try:
-        subject = await verify_owner_token(assertion_from_headers(request.headers))
+        if not assertion and bearer and keycloak_owner_enabled():
+            subject = await verify_keycloak_owner_token(bearer)
+        else:
+            subject = await verify_owner_token(assertion)
     except (OwnerConfigError, OwnerKeysUnavailable):
         return JSONResponse(
             status_code=503,
@@ -179,7 +185,7 @@ async def _policy_without_static_key(
         return denied if denied is not None else await call_next(request)
     # SSO grants only the existing OWNER diagnostics scope, never SERVICE or
     # INTERNAL credentials. The original network policy and CSRF guard remain.
-    if _owner_diagnostics(policy) and await cloudflare_ui_owner(request, settings):
+    if _owner_diagnostics(policy) and (await cloudflare_ui_owner(request, settings) or await keycloak_ui_owner(request, settings)):
         return _same_origin_denial(request) or _private(await call_next(request))
     return None
 

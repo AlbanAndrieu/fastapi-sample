@@ -40,17 +40,19 @@ def owner_settings() -> tuple[str, str, frozenset[str]]:
     return issuer, audience, subjects
 
 
-async def signing_keys(issuer: str) -> list[dict[str, Any]]:
-    cached = _cache.get(issuer)
+async def signing_keys(issuer: str, certs_path: str = "/cdn-cgi/access/certs") -> list[dict[str, Any]]:
+    # Partagé avec Keycloak (`/protocol/openid-connect/certs`) : même cache borné, mêmes contrôles.
+    cache_key = issuer + certs_path
+    cached = _cache.get(cache_key)
     if cached is not None and time.monotonic() < cached[0]:
         return cached[1]
     async with _lock:
-        cached = _cache.get(issuer)
+        cached = _cache.get(cache_key)
         if cached is not None and time.monotonic() < cached[0]:
             return cached[1]
         try:
             async with httpx.AsyncClient(timeout=4, follow_redirects=False, trust_env=False) as client:
-                response = await client.get(issuer + "/cdn-cgi/access/certs")
+                response = await client.get(issuer + certs_path)
                 response.raise_for_status()
                 if len(response.content) > 131072:
                     raise ValueError("oversized JWKS")
@@ -72,7 +74,7 @@ async def signing_keys(issuer: str) -> list[dict[str, Any]]:
                 raise ValueError("missing RS256 keys")
         except (httpx.HTTPError, ValueError, TypeError) as exc:
             raise OwnerKeysUnavailable from exc
-        _cache[issuer] = (time.monotonic() + _CACHE_TTL, valid)
+        _cache[cache_key] = (time.monotonic() + _CACHE_TTL, valid)
         return valid
 
 

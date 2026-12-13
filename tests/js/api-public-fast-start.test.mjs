@@ -210,10 +210,10 @@ test("OWNER session is refreshed on return without storing a diagnostics key", (
 });
 
 test("owner status explicitly distinguishes read-only and OWNER authorization", () => {
-  assert.ok(
-    ownerSession.includes(
-      "Promise.all([ownerSessionAvailable(), diagnosticsReadAvailable()])",
-    ),
+  // Insensible au retour à la ligne imposé par Biome.
+  assert.match(
+    ownerSession,
+    /Promise\.all\(\[\s*ownerSessionAvailable\(\),\s*diagnosticsReadAvailable\(\),?\s*\]\)/,
   );
   assert.ok(
     ownerSession.includes("Owner locked. Read-only diagnostics permitted"),

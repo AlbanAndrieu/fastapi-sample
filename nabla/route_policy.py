@@ -81,6 +81,15 @@ _PREFIX_POLICIES: tuple[tuple[str, RoutePolicy], ...] = (
 )
 
 
+# Session owner : publique, chaque handler vérifie origine, réseau et identité.
+# Le callback Keycloak (PKCE) vérifie en plus l'état signé et le JWT.
+_SESSION_ROUTES = frozenset(
+    {("/api/ui/session", m) for m in ("GET", "HEAD", "POST")}
+    | {("/api/ui/session/logout", "POST")}
+    | {(p, m) for p in ("/api/ui/session/keycloak/login", "/api/ui/session/keycloak/callback") for m in ("GET", "HEAD")},
+)
+
+
 def _http_route_policy(path: str, method: str) -> RoutePolicy:
     if path == "/webhooks/github" and method == "POST":
         return RoutePolicy(Visibility.SERVICE, Credential.GITHUB_WEBHOOK)
@@ -88,7 +97,7 @@ def _http_route_policy(path: str, method: str) -> RoutePolicy:
         return RoutePolicy(Visibility.SERVICE, Credential.FEDERATION_HMAC)
     if path == "/metrics" and method in _READ_METHODS:
         return METRICS
-    if (path == "/api/ui/session" and method in {"GET", "HEAD", "POST"}) or (path == "/api/ui/session/logout" and method == "POST"):
+    if (path, method) in _SESSION_ROUTES:
         return PUBLIC
     if path in {"/api/site/catalog/v2", "/api/site/health/v2"} and method in _READ_METHODS:
         return SITE_CATALOG
