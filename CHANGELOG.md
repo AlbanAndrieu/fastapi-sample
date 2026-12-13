@@ -1,3 +1,10 @@
+# [1.68.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.67.1...1.68.0) (2026-12-13)
+
+
+### Features
+
+* **auth:** accept Keycloak owner identities validated by JWKS ([#538](https://github.com/AlbanAndrieu/fastapi-sample/issues/538)) ([f8b7f2b](https://github.com/AlbanAndrieu/fastapi-sample/commit/f8b7f2be5f28e37fa70e480a0ae768496b64d727)), closes [#525](https://github.com/AlbanAndrieu/fastapi-sample/issues/525) [#534](https://github.com/AlbanAndrieu/fastapi-sample/issues/534)
+
 ## [1.67.1](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.67.0...1.67.1) (2026-12-13)
 
 
