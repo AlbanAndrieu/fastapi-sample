@@ -13,6 +13,7 @@ from datetime import datetime, timedelta, timezone
 import hashlib
 import hmac
 import json
+import math
 import os
 import re
 import secrets
@@ -25,6 +26,7 @@ from fastapi.responses import JSONResponse
 import httpx
 
 from nabla.api.runtime_environment import fastapi_cloud_runtime_detected, homelab_runtime_detected
+from nabla.api.site_health_visibility import inactive_entity_refs
 from nabla.config_settings import get_settings
 
 PATH = "/federation/services"
@@ -47,7 +49,9 @@ _DAILY_SENDS = 24
 _REF = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 _REVISION = re.compile(r"^sha256:[0-9a-f]{64}$")
 _SIGNATURE = re.compile(r"^sha256=[0-9a-f]{64}$")
-_STATES = frozenset({"ok", "warn", "fail", "scheduled", "unknown"})
+# "inactive": déclaré mais pas déployé sur TrueNAS (planned, disabled, retired).
+# Seul TrueNAS l'observe ; Cloud retire alors le service de sa vue publique.
+_STATES = frozenset({"ok", "warn", "fail", "scheduled", "unknown", "inactive"})
 _VIEW_ATTEMPTS = 4
 _VIEW_RETRY_SECONDS = 30.0  # The health board refreshes in the background.
 _received: dict[str, Any] | None = None
@@ -57,6 +61,14 @@ _RESPONSE_HEADERS = {"Cache-Control": "private, no-store"}
 
 def _enabled() -> bool:
     return os.getenv("TRUENAS_SERVICE_STATUS_RELAY_ENABLED", "").strip().lower() == "true"
+
+
+def _send_inactive() -> bool:
+    """Off by default: an older Cloud rejects the whole payload on an unknown state.
+
+    Turn it on in TrueNAS only once Cloud runs a release that accepts "inactive".
+    """
+    return os.getenv("TRUENAS_SERVICE_STATUS_RELAY_SEND_INACTIVE", "").strip().lower() == "true"
 
 
 def _secret() -> str:
@@ -281,6 +293,30 @@ def send_due(now: float) -> bool:
     return len(_sent_at) < _DAILY_SENDS and not (_sent_at and now - _sent_at[-1] < _MIN_GAP)
 
 
+def inactive_rows(catalog: Any, board: object, age: int) -> list[dict[str, Any]]:
+    """Mirror the public UI's inactive classification, without a second policy.
+
+    The canonical projection excludes retired/deprecated catalog entries even
+    when no board row exists, and only excludes planned/disabled services when
+    a matching board row explicitly reports not_deployed. Names must remain
+    unambiguous; a stale relay cannot hide an active Cloud service.
+    """
+    if type(age) is not int or not 0 <= age < TTL:
+        return []
+    entities = [entity for entity in catalog.entities if entity.kind in ("API", "Component", "Resource")]
+    names = Counter(entity.metadata.name for entity in entities)
+    inactive = inactive_entity_refs(entities, board)
+
+    return sorted(
+        (
+            {"id": entity.metadata.name, "state": "inactive", "age": age}
+            for entity in entities
+            if entity.entityRef in inactive and names[entity.metadata.name] == 1 and len(entity.metadata.name) <= 128 and _REF.fullmatch(entity.metadata.name)
+        ),
+        key=lambda row: row["id"],
+    )
+
+
 async def send(rows: list[dict[str, Any]], revision: str, *, transport: httpx.AsyncBaseTransport | None = None) -> str:
     """Sign and POST already public rows; this request is what wakes Cloud."""
     if not enabled_producer():
@@ -332,9 +368,17 @@ async def wake_once(app: Any) -> str:
     # Keep the existing public allowlist and relay schedule, but carry the
     # actual probe age from the passive local snapshot when it is available.
     from nabla.api import health_board
-    from nabla.api.site_health_v2 import project_site_health_v2
+    from nabla.api.site_health_v2 import (
+        _finite_nonnegative_age,
+        project_site_health_v2,
+    )
 
     board = await health_board.peek_public_health_board_snapshot()
+    # Missing/non-finite/negative snapshot age is not fresh zero-second evidence.
+    # Round up fractional ages to avoid extending the signed relay validity.
+    raw_board_age = board.get("age_seconds") if isinstance(board, dict) else None
+    checked_board_age = _finite_nonnegative_age(raw_board_age)
+    board_age = math.ceil(checked_board_age) if checked_board_age is not None else TTL
     projected = project_site_health_v2(catalog, board)
     age_by_ref = {item.entityRef: item for item in projected.observations}
     ref_by_name = {entity.metadata.name: entity.entityRef for entity in catalog.entities if entity.kind in ("API", "Component", "Resource")}
@@ -344,10 +388,13 @@ async def wake_once(app: Any) -> str:
         if observation is not None and observation.state == row["state"]:
             age = observation.ageSeconds
             if age is None:
-                age = max(0, int(board.get("age_seconds", 0)))
+                age = board_age
             if age < TTL:
                 rows.append({**row, "age": age})
-    return await send(rows, catalog.catalogRevision)
+    if _send_inactive():
+        relayed = {row["id"] for row in rows}
+        rows.extend(row for row in inactive_rows(catalog, board, board_age) if row["id"] not in relayed)
+    return await send(rows[:MAX_ROWS], catalog.catalogRevision)
 
 
 def next_wake(now: datetime) -> datetime:

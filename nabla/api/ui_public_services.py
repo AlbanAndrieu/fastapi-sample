@@ -28,7 +28,8 @@ from nabla.api.site_architecture_catalog import (
     load_catalog_snapshot,
     project_site_catalog_v2,
 )
-from nabla.api.site_health_v2 import inactive_entity_refs, project_site_health_v2, verified_health_by_service_id
+from nabla.api.site_health_v2 import project_site_health_v2, verified_health_by_service_id
+from nabla.api.site_health_visibility import inactive_entity_refs
 from nabla.api.runtime_environment import fastapi_cloud_runtime_detected
 
 State = Literal["ok", "warn", "fail", "unknown", "scheduled"]
@@ -199,9 +200,11 @@ async def _with_relayed_states(projected: PublicUiServices, catalog: SiteArchite
         }
         reverse = {name: ident for ident, name in ref_to_name.items()}
         if len(reverse) == len(ref_to_name):
+            # TrueNAS alone sees what is not deployed: drop it, as TrueNAS does.
             services = [
                 service.model_copy(update={"state": relayed[reverse[service.name]]}) if service.name in reverse and reverse[service.name] in relayed else service
                 for service in projected.services
+                if relayed.get(reverse.get(service.name, "")) != "inactive"
             ]
             if services != projected.services:
                 # An old relayed sample is history, never a current verdict.

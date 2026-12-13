@@ -418,3 +418,23 @@ async def test_cold_cloud_replica_first_page_uses_redis_light_samples(monkeypatc
         light.reset_light_public_checks()
     assert {item.name: item.state for item in result.services} == {"Garage": "ok", "postgres": "unknown"}
     assert result.boardState == expected
+
+
+@pytest.mark.asyncio
+async def test_relayed_inactive_service_is_dropped_from_the_cloud_view(monkeypatch):
+    """Only TrueNAS sees "not deployed": Cloud hides it as TrueNAS does."""
+    catalog = _catalog()
+    monkeypatch.setitem(ui_public_services._backstage_backoff, "retry_after", 0.0)
+    monkeypatch.setattr(ui_public_services, "fetch_site_catalog_v2", AsyncMock(return_value=catalog))
+    monkeypatch.setattr(ui_public_services, "_public_board_reader", AsyncMock(return_value={"state": "pending"}))
+    monkeypatch.setattr(ui_public_services, "fastapi_cloud_runtime_detected", lambda _host: True)
+    monkeypatch.setenv("FASTAPI_CLOUD_PUBLIC_LIGHT_PROBES_ENABLED", "false")
+    monkeypatch.setattr(
+        ui_public_services.public_status_relay,
+        "read_states",
+        AsyncMock(return_value=({"garage": "inactive", "postgres": "ok"}, 10.0)),
+    )
+    monkeypatch.setattr(ui_public_services, "write_public_directory_redis", AsyncMock())
+    result = await ui_public_services.get_public_ui_services(None)
+    assert {item.name: item.state for item in result.services} == {"postgres": "ok"}
+    assert result.boardState == "fresh"
