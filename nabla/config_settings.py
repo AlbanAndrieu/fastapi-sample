@@ -360,7 +360,7 @@ class _Settings(DatabaseSettings):
     # Identité owner Keycloak (JWT validés localement par JWKS) : désactivée tant
     # que KEYCLOAK_OWNER_SUBJECTS est vide. Les clients autorisés sont comparés à `azp`.
     keycloak_owner_subjects: Optional[str] = None
-    keycloak_owner_clients: str = "fastapi-sample-owner,fastapi-sample-cli"
+    keycloak_owner_clients: str = "fastapi-sample,fastapi-sample-cli"
 
     metrics_enabled: bool = True
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
