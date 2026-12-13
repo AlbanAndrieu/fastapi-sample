@@ -22,7 +22,11 @@ async function flush() {
 
 // Execute the real OWNER controller with a simulated DOM. No browser,
 // credentials, network or npm dependencies. Only synthetic keys are used.
-function makeOwnerSession({ postStatus = 200, postCode = null } = {}) {
+function makeOwnerSession({
+  postStatus = 200,
+  postCode = null,
+  authenticated = false,
+} = {}) {
   const calls = [];
   const events = [];
   const elements = new Map();
@@ -78,7 +82,7 @@ function makeOwnerSession({ postStatus = 200, postCode = null } = {}) {
       return {
         ok: true,
         status: 200,
-        json: async () => ({ authenticated: false, readOnlyDiagnostics: true }),
+        json: async () => ({ authenticated, readOnlyDiagnostics: true }),
       };
     },
     withRequestDeadline: async (callback) => callback(undefined),
@@ -90,6 +94,40 @@ function makeOwnerSession({ postStatus = 200, postCode = null } = {}) {
   const api = runInNewContext(compiled, context, { timeout: 1000 });
   return { api, element, events, calls };
 }
+
+test("signed owner session needs no additional unlock", async () => {
+  const f = makeOwnerSession({ authenticated: true });
+  f.api.installOwnerSessionControls(() => f.events.push("authorized"));
+  // The controller refreshes status asynchronously; wait for its signed
+  // session read, then let its DOM update callback complete.
+  assert.equal(await f.api.ownerSessionAvailable(), true);
+  await new Promise((resolve) => setImmediate(resolve));
+  await flush();
+
+  assert.match(
+    f.element("owner-session-state").textContent,
+    /Owner session active/,
+  );
+  assert.doesNotMatch(
+    f.element("owner-session-state").textContent,
+    /Open detailed diagnostics/,
+  );
+  assert.equal(f.element("owner-session-login").hidden, true);
+  assert.equal(f.element("owner-session-logout").hidden, false);
+  assert.equal(
+    f.element("owner-session-logout").textContent,
+    "End owner session",
+  );
+
+  await f.element("owner-session-logout").fire("click");
+  assert.ok(
+    f.calls.some(
+      (call) =>
+        call.path === "/api/ui/session/logout" && call.method === "POST",
+    ),
+  );
+  assert.ok(f.events.includes("reload"));
+});
 
 test("OWNER control installs one click handler and opens the form", async () => {
   const f = makeOwnerSession();

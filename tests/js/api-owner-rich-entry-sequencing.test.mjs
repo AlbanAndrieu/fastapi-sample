@@ -36,7 +36,12 @@ function boot(query, { authenticated = false, readable = false } = {}) {
         hidden: true,
         disabled: false,
         textContent: "",
-        parentElement: { appendChild: () => {} },
+        parentElement: {
+          appendChild: (node) => {
+            events.push(`appended:${node.id}`);
+            elements.set(node.id, node);
+          },
+        },
       });
     }
     return elements.get(id);
@@ -57,7 +62,10 @@ function boot(query, { authenticated = false, readable = false } = {}) {
       },
     },
     document: {
-      getElementById: (id) => element(id),
+      getElementById: (id) =>
+        id === "health-full-dashboard-link" || id === "owner-access-link"
+          ? elements.get(id) || null
+          : element(id),
       querySelectorAll: () => [],
       createElement: () => ({
         href: "",
@@ -85,7 +93,7 @@ function boot(query, { authenticated = false, readable = false } = {}) {
       if (name === "./api-health.js") {
         return Promise.resolve({});
       }
-      throw Error("Unexpected module " + name);
+      throw Error(`Unexpected module ${name}`);
     },
   };
   runInNewContext(script, context, { timeout: 1000 });
@@ -100,6 +108,28 @@ function boot(query, { authenticated = false, readable = false } = {}) {
 async function flush() {
   for (let i = 0; i < 8; i += 1) await Promise.resolve();
 }
+
+test("full dashboard has no self-link to detailed diagnostics", async () => {
+  const overview = boot("?operator=1");
+  await flush();
+  assert.ok(overview.events.includes("appended:health-full-dashboard-link"));
+  assert.equal(
+    overview.element("health-full-dashboard-link").textContent,
+    "Open detailed diagnostics",
+  );
+
+  const full = boot("?operator=1&ui_full=1", { authenticated: true });
+  await flush();
+  assert.ok(!full.events.includes("appended:health-full-dashboard-link"));
+  assert.match(
+    full.element("health-summary-text").textContent,
+    /Loading detailed diagnostics/,
+  );
+
+  const safe = boot("?operator=1&ui_full=1&ui_safe=1");
+  await flush();
+  assert.ok(!safe.events.includes("appended:health-full-dashboard-link"));
+});
 
 test("operator+full without authenticated OWNER remains clickable and public", async () => {
   const page = boot("?operator=1&ui_full=1");
