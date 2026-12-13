@@ -82,6 +82,37 @@ def test_never_pr_guard_cannot_be_widened_with_or(tmp_path: Path) -> None:
     assert "missing draft PR guard" in result.stderr
 
 
+def test_required_python_gates_are_explicit_exceptions(tmp_path: Path) -> None:
+    workflow_dir = tmp_path / ".github/workflows"
+    workflow_dir.mkdir(parents=True)
+    workflow = workflow_dir / "python.yml"
+    source = (
+        "name: Python package\non:\n  pull_request:\n"
+        "    types: [opened, ready_for_review]\n"
+        "jobs:\n  preflight:\n    runs-on: ubuntu-latest\n"
+        "  build:\n    needs: preflight\n"
+        "    if: ${{ always() && !cancelled() }}\n"
+        "    runs-on: ubuntu-latest\n"
+    )
+    workflow.write_text(source, encoding="utf-8")
+    assert _invoke(tmp_path).returncode == 0
+    workflow.write_text(
+        source.replace(
+            "  preflight:\n",
+            "  preflight:\n    if: github.event.pull_request.draft == false\n",
+        ),
+        encoding="utf-8",
+    )
+    result = _invoke(tmp_path)
+    assert result.returncode == 1
+    assert "required gate must run on Draft and Ready" in result.stderr
+    workflow.write_text(
+        source.replace("always() && !cancelled()", "false"),
+        encoding="utf-8",
+    )
+    assert _invoke(tmp_path).returncode == 1
+
+
 def _python_workflow(directory: Path, job: str) -> None:
     workflow_dir = directory / ".github/workflows"
     workflow_dir.mkdir(parents=True, exist_ok=True)

@@ -1,4 +1,4 @@
-"""Dependency-free guard against GitHub-hosted runner allocation for Draft PRs.
+"""Dependency-free guard for optional Draft jobs and required Python gates.
 
 This is a conservative L1 contract, not a substitute for actionlint/zizmor.
 """
@@ -20,10 +20,12 @@ NEVER_PR = re.compile(
 TRIGGER = re.compile(r"^  pull_request:\s*$", re.MULTILINE)
 REVIEW = re.compile(r"\bready_for_review\b")
 JOBS = re.compile(r"^  ([A-Za-z0-9_-]+):\s*$")
-# Gate déterministe requise : elle tourne aussi en Draft (#534, décision du
-# propriétaire du 13/12/2026, alignée sur AGENTS.md « Required checks run on
-# Draft and Ready PRs »). Liste fermée : tout autre job garde la garde Draft.
-DRAFT_REQUIRED = frozenset({("python.yml", "preflight"), ("python.yml", "build")})
+# Required ruleset contexts must run in Draft and Ready. This explicit allowlist
+# is intentionally narrower than a generic comment or opt-out marker.
+REQUIRED_DRAFT_JOBS = {
+    ("python.yml", "preflight"): None,
+    ("python.yml", "build"): "${{ always() && !cancelled() }}",
+}
 
 
 def workflow_jobs(source: str) -> list[tuple[str, str]]:
@@ -53,7 +55,7 @@ def workflow_jobs(source: str) -> list[tuple[str, str]]:
 
 
 def check_workflows(directory: Path) -> tuple[int, int, list[str]]:
-    """Require a review event and draft guard on every pull-request job."""
+    """Require a review event, unconditional required gates and optional job guards."""
     failures: list[str] = []
     workflows = 0
     jobs_checked = 0
@@ -77,8 +79,14 @@ def check_workflows(directory: Path) -> tuple[int, int, list[str]]:
             if not re.search(r"^    (?:runs-on|uses):", header, re.MULTILINE):
                 failures.append(f"{path.name}:{name}: missing runner/reusable workflow")
             draft_guarded = GUARD.search(header) and re.search(r"^    if:", header, re.MULTILINE)
-            exempt = (path.name, name) in DRAFT_REQUIRED
-            if not (exempt or draft_guarded or NEVER_PR.search(header)):
+            key = (path.name, name)
+            if key in REQUIRED_DRAFT_JOBS:
+                conditions = re.findall(r"^    if:\s*(.*)$", header, re.MULTILINE)
+                expected = REQUIRED_DRAFT_JOBS[key]
+                if conditions != ([] if expected is None else [expected]):
+                    failures.append(f"{path.name}:{name}: required gate must run on Draft and Ready")
+                continue
+            if not (draft_guarded or NEVER_PR.search(header)):
                 failures.append(f"{path.name}:{name}: missing draft PR guard")
     if workflows == 0:
         failures.append("no pull_request workflows found")
@@ -95,7 +103,7 @@ def main() -> int:
         for failure in failures:
             print(f"DRAFT_GUARD_FAIL {failure}", file=sys.stderr)
         return 1
-    print(f"DRAFT_GUARD_OK workflows={count} jobs={jobs} draft_required={len(DRAFT_REQUIRED)}")
+    print(f"DRAFT_GUARD_OK workflows={count} jobs={jobs}")
     return 0
 
 
