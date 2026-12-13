@@ -1,3 +1,17 @@
+## [1.69.1](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.69.0...1.69.1) (2026-12-13)
+
+
+### Bug Fixes
+
+* **h13:** pin Cloud ZAP shared CLI to merged Compose revision ([#541](https://github.com/AlbanAndrieu/fastapi-sample/issues/541)) ([84b6665](https://github.com/AlbanAndrieu/fastapi-sample/commit/84b6665fe8bb19b7c4a7d092b2e370a2ca6e8a13))
+
+# [1.69.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.68.1...1.69.0) (2026-12-13)
+
+
+### Features
+
+* **H13:** CLI commune pour ZAP Cloud et convergence DefectDojo/SARIF ([#540](https://github.com/AlbanAndrieu/fastapi-sample/issues/540)) ([eb3368a](https://github.com/AlbanAndrieu/fastapi-sample/commit/eb3368ae08d78e3169555c9d5e46ce52f003a682))
+
 ## [1.68.1](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.68.0...1.68.1) (2026-12-13)
 
 

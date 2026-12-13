@@ -44,3 +44,13 @@ def test_renovate_pr_url_is_scoped_to_approved_repo() -> None:
     assert "nabla-compose" in widget
     assert 'link.rel = "noopener noreferrer"' in widget
     assert "innerHTML" not in widget
+
+
+def test_lts_upgrade_review_is_visible_without_anonymous_exposure() -> None:
+    widget = (ROOT / "nabla/api/assets/api-service-version-evidence.js").read_text(
+        encoding="utf-8",
+    )
+    assert "ltsUpgradeAction" in widget
+    assert "ltsMissingUpgrades" in widget
+    assert "LTS upgrades to review" in widget
+    assert "innerHTML" not in widget

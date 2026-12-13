@@ -140,6 +140,18 @@ jobs:
           fetch-depth: 1
           persist-credentials: false
 
+      - name: Checkout shared H13 scan contract
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: AlbanAndrieu/nabla-compose
+          ref: 60862754a5ffa5050e20cabc88151a323df199f6
+          path: .security-scanners/nabla-contract
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/security/scan-contract.py
+            scripts/security/nuclei-preflight.py
+          sparse-checkout-cone-mode: false
+
       - name: Verify Cloud DAST surfaces and prepare run attribution
         id: preflight_cloud
         continue-on-error: true
@@ -147,6 +159,8 @@ jobs:
         run: |
           set -euo pipefail
           umask 077
+          contract_dir="${GITHUB_WORKSPACE}/.security-scanners/nabla-contract"
+          test "$(git -C "$contract_dir" rev-parse HEAD)" = "60862754a5ffa5050e20cabc88151a323df199f6"
           headers="$(mktemp "${RUNNER_TEMP}/zap-cloud-headers.XXXXXX")"
           body="$(mktemp "${RUNNER_TEMP}/zap-cloud-body.XXXXXX")"
           trap 'rm -f -- "$headers" "$body"' EXIT
@@ -156,7 +170,7 @@ jobs:
             --header "X-Nabla-Scan: fastapi-sample/zap/${GITHUB_RUN_ID}" \
             --dump-header "$headers" --output "$body" --write-out '%{http_code}' \
             -- "${CLOUD_API_URL}")"
-          python3 scripts/security/scan_attribution.py verify-response "$status" "$headers"
+          python3 "$contract_dir/scripts/security/scan-contract.py" http-preflight "$status" "$headers" --mode 2xx
           grep -F 'id="health-board"' "$body" >/dev/null
           : > "$headers"
           : > "$body"
@@ -166,7 +180,7 @@ jobs:
             --header "X-Nabla-Scan: fastapi-sample/zap/${GITHUB_RUN_ID}" \
             --dump-header "$headers" --output "$body" --write-out '%{http_code}' \
             -- "${CLOUD_OPENAPI_URL}")"
-          python3 scripts/security/scan_attribution.py verify-response "$status" "$headers"
+          python3 "$contract_dir/scripts/security/scan-contract.py" http-preflight "$status" "$headers" --mode 2xx
           jq -e '.openapi | type == "string"' "$body" >/dev/null
           python3 scripts/security/scan_attribution.py cloud-zap-config
 
@@ -226,4 +240,3 @@ jobs:
               exit 1
             fi
           done
-

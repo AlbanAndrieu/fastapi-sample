@@ -120,18 +120,48 @@ def _latest_lts(payload: object) -> dict[str, Any] | None:
         return None
     eligible: list[tuple[tuple[int, int, int], str]] = []
     for item in releases:
-        if not isinstance(item, dict) or item.get("isLts") is not True:
+        if not isinstance(item, dict) or type(item.get("isLts")) is not bool:
+            return None
+        if not item["isLts"]:
             continue
         if item.get("isEol") is True or item.get("isMaintained") is False:
             continue
+        if item.get("isMaintained") is not True or item.get("isEol") is not False:
+            return None
         latest = item.get("latest")
         name = latest.get("name") if isinstance(latest, dict) else None
         parsed = _version(name) if isinstance(name, str) else None
-        if parsed is not None:
-            eligible.append((parsed, name))
+        if parsed is None:
+            return None
+        eligible.append((parsed, name))
     if eligible:
         return {"available": True, "version": max(eligible)[1]}
     return {"available": False} if releases else None
+
+
+def _lts_upgrade_action(
+    declared: object,
+    observed: object,
+    catalog_state: str,
+    runtime_state: str,
+) -> str:
+    """Advisory only; never infer that newer/non-LTS means vulnerable or EOL."""
+    if catalog_state == runtime_state == "not_applicable":
+        return "not_applicable"
+    desired, actual = _image(declared), _image(observed)
+    if desired is None or actual is None or desired[0] != actual[0]:
+        return "unknown"
+    if catalog_state in {"unknown", "stale"} or runtime_state in {"unknown", "stale"}:
+        return "unknown"
+    if catalog_state == "different" or runtime_state == "different":
+        return "branch_review"
+    if catalog_state == "behind":
+        return "catalog_update_review"
+    if catalog_state == "current" and runtime_state == "behind":
+        return "deployment_update_review"
+    if catalog_state == runtime_state == "current":
+        return "none"
+    return "unknown"
 
 
 def _renovate_login(login: object) -> bool:
@@ -360,6 +390,8 @@ def project_version_report(
                 runtime.stale,
             )
         )
+        catalog_lts = _lts_comparison(declared, lts.get(product) if product else None, False)
+        upgrade_action = _lts_upgrade_action(declared, observed, catalog_lts, lts_result)
         candidates = prs_by_file.get(path, [])
         repo = (_image(declared) or _image(observed) or ("", "", ""))[0]
         exact = [pr for pr in candidates if repo and repo in pr["imageRepos"]]
@@ -381,6 +413,8 @@ def project_version_report(
                 "catalogVersionState": state,
                 "ltsVersion": ((lts[product] or {}).get("version") if product and product in lts else None),
                 "ltsState": lts_result,
+                "catalogLtsState": catalog_lts,
+                "ltsUpgradeAction": upgrade_action,
                 "ltsSource": f"{_EOL}/{product}/" if product else None,
                 "renovateState": renovate,
                 "renovatePrs": links,
@@ -389,6 +423,7 @@ def project_version_report(
     counts = Counter(item["catalogVersionState"] for item in services)
     lts_counts = Counter(item["ltsState"] for item in services)
     renovate_counts = Counter(item["renovateState"] for item in services)
+    upgrade_counts = Counter(item["ltsUpgradeAction"] for item in services)
     return {
         "schemaVersion": 1,
         "model": "homelab-service-version-drift",
@@ -401,6 +436,9 @@ def project_version_report(
             "catalogDrift": counts["drift"],
             "catalogUnknown": counts["unknown"] + counts["stale"],
             "ltsBehind": lts_counts["behind"],
+            "ltsMissingUpgrades": upgrade_counts["catalog_update_review"] + upgrade_counts["deployment_update_review"],
+            "ltsBranchReview": upgrade_counts["branch_review"],
+            "ltsUpgradeUnknown": upgrade_counts["unknown"],
             "ltsUnknown": lts_counts["unknown"] + lts_counts["stale"],
             "renovatePending": renovate_counts["pending"],
             "renovateUnknown": renovate_counts["unknown"],

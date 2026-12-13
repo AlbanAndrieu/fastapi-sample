@@ -1,4 +1,5 @@
 """Offline contracts for the shared, non-authenticating scan attribution."""
+
 from __future__ import annotations
 
 from pathlib import Path
@@ -31,13 +32,21 @@ def test_untracked_or_injected_run_is_rejected(run: str) -> None:
 
 
 def test_non_http_scanners_cannot_inject_http_headers() -> None:
-    for tool in ("ssh-audit", "pqcscan-ssh", "pqcscan-tls", "trivy", "semgrep",
-                 "betterleaks", "prowler", "codeql", "checkdmarc"):
+    for tool in (
+        "ssh-audit",
+        "pqcscan-ssh",
+        "pqcscan-tls",
+        "trivy",
+        "semgrep",
+        "betterleaks",
+        "prowler",
+        "codeql",
+        "checkdmarc",
+    ):
         assert ATTR["scan_run_ref"](tool, ENV) == f"fastapi-sample/{tool}/48169337873"
         with pytest.raises(ValueError):
             ATTR["http_scan_headers"](tool, ENV)
-    assert ATTR["scan_run_ref"]("ssh-audit", {"NABLA_SCAN_RUN_ID": "manual-CHG123"}) == \
-        "fastapi-sample/ssh-audit/manual-CHG123"
+    assert ATTR["scan_run_ref"]("ssh-audit", {"NABLA_SCAN_RUN_ID": "manual-CHG123"}) == "fastapi-sample/ssh-audit/manual-CHG123"
 
 
 def test_host_scoped_zap_rules_are_non_secret() -> None:
@@ -78,8 +87,11 @@ def test_final_http_block_and_mitigation_are_enforced_without_echo() -> None:
 
 
 def test_owned_preflight_rejects_foreign_origin_without_network() -> None:
-    for target in ("https://evil.example/", "http://fastapi-sample.fastapicloud.dev/",
-                   "https://fastapi-sample.fastapicloud.dev.evil/"):
+    for target in (
+        "https://evil.example/",
+        "http://fastapi-sample.fastapicloud.dev/",
+        "https://fastapi-sample.fastapicloud.dev.evil/",
+    ):
         with pytest.raises(ValueError, match="UNAPPROVED_TARGET"):
             ATTR["preflight_public_origin"](target, "nuclei", ENV)
 
@@ -101,7 +113,9 @@ def test_integrated_zap_nuclei_workflows_keep_scope_and_policy() -> None:
     local = (ROOT / "scripts/security/run_security_scans.py").read_text(encoding="utf-8")
     truenas = (ROOT / "scripts/security/zap_access_scan.py").read_text(encoding="utf-8")
     assert "cloud-zap-config" in workflow
-    assert "verify-response" in workflow
+    assert workflow.count('scan-contract.py" http-preflight "$status" "$headers" --mode 2xx') == 2
+    assert "scan_attribution.py verify-response" not in workflow
+    assert "zap_access_scan.py preflight" in workflow
     assert workflow.count("-configfile /zap/wrk/.zap/scan-attribution.properties") == 2
     assert "X-Nabla-Scan: fastapi-sample/zap/${GITHUB_RUN_ID}" in workflow
     assert "github.ref == 'refs/heads/master'" in workflow

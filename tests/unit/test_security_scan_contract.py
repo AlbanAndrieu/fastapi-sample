@@ -68,3 +68,13 @@ def test_modern_zizmor_is_mandatory_without_stale_megalinter_duplicate() -> None
     assert ".venv/bin/prek run zizmor --all-files --show-diff-on-failure" in workflow
     assert ".venv/bin/prek run actionlint --all-files --show-diff-on-failure" in workflow
     assert "REPOSITORY_TRIVY_DISABLE_ERRORS: false" in cfg
+
+
+def test_cloud_zap_uses_immutable_shared_http_contract() -> None:
+    workflow = (ROOT / ".github/workflows/security-zap.yml").read_text()
+    assert "repository: AlbanAndrieu/nabla-compose" in workflow
+    assert "ref: 60862754a5ffa5050e20cabc88151a323df199f6" in workflow
+    assert workflow.count('scan-contract.py" http-preflight "$status" "$headers" --mode 2xx') == 2
+    assert "scan_attribution.py verify-response" not in workflow
+    assert 'id="health-board"' in workflow
+    assert "zap_access_scan.py preflight" in workflow
