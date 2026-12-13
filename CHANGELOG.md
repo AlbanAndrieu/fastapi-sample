@@ -1,3 +1,10 @@
+## [1.68.1](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.68.0...1.68.1) (2026-12-13)
+
+
+### Bug Fixes
+
+* **auth:** use the fastapi-sample Keycloak client for the owner login ([#539](https://github.com/AlbanAndrieu/fastapi-sample/issues/539)) ([e899342](https://github.com/AlbanAndrieu/fastapi-sample/commit/e89934283bb136af3c7aae7b6361a3644a2229f8))
+
 # [1.68.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.67.1...1.68.0) (2026-12-13)
 
 
