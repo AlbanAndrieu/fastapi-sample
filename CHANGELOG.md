@@ -1,3 +1,10 @@
+## [1.67.1](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.67.0...1.67.1) (2026-12-13)
+
+
+### Bug Fixes
+
+* **dast:** stop production 500s behind ZAP 10023, switch to pwdlib, keep /test dev-only ([#537](https://github.com/AlbanAndrieu/fastapi-sample/issues/537)) ([08143dd](https://github.com/AlbanAndrieu/fastapi-sample/commit/08143ddd5777e39c8f8017d2cfbbfabeef47969a)), closes [#525](https://github.com/AlbanAndrieu/fastapi-sample/issues/525) [#534](https://github.com/AlbanAndrieu/fastapi-sample/issues/534)
+
 # [1.67.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.66.2...1.67.0) (2026-12-13)
 
 
