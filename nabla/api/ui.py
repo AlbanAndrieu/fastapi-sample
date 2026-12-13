@@ -180,6 +180,7 @@ def render_api_root_page(
                 <div class="health-board-meta" id="owner-session-panel" hidden role="group" aria-label="Owner diagnostics access">
                     <span id="owner-session-state" role="status">Operator mode requires authentication.</span>
                     <button type="button" id="owner-session-login">Unlock diagnostics</button>
+                    <a id="owner-session-keycloak" href="/api/ui/session/keycloak/login">Sign in with Keycloak</a>
                     <button type="button" id="owner-session-logout" hidden>Lock diagnostics</button>
                     <form id="owner-session-form" hidden autocomplete="off">
                         <label for="owner-session-key">Diagnostics access key (not stored)</label>

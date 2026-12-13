@@ -357,6 +357,10 @@ class _Settings(DatabaseSettings):
     keycloak_realm: Annotated[Optional[str], Field(min_length=1)] = None
     keycloak_client_id: Annotated[Optional[str], Field(min_length=1)] = None
     keycloak_client_secret: Annotated[Optional[SecretStr], Field(min_length=8)] = None
+    # Identité owner Keycloak (JWT validés localement par JWKS) : désactivée tant
+    # que KEYCLOAK_OWNER_SUBJECTS est vide. Les clients autorisés sont comparés à `azp`.
+    keycloak_owner_subjects: Optional[str] = None
+    keycloak_owner_clients: str = "fastapi-sample-owner,fastapi-sample-cli"
 
     metrics_enabled: bool = True
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"

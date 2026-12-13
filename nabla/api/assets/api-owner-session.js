@@ -22,7 +22,8 @@ async function sessionCapabilities() {
       return {
         authenticated: status.authenticated === true,
         readOnly: status.readOnlyDiagnostics === true,
-        provider: status.provider === "cloudflare_access" ? "cloudflare_access" : "",
+        provider:
+          status.provider === "cloudflare_access" ? "cloudflare_access" : "",
       };
     }, SESSION_DEADLINE_MS).catch(() => ({
       // Fail closed for diagnostic/owner capabilities; the public directory
@@ -62,15 +63,21 @@ export function installOwnerSessionControls(onAuthenticated) {
   function update(authenticated, readable = false, provider = "") {
     activeProvider = authenticated ? provider : "";
     state.textContent = authenticated
-      ? (activeProvider === "cloudflare_access"
-          ? "Owner authorized via Cloudflare Access."
-          : "Owner authorized (20 minute session). Use Open detailed diagnostics for service probes.")
+      ? activeProvider === "cloudflare_access"
+        ? "Owner authorized via Cloudflare Access."
+        : "Owner authorized (20 minute session). Use Open detailed diagnostics for service probes."
       : readable
         ? "Owner locked. Read-only diagnostics permitted; sign in for OWNER access."
         : "Owner locked. Public service status remains available.";
     login.hidden = authenticated;
+    // Lien PKCE Keycloak (facultatif dans le gabarit) : masqué une fois la session ouverte.
+    const keycloak = document.getElementById("owner-session-keycloak");
+    if (keycloak) keycloak.hidden = authenticated;
     logout.hidden = !authenticated;
-    logout.textContent = activeProvider === "cloudflare_access" ? "Sign out of Cloudflare Access" : "Lock diagnostics";
+    logout.textContent =
+      activeProvider === "cloudflare_access"
+        ? "Sign out of Cloudflare Access"
+        : "Lock diagnostics";
     form.hidden = true;
     input.value = "";
     if (previousAuthentication !== authenticated) {
@@ -92,11 +99,14 @@ export function installOwnerSessionControls(onAuthenticated) {
     if (!form.hidden) return;
     const check = ++sessionCheck;
     resetOwnerSessionStatus();
-    void Promise.all([ownerSessionAvailable(), diagnosticsReadAvailable()])
-      .then(async ([authenticated, readable]) => {
-        const { provider } = await sessionCapabilities();
-        if (check === sessionCheck && form.hidden) update(authenticated, readable, provider);
-      });
+    void Promise.all([
+      ownerSessionAvailable(),
+      diagnosticsReadAvailable(),
+    ]).then(async ([authenticated, readable]) => {
+      const { provider } = await sessionCapabilities();
+      if (check === sessionCheck && form.hidden)
+        update(authenticated, readable, provider);
+    });
   }
   refreshStatus();
   window.addEventListener("online", refreshStatus);
@@ -158,7 +168,7 @@ export function installOwnerSessionControls(onAuthenticated) {
           );
         }
         throw new Error(
-          "Diagnostics login unavailable (HTTP " + response.status + ").",
+          `Diagnostics login unavailable (HTTP ${response.status}).`,
         );
       }
       resetOwnerSessionStatus();

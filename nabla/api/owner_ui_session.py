@@ -3,17 +3,20 @@
 Never store DIAGNOSTICS_ACCESS_KEY in a cookie, page or localStorage.
 Owner CIDR is enforced unless the explicitly temporary remote-access switch is enabled.
 """
+
 from __future__ import annotations
 
+import base64
 import hmac
 import re
 import secrets
 import time
 from hashlib import sha256
-from urllib.parse import urlsplit
+from urllib.parse import urlencode, urlsplit
 
+import httpx
 from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, RedirectResponse, Response
 from pydantic import SecretStr
 
 from nabla.api.runtime_environment import homelab_runtime_detected
@@ -21,6 +24,12 @@ from nabla.cloudflare_ops_access import OwnerConfigError, OwnerKeysUnavailable, 
 from nabla.config_settings import get_settings
 from nabla.diagnostics_readonly_mode import public_diagnostics_readonly_enabled
 from nabla.homelab_trusted_ip import owner_source_permitted
+from nabla.keycloak_owner_access import (
+    BROWSER_CLIENT_ID,
+    keycloak_owner_enabled,
+    keycloak_owner_settings,
+    verify_keycloak_owner_token,
+)
 
 COOKIE_NAME = "__Host-nabla-ops"
 SESSION_SECONDS = 1200
@@ -31,6 +40,11 @@ _DENY_HEADERS = {
 }
 _TOKEN_NONCE = re.compile(r"^[0-9a-f]{32}$")
 _TOKEN_SIGNATURE = re.compile(r"^[0-9a-f]{64}$")
+KEYCLOAK_LOGIN_COOKIE = "__Host-nabla-kc"
+KEYCLOAK_LOGIN_SECONDS = 600
+_CALLBACK_PATH = "/api/ui/session/keycloak/callback"
+_HOST = re.compile(r"^[A-Za-z0-9.-]{1,253}(:[0-9]{1,5})?$")
+_URLSAFE = re.compile(r"^[A-Za-z0-9_-]{16,128}$")
 
 
 def _secret(settings: object) -> str | None:
@@ -59,11 +73,7 @@ def owner_cookie_valid(token: str | None, settings: object, *, now: int | None =
     if not secret:
         return False
     parts = token.split(".")
-    if (
-        len(parts) != 4
-        or not _TOKEN_NONCE.fullmatch(parts[2])
-        or not _TOKEN_SIGNATURE.fullmatch(parts[3])
-    ):
+    if len(parts) != 4 or not _TOKEN_NONCE.fullmatch(parts[2]) or not _TOKEN_SIGNATURE.fullmatch(parts[3]):
         return False
     try:
         issued, expiry = int(parts[0]), int(parts[1])
@@ -94,11 +104,55 @@ async def cloudflare_ui_owner(request: Request, settings: object) -> bool:
     return True
 
 
+def request_bearer(request: Request) -> str:
+    scheme, _, value = request.headers.get("Authorization", "").partition(" ")
+    return value.strip() if scheme.lower() == "bearer" else ""
+
+
+async def keycloak_ui_owner(request: Request, settings: object) -> bool:
+    """Bearer Keycloak owner sur les API owner ; une clé statique en Bearer échoue ici puis suit son contrôle."""
+    token = request_bearer(request)
+    if token.count(".") != 2 or not keycloak_owner_enabled() or not owner_source_permitted(request.scope, settings):
+        return False
+    try:
+        await verify_keycloak_owner_token(token)
+    except (OwnerConfigError, OwnerKeysUnavailable, OwnerUnauthorized):
+        return False
+    return True
+
+
+def _login_cookie(secret: str, state: str, verifier: str, *, now: int | None = None) -> str:
+    payload = f"{state}.{verifier}.{(int(time.time()) if now is None else now) + KEYCLOAK_LOGIN_SECONDS}"
+    return payload + "." + _signature(secret, "keycloak-login:" + payload)
+
+
+def _login_cookie_values(token: str | None, secret: str, *, now: int | None = None) -> tuple[str, str] | None:
+    parts = (token or "").split(".")
+    if len(parts) != 4 or not _URLSAFE.fullmatch(parts[0]) or not _URLSAFE.fullmatch(parts[1]) or not _TOKEN_SIGNATURE.fullmatch(parts[3]):
+        return None
+    try:
+        expiry = int(parts[2])
+    except ValueError:
+        return None
+    if expiry <= (int(time.time()) if now is None else now):
+        return None
+    if not hmac.compare_digest(parts[3], _signature(secret, "keycloak-login:" + ".".join(parts[:3]))):
+        return None
+    return parts[0], parts[1]
+
+
+def _redirect_uri(request: Request) -> str | None:
+    # Keycloak n'accepte que les redirect_uri déclarées du client : l'hôte n'est qu'un sélecteur.
+    host = request.headers.get("host", "")
+    return f"https://{host}{_CALLBACK_PATH}" if _HOST.fullmatch(host) else None
+
+
 def owner_ui_authenticated(request: Request, settings: object) -> bool:
     if getattr(request.state, "cloudflare_ui_owner_verified", False):
         return True
     return owner_source_permitted(request.scope, settings) and owner_cookie_valid(
-        request.cookies.get(COOKIE_NAME), settings,
+        request.cookies.get(COOKIE_NAME),
+        settings,
     )
 
 
@@ -122,6 +176,39 @@ def owner_cookie_write_allowed(request: Request) -> bool:
     )
 
 
+def _session_login_denial(request: Request, settings: object, secret: str | None) -> Response | None:
+    """Refus de POST /api/ui/session, dans l'ordre : configuration, origine, réseau, clé."""
+    if not secret:
+        return JSONResponse(
+            {"detail": "Operator authentication not configured", "code": "unconfigured"},
+            status_code=503,
+            headers=_DENY_HEADERS,
+        )
+    if not owner_cookie_write_allowed(request):
+        return JSONResponse(
+            {"detail": "Same-origin request required", "code": "origin_unverified"},
+            status_code=403,
+            headers=_DENY_HEADERS,
+        )
+    if not owner_source_permitted(request.scope, settings):
+        # Never disclose source addresses, proxy hops or CIDR values.
+        # Verify the trusted source BEFORE evaluating any submitted key
+        # to keep the login oracle unavailable to untrusted networks.
+        return JSONResponse(
+            {"detail": "Owner network not authorized", "code": "source_unverified"},
+            status_code=403,
+            headers=_DENY_HEADERS,
+        )
+    supplied = request.headers.get("X-Diagnostics-Key", "")
+    if not supplied or not hmac.compare_digest(supplied, secret):
+        return JSONResponse(
+            {"detail": "Unauthorized"},
+            status_code=401,
+            headers=_DENY_HEADERS,
+        )
+    return None
+
+
 def register_owner_ui_session_routes(app: FastAPI) -> None:
     """Exchange the owner key for a narrow, expiring HttpOnly browser session."""
 
@@ -140,32 +227,9 @@ def register_owner_ui_session_routes(app: FastAPI) -> None:
     async def session_login(request: Request) -> JSONResponse:
         settings = get_settings()
         secret = _secret(settings)
-        if not secret:
-            return JSONResponse(
-                {"detail": "Operator authentication not configured", "code": "unconfigured"},
-                status_code=503,
-                headers=_DENY_HEADERS,
-            )
-        if not owner_cookie_write_allowed(request):
-            return JSONResponse(
-                {"detail": "Same-origin request required", "code": "origin_unverified"},
-                status_code=403,
-                headers=_DENY_HEADERS,
-            )
-        if not owner_source_permitted(request.scope, settings):
-            # Never disclose source addresses, proxy hops or CIDR values.
-            # Verify the trusted source BEFORE evaluating any submitted key
-            # to keep the login oracle unavailable to untrusted networks.
-            return JSONResponse(
-                {"detail": "Owner network not authorized", "code": "source_unverified"},
-                status_code=403,
-                headers=_DENY_HEADERS,
-            )
-        supplied = request.headers.get("X-Diagnostics-Key", "")
-        if not supplied or not hmac.compare_digest(supplied, secret):
-            return JSONResponse(
-                {"detail": "Unauthorized"}, status_code=401, headers=_DENY_HEADERS,
-            )
+        denial = _session_login_denial(request, settings, secret)
+        if denial is not None:
+            return denial
         response = JSONResponse({"authenticated": True}, headers=_DENY_HEADERS)
         response.set_cookie(
             COOKIE_NAME,
@@ -182,7 +246,9 @@ def register_owner_ui_session_routes(app: FastAPI) -> None:
     async def session_logout(request: Request) -> JSONResponse:
         if not owner_cookie_write_allowed(request):
             return JSONResponse(
-                {"detail": "Same-origin request required"}, status_code=403, headers=_DENY_HEADERS,
+                {"detail": "Same-origin request required"},
+                status_code=403,
+                headers=_DENY_HEADERS,
             )
         cloudflare = await cloudflare_ui_owner(request, get_settings())
         payload = {"authenticated": False}
@@ -190,6 +256,96 @@ def register_owner_ui_session_routes(app: FastAPI) -> None:
             payload["provider"] = "cloudflare_access"
         response = JSONResponse(payload, headers=_DENY_HEADERS)
         response.delete_cookie(
-            COOKIE_NAME, secure=True, httponly=True, samesite="strict", path="/",
+            COOKIE_NAME,
+            secure=True,
+            httponly=True,
+            samesite="strict",
+            path="/",
         )
+        return response
+
+    register_keycloak_owner_login_routes(app)
+
+
+def _keycloak_login_denial(request: Request, settings: object) -> Response | None:
+    """Refus communs au login et au callback : configuration puis réseau owner."""
+    if not _secret(settings) or not keycloak_owner_enabled() or _redirect_uri(request) is None:
+        return JSONResponse({"detail": "Keycloak owner login not configured", "code": "unconfigured"}, status_code=503, headers=_DENY_HEADERS)
+    if not owner_source_permitted(request.scope, settings):
+        return JSONResponse({"detail": "Owner network not authorized", "code": "source_unverified"}, status_code=403, headers=_DENY_HEADERS)
+    return None
+
+
+async def _exchange_code(issuer: str, code: str, redirect_uri: str, verifier: str) -> str:
+    """Échange le code PKCE ; lève httpx.HTTPError/ValueError si Keycloak est indisponible."""
+    form = {
+        "grant_type": "authorization_code",
+        "code": code,
+        "redirect_uri": redirect_uri,
+        "client_id": BROWSER_CLIENT_ID,
+        "code_verifier": verifier,
+    }
+    async with httpx.AsyncClient(timeout=5, follow_redirects=False, trust_env=False) as client:
+        reply = await client.post(f"{issuer}/protocol/openid-connect/token", data=form)
+    token = reply.json().get("access_token", "") if reply.status_code == 200 else ""
+    return token if isinstance(token, str) else ""
+
+
+def register_keycloak_owner_login_routes(app: FastAPI) -> None:
+    """Connexion owner Keycloak (Authorization Code + PKCE) vers le cookie owner existant."""
+
+    @app.get("/api/ui/session/keycloak/login", include_in_schema=False)
+    async def keycloak_login(request: Request) -> Response:
+        settings = get_settings()
+        denial = _keycloak_login_denial(request, settings)
+        if denial is not None:
+            return denial
+        issuer, _clients, _subjects = keycloak_owner_settings()
+        state, verifier = secrets.token_urlsafe(24), secrets.token_urlsafe(48)
+        challenge = base64.urlsafe_b64encode(sha256(verifier.encode("ascii")).digest()).rstrip(b"=").decode("ascii")
+        params = {
+            "response_type": "code",
+            "client_id": BROWSER_CLIENT_ID,
+            "redirect_uri": _redirect_uri(request),
+            "scope": "openid",
+            "state": state,
+            "code_challenge": challenge,
+            "code_challenge_method": "S256",
+        }
+        response = RedirectResponse(f"{issuer}/protocol/openid-connect/auth?{urlencode(params)}", status_code=302, headers=_DENY_HEADERS)
+        # Lax : le retour depuis Keycloak est une navigation inter-sites de premier niveau.
+        response.set_cookie(
+            KEYCLOAK_LOGIN_COOKIE,
+            _login_cookie(_secret(settings), state, verifier),
+            max_age=KEYCLOAK_LOGIN_SECONDS,
+            secure=True,
+            httponly=True,
+            samesite="lax",
+            path="/",
+        )
+        return response
+
+    @app.get(_CALLBACK_PATH, include_in_schema=False)
+    async def keycloak_callback(request: Request) -> Response:
+        settings = get_settings()
+        denial = _keycloak_login_denial(request, settings)
+        if denial is not None:
+            return denial
+        secret = _secret(settings)
+        values = _login_cookie_values(request.cookies.get(KEYCLOAK_LOGIN_COOKIE), secret)
+        code = request.query_params.get("code", "")
+        if values is None or not code or len(code) > 4096 or not hmac.compare_digest(request.query_params.get("state", ""), values[0]):
+            return JSONResponse({"detail": "Unauthorized"}, status_code=401, headers=_DENY_HEADERS)
+        issuer, _clients, _subjects = keycloak_owner_settings()
+        try:
+            access_token = await _exchange_code(issuer, code, _redirect_uri(request), values[1])
+            await verify_keycloak_owner_token(access_token)
+        except (httpx.HTTPError, ValueError, AttributeError, OwnerConfigError, OwnerKeysUnavailable):
+            return JSONResponse({"detail": "Owner identity provider unavailable"}, status_code=503, headers=_DENY_HEADERS)
+        except OwnerUnauthorized:
+            return JSONResponse({"detail": "Unauthorized"}, status_code=401, headers=_DENY_HEADERS)
+        # Le jeton Keycloak n'est jamais stocké : il ouvre la même session HttpOnly courte que la clé owner.
+        response = RedirectResponse("/api?operator=1&ui_full=1", status_code=303, headers=_DENY_HEADERS)
+        response.set_cookie(COOKIE_NAME, create_owner_cookie(secret), max_age=SESSION_SECONDS, secure=True, httponly=True, samesite="strict", path="/")
+        response.delete_cookie(KEYCLOAK_LOGIN_COOKIE, secure=True, httponly=True, samesite="lax", path="/")
         return response
