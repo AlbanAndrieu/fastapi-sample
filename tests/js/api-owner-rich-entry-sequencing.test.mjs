@@ -109,11 +109,14 @@ async function flush() {
   for (let i = 0; i < 8; i += 1) await Promise.resolve();
 }
 
-test("detailed navigation is only offered before full mode, never as a self-link", async () => {
+test("full dashboard has no self-link to detailed diagnostics", async () => {
   const overview = boot("?operator=1");
   await flush();
   assert.ok(overview.events.includes("appended:health-full-dashboard-link"));
-  assert.equal(overview.element("health-full-dashboard-link").textContent, "Open detailed diagnostics");
+  assert.equal(
+    overview.element("health-full-dashboard-link").textContent,
+    "Open detailed diagnostics",
+  );
 
   const full = boot("?operator=1&ui_full=1", { authenticated: true });
   await flush();
