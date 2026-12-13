@@ -54,6 +54,23 @@ def workflow_jobs(source: str) -> list[tuple[str, str]]:
     return result
 
 
+def _job_failures(path_name: str, name: str, header: str) -> list[str]:
+    """Validate one job without relaxing the required Draft CI contexts."""
+    failures: list[str] = []
+    if not re.search(r"^    (?:runs-on|uses):", header, re.MULTILINE):
+        failures.append(f"{path_name}:{name}: missing runner/reusable workflow")
+    draft_guarded = GUARD.search(header) and re.search(r"^    if:", header, re.MULTILINE)
+    key = (path_name, name)
+    if key in REQUIRED_DRAFT_JOBS:
+        conditions = re.findall(r"^    if:\s*(.*)$", header, re.MULTILINE)
+        expected = REQUIRED_DRAFT_JOBS[key]
+        if conditions != ([] if expected is None else [expected]):
+            failures.append(f"{path_name}:{name}: required gate must run on Draft and Ready")
+    elif not (draft_guarded or NEVER_PR.search(header)):
+        failures.append(f"{path_name}:{name}: missing draft PR guard")
+    return failures
+
+
 def check_workflows(directory: Path) -> tuple[int, int, list[str]]:
     """Require a review event, unconditional required gates and optional job guards."""
     failures: list[str] = []
@@ -76,18 +93,7 @@ def check_workflows(directory: Path) -> tuple[int, int, list[str]]:
             failures.append(f"{path.name}: missing jobs")
         for name, header in jobs:
             jobs_checked += 1
-            if not re.search(r"^    (?:runs-on|uses):", header, re.MULTILINE):
-                failures.append(f"{path.name}:{name}: missing runner/reusable workflow")
-            draft_guarded = GUARD.search(header) and re.search(r"^    if:", header, re.MULTILINE)
-            key = (path.name, name)
-            if key in REQUIRED_DRAFT_JOBS:
-                conditions = re.findall(r"^    if:\s*(.*)$", header, re.MULTILINE)
-                expected = REQUIRED_DRAFT_JOBS[key]
-                if conditions != ([] if expected is None else [expected]):
-                    failures.append(f"{path.name}:{name}: required gate must run on Draft and Ready")
-                continue
-            if not (draft_guarded or NEVER_PR.search(header)):
-                failures.append(f"{path.name}:{name}: missing draft PR guard")
+            failures.extend(_job_failures(path.name, name, header))
     if workflows == 0:
         failures.append("no pull_request workflows found")
     return workflows, jobs_checked, failures
