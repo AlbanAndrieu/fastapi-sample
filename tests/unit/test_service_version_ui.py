@@ -26,7 +26,13 @@ def test_owner_only_js_does_not_run_on_public_directory() -> None:
     widget = (ROOT / "nabla/api/assets/api-service-version-evidence.js").read_text(
         encoding="utf-8",
     )
-    assert "if (authenticated) installServiceVersionOverview();" in module
+    owner = (ROOT / "nabla/api/assets/api-owner-evidence-overviews.js").read_text(
+        encoding="utf-8",
+    )
+    assert "if (authenticated) installOwnerEvidenceOverviews();" in module
+    assert "installServiceVersionOverview();" in owner
+    assert "installCryptoEvidenceOverview();" in owner
+    assert "api-owner-evidence-overviews" not in entry
     assert '"/api/homelab/versions"' in widget
     assert '"same-origin"' in widget
     assert "textContent" in widget
