@@ -18,7 +18,10 @@ const bootstrap = readFileSync(
 );
 const coordinator = readFileSync(
   fileURLToPath(
-    new URL("../../nabla/api/assets/api-owner-evidence-overviews.js", import.meta.url),
+    new URL(
+      "../../nabla/api/assets/api-owner-evidence-overviews.js",
+      import.meta.url,
+    ),
   ),
   "utf8",
 );
@@ -36,11 +39,15 @@ test("H13 crypto panel is installed only with an authenticated OWNER", () => {
     bootstrap.includes("if (authenticated) installOwnerEvidenceOverviews()"),
   );
   assert.ok(
-    coordinator.includes('import { installCryptoEvidenceOverview } from "./api-crypto-evidence.js"'),
+    coordinator.includes(
+      'import { installCryptoEvidenceOverview } from "./api-crypto-evidence.js"',
+    ),
   );
   assert.ok(coordinator.includes("installServiceVersionOverview()"));
   assert.ok(coordinator.includes("installCryptoEvidenceOverview()"));
-  assert.ok(!bootstrap.includes("if (readable) installOwnerEvidenceOverviews()"));
+  assert.ok(
+    !bootstrap.includes("if (readable) installOwnerEvidenceOverviews()"),
+  );
   assert.ok(source.includes('credentials: "same-origin"'));
   assert.ok(source.includes('cache: "no-store"'));
   assert.ok(source.includes("response.ok"));
