@@ -1,3 +1,10 @@
+## [1.69.3](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.69.2...1.69.3) (2026-12-13)
+
+
+### Bug Fixes
+
+* **owner-ui:** remove redundant diagnostics link and legacy lock wording ([#543](https://github.com/AlbanAndrieu/fastapi-sample/issues/543)) ([4a0b9d9](https://github.com/AlbanAndrieu/fastapi-sample/commit/4a0b9d9a3d66a6979bcaf9247f37b74cd8e9d55a))
+
 ## [1.69.2](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.69.1...1.69.2) (2026-12-13)
 
 
