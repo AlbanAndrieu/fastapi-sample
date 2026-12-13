@@ -1,3 +1,4 @@
+import { installCryptoEvidenceOverview } from "./api-crypto-evidence.js";
 import { installGlobalServiceFilter } from "./api-global-service-filter.js";
 import { installHealthBoardController } from "./api-health-controller.js";
 import { installHealthOperatorUx } from "./api-health-operator-ux.js";
@@ -76,7 +77,10 @@ async function bootstrapHealthUi() {
   installHealthBoardController();
   if (operatorMode) installOwnerSessionControls(() => window.location.reload());
   installServiceOperatorDiagnostics();
-  if (authenticated) installServiceVersionOverview();
+  if (authenticated) {
+    installServiceVersionOverview();
+    installCryptoEvidenceOverview();
+  }
   installServiceProbeDetails();
   installServiceProbeHelp();
   installServiceProbePlanes();
