@@ -181,7 +181,7 @@ def render_api_root_page(
                     <span id="owner-session-state" role="status">Operator mode requires authentication.</span>
                     <button type="button" id="owner-session-login">Unlock diagnostics</button>
                     <a id="owner-session-keycloak" href="/api/ui/session/keycloak/login">Sign in with Keycloak</a>
-                    <button type="button" id="owner-session-logout" hidden>Lock diagnostics</button>
+                    <button type="button" id="owner-session-logout" hidden>End owner session</button>
                     <form id="owner-session-form" hidden autocomplete="off">
                         <label for="owner-session-key">Diagnostics access key (not stored)</label>
                         <input id="owner-session-key" type="password" autocomplete="off" spellcheck="false">
