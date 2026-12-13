@@ -58,7 +58,9 @@ indépendamment** : H05 : Cloud/TrueNAS **1.67.0**, relais actif,
 `SEND_INACTIVE` OFF et **74 écarts** Cloud uniquement ; attendre board
 `fresh`, envoi HMAC observé, révision/TTL et rollback avant approbation
 d'activation. H17 : révision concordante, Site Alban **227 entités**,
-refus anonymes 401 ; **3 modules V1** à migrer avant retrait des routes.
+refus anonymes 401 ; **3 consommateurs V1 signalés mais non localisés**.
+Le test Site S0 interdit déjà les lecteurs catalogue V1 : demander chemins,
+routes et SHA avant de migrer, et préserver les routes anciennes jusque-là.
 H13 : SAST OFF et montage absent, **NOT_RUN**, owner Compose. CI : un
 échec L2 local `test_model_eval_use_cases` dépend du clone/venv sans cause
 établie ; ne pas désactiver la sandbox. [Détails datés](archive/2026-12-13-fastapi-p1-and-h05-h17-h13-evidence.md).
