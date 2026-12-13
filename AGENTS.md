@@ -23,6 +23,8 @@ In a clean, dedicated worktree, action 1 reads this policy and action 2 **calls 
 
 ## Mandatory execution protocol
 
+- CI: never use global GitHub Actions skip directives on feature/PR commits or inherited merge messages (including `[skip ci]`, `[ci skip]`, `[no ci]`, `[skip actions]`, `[actions skip]`, `skip-checks: true`). Use an explicit neutral message for reviewed base merges. Required checks run on Draft and Ready PRs; defer only optional jobs via scope/conditions. Verify exact-HEAD checks before merge; release-bot commits on the default branch are a separate exception.
+
 1. **Reuse an existing compatible open PR**. Inspect open PR ownership and `master`/HEAD first. If closed/merged or unrelated, use a separate reviewed branch. Preserve other agents' changes.
 2. **Synchronize before editing**: worktree sync and exact HEAD/base, rank changed paths and load task-specific skill. No side effects merely from discovery.
 3. L1 first: `just ui-quick` or targeted pytest / `just docs-links` for docs. For exhaustive local failures: `QUALITY_PYTEST_MAXFAIL=0 QUALITY_LOG_TAIL=80 bash scripts/agent-quality-gate.sh --fix`.
@@ -34,6 +36,7 @@ In a clean, dedicated worktree, action 1 reads this policy and action 2 **calls 
 
 | Work | Skill |
 | --- | --- |
+| Any code task (branch, tests, Draft PR) | `fastapi-sample-dev` |
 | CI, PR, L2/L3 | `local-first-quality` |
 | UI / runtime status | `homelab-runtime-status`, then nearby `tests/js/` |
 | HTTP API/DTO | `fastapi` |

@@ -28,7 +28,7 @@ concurrency:
 
 jobs:
   preflight:
-    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    # Deterministic gate also runs in Draft.
     name: Fast deterministic quality gate
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -159,12 +159,13 @@ jobs:
 
   build:
     needs: preflight
-    if: ${{ (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && needs.preflight.outputs.dependencies == 'true' }}
+    if: ${{ always() && !cancelled() }}
     name: Test dependencies and optionally build Python package
     runs-on: ubuntu-latest
     timeout-minutes: 55
     outputs:
       application_build_required: ${{ needs.preflight.outputs.build }}
+      dependencies_required: ${{ needs.preflight.outputs.dependencies }}
     env:
       PYTHON_VERSION: "3.13"
       TRUNK_API_TOKEN: ${{ secrets.TRUNK_API_TOKEN }}
@@ -190,17 +191,33 @@ jobs:
       UNLEASH_ENABLED: "false"
       STATSIG_ENABLED: "false"
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Require successful preflight and explicit dependency scope
+        env:
+          PREFLIGHT_RESULT: ${{ needs.preflight.result }}
+          DEPENDENCIES_REQUIRED: ${{ needs.preflight.outputs.dependencies }}
+        run: |
+          set -euo pipefail
+          [[ "$PREFLIGHT_RESULT" == success ]] || exit 1
+          case "$DEPENDENCIES_REQUIRED" in
+            true) echo 'Dependency validation required' ;;
+            false) echo 'Preflight passed; dependency validation not applicable to classified scope' ;;
+            *) exit 1 ;;
+          esac
+
+      - if: needs.preflight.outputs.dependencies == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
 
       - name: Set up Python
+        if: needs.preflight.outputs.dependencies == 'true'
         uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
         with:
           python-version: ${{ env.PYTHON_VERSION }}
 
       - name: Install uv
+        if: needs.preflight.outputs.dependencies == 'true'
         uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
         with:
           enable-cache: true
@@ -217,6 +234,7 @@ jobs:
           rm -rf .venv-runtime
 
       - name: Resolve and install locked project dependencies
+        if: needs.preflight.outputs.dependencies == 'true'
         id: dependency_sync
         shell: bash
         run: |
@@ -226,6 +244,7 @@ jobs:
           printf 'venv_mb=%s\n' "$(du -sm .venv | awk '{print $1}')" >> "${GITHUB_OUTPUT}"
 
       - name: Run repository pytest suite after dependency sync
+        if: needs.preflight.outputs.dependencies == 'true'
         id: pytest_suite
         shell: bash
         run: |
@@ -235,7 +254,7 @@ jobs:
             --junit-xml=junit.xml
 
       - name: Upload test results to Trunk.io
-        if: ${{ !cancelled() && env.TRUNK_API_TOKEN != '' }}
+        if: ${{ !cancelled() && needs.preflight.outputs.dependencies == 'true' && env.TRUNK_API_TOKEN != '' }}
         continue-on-error: true
         uses: trunk-io/analytics-uploader@385f1ccdf345b4532dc4b6c665dd432b702b8e28 # v2.1.2
         with:
@@ -280,7 +299,7 @@ jobs:
           printf 'dist_mb=%s\n' "$(du -sm dist | awk '{print $1}')" >> "${GITHUB_OUTPUT}"
 
       - name: Record full Python CI performance baseline
-        if: always()
+        if: always() && needs.preflight.outputs.dependencies == 'true'
         env:
           CI_DEPENDENCY_MODE: ${{ needs.preflight.outputs.dependency_mode }}
           AGENT_GATE_SECONDS: ${{ needs.preflight.outputs.agent_gate_seconds }}
@@ -294,7 +313,7 @@ jobs:
   redis-integration:
     name: Redis integration
     needs: build
-    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.draft == false }}
+    if: ${{ (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && needs.build.outputs.dependencies_required == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
@@ -361,7 +380,7 @@ jobs:
   postgres-integration:
     name: PostgreSQL integration
     needs: build
-    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.draft == false }}
+    if: ${{ (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && needs.build.outputs.dependencies_required == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:

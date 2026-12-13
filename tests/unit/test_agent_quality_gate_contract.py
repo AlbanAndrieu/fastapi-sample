@@ -217,9 +217,14 @@ def test_python_ci_runs_fast_gate_before_heavy_dependency_sync() -> None:
     assert "\n    needs: preflight\n" in workflow
     assert "\n    needs: build\n" in workflow
     reusable_condition = "github.event_name != 'pull_request' || github.event.pull_request.draft == false"
-    # Preflight, build, redis-integration, postgres-integration, sonarcloud,
-    # docker and mega-linter all honor the same draft/ready gate (since #365).
-    assert workflow.count(reusable_condition) == 7
+    # Required preflight/build run on Draft and Ready; optional integrations,
+    # SonarCloud, Docker and MegaLinter still defer until Ready.
+    assert workflow.count(reusable_condition) == 5
+    assert "if: ${{ always() && !cancelled() }}" in workflow
+    assert '[[ "$PREFLIGHT_RESULT" == success ]] || exit 1' in workflow
+    assert "Require successful preflight and explicit dependency scope" in workflow
+    assert "preflight:\n    if:" not in workflow
+    assert "needs.build.outputs.dependencies_required == 'true'" in workflow
     assert workflow.count("Upload test results to Trunk.io") == 1
     assert "actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9" in workflow
     assert "actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9" in workflow
