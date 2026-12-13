@@ -101,7 +101,9 @@ def test_integrated_zap_nuclei_workflows_keep_scope_and_policy() -> None:
     local = (ROOT / "scripts/security/run_security_scans.py").read_text(encoding="utf-8")
     truenas = (ROOT / "scripts/security/zap_access_scan.py").read_text(encoding="utf-8")
     assert "cloud-zap-config" in workflow
-    assert "verify-response" in workflow
+    assert workflow.count('scan-contract.py" http-preflight "$status" "$headers" --mode 2xx') == 2
+    assert "scan_attribution.py verify-response" not in workflow
+    assert "zap_access_scan.py preflight" in workflow
     assert workflow.count("-configfile /zap/wrk/.zap/scan-attribution.properties") == 2
     assert "X-Nabla-Scan: fastapi-sample/zap/${GITHUB_RUN_ID}" in workflow
     assert "github.ref == 'refs/heads/master'" in workflow
