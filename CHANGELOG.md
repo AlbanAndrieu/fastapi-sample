@@ -1,3 +1,10 @@
+## [1.69.1](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.69.0...1.69.1) (2026-12-13)
+
+
+### Bug Fixes
+
+* **h13:** pin Cloud ZAP shared CLI to merged Compose revision ([#541](https://github.com/AlbanAndrieu/fastapi-sample/issues/541)) ([84b6665](https://github.com/AlbanAndrieu/fastapi-sample/commit/84b6665fe8bb19b7c4a7d092b2e370a2ca6e8a13))
+
 # [1.69.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.68.1...1.69.0) (2026-12-13)
 
 

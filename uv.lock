@@ -2092,7 +2092,7 @@ wheels = [
 
 [[package]]
 name = "fastapi-sample"
-version = "1.69.0"
+version = "1.69.1"
 source = { editable = "." }
 dependencies = [
     { name = "a2a-sdk" },
