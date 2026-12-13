@@ -1,3 +1,10 @@
+# [1.70.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.69.3...1.70.0) (2026-12-13)
+
+
+### Features
+
+* **h13:** display private TLS SSH and PQC scan coverage in owner UI ([#545](https://github.com/AlbanAndrieu/fastapi-sample/issues/545)) ([4ac8908](https://github.com/AlbanAndrieu/fastapi-sample/commit/4ac8908558d99948594d9821c51093857bac7ce6))
+
 ## [1.69.3](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.69.2...1.69.3) (2026-12-13)
 
 
