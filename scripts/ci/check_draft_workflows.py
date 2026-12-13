@@ -20,6 +20,10 @@ NEVER_PR = re.compile(
 TRIGGER = re.compile(r"^  pull_request:\s*$", re.MULTILINE)
 REVIEW = re.compile(r"\bready_for_review\b")
 JOBS = re.compile(r"^  ([A-Za-z0-9_-]+):\s*$")
+# Gate déterministe requise : elle tourne aussi en Draft (#534, décision du
+# propriétaire du 13/12/2026, alignée sur AGENTS.md « Required checks run on
+# Draft and Ready PRs »). Liste fermée : tout autre job garde la garde Draft.
+DRAFT_REQUIRED = frozenset({("python.yml", "preflight"), ("python.yml", "build")})
 
 
 def workflow_jobs(source: str) -> list[tuple[str, str]]:
@@ -73,7 +77,8 @@ def check_workflows(directory: Path) -> tuple[int, int, list[str]]:
             if not re.search(r"^    (?:runs-on|uses):", header, re.MULTILINE):
                 failures.append(f"{path.name}:{name}: missing runner/reusable workflow")
             draft_guarded = GUARD.search(header) and re.search(r"^    if:", header, re.MULTILINE)
-            if not (draft_guarded or NEVER_PR.search(header)):
+            exempt = (path.name, name) in DRAFT_REQUIRED
+            if not (exempt or draft_guarded or NEVER_PR.search(header)):
                 failures.append(f"{path.name}:{name}: missing draft PR guard")
     if workflows == 0:
         failures.append("no pull_request workflows found")
@@ -90,7 +95,7 @@ def main() -> int:
         for failure in failures:
             print(f"DRAFT_GUARD_FAIL {failure}", file=sys.stderr)
         return 1
-    print(f"DRAFT_GUARD_OK workflows={count} jobs={jobs} github_minutes=0")
+    print(f"DRAFT_GUARD_OK workflows={count} jobs={jobs} draft_required={len(DRAFT_REQUIRED)}")
     return 0
 
 
