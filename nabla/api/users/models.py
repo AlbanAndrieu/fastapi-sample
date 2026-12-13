@@ -92,7 +92,8 @@ class UserRead(schemas.BaseUser[uuid.UUID]):
 
 
 class UserCreate(schemas.BaseUserCreate):
-    pass
+    # Colonne NOT NULL : ignoré par BaseUserCreate, /auth/register renvoyait 500 (ZAP 10023).
+    name: str = Field(min_length=1, max_length=100, pattern=r"^[^\x00]*$")
 
 
 class UserUpdate(schemas.BaseUserUpdate):
