@@ -5,9 +5,8 @@ import pytest
 from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordRequestForm
 from fastapi.testclient import TestClient
-from passlib.context import CryptContext
 
-from nabla.api.auth.jwt_tokens import create_access_token
+from nabla.api.auth.jwt_tokens import create_access_token, pwd_context
 from nabla.api.db.database import database
 from server_app import app
 from tests.unit.conftest import requires_env
@@ -65,7 +64,7 @@ async def login(request: Annotated[OAuth2PasswordRequestForm, Depends()]):
             detail="Invalid username or password",
         )
 
-    if not CryptContext().verify(user["password"], request.password):
+    if not pwd_context.verify(user["password"], request.password):
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Invalid username or password",

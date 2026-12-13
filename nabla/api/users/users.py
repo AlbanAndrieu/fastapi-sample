@@ -31,11 +31,12 @@ from nabla.api.users.me import WHOAMI_HANDLE, get_me
 from nabla.api.users.models import PublicUserProfile, User, UserIn, UserOut, get_user_db
 from nabla.utils.logger import logger
 from nabla.utils.prometheus import USER_REGISTRATIONS
+from nabla.api.dev_only import dev_only_enabled, require_dev_env
 
 # OAuth 2.0 access token `token_type` (RFC 6749 §5.1); public keyword, not a credential.
 OAUTH2_ACCESS_TOKEN_TYPE = "bearer"  # noqa: S105  # nosec B105
 
-router = APIRouter(prefix="/test")
+router = APIRouter(prefix="/test", include_in_schema=dev_only_enabled(), dependencies=[Depends(require_dev_env)])
 
 circuit_breaker_user = pybreaker.CircuitBreaker(fail_max=2, reset_timeout=10)
 
@@ -182,8 +183,8 @@ def register(user: UserIn, session: Annotated[Session, Depends(get_session)]):
     logger.info("user_action", action="register")
     # Your registration logic
     USER_REGISTRATIONS.inc()
-    user = {"id": 1, **user.model_dump()}
-    return {"status": "User created", "user": user}
+    # Réponse conforme à UserOut : l'ancien corps renvoyait le mot de passe en clair.
+    return UserOut(id=1, **user.model_dump(exclude={"password"}))
 
 
 @router.post("/login")

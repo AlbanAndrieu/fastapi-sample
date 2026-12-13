@@ -2,14 +2,18 @@ from datetime import datetime, timedelta
 
 import jwt
 from fastapi.security import OAuth2PasswordBearer
-from passlib.context import CryptContext
+from pwdlib import PasswordHash
+from pwdlib.hashers.argon2 import Argon2Hasher
+from pwdlib.hashers.bcrypt import BcryptHasher
 from pydantic import BaseModel
 
 from nabla.config_settings import get_settings
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/auth/token")
 
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+# pwdlib (comme fastapi-users) : passlib 1.7.4 casse avec bcrypt 5. Argon2 pour les
+# nouveaux hachages, bcrypt conservé pour vérifier les hachages existants.
+pwd_context = PasswordHash((Argon2Hasher(), BcryptHasher()))
 
 ACCESS_TOKEN_SECRET_KEY = get_settings().oauth_token_secret
 ACCESS_TOKEN_ALGORITHM = "HS256"  # noqa: S105  # nosec B105
