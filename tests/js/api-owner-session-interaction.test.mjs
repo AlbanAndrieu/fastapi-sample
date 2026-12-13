@@ -98,6 +98,10 @@ function makeOwnerSession({
 test("signed owner session needs no additional unlock", async () => {
   const f = makeOwnerSession({ authenticated: true });
   f.api.installOwnerSessionControls(() => f.events.push("authorized"));
+  // The controller refreshes status asynchronously; wait for its signed
+  // session read, then let its DOM update callback complete.
+  assert.equal(await f.api.ownerSessionAvailable(), true);
+  await new Promise((resolve) => setImmediate(resolve));
   await flush();
 
   assert.match(
