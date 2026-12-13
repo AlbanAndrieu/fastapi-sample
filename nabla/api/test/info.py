@@ -1,4 +1,4 @@
-from fastapi import APIRouter, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi_cache.decorator import cache
 from opentelemetry import trace
 from opentelemetry.trace.status import Status, StatusCode
@@ -6,8 +6,9 @@ from opentelemetry.trace.status import Status, StatusCode
 from nabla.api.demo.demo import uniform_secret
 from nabla.utils.logger import logger
 from nabla.utils.prometheus import ERROR_COUNT
+from nabla.api.dev_only import dev_only_enabled, require_dev_env
 
-router = APIRouter(prefix="/test")
+router = APIRouter(prefix="/test", include_in_schema=dev_only_enabled(), dependencies=[Depends(require_dev_env)])
 
 
 @router.get("/invalid")

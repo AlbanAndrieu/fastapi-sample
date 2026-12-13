@@ -12,6 +12,12 @@ from nabla.api.users.users import validate_is_authenticated
 from server_app import app
 
 
+@pytest.fixture(autouse=True)
+def _dev_env(monkeypatch):
+    # Les routes /test sont réservées à ENV=dev (nabla/api/dev_only.py).
+    monkeypatch.setenv("ENV", "dev")
+
+
 class _Result:
     def __init__(self, row):
         self._row = row
@@ -67,16 +73,12 @@ def test_login_unknown_user_is_401_not_500(client, field, value):
     assert response.json() == {"detail": "Invalid credentials"}
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="residual: passlib bcrypt backend breaks with bcrypt>=4.1 (ValueError in get_password_hash), see roadmap",
-)
 def test_register_uses_the_sync_session(client):
     http, session = client
     response = http.post("/test/users/register", json=BODY)
     assert response.status_code == 201
     assert len(session.added) == 1
+    assert "password" not in response.json()
 
 
 def test_get_user_queries_the_sync_session(client):

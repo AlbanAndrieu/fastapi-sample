@@ -80,3 +80,25 @@ def test_never_pr_guard_cannot_be_widened_with_or(tmp_path: Path) -> None:
     result = _invoke(tmp_path)
     assert result.returncode == 1
     assert "missing draft PR guard" in result.stderr
+
+
+def _python_workflow(directory: Path, job: str) -> None:
+    workflow_dir = directory / ".github/workflows"
+    workflow_dir.mkdir(parents=True, exist_ok=True)
+    (workflow_dir / "python.yml").write_text(
+        f"name: python\non:\n  pull_request:\n    types: [opened, ready_for_review]\njobs:\n  {job}:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo check\n",
+        encoding="utf-8",
+    )
+
+
+def test_required_python_gate_may_run_in_draft(tmp_path: Path) -> None:
+    _python_workflow(tmp_path, "preflight")
+    assert _invoke(tmp_path).returncode == 0
+
+
+def test_draft_exemption_is_a_closed_list(tmp_path: Path) -> None:
+    # Un autre job de python.yml sans garde reste refusé : l'exemption ne s'étend pas.
+    _python_workflow(tmp_path, "docker")
+    result = _invoke(tmp_path)
+    assert result.returncode == 1
+    assert "python.yml:docker: missing draft PR guard" in result.stderr

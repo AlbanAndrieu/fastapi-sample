@@ -6,6 +6,12 @@ from fastapi.testclient import TestClient
 from server_app import app
 
 
+@pytest.fixture(autouse=True)
+def _dev_env(monkeypatch):
+    # Les routes /test sont réservées à ENV=dev (nabla/api/dev_only.py).
+    monkeypatch.setenv("ENV", "dev")
+
+
 @pytest.fixture(scope="module")
 def test_app():
     client = TestClient(app)
