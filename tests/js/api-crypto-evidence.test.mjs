@@ -16,6 +16,12 @@ const bootstrap = readFileSync(
   ),
   "utf8",
 );
+const coordinator = readFileSync(
+  fileURLToPath(
+    new URL("../../nabla/api/assets/api-owner-evidence-overviews.js", import.meta.url),
+  ),
+  "utf8",
+);
 const { summarizeCryptoEvidence } = runInNewContext(
   `${source.replace(/^export /gm, "")}\n({ summarizeCryptoEvidence })`,
 );
@@ -23,17 +29,18 @@ const { summarizeCryptoEvidence } = runInNewContext(
 test("H13 crypto panel is installed only with an authenticated OWNER", () => {
   assert.ok(
     bootstrap.includes(
-      'import { installCryptoEvidenceOverview } from "./api-crypto-evidence.js"',
+      'import { installOwnerEvidenceOverviews } from "./api-owner-evidence-overviews.js"',
     ),
   );
-  assert.ok(bootstrap.includes("if (authenticated) {"));
-  const ownerBlock = bootstrap
-    .split("if (authenticated) {")[1]
-    .split("}", 1)[0];
-  assert.ok(ownerBlock.includes("installCryptoEvidenceOverview()"));
   assert.ok(
-    !bootstrap.includes("if (readable) installCryptoEvidenceOverview()"),
+    bootstrap.includes("if (authenticated) installOwnerEvidenceOverviews()"),
   );
+  assert.ok(
+    coordinator.includes('import { installCryptoEvidenceOverview } from "./api-crypto-evidence.js"'),
+  );
+  assert.ok(coordinator.includes("installServiceVersionOverview()"));
+  assert.ok(coordinator.includes("installCryptoEvidenceOverview()"));
+  assert.ok(!bootstrap.includes("if (readable) installOwnerEvidenceOverviews()"));
   assert.ok(source.includes('credentials: "same-origin"'));
   assert.ok(source.includes('cache: "no-store"'));
   assert.ok(source.includes("response.ok"));
