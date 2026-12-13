@@ -144,7 +144,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: AlbanAndrieu/nabla-compose
-          ref: 6d1a9d1aff45229a846b5950c08a2d2142ff010a
+          ref: 60862754a5ffa5050e20cabc88151a323df199f6
           path: .security-scanners/nabla-contract
           persist-credentials: false
           sparse-checkout: |
@@ -160,7 +160,7 @@ jobs:
           set -euo pipefail
           umask 077
           contract_dir="${GITHUB_WORKSPACE}/.security-scanners/nabla-contract"
-          test "$(git -C "$contract_dir" rev-parse HEAD)" = "6d1a9d1aff45229a846b5950c08a2d2142ff010a"
+          test "$(git -C "$contract_dir" rev-parse HEAD)" = "60862754a5ffa5050e20cabc88151a323df199f6"
           headers="$(mktemp "${RUNNER_TEMP}/zap-cloud-headers.XXXXXX")"
           body="$(mktemp "${RUNNER_TEMP}/zap-cloud-body.XXXXXX")"
           trap 'rm -f -- "$headers" "$body"' EXIT
