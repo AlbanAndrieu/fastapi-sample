@@ -1,8 +1,12 @@
 // OWNER-only H13 crypto evidence. Pure read-only projection; no scan, raw URL or secrets.
 const ENDPOINT = "/api/homelab/crypto-evidence";
 const KNOWN_SCANNERS = new Set([
-  "testssl", "ssh-audit", "ssh-key-inventory", "pqcscan-ssh",
-  "pqcscan-tls", "cbomkit-theia",
+  "testssl",
+  "ssh-audit",
+  "ssh-key-inventory",
+  "pqcscan-ssh",
+  "pqcscan-tls",
+  "cbomkit-theia",
 ]);
 const COUNTER_KEYS = [
   "REVIEW_LEGACY_PROTOCOL",
@@ -16,14 +20,29 @@ export function summarizeCryptoEvidence(data) {
     data?.model !== "homelab-crypto-evidence" ||
     typeof data.status !== "string"
   ) {
-    return { status: "UNVERIFIED", summary: "Invalid evidence contract", rows: [] };
+    return {
+      status: "UNVERIFIED",
+      summary: "Invalid evidence contract",
+      rows: [],
+    };
   }
   if (data.status !== "REPORT_AVAILABLE") {
-    return { status: data.status, summary: "No fresh validated crypto report", rows: [] };
+    return {
+      status: data.status,
+      summary: "No fresh validated crypto report",
+      rows: [],
+    };
   }
-  if (!Array.isArray(data.segments) || data.compliance_verified !== false ||
-      data.enforcement_verified !== false) {
-    return { status: "UNVERIFIED", summary: "Invalid evidence contract", rows: [] };
+  if (
+    !Array.isArray(data.segments) ||
+    data.compliance_verified !== false ||
+    data.enforcement_verified !== false
+  ) {
+    return {
+      status: "UNVERIFIED",
+      summary: "Invalid evidence contract",
+      rows: [],
+    };
   }
   const rows = [];
   for (const segment of data.segments) {
@@ -34,15 +53,23 @@ export function summarizeCryptoEvidence(data) {
       typeof segment.coverage !== "string" ||
       !/^[A-Z_]{1,40}$/.test(segment.coverage)
     ) {
-      return { status: "UNVERIFIED", summary: "Invalid evidence contract", rows: [] };
+      return {
+      status: "UNVERIFIED",
+      summary: "Invalid evidence contract",
+      rows: [],
+    };
     }
     rows.push({
-      label: segment.id + " · " + segment.segment,
+      label: `${segment.id} · ${segment.segment}`,
       coverage: segment.coverage,
     });
   }
   if (rows.length === 0 || rows.length > 32) {
-    return { status: "UNVERIFIED", summary: "Invalid evidence contract", rows: [] };
+    return {
+      status: "UNVERIFIED",
+      summary: "Invalid evidence contract",
+      rows: [],
+    };
   }
   const raw = data.external_tls_policy_counts;
   const tls = [];
@@ -51,7 +78,11 @@ export function summarizeCryptoEvidence(data) {
       return { status: "UNVERIFIED", summary: "Invalid TLS evidence", rows: [] };
     }
     for (const [key, count] of Object.entries(raw)) {
-      if (!COUNTER_KEYS.includes(key) || !Number.isSafeInteger(count) || count < 0) {
+      if (
+        !COUNTER_KEYS.includes(key) ||
+        !Number.isSafeInteger(count) ||
+        count < 0
+      ) {
         return { status: "UNVERIFIED", summary: "Invalid TLS evidence", rows: [] };
       }
       tls.push({ label: key, count });
@@ -78,23 +109,31 @@ function render(panel, data) {
   const title = panel.querySelector("[data-crypto-summary]");
   const body = panel.querySelector("[data-crypto-body]");
   if (!title || !body) return;
-  title.textContent = "🔐 TLS / SSH / post-quantum · " + evidence.status;
+  title.textContent = `🔐 TLS / SSH / post-quantum · ${evidence.status}`;
   body.replaceChildren();
   item(body, evidence.summary, "p");
   if (evidence.status !== "REPORT_AVAILABLE") return;
-  item(body, "Observed UTC: " + (evidence.observedAt || "unverified"), "p");
-  item(body, "Scanner coverage (NOT_RUN, stale or incomplete ≠ healthy):", "p");
+  item(body, `Observed UTC: ${evidence.observedAt || "unverified"}`, "p");
+  item(
+    body,
+    "Scanner coverage (NOT_RUN, stale or incomplete ≠ healthy):",
+    "p",
+  );
   const list = item(body, "", "ul");
   for (const row of evidence.rows) {
-    item(list, row.label + " — " + row.coverage);
+    item(list, `${row.label} — ${row.coverage}`);
   }
-  item(body, "External TLS protocol policy (aggregated; not cipher suites):", "p");
+  item(
+    body,
+    "External TLS protocol policy (aggregated; not cipher suites):",
+    "p",
+  );
   const tls = item(body, "", "ul");
   if (!evidence.tls?.length) {
     item(tls, "Unverified — no protocol summary");
   } else {
     for (const entry of evidence.tls) {
-      item(tls, entry.label + ": " + entry.count);
+      item(tls, `${entry.label}: ${entry.count}`);
     }
   }
   item(
@@ -134,11 +173,16 @@ export function installCryptoEvidenceOverview() {
       if (!response.ok) throw new Error("crypto evidence denied");
       render(panel, await response.json());
     } catch {
-      render(panel, { model: "homelab-crypto-evidence", status: "UNVERIFIED" });
+      render(panel, {
+        model: "homelab-crypto-evidence",
+        status: "UNVERIFIED",
+      });
     } finally {
       inFlight = false;
     }
   }
-  document.addEventListener("health-board-refreshed", () => { void refresh(); });
+  document.addEventListener("health-board-refreshed", () => {
+    void refresh();
+  });
   void refresh();
 }
