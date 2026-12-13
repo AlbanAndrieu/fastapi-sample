@@ -5,26 +5,38 @@ import { fileURLToPath } from "node:url";
 import { runInNewContext } from "node:vm";
 
 const source = readFileSync(
-  fileURLToPath(new URL("../../nabla/api/assets/api-crypto-evidence.js", import.meta.url)),
+  fileURLToPath(
+    new URL("../../nabla/api/assets/api-crypto-evidence.js", import.meta.url),
+  ),
   "utf8",
 );
 const bootstrap = readFileSync(
-  fileURLToPath(new URL("../../nabla/api/assets/api-health.js", import.meta.url)),
+  fileURLToPath(
+    new URL("../../nabla/api/assets/api-health.js", import.meta.url),
+  ),
   "utf8",
 );
 const { summarizeCryptoEvidence } = runInNewContext(
-  source.replace(/^export /gm, "") + "\n({ summarizeCryptoEvidence })",
+  `${source.replace(/^export /gm, "")}\n({ summarizeCryptoEvidence })`,
 );
 
 test("H13 crypto panel is installed only with an authenticated OWNER", () => {
-  assert.ok(bootstrap.includes('import { installCryptoEvidenceOverview } from "./api-crypto-evidence.js"'));
+  assert.ok(
+    bootstrap.includes(
+      'import { installCryptoEvidenceOverview } from "./api-crypto-evidence.js"',
+    ),
+  );
   assert.ok(bootstrap.includes("if (authenticated) {"));
-  const ownerBlock = bootstrap.split("if (authenticated) {")[1].split("}", 1)[0];
+  const ownerBlock = bootstrap
+    .split("if (authenticated) {")[1]
+    .split("}", 1)[0];
   assert.ok(ownerBlock.includes("installCryptoEvidenceOverview()"));
-  assert.ok(!bootstrap.includes("if (readable) installCryptoEvidenceOverview()"));
+  assert.ok(
+    !bootstrap.includes("if (readable) installCryptoEvidenceOverview()"),
+  );
   assert.ok(source.includes('credentials: "same-origin"'));
   assert.ok(source.includes('cache: "no-store"'));
-  assert.ok(source.includes('response.ok'));
+  assert.ok(source.includes("response.ok"));
   assert.ok(!source.includes("innerHTML"));
   assert.ok(!source.includes("localStorage"));
 });
@@ -49,7 +61,11 @@ test("valid private evidence preserves coverage and policy uncertainties", () =>
     enforcement_verified: false,
     segments: [
       { id: "pqcscan-tls", segment: "wan-edge", coverage: "NOT_RUN" },
-      { id: "testssl", segment: "wan-edge", coverage: "OBSERVED_NOT_CERTIFIED" },
+      {
+        id: "testssl",
+        segment: "wan-edge",
+        coverage: "OBSERVED_NOT_CERTIFIED",
+      },
     ],
     external_tls_policy_counts: {
       UNKNOWN: 2,
@@ -69,16 +85,32 @@ test("unknown source fields and unsafe counters cannot surface in the UI", () =>
     status: "REPORT_AVAILABLE",
     compliance_verified: false,
     enforcement_verified: false,
-    segments: [{ id: "testssl", segment: "wan-edge", coverage: "NOT_RUN", secret: "DO_NOT_COPY" }],
+    segments: [
+      {
+        id: "testssl",
+        segment: "wan-edge",
+        coverage: "NOT_RUN",
+        secret: "DO_NOT_COPY",
+      },
+    ],
     external_tls_policy_counts: null,
   };
-  assert.equal(JSON.stringify(summarizeCryptoEvidence(valid)).includes("DO_NOT_COPY"), false);
   assert.equal(
-    summarizeCryptoEvidence({ ...valid, external_tls_policy_counts: { FAKE_SUCCESS: 0 } }).status,
+    JSON.stringify(summarizeCryptoEvidence(valid)).includes("DO_NOT_COPY"),
+    false,
+  );
+  assert.equal(
+    summarizeCryptoEvidence({
+      ...valid,
+      external_tls_policy_counts: { FAKE_SUCCESS: 0 },
+    }).status,
     "UNVERIFIED",
   );
   assert.equal(
-    summarizeCryptoEvidence({ ...valid, segments: [{ id: "malicious", segment: "wan-edge", coverage: "PASSED" }] }).status,
+    summarizeCryptoEvidence({
+      ...valid,
+      segments: [{ id: "malicious", segment: "wan-edge", coverage: "PASSED" }],
+    }).status,
     "UNVERIFIED",
   );
   assert.equal(
