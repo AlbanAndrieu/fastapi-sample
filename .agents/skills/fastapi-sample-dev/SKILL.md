@@ -64,8 +64,8 @@ git push -u origin HEAD
 gh pr create --draft --base master --title "<titre>" --body-file <fichier>
 ```
 
-- Conventional Commits en anglais, comme l'historique ; `[skip ci]` seulement
-  en mode local-first demandé par le propriétaire.
+- Conventional Commits en anglais, comme l'historique ; aucune directive globale
+  de skip CI sur PR, conformément à AGENTS.md. Les gates requises tournent en Draft.
 - Indexer uniquement ses propres fichiers : jamais `git add -A`/`.`.
 - Corps de PR en français selon le gabarit du skill `pr` de nabla-openclaw
   (`workspaces/coder/skills/pr/SKILL.md`), avec statuts `PASS`/`FAIL`/`NOT_RUN`

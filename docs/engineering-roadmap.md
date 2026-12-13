@@ -1,60 +1,97 @@
 # Roadmap active — FastAPI Sample
 
-> Réconciliation au **2026-12-09** · Source de vérité des travaux FastAPI **à réceptionner**. [Historique archivé](https://github.com/AlbanAndrieu/fastapi-sample/blob/64462bf225706dda86ad759b535aa1c9c6e4ff9e/docs/engineering-roadmap.md).
+> Réconciliation au **2026-12-13** · Source de vérité des tâches FastAPI à réceptionner.
+> **Décision opérateur validée le 13 décembre 2026.** Ne pas déduire
+> `DEPLOYED` ou `ACCEPTED` d'une fusion GitHub. Les anciennes preuves
+> demeurent [archivées](https://github.com/AlbanAndrieu/fastapi-sample/blob/64462bf225706dda86ad759b535aa1c9c6e4ff9e/docs/engineering-roadmap.md).
 
-> **Priorités** : H17 → H05 → H13 → H10 → H04 → H19 → H18. [Décision du 05/12](archive/2026-12-09/roadmap-priorities-review-2026-12-05.md) ; passe locale H05 avant H17 ([AGENTS](../AGENTS.md)).
+> **Ordre du portefeuille validé le 13/12** :
+> **H17 → H05 → H13 → H10 → H16 → H04 → H19 → H18**.
+> La passe locale FastAPI commence par le **préflight H05**, puis la recette
+> inter-dépôts H17. Ce préflight n'avance pas H05 devant H17 dans
+> [le portefeuille Compose](https://github.com/AlbanAndrieu/nabla-compose/blob/master/docs/roadmap-portfolio.md).
+> La passe locale H05 reste un préflight et ne décale pas la gate H17.
 
-**États obligatoires** : `CODED` (fusionné), `TESTED` (tests au SHA exact), `DEPLOYED` (image/SHA observé), `ACCEPTED` (comportement observé avec date et provenance). `NOT_RUN`, `DENIED`, `STALE`, `NOT_MONITORED` et preuve absente ne signifient jamais `DOWN`. **Une PR ouverte, un CI vert ou un commit sur `master` ne constituent pas une recette de production.**
+**Sémantique obligatoire :** `CODED` = code versionné et éventuellement
+fusionné ; `TESTED` = tests effectivement exécutés sur SHA précis ;
+`DEPLOYED` = image/digest/version observés en environnement réel ;
+`ACCEPTED` = test de réception indépendant, daté, réussi.
+`NOT_RUN`, `DENIED`, `STALE`, `UNVERIFIED`, `SKIPPED` ne sont pas
+des preuves de succès et ne signifient jamais `DOWN`.
+Conserver SHA, source, heure UTC, périmètre, réponse attendue/réelle,
+et rollback, sans secrets ni findings privés dans Git.
 
-## P0 — Priorités et critères de clôture
+## Décision approuvée — ordre global et portes de sortie
 
-| ID / propriétaire | Travail restant / statut vérifié | Preuve de réception requise |
+| Rang | Porte de réception et owner | Prochaine preuve / dépendance bloquante | Situation au 13/12 |
+| --- | --- | --- | --- |
+| **1 · H17** | Catalogue Backstage V2 : **Compose** émet, **FastAPI** projette, **Site Alban** consomme. | Quatre reçus comparables du **même déploiement** (Compose, FastAPI Cloud/TrueNAS, Site Alban, OWNER), avec `entityRef`, `catalogRevision`, SHA/image, ressource hôte, refus anonyme et rollback ; auditer les lecteurs avant suppression V1. Inventaire versions déclarées/observées, LTS maintenues et upgrades manquants, PR Renovate sur preuve d'image, couverture par entityRef. | Contrats V2 et garde `#501` **CODED** ; intégration sur versions servies **ACCEPTED NOT_RUN**. Pas de retrait V1 autorisé. |
+| **2 · H05** | Qualité des observations Cloud ↔ TrueNAS : **FastAPI** + **Compose**. | À version Cloud compatible `inactive` **déployée et vérifiée**, activer le drapeau TrueNAS via Compose, comparer deux vues publiques de même révision, fraîcheur et portée après veille ; expliquer tous les écarts et relier Gatus/Prometheus aux sources. | Correctifs `#529` et `#532` **fusionnés** ; activation flag et recette de parité **NOT_RUN**. Préflight FastAPI local autorisé avant H17. |
+| **3 · H13** | CTEM, SAST/DAST, crypto : **Compose** produit, **FastAPI** projette, **DefectDojo** suit les findings. | Deux scans natifs complets et SARIF OASIS validés, pin de révision/catégorie indépendante, reimport réellement traité (déduplication/réouverture), ACL OWNER/SERVICE négatives, ZAP/Nuclei/Trivy/Prowler, preuves SSH/TLS/PQC. | Projections et préflight `#518/#520/#521/#526/#527` et pilotes Compose `#559/#580` **CODED** ; réception et montages `NOT_RUN`. |
+| **4 · H10** | Profils TrueNAS et capacité : **Compose** maître du contrôle, **FastAPI** aperçu OWNER. | Inventaire Apps/VM/crons/ZFS, ressources, reprise, garde `TP-06/TP-07`, rollback et preuve qu'une App désactivée ne se réactive pas ; pas d'activation implicite. | Preview `CODED/TESTED` hors ligne historique ; sécurité et runtime `NOT_RUN`. Débloque H04. |
+| **5 · H16** | ESO/Talos et Keycloak OIDC : **Compose** possède le déploiement, FastAPI observe. | Après H10 : provider existant authentifié, SecretStore borné, RBAC/TLS/rotation, refus et restauration. Keycloak reste IdP. Pas de HashiCorp Vault/OpenBao. | ESO cible approuvée, déploiement/recette NOT_RUN. Vaultwarden conservé ; ESO ne stocke pas les secrets. |
+| **6 · H04** | Isolation / Deception Lab : **Compose** avec vues assainies FastAPI. | Après H10 : tests `HP-01..HP-12`, egress deny-all, absence d'accès aux secrets/datasets privés, firewall/WAF et reprise ; simulation bénigne uniquement. | `DECEPTION` **BLOCKED** jusqu'aux preuves indépendantes. |
+| **7 · H19** | HAOS : **Compose** / Home Assistant. | Version OS/Core/Supervisor réelle, sauvegarde neuve restaurée, reboot, App TrueNAS legacy non réactivée, rollback. | HAOS déployé historiquement selon Compose, recette finale `NOT_VERIFIED` ; ne pas refaire l'installation. |
+| **8 · H18** | IoT et inventaire : **Compose/HAOS**, NetBox/Scanopy/ntopng, catalogue V2. | Après H19 : IDs durables et relations hôte→service→appareil ; Flexom/Overkiz avant pilotes USB/radio ; aucune mutation volets/alarme/achat non approuvé. | Inventaire et intégrations à réceptionner ; étape finale des chantiers actifs. |
+
+**Exceptions sans modification de cet ordre** : toute correction réversible
+d'une faille exploitable, panne CI bloquante ou perte de preuve critique peut
+être traitée immédiatement ; **H03/H09** (secrets/TLS) se
+déclenchent uniquement comme prérequis. **H11/H21** (factory/GPU, FreshRSS)
+continuent en maintenance ou tests non intrusifs sans ouvrir une nouvelle gate.
+**IPv6 Freebox/R7000, média/VPN et upgrades non indispensables** restent
+différés. La décision est reportée dans le portefeuille Compose #593, sans nouvelle worklist autonome.
+
+## P0 — Prochaines actions exécutables dans FastAPI
+
+| File / livrable | Code et blocage réel | Preuve minimale d'acceptation |
 | --- | --- | --- |
-| **H05 · F03/F09** — FastAPI / Compose | **Couverture Cloud ↔ TrueNAS** : #481/#500/#506/#522, comparateur fail-closed et provenance `source/ageSeconds` ; drift versions/LTS/Renovate OWNER à réceptionner. #532 prépare le filtrage signé des services inactifs, drapeau OFF par défaut. | Au SHA déployé : `GET /api/ui/services`, `boardState`, `catalogRevision`, source/âge, effectifs des cinq états, 26 services publics et écarts expliqués après veille/retour réseau. `DEPLOYED/ACCEPTED NOT_RUN`. [Recette](runbooks/cloud-probe-evidence-coverage.md). |
-| **H17 · F11** — FastAPI / Compose / Site Alban | **Réconciliation Backstage V2** : contrat V2 présent, adoption et retrait de toutes les anciennes routes non encore démontrés inter-dépôts. Résiduels connus : services internes et Talos absents de la projection Cloud ; `observed_only` doit rester distingué de `active`. #501 (garde de révision fail closed) fusionnée le 05/12 ; runtime `NOT_RUN`. Parqué RUNTIME le 13/12 : part FastAPI couverte (`site_health_v2.py:179`, test `test_site_health_v2.py:254`), reste la réception inter-dépôts ([runbook](runbooks/2026-12-13-openclaw-roadmap-pass.md)). | Rapprocher `entityRef`, `catalogRevision`, ressource hôte et statut entre catalogue Compose, projection FastAPI et cartes Site Alban ; test négatif sur révision divergente et audit de chaque consommateur avant retrait legacy. |
-| **F01/F06** — FastAPI | **Accueil / opérateur** : correctifs de performance fusionnés via #481 ; recette navigateur et production `NOT_RUN`. Rafraîchissement progressif, `pending`, `stale`, `scheduled` et serrure OWNER sans fetch privé anonyme. | Test DOM + navigateur mobile : premier rendu depuis instantané conservé, retour après veille, perte réseau puis revalidation sans clignotement. Répartition = longueur réelle de `services` ; refus OWNER visible mais jamais assimilé à une panne. [Recette](runbooks/home-operations-transition.md). |
-| **H21 · F16** — FastAPI / Compose / Site Alban | **FreshRSS → Langfuse → LiteLLM → HMAC Cloud** : publication historique d'un article le 30/11, fraîcheur actuelle non prouvée. Cron sans dimanche, TTL 24 h. | Identifier image/cron TrueNAS ; vérifier `articles_received > 0`, prompt `production`, classification bornée, publication `state=published`, GET Cloud 200 avec items dans TTL, expiration et refus auth. Activer Site Alban après recette. [Runbook](runbooks/freshrss-ai-publication.md). |
-| **F04 / H13 · F10** — FastAPI (CI/DAST), Compose/Cloudflare (accès) | #523 corrige les sessions sync ; #524 Trivy et `/async-data`, #525 `/error_test` ; réception TrueNAS `NOT_RUN`. [#483](https://github.com/AlbanAndrieu/fastapi-sample/issues/483) : tar/npm à revalider. ZAP 10023 du 12/12 (logs TrueNAS 13/12) : 500 « Internal server error » sur `/profile-me` (réservée à `ENV=dev`) et `/auth/register`, `/auth/request-verify-token` (session sync sous fastapi-users, passée en `AsyncSession`). `passlib` remplacé par `pwdlib` (argon2, vérifie encore bcrypt) ; routes `/test/*` réservées à `ENV=dev`. **Résiduels** : `/notes/add`, `/events` sans 500 en production sur 30 h, à confirmer par ZAP. | Rejouer Python, GitGuardian, Trivy et ZAP au SHA exact ; 40018 absent, 10023 trié sur image déployée. Pas d'exception élargie ; corriger les consommateurs npm avec lockfile et tests. [Historique](h13-sast-pilot.md). |
-| **F04 · suivi de `master`** — FastAPI | [#355](https://github.com/AlbanAndrieu/fastapi-sample/issues/355) : un ancien échec CI n'est pas l'état du dernier SHA. | Vérifier checks requis et [master-red](../scripts/ci/master_red_issue.py) sur la tête réelle ; deux runs post-fusion exigés, attribution humaine conservée ; absent = `NOT_RUN`. |
+| **H05 · F03/F09 — 1er préflight FastAPI** | `#529/#532` fusionnées : filtre `inactive` par relais signé ; émission désactivée par défaut ; vieillissement invalides/fractionnaires fail-closed. **Owner Compose** : version Cloud et drapeau TrueNAS ; **Owner FastAPI** : CI au SHA et comparer deux instances. | `pytest` relay/UI/comparateur, gates L2/L3, puis preuve Cloud **avant** activation TrueNAS ; `/api/ui/services` deux côtés, `boardState/catalogRevision`, effectifs cinq états, sources/âges réels, sommeil/réveil et refus correctement étiquetés. Le chiffre historique de 26 services est un **objectif à revérifier**, pas une constante de production. [Runbook](runbooks/cloud-probe-evidence-coverage.md). |
+| **H17 · F11 — réception V2 inter-dépôts** | FastAPI `site_health_v2` et garde révision `#501` déjà codés. **Bloqueur** : quatre reçus de Compose/Site/OWNER, inventaire des lecteurs legacy, identité des ressources/VM/Talos. [Passe datée](runbooks/2026-12-13-openclaw-roadmap-pass.md). | Rapprocher `entityRef` et `catalogRevision` identiques avec l'image active et les cartes Site ; tester révision divergente et refus anonyme. Maintenir V1 tant que la migration consommateur n'est pas acceptée. Réutiliser `/api/homelab/versions` OWNER : comparer version déclarée et observée à la cible LTS, distinguer mise à niveau catalogue et déploiement ; métadonnées producteur Compose et couverture Talos/VM à recevoir, pas d'upgrade automatique. |
+| **H13 · F04/F10 — sécurité avant activation** | Les modules SAST/crypto, lecteur privé commun et reçus DefectDojo sont codés, non déployés prouvés. **Compose** : permissions UID/0600, montage RO et publication atomique ; **FastAPI** : tests HTTP OWNER/SERVICE et détection de fuite ; **DefectDojo** : preuves d'import et réouverture. | Preuves natives SARIF/DefectDojo indépendantes + scans ZAP/Nuclei/Trivy/Prowler sur SHA et scope autorisés ; `absent` ≠ résolu, `SKIPPED` ≠ PASS, aucune fermeture automatique. [Contrat](h13-sast-pilot.md) · [runbook](runbooks/sast-evidence-rollout.md). |
+| **F01/F06 — UI et retour après veille** | Performance et instantanés `#481` codés ; réception navigateur mobile/production **NOT_RUN**. | Première visite, retour après plusieurs heures, perte réseau/revalidation, états `pending/stale/scheduled`, cache conservé, pas de `DOWN` ni de `OK` fabriqué, aucun appel OWNER anonyme. [Recette](runbooks/home-operations-transition.md). |
+| **F04 — qualité de `master` / contrôles de sécurité** | `#355` traite le suivi CI ; #537 : `pwdlib`, `AsyncSession` fastapi-users, `/profile-me` et `/test/*` réservés au dev ; `/notes/add` et `/events` restent à confirmer par ZAP. Une PR fusionnée n'est pas une preuve de CI verte actuelle. | Vérifier les contrôles requis sur la tête réelle de `master`, et les deux exécutions post-fusion exigées ; tests négatifs des routes ; corriger sans bypass WAF ni exception d'auth. [Master red](../scripts/ci/master_red_issue.py). |
+| **H21 · F16 — RSS/LLM (entretien conditionnel)** | FreshRSS → Langfuse → LiteLLM → HMAC Cloud : un article publié le 30/11, preuve actuelle de fraîcheur **NOT_RUN** ; cron ne couvre pas dimanche et TTL 24h. **Owner Compose** pour cron/clé ; FastAPI pour collecte/projection. | Contrôler prompt `production`, classification bornée, publication `state=published` et GET Cloud avec items récents ; vérifier auth, expirations et aucun double cron. N'activer Site Alban qu'après acceptation. [Runbook](runbooks/freshrss-ai-publication.md). |
 
-**H05/H17 · #529/#532 (12/12, CODED)** : comparateur JSON strict et index de services (#530), gates `--require-live-catalog` / `--require-provenance`, rejet d'âges invalides et relais `inactive` opt-in après Cloud. Compose : `not_deployed` ; FastAPI : L1/L2/L3 et attestation OWNER ; Site Alban : adoption V2. Recette Cloud/TrueNAS `NOT_RUN`. [Preuves attendues](runbooks/cloud-probe-evidence-coverage.md).
+**Constats locaux reçus le 13/12 — réception partielle, non vérifiée
+indépendamment** : H05 : Cloud/TrueNAS **1.67.0**, relais actif,
+`SEND_INACTIVE` OFF et **74 écarts** Cloud uniquement ; attendre board
+`fresh`, envoi HMAC observé, révision/TTL et rollback avant approbation
+d'activation. H17 : révision concordante, Site Alban **227 entités**,
+refus anonymes 401 ; **3 consommateurs V1 signalés mais non localisés**.
+Le test Site S0 interdit déjà les lecteurs catalogue V1 : demander chemins,
+routes et SHA avant de migrer, et préserver les routes anciennes jusque-là.
+H13 : SAST OFF et montage absent, **NOT_RUN**, owner Compose. CI : un
+échec L2 local `test_model_eval_use_cases` dépend du clone/venv sans cause
+établie ; ne pas désactiver la sandbox. [Détails datés](archive/2026-12-13-fastapi-p1-and-h05-h17-h13-evidence.md).
 
-**H05 / #532 — preuve d'âge du relais TrueNAS (12/12)** :
-après correction des imports et de la CI par la branche active, le
-producteur refuse désormais les instantanés `age_seconds` absents,
-négatifs, booléens ou non finis pour les lignes `inactive` et les
-observations actives sans horloge propre. Les âges fractionnaires
-sont arrondis par excès, pas tronqués. Tests négatifs synthétiques
-ajoutés dans `test_public_status_relay_age.py` ; **owner FastAPI**
-pour le SHA final et les tests Python/CodeQL ; **owner Compose** pour
-observer l'âge réel, l'UID du producteur, le drapeau
-`TRUENAS_SERVICE_STATUS_RELAY_SEND_INACTIVE` et le déploiement
-Cloud-compatible **avant** l'activation TrueNAS. Aucun masquage
-d'absence de preuve ni exemption WAF. **CODED** sur branche ;
-tests intégrés/CI, `DEPLOYED` et `ACCEPTED` non attestés sans
-résultat au SHA exact. [Runbook](runbooks/cloud-probe-evidence-coverage.md).
+**Prochaine passe sans modification runtime** : vérifier les tests sur la tête
+Git de la branche, collecter la liste des checks *requis*, préparer les
+quatre reçus H17 et un paquet de comparaison H05. Les travaux H13/H10
+peuvent préparer des fixtures et runbooks **hors ligne**, mais n'avancent
+pas la gate sans les preuves amont.
 
 ## P1 — Fiabilité, sécurité et budget
 
-| ID / périmètre | Prochain incrément contrôlé | Preuve d'acceptation |
-| --- | --- | --- |
-| **F02** — FinOps FastAPI Cloud | Mesurer réveils Cloud, GET redondants, cache/Redis et revalidation conditionnelle. N'activer aucune sonde LAN depuis Cloud. | Chronologie cold/warm/revisit, volumes/latences et comparaison avec le plan actif ; alerte sur coût mesuré, pas estimé sans source. |
-| **H14 · F07** — télémétrie OWNER | Compléter CPU/RAM/disque/réseau, ZFS et liens hôte→service ; cAdvisor et `app.stats` peuvent être indisponibles. | Sources réelles Prometheus, `app.stats` TrueNAS en lecture seule et version d'image vérifiées ; donnée absente = indisponible, jamais zéro. |
-| **H10/H04 · Operational Profiles (lié H17/F07)** — FastAPI / Compose | Preview v1 `CODED/TESTED` hors ligne le 05/12 (`nabla/api/homelab_profile_preview.py`) : profils, révisions et waves contrôlés, runtime `UNVERIFIED`. Reste : API/UI OWNER pour profil observé, consommation CPU/RAM/disque, dépendances et rollback ; aucun profil activé. Compose reste maître de la mutation. | Recette privée sur `catalogRevision` / `operatorRevision` / `profileRevision`, `entityRef` / `appId` et SHA ; refus anonyme, `PROFILE_INACTIVE` distinct de `DOWN`, plan exclusif DECEPTION et rollback vérifié. Référence : [Compose #503](https://github.com/AlbanAndrieu/nabla-compose/pull/503). |
-| **F05/F12/F13/F14** — sécurité réseau | Maintenir Freebox edge, DNS/Cloudflare Access, états `scheduled` distincts des échecs. pfSense retiré ; IPv6 Netgear/Freebox **différé** côté Compose. | Contrôles ACL négatifs, aucune URL LAN publiée et aucun probe pfSense actif ; [transition Freebox](runbooks/freebox-edge-cutover-20261121.md). |
-| **H13 · F10** — chaîne de scans | Stabiliser ZAP, Nuclei (timeout adapté), Trivy, Prowler et import DefectDojo ; SARIF #518 et attribution #519 fusionnées, détail dans le [pilote H13](h13-sast-pilot.md) ; traiter les anomalies suivant sévérité et exposition. | Artefacts datés et assainis, SHA/image, timeout, résultats distincts `failed`/`denied`/`not executed`/`clean` ; aucune fuite de secrets. |
-| **H13 · F10b** — `security-audit` run-1 (01/12, `7cfdf98a`) | Deux pistes `NEEDS_VALIDATION` : `OPS_ROUTE_POLICY_STRICT=false` et accès anonymes potentiels Tavily/LLM, CRUD notes. Réviser la configuration effective et le statut public des notes ; durcir nonce, Host, `escapeText`, `tunnelHref` et exclusions `.env*`. 8/17 tests différés. | `TestClient` doit refuser POST Tavily et PUT/DELETE notes anonymes (401/403/429) ; prouver configuration Cloud, seuils et run `standard` avant conclusion. Preuves privées : `security-audit/run-1`. |
-| **AISEC-01** — évaluation modèle privée [#486](https://github.com/AlbanAndrieu/fastapi-sample/pull/486) | 04/12 : refus 401/403/429 observés, `evaluator-tool-contract` PASS sans outils ; `support-scope` BLOCKED (revue sémantique inactive), site BLOCKED par Vercel 429. Pas de contournement. | Valider rétention LiteLLM/Langfuse et périmètre d'une éventuelle exception Vercel avant les tests sémantiques ; revue humaine avec digest et trace. [Runbook](runbooks/model-security-eval-pilot.md). |
-| **H16 · ADR-0001** — identité workstation / Entra / Keycloak | FastAPI : client CLI device grant RFC 8628 (#485, `CODED/TESTED`) ; Compose : realm/IdP ; workstation : poste. [ADR](adr-0001-workstation-identity-broker.md). Owner Keycloak `CODED/TESTED` : JWKS (`azp`, `sub`), login PKCE → cookie owner, LAN exigé. Reste : client `fastapi-sample`, `KEYCLOAK_OWNER_SUBJECTS`, retrait ROPC/`userinfo`. | Owner : PKCE depuis le LAN → board opérateur, refus hors LAN. Tester `fastapi-sample-cli` en device flow, direct access désactivé ; jeton Entra accepté sur `/keycloak/protected`, jeton d'autre issuer refusé. Runtime `NOT_RUN`. |
-| **Inventaire (lié H17)** — FastAPI / Compose | Raccorder le catalogue V2 aux actifs physiques/virtuels (TrueNAS, workstation, Talos, Freebox, switches, IoT) à partir des sources **NetBox, Scanopy, ntopng** ; ne pas réinventer de nomenclature. | Identifiants durables, relations hôte→service et provenance documentées ; `unknown` lorsque la ressource physique n'est pas identifiable. Contrat Open Source NetBox/Backstage à vérifier avant migration. |
-| **F08** — budget runtime | Mesurer démarrage, mémoire, I/O, latences de sonde et coût de l'agrégation. | Séries Prometheus `nabla_startup_phase_duration_seconds`, profil daté et modification des workers seulement si le gain est démontré. |
-| **F15/F17/F18** — intégrations | GitHub App, Slack/Apprise, MCP Open WebUI et edge Freebox : conserver le moindre privilège. Revoir séparément les exceptions CI de [#446](https://github.com/AlbanAndrieu/fastapi-sample/issues/446) et leur statut réel. | Tests positifs/négatifs des scopes, budgets LiteLLM, absence de secrets dans les logs et retours utilisateurs cités ; ne pas confondre déploiement historique et disponibilité actuelle. |
-| **AISEC-02** — comparaison locale / GPT / Claude | FastAPI (Promptfoo), Compose (clés, GPU, routage). **05/12 TESTED** : bases/GPT refusent 3/3, variantes 0/3 ; classifieur GPT-4.1 3/3, 0 faux positif ; `--use-case` codage/juridique, [résultats](model-evaluation-results.md). | Revue humaine des sorties privées, puis `--tool-contract` ; consigner modèle, digest, coût et scores, sans sortie brute dans Git. [runbook](runbooks/model-security-eval-pilot.md). |
-| **AISEC-03** — périmètre et qualité LLM | FastAPI : Promptfoo A/B, juge, export ; Compose : Langfuse/LiteLLM. Cinq demandes bénignes, juge local `qwen` opt-in, export agrégé (#489) ; prod inchangée, `NOT_RUN`. | Sur workstation : `--preflight --support-scope --judge --langfuse`, puis `--live --keep-review` ; valider prompt, profils, accord humain/juge, p50/p95, coût, traces, scores et 429. [Runbook](runbooks/model-security-eval-pilot.md). |
-| **AISEC-02/03 · réutilisation OSS** | Transport HTTP commun LiteLLM/Langfuse sur HTTPX déjà déclaré ; [décisions et alternatives](model-eval-opensource-reuse.md). PR de préparation, tests intégrés et runtime à réceptionner. | Tests ciblés des deux CLI, L2/L3 au SHA exact, préflight et export Langfuse sur LAN. Conserver quotas, modèles et ACL existants ; aucune nouvelle dépendance. |
+Les travaux P1 restent conditionnés par les portes P0. Les constats datés et
+les réceptions détaillées sont [archivés](archive/2026-12-13-fastapi-p1-and-h05-h17-h13-evidence.md) ;
+les procédures de recette restent dans les runbooks liés.
 
-- **SAST-01/P0d** (#526) : Compose → SARIF OASIS/RO atomique ; revue indépendante → cinq pins ; FastAPI → L1/L2/L3 et ACL OWNER/SERVICE ; DefectDojo → import/déduplication/réouverture. `CODED`, réception `NOT_RUN`. [Détails](h13-sast-pilot.md).
-- **REUSE-01** (#527) : lecteur privé commun `CODED` ; Compose → UID/0600, RO et publication atomique ; FastAPI → tests SAST/crypto, ACL et L1/L2/L3 ; DefectDojo → preuves indépendantes. `DEPLOYED/ACCEPTED NOT_RUN`. [Contrat](h13-sast-pilot.md), [OSS](security/open-source-reuse-map.md).
+| ID / propriétaire | Action encore utile et preuve exigée |
+| --- | --- |
+| **F02/F08** · FastAPI | Mesurer cold/warm/revisit, coût Redis, RAM/I/O et phases de démarrage avant optimisation ; aucun probe Cloud→LAN. |
+| **H14/F07** · FastAPI/Compose | Réconcilier CPU/RAM/ZFS, Prometheus et hôte→service ; métrique absente ≠ 0. |
+| **F05/F12/F13/F14** · Compose | Recevoir ACL, Freebox/Cloudflare, DNS ; IPv6 différé. |
+| **H13/F10/F10b** · FastAPI/Compose | Corréler ZAP/Nuclei/Trivy/Prowler, SARIF et DefectDojo ; tester auth Tavily/notes, refus 401/403/429, aucune fuite. [Pilote](h13-sast-pilot.md). |
+| **AISEC-01/02/03** · FastAPI/Compose | Comparer Promptfoo, GPU/Cloud, juge et périmètre support via LiteLLM/Langfuse ; conserver scores, trace, budget et refus 429 ; pas de sortie brute dans Git. [Runbook](runbooks/model-security-eval-pilot.md). |
+| **H16** · FastAPI/Compose | Valider Keycloak/Entra device grant RFC 8628, JWKS et refus d'issuer étranger avant retrait ROPC. Owner Keycloak `CODED` (#538/#539, client `fastapi-sample` du realm `nabla`, Compose #601) ; reste `KEYCLOAK_OWNER_SUBJECTS` et réception PKCE. [ADR](adr-0001-workstation-identity-broker.md). |
+| **Inventaire/H17** · Compose/FastAPI | Relier NetBox/Scanopy/ntopng et `entityRef`/ressource physique ; absence ≠ relation inventée. |
+| **F15/F17/F18** · FastAPI/Compose | Vérifier scopes GitHub App, Slack/Apprise, MCP et budgets ; aucun secret dans les logs. |
+
+**SAST-01/REUSE-01** : PR #526/#527 fusionnées (code `CODED`) ;
+montage privé RO/UID/0600, ACL OWNER/SERVICE, réimport DefectDojo et
+preuves SAST/crypto `DEPLOYED/ACCEPTED NOT_RUN`.
+[Contrat](h13-sast-pilot.md) · [OSS](security/open-source-reuse-map.md).
 
 ## P2 — Architecture et dette résiduelle
 
