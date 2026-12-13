@@ -5,6 +5,7 @@ import orjson
 import psycopg_pool
 from databases import Database
 from sqlalchemy import Engine, create_engine
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, create_async_engine
 
 # With PostgreSQL
 from sqlalchemy.orm import declarative_base, sessionmaker
@@ -81,6 +82,24 @@ SessionLocal = sessionmaker(class_=SQLModelSession, autocommit=False, autoflush=
 # Sync engine only: an AsyncSession bound to it fails at the first query.
 async def get_session() -> AsyncIterator[SQLModelSession]:
     with SessionLocal() as session:
+        yield session
+
+
+@lru_cache(maxsize=1)
+def get_async_engine() -> AsyncEngine:
+    # fastapi-users attend une AsyncSession (await session.execute) : moteur
+    # asynchrone dédié, même URL psycopg que le moteur sync, créé à la demande.
+    connection_query = _settings.postgres_migration_query or _settings.postgres_query
+    return create_async_engine(
+        url=MIGRATION_DB_URL,
+        json_serializer=orjson_serializer,
+        json_deserializer=orjson.loads,
+        connect_args=get_sqlalchemy_psycopg_connect_args(connection_query),
+    )
+
+
+async def get_async_session() -> AsyncIterator[AsyncSession]:
+    async with AsyncSession(get_async_engine(), expire_on_commit=False) as session:
         yield session
 
 

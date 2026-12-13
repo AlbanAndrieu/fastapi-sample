@@ -10,10 +10,10 @@ from pydantic import BaseModel, Field
 from sqladmin import ModelView
 from sqlalchemy import Column, String
 
-# from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import Session, declarative_base
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import declarative_base
 
-from nabla.api.db.database import engine, get_session
+from nabla.api.db.database import engine, get_async_session
 
 Base = declarative_base()
 
@@ -116,9 +116,9 @@ class User(SQLAlchemyBaseUserTableUUID, Base):
     pass
 
 
-# async def get_user_db(session: AsyncSession = Depends(get_async_session)):
-#     yield SQLAlchemyUserDatabase(session, User)
-async def get_user_db(session: Annotated[Session, Depends(get_session)]):
+# fastapi-users fait ``await session.execute`` : une Session sync donnait un 500
+# sur /auth/register et /auth/request-verify-token (ZAP 10023 en production).
+async def get_user_db(session: Annotated[AsyncSession, Depends(get_async_session)]):
     yield SQLAlchemyUserDatabase(session, User)
 
 

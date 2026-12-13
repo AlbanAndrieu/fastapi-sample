@@ -64,8 +64,12 @@ async def cpu_task():
     return "CPU bound task finish!"
 
 
-@router.get("/profile-me")
+# Profilage de démo (auto-appels HTTP, stats sur stdout) : réservé à ENV=dev,
+# sinon son ReadTimeout en production donne un 500 signalé par ZAP 10023.
+@router.get("/profile-me", include_in_schema=os.environ.get("ENV") == "dev")
 async def profile_me():
+    if os.environ.get("ENV") != "dev":
+        raise HTTPException(status_code=404)
     pr = cProfile.Profile()
     pr.enable()
     result = await chain()  # Business logic to be analyzed
