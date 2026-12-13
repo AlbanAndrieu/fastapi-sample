@@ -8,6 +8,7 @@ from nabla.api.service_version_drift import (
     _image,
     _latest_lts,
     _lts_comparison,
+    _lts_upgrade_action,
     _renovate_candidates,
     _renovate_login,
     project_version_report,
@@ -222,3 +223,36 @@ def test_one_compose_file_other_image_is_not_loki_renovate() -> None:
     )["services"][0]
     assert row["renovateState"] == "none"
     assert row["renovatePrs"] == []
+
+
+def test_lts_upgrade_action_distinguishes_catalog_and_deployment() -> None:
+    assert _lts_upgrade_action("redis:7.2.1", "redis:7.2.0", "behind", "behind") == "catalog_update_review"
+    assert _lts_upgrade_action("redis:7.2.2", "redis:7.2.1", "current", "behind") == "deployment_update_review"
+    assert _lts_upgrade_action("redis:7.2.2", "redis:8.0.0", "current", "different") == "branch_review"
+    assert _lts_upgrade_action("redis:7.2.2", "redis:7.2.1", "current", "stale") == "unknown"
+    assert _lts_upgrade_action("redis:7.2.2", "other:7.2.1", "current", "behind") == "unknown"
+    assert _lts_upgrade_action(None, "redis:7.2.1", "unknown", "behind") == "unknown"
+
+
+def test_invalid_or_unverified_lts_feed_is_not_no_lts() -> None:
+    for release in (
+        {"latest": {"name": "7.2.2"}},
+        {"isLts": True, "latest": {"name": "7.2.2"}},
+        {"isLts": True, "isMaintained": True, "isEol": False, "latest": {}},
+    ):
+        assert _latest_lts({"result": {"releases": [release]}}) is None
+
+
+def test_projection_reports_missing_deployment_upgrade_without_renovate_pr() -> None:
+    report = project_version_report(
+        catalog("grafana/loki:3.7.12", "loki"),
+        runtime(),
+        renovate_prs=[],
+        renovate_complete=True,
+        lts={"loki": {"available": True, "version": "3.7.12"}},
+    )
+    row = report["services"][0]
+    assert row["catalogLtsState"] == "current"
+    assert row["ltsUpgradeAction"] == "deployment_update_review"
+    assert report["summary"]["ltsMissingUpgrades"] == 1
+    assert row["renovateState"] == "none"

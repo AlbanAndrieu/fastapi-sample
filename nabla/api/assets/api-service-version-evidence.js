@@ -1,6 +1,11 @@
 // OWNER-only H05 version evidence. Never loaded by the public directory.
 const ENDPOINT = "/api/homelab/versions";
-const VISIBLE = new Set(["drift", "behind", "pending"]);
+const VISIBLE = new Set(["drift", "behind", "different", "pending"]);
+const UPGRADE_REVIEW = new Set([
+  "catalog_update_review",
+  "deployment_update_review",
+  "branch_review",
+]);
 
 function cell(row, value) {
   const item = document.createElement("td");
@@ -14,10 +19,15 @@ function renderTable(panel, report, scope) {
     (item) =>
       scope === "all" ||
       (scope === "unknown"
-        ? item.catalogVersionState === "unknown" || item.ltsState === "unknown"
-        : VISIBLE.has(item.catalogVersionState) ||
-          VISIBLE.has(item.ltsState) ||
-          VISIBLE.has(item.renovateState)),
+        ? ["unknown", "stale"].includes(item.catalogVersionState) ||
+          ["unknown", "stale"].includes(item.ltsState) ||
+          item.ltsUpgradeAction === "unknown"
+        : scope === "lts"
+          ? UPGRADE_REVIEW.has(item.ltsUpgradeAction)
+          : VISIBLE.has(item.catalogVersionState) ||
+            VISIBLE.has(item.ltsState) ||
+            VISIBLE.has(item.renovateState) ||
+            UPGRADE_REVIEW.has(item.ltsUpgradeAction)),
   );
   panel.querySelector("[data-version-table]")?.remove();
   const wrapper = document.createElement("div");
@@ -33,6 +43,7 @@ function renderTable(panel, report, scope) {
     "Observée",
     "Drift",
     "LTS",
+    "Upgrade LTS",
     "Renovate",
   ]) {
     const th = document.createElement("th");
@@ -56,6 +67,7 @@ function renderTable(panel, report, scope) {
     if (item.ltsSource?.startsWith("https://endoflife.date/api/v1/products/")) {
       ltsCell.title = item.ltsSource;
     }
+    cell(row, item.ltsUpgradeAction);
     const last = cell(row, item.renovateState);
     const links = Array.isArray(item.renovatePrs) ? item.renovatePrs : [];
     for (const url of links) {
@@ -107,6 +119,7 @@ function ensurePanel() {
   filter.dataset.versionFilter = "true";
   for (const [value, label] of [
     ["issues", "Drift and pending PRs"],
+    ["lts", "LTS upgrades to review"],
     ["unknown", "Unverified services"],
     ["all", "All services"],
   ]) {
@@ -151,6 +164,8 @@ export function installServiceVersionOverview() {
         " catalog drift · " +
         (totals.ltsBehind || 0) +
         " LTS behind · " +
+        (totals.ltsMissingUpgrades ?? "—") +
+        " LTS upgrades to review · " +
         (totals.renovatePending || 0) +
         " Renovate PR · " +
         (totals.catalogUnknown || 0) +

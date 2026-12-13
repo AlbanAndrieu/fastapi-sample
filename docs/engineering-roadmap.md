@@ -1,16 +1,16 @@
 # Roadmap active — FastAPI Sample
 
-> **Proposition d'arbitrage du 13 décembre 2026 — validation opérateur attendue.**
+> **Décision opérateur validée le 13 décembre 2026.**
 > Source de vérité des tâches FastAPI encore à réceptionner. Ne pas déduire
 > `DEPLOYED` ou `ACCEPTED` d'une fusion GitHub. Les anciennes preuves
 > demeurent [archivées](https://github.com/AlbanAndrieu/fastapi-sample/blob/64462bf225706dda86ad759b535aa1c9c6e4ff9e/docs/engineering-roadmap.md).
 
-> **Ordre du portefeuille déjà validé le 05/12, maintenu en proposition** :
-> **H17 → H05 → H13 → H10 → H04 → H19 → H18**.
+> **Ordre du portefeuille validé le 13/12** :
+> **H17 → H05 → H13 → H10 → H16 → H04 → H19 → H18**.
 > La passe locale FastAPI commence par le **préflight H05**, puis la recette
 > inter-dépôts H17. Ce préflight n'avance pas H05 devant H17 dans
 > [le portefeuille Compose](https://github.com/AlbanAndrieu/nabla-compose/blob/master/docs/roadmap-portfolio.md).
-> Pas de changement d'ordre effectif avant la validation opérateur.
+> La passe locale H05 reste un préflight et ne décale pas la gate H17.
 
 **Sémantique obligatoire :** `CODED` = code versionné et éventuellement
 fusionné ; `TESTED` = tests effectivement exécutés sur SHA précis ;
@@ -21,33 +21,33 @@ des preuves de succès et ne signifient jamais `DOWN`.
 Conserver SHA, source, heure UTC, périmètre, réponse attendue/réelle,
 et rollback, sans secrets ni findings privés dans Git.
 
-## Décision proposée — ordre global et portes de sortie
+## Décision approuvée — ordre global et portes de sortie
 
 | Rang | Porte de réception et owner | Prochaine preuve / dépendance bloquante | Situation au 13/12 |
 | --- | --- | --- | --- |
-| **1 · H17** | Catalogue Backstage V2 : **Compose** émet, **FastAPI** projette, **Site Alban** consomme. | Quatre reçus comparables du **même déploiement** (Compose, FastAPI Cloud/TrueNAS, Site Alban, OWNER), avec `entityRef`, `catalogRevision`, SHA/image, ressource hôte, refus anonyme et rollback ; auditer les lecteurs avant suppression V1. | Contrats V2 et garde `#501` **CODED** ; intégration sur versions servies **ACCEPTED NOT_RUN**. Pas de retrait V1 autorisé. |
+| **1 · H17** | Catalogue Backstage V2 : **Compose** émet, **FastAPI** projette, **Site Alban** consomme. | Quatre reçus comparables du **même déploiement** (Compose, FastAPI Cloud/TrueNAS, Site Alban, OWNER), avec `entityRef`, `catalogRevision`, SHA/image, ressource hôte, refus anonyme et rollback ; auditer les lecteurs avant suppression V1. Inventaire versions déclarées/observées, LTS maintenues et upgrades manquants, PR Renovate sur preuve d'image, couverture par entityRef. | Contrats V2 et garde `#501` **CODED** ; intégration sur versions servies **ACCEPTED NOT_RUN**. Pas de retrait V1 autorisé. |
 | **2 · H05** | Qualité des observations Cloud ↔ TrueNAS : **FastAPI** + **Compose**. | À version Cloud compatible `inactive` **déployée et vérifiée**, activer le drapeau TrueNAS via Compose, comparer deux vues publiques de même révision, fraîcheur et portée après veille ; expliquer tous les écarts et relier Gatus/Prometheus aux sources. | Correctifs `#529` et `#532` **fusionnés** ; activation flag et recette de parité **NOT_RUN**. Préflight FastAPI local autorisé avant H17. |
 | **3 · H13** | CTEM, SAST/DAST, crypto : **Compose** produit, **FastAPI** projette, **DefectDojo** suit les findings. | Deux scans natifs complets et SARIF OASIS validés, pin de révision/catégorie indépendante, reimport réellement traité (déduplication/réouverture), ACL OWNER/SERVICE négatives, ZAP/Nuclei/Trivy/Prowler, preuves SSH/TLS/PQC. | Projections et préflight `#518/#520/#521/#526/#527` et pilotes Compose `#559/#580` **CODED** ; réception et montages `NOT_RUN`. |
 | **4 · H10** | Profils TrueNAS et capacité : **Compose** maître du contrôle, **FastAPI** aperçu OWNER. | Inventaire Apps/VM/crons/ZFS, ressources, reprise, garde `TP-06/TP-07`, rollback et preuve qu'une App désactivée ne se réactive pas ; pas d'activation implicite. | Preview `CODED/TESTED` hors ligne historique ; sécurité et runtime `NOT_RUN`. Débloque H04. |
-| **5 · H04** | Isolation / Deception Lab : **Compose** avec vues assainies FastAPI. | Après H10 : tests `HP-01..HP-12`, egress deny-all, absence d'accès aux secrets/datasets privés, firewall/WAF et reprise ; simulation bénigne uniquement. | `DECEPTION` **BLOCKED** jusqu'aux preuves indépendantes. |
-| **6 · H19** | HAOS : **Compose** / Home Assistant. | Version OS/Core/Supervisor réelle, sauvegarde neuve restaurée, reboot, App TrueNAS legacy non réactivée, rollback. | HAOS déployé historiquement selon Compose, recette finale `NOT_VERIFIED` ; ne pas refaire l'installation. |
-| **7 · H18** | IoT et inventaire : **Compose/HAOS**, NetBox/Scanopy/ntopng, catalogue V2. | Après H19 : IDs durables et relations hôte→service→appareil ; Flexom/Overkiz avant pilotes USB/radio ; aucune mutation volets/alarme/achat non approuvé. | Inventaire et intégrations à réceptionner ; étape finale des chantiers actifs. |
+| **5 · H16** | ESO/Talos et Keycloak OIDC : **Compose** possède le déploiement, FastAPI observe. | Après H10 : provider existant authentifié, SecretStore borné, RBAC/TLS/rotation, refus et restauration. Keycloak reste IdP. Pas de HashiCorp Vault/OpenBao. | ESO cible approuvée, déploiement/recette NOT_RUN. Vaultwarden conservé ; ESO ne stocke pas les secrets. |
+| **6 · H04** | Isolation / Deception Lab : **Compose** avec vues assainies FastAPI. | Après H10 : tests `HP-01..HP-12`, egress deny-all, absence d'accès aux secrets/datasets privés, firewall/WAF et reprise ; simulation bénigne uniquement. | `DECEPTION` **BLOCKED** jusqu'aux preuves indépendantes. |
+| **7 · H19** | HAOS : **Compose** / Home Assistant. | Version OS/Core/Supervisor réelle, sauvegarde neuve restaurée, reboot, App TrueNAS legacy non réactivée, rollback. | HAOS déployé historiquement selon Compose, recette finale `NOT_VERIFIED` ; ne pas refaire l'installation. |
+| **8 · H18** | IoT et inventaire : **Compose/HAOS**, NetBox/Scanopy/ntopng, catalogue V2. | Après H19 : IDs durables et relations hôte→service→appareil ; Flexom/Overkiz avant pilotes USB/radio ; aucune mutation volets/alarme/achat non approuvé. | Inventaire et intégrations à réceptionner ; étape finale des chantiers actifs. |
 
 **Exceptions sans modification de cet ordre** : toute correction réversible
 d'une faille exploitable, panne CI bloquante ou perte de preuve critique peut
-être traitée immédiatement ; **H03/H09/H16** (secrets/TLS/identité) se
+être traitée immédiatement ; **H03/H09** (secrets/TLS) se
 déclenchent uniquement comme prérequis. **H11/H21** (factory/GPU, FreshRSS)
 continuent en maintenance ou tests non intrusifs sans ouvrir une nouvelle gate.
 **IPv6 Freebox/R7000, média/VPN et upgrades non indispensables** restent
-différés. Les décisions inter-dépôts seront reportées dans Compose *après*
-validation, sans duplicata de worklist.
+différés. La décision est reportée dans le portefeuille Compose #593, sans nouvelle worklist autonome.
 
 ## P0 — Prochaines actions exécutables dans FastAPI
 
 | File / livrable | Code et blocage réel | Preuve minimale d'acceptation |
 | --- | --- | --- |
 | **H05 · F03/F09 — 1er préflight FastAPI** | `#529/#532` fusionnées : filtre `inactive` par relais signé ; émission désactivée par défaut ; vieillissement invalides/fractionnaires fail-closed. **Owner Compose** : version Cloud et drapeau TrueNAS ; **Owner FastAPI** : CI au SHA et comparer deux instances. | `pytest` relay/UI/comparateur, gates L2/L3, puis preuve Cloud **avant** activation TrueNAS ; `/api/ui/services` deux côtés, `boardState/catalogRevision`, effectifs cinq états, sources/âges réels, sommeil/réveil et refus correctement étiquetés. Le chiffre historique de 26 services est un **objectif à revérifier**, pas une constante de production. [Runbook](runbooks/cloud-probe-evidence-coverage.md). |
-| **H17 · F11 — réception V2 inter-dépôts** | FastAPI `site_health_v2` et garde révision `#501` déjà codés. **Bloqueur** : quatre reçus de Compose/Site/OWNER, inventaire des lecteurs legacy, identité des ressources/VM/Talos. [Passe datée](runbooks/2026-12-13-openclaw-roadmap-pass.md). | Rapprocher `entityRef` et `catalogRevision` identiques avec l'image active et les cartes Site ; tester révision divergente et refus anonyme. Maintenir V1 tant que la migration consommateur n'est pas acceptée. |
+| **H17 · F11 — réception V2 inter-dépôts** | FastAPI `site_health_v2` et garde révision `#501` déjà codés. **Bloqueur** : quatre reçus de Compose/Site/OWNER, inventaire des lecteurs legacy, identité des ressources/VM/Talos. [Passe datée](runbooks/2026-12-13-openclaw-roadmap-pass.md). | Rapprocher `entityRef` et `catalogRevision` identiques avec l'image active et les cartes Site ; tester révision divergente et refus anonyme. Maintenir V1 tant que la migration consommateur n'est pas acceptée. Réutiliser `/api/homelab/versions` OWNER : comparer version déclarée et observée à la cible LTS, distinguer mise à niveau catalogue et déploiement ; métadonnées producteur Compose et couverture Talos/VM à recevoir, pas d'upgrade automatique. |
 | **H13 · F04/F10 — sécurité avant activation** | Les modules SAST/crypto, lecteur privé commun et reçus DefectDojo sont codés, non déployés prouvés. **Compose** : permissions UID/0600, montage RO et publication atomique ; **FastAPI** : tests HTTP OWNER/SERVICE et détection de fuite ; **DefectDojo** : preuves d'import et réouverture. | Preuves natives SARIF/DefectDojo indépendantes + scans ZAP/Nuclei/Trivy/Prowler sur SHA et scope autorisés ; `absent` ≠ résolu, `SKIPPED` ≠ PASS, aucune fermeture automatique. [Contrat](h13-sast-pilot.md) · [runbook](runbooks/sast-evidence-rollout.md). |
 | **F01/F06 — UI et retour après veille** | Performance et instantanés `#481` codés ; réception navigateur mobile/production **NOT_RUN**. | Première visite, retour après plusieurs heures, perte réseau/revalidation, états `pending/stale/scheduled`, cache conservé, pas de `DOWN` ni de `OK` fabriqué, aucun appel OWNER anonyme. [Recette](runbooks/home-operations-transition.md). |
 | **F04 — qualité de `master` / contrôles de sécurité** | `#355` traite le suivi CI ; les correctifs DAST/Trivy et les problèmes `passlib`×`bcrypt`, auth et notes restent à qualifier. Une PR fusionnée n'est pas une preuve de CI verte actuelle. | Vérifier les contrôles requis sur la tête réelle de `master`, et les deux exécutions post-fusion exigées ; tests négatifs des routes ; corriger sans bypass WAF ni exception d'auth. [Master red](../scripts/ci/master_red_issue.py). |

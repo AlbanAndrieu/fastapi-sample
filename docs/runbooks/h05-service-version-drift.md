@@ -1,4 +1,4 @@
-# H05 — Versions des services, LTS et Renovate (OWNER)
+# H17/H05 — Versions des services, LTS et Renovate (OWNER)
 
 > CODED dans cette PR ; DEPLOYED/ACCEPTED : NOT_RUN. Aucun changement de TrueNAS, clé, image, règle d'accès ou service.
 
@@ -11,10 +11,11 @@ Les lignes sont rattachées à `entityRef` et à la liaison `x-nabla.runtime` de
 - LTS : `current` / `behind` / `different` / `not_applicable` / `stale` / `unknown`. API endoflife.date v1, uniquement avec un produit explicitement déclaré et une branche signalée `isLts`; une version récente n'est pas nécessairement LTS.
 - Renovate : `pending` uniquement si un bot Renovate possède une PR ouverte avec modification d'image correspondant au bon fichier Compose et au dépôt de l'image. Sans preuve / sur échec réseau, `unknown`, jamais `none` inventé.
 - Les compteurs `catalogUnknown`, `ltsUnknown`, `renovateUnknown` sont visibles et ne contribuent pas à une conformité présumée.
+- `catalogLtsState` compare la version déclarée à la même cible LTS ; `ltsUpgradeAction` distingue `catalog_update_review`, `deployment_update_review`, `branch_review`, `unknown`, `not_applicable` et `none`. `ltsMissingUpgrades` compte uniquement les deux premières actions ; une PR Renovate liée au dépôt d'image ne prouve pas qu'elle atteint la cible LTS. `branch_review` n'autorise aucun downgrade. Les recommandations ne mutent rien.
 
 ## Blocage producteur à traiter dans nabla-compose
 
-Le catalogue courant `catalog/generated/entities.json` dispose des liaisons et chemins `x-nabla.runtime.source`, mais **pas des tags d'images déclarés** ni du mapping produit LTS.
+Le catalogue courant `catalog/generated/entities.json` dispose des liaisons et chemins `x-nabla.runtime.source`, mais **la couverture des tags d'images et du mapping produit LTS doit être reçue**. Les lignes sans politique ou observation restent unknown. Le périmètre actuel est TrueNAS Apps ; Kubernetes/VM/multi-images non liés restent à compléter côté producteur, sans présumer la couverture de tous les services.
 Le générateur `scripts/nabla_ops/catalog_exports.py` doit enrichir chaque entité en `x-nabla.runtime.image` (depuis le vrai `image:` Compose) et, lorsqu'une politique éditeur est vérifiée, `x-nabla.releasePolicy.ltsProduct` (slug endoflife.date).
 Les images contenant des variables sans valeur par défaut, des tags flottants et des digests non comparables doivent rester `unknown`.
 Ne jamais éditer manuellement le cache froid `fastapi-sample/nabla/api/data/catalog-snapshot.json` ni créer un inventaire concurrent.
