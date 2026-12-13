@@ -22,7 +22,11 @@ async function flush() {
 
 // Execute the real OWNER controller with a simulated DOM. No browser,
 // credentials, network or npm dependencies. Only synthetic keys are used.
-function makeOwnerSession({ postStatus = 200, postCode = null, authenticated = false } = {}) {
+function makeOwnerSession({
+  postStatus = 200,
+  postCode = null,
+  authenticated = false,
+} = {}) {
   const calls = [];
   const events = [];
   const elements = new Map();
@@ -106,7 +110,10 @@ test("signed owner session needs no additional unlock", async () => {
   );
   assert.equal(f.element("owner-session-login").hidden, true);
   assert.equal(f.element("owner-session-logout").hidden, false);
-  assert.equal(f.element("owner-session-logout").textContent, "End owner session");
+  assert.equal(
+    f.element("owner-session-logout").textContent,
+    "End owner session",
+  );
 
   await f.element("owner-session-logout").fire("click");
   assert.ok(
