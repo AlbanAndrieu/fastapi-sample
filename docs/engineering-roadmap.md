@@ -53,6 +53,45 @@ différés. La décision est reportée dans le portefeuille Compose #593, sans n
 | **F04 — qualité de `master` / contrôles de sécurité** | `#355` traite le suivi CI ; les correctifs DAST/Trivy et les problèmes `passlib`×`bcrypt`, auth et notes restent à qualifier. Une PR fusionnée n'est pas une preuve de CI verte actuelle. | Vérifier les contrôles requis sur la tête réelle de `master`, et les deux exécutions post-fusion exigées ; tests négatifs des routes ; corriger sans bypass WAF ni exception d'auth. [Master red](../scripts/ci/master_red_issue.py). |
 | **H21 · F16 — RSS/LLM (entretien conditionnel)** | FreshRSS → Langfuse → LiteLLM → HMAC Cloud : un article publié le 30/11, preuve actuelle de fraîcheur **NOT_RUN** ; cron ne couvre pas dimanche et TTL 24h. **Owner Compose** pour cron/clé ; FastAPI pour collecte/projection. | Contrôler prompt `production`, classification bornée, publication `state=published` et GET Cloud avec items récents ; vérifier auth, expirations et aucun double cron. N'activer Site Alban qu'après acceptation. [Runbook](runbooks/freshrss-ai-publication.md). |
 
+**Constats du diagnostic local expurgé du 13/12 (preuves natives
+conservées hors Git, non revérifiées ici)** :
+
+- **H05 · PARTIAL / NOT_ACCEPTED** : Cloud et TrueNAS annoncent **1.67.0**,
+  avec #529/#532 présents ; relais activé et émission `inactive` encore OFF.
+  Le comparateur donne **74 lignes Cloud uniquement**. Cela ne prouve pas
+  qu'elles disparaîtront toutes après activation : il manque un board
+  TrueNAS `fresh` avec des observations utiles et un envoi HMAC accepté
+  effectivement constaté (révision et TTL concordants). L'endpoint public
+  ne fournit pas `probe_cache` par contrat : conserver une attestation
+  OWNER distincte, sans exposer de provenance privée.
+- **H17 · PARTIAL / NOT_ACCEPTED** : `catalogRevision` identique selon les
+  quatre surfaces comparées ; Site Alban déclare 227 entités et les
+  refus anonymes 401 sont observés. **Trois modules Site Alban** utilisent
+  encore V1 : **owner Site Alban** pour inventorier, migrer et tester les
+  trois consommateurs. Ne supprimer aucune route V1 avant recette,
+  parité V2 et possibilité de retour arrière.
+- **H13 · NOT_RUN** : SAST désactivé et preuve privée non montée dans le
+  conteneur. **Owner Compose** : préparer le montage RO/UID/0600,
+  sans activer de scanner ou import ; **owner FastAPI** : tests ACL,
+  lecture fail-closed et validation de la preuve une fois disponible.
+- **F04 / CI · BLOCKED** : sur le clone de l'agent, L2 échoue sur
+  `tests/test_model_eval_use_cases.py` alors que le test passe sur le
+  venv du checkout principal. **Cause non établie** ; comparer
+  `sys.executable`/`sys.prefix`, dépendances et `bwrap`/sandbox
+  dans les deux environnements, sans contournement ni modification
+  du test avant reproductibilité. **Owner FastAPI**.
+  Un échec Ruff indépendant `C901` sur
+  `scripts/ci/check_draft_workflows.py` a été traité dans la PR #536 ;
+  revalider la CI au **nouveau SHA exact**.
+
+**Gate d'activation H05 : NON AUTORISÉE sur la seule base de ce rapport.**
+Préconditions minimales : image compatible identifiée, board `fresh`
+avec horloges probantes, relais signé accepté sur le même catalogue,
+instantané avant/après et commande de rollback du seul flag
+`TRUENAS_SERVICE_STATUS_RELAY_SEND_INACTIVE`. Après ces preuves,
+soumettre l'activation ciblée pour approbation ; le post-contrôle doit
+recalculer les écarts, sans présumer que 74 = nombre à retirer.
+
 **Prochaine passe sans modification runtime** : vérifier les tests sur la tête
 Git de la branche, collecter la liste des checks *requis*, préparer les
 quatre reçus H17 et un paquet de comparaison H05. Les travaux H13/H10
