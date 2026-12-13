@@ -93,7 +93,7 @@ function boot(query, { authenticated = false, readable = false } = {}) {
       if (name === "./api-health.js") {
         return Promise.resolve({});
       }
-      throw Error("Unexpected module " + name);
+      throw Error(`Unexpected module ${name}`);
     },
   };
   runInNewContext(script, context, { timeout: 1000 });
@@ -121,7 +121,10 @@ test("full dashboard has no self-link to detailed diagnostics", async () => {
   const full = boot("?operator=1&ui_full=1", { authenticated: true });
   await flush();
   assert.ok(!full.events.includes("appended:health-full-dashboard-link"));
-  assert.match(full.element("health-summary-text").textContent, /Loading detailed diagnostics/);
+  assert.match(
+    full.element("health-summary-text").textContent,
+    /Loading detailed diagnostics/,
+  );
 
   const safe = boot("?operator=1&ui_full=1&ui_safe=1");
   await flush();
