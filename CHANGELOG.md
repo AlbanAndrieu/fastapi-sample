@@ -1,3 +1,10 @@
+## [1.69.2](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.69.1...1.69.2) (2026-12-13)
+
+
+### Bug Fixes
+
+* **quality:** isolate the publication gate from interactive shell variables ([#542](https://github.com/AlbanAndrieu/fastapi-sample/issues/542)) ([7dfa726](https://github.com/AlbanAndrieu/fastapi-sample/commit/7dfa726541154b1634d9d4137402471b0fb0716b))
+
 ## [1.69.1](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.69.0...1.69.1) (2026-12-13)
 
 

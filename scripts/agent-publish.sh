@@ -4,6 +4,9 @@ set -euo pipefail
 ROOT="$(git rev-parse --show-toplevel)"
 cd "${ROOT}"
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=scripts/ci/quality-env.sh
+source "${SCRIPT_DIR}/ci/quality-env.sh"
+quality_isolated_env_exec "${SCRIPT_DIR}/agent-publish.sh" "$@"
 CI_SCOPE_SCRIPT="${SCRIPT_DIR}/ci-scope.sh"
 
 # Use one fail-closed Git comparison-base policy across the three gates.
