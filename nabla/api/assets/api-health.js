@@ -10,6 +10,7 @@ import { installHealthUiProbeGrid } from "./api-health-ui-probe-grid.js";
 import { installHealthUiResponsiveFollowup } from "./api-health-ui-responsive-followup.js";
 import * as visibility from "./api-health-visibility.js";
 import { installHttpProbeStatuses } from "./api-http-probe-status.js";
+import { installOwnerEvidenceOverviews } from "./api-owner-evidence-overviews.js";
 import {
   diagnosticsReadAvailable,
   installOwnerSessionControls,
@@ -28,7 +29,6 @@ import { installServiceOperatorDiagnostics } from "./api-service-operator-diagno
 import { installServiceProbeDetails } from "./api-service-probe-details.js";
 import { installServiceProbeHelp } from "./api-service-probe-help.js";
 import { installServiceProbePlanes } from "./api-service-probe-planes.js";
-import { installOwnerEvidenceOverviews } from "./api-owner-evidence-overviews.js";
 import { installPfsensePortLabels } from "./api-sickz-port-labels.js";
 import { installRuntimeVersionDriftWarning } from "./api-version-drift.js";
 
