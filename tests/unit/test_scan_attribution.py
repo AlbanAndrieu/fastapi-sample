@@ -31,8 +31,10 @@ def test_untracked_or_injected_run_is_rejected(run: str) -> None:
 
 
 def test_non_http_scanners_cannot_inject_http_headers() -> None:
-    for tool in ("ssh-audit", "pqcscan-ssh", "pqcscan-tls", "trivy", "semgrep",
-                 "betterleaks", "prowler", "codeql", "checkdmarc"):
+    for tool in (
+        "ssh-audit", "pqcscan-ssh", "pqcscan-tls", "trivy", "semgrep",
+        "betterleaks", "prowler", "codeql", "checkdmarc",
+    ):
         assert ATTR["scan_run_ref"](tool, ENV) == f"fastapi-sample/{tool}/48169337873"
         with pytest.raises(ValueError):
             ATTR["http_scan_headers"](tool, ENV)
@@ -78,8 +80,10 @@ def test_final_http_block_and_mitigation_are_enforced_without_echo() -> None:
 
 
 def test_owned_preflight_rejects_foreign_origin_without_network() -> None:
-    for target in ("https://evil.example/", "http://fastapi-sample.fastapicloud.dev/",
-                   "https://fastapi-sample.fastapicloud.dev.evil/"):
+    for target in (
+        "https://evil.example/", "http://fastapi-sample.fastapicloud.dev/",
+        "https://fastapi-sample.fastapicloud.dev.evil/",
+    ):
         with pytest.raises(ValueError, match="UNAPPROVED_TARGET"):
             ATTR["preflight_public_origin"](target, "nuclei", ENV)
 
