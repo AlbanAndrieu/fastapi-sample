@@ -1,3 +1,10 @@
+## [1.70.2](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.70.1...1.70.2) (2026-12-14)
+
+
+### Bug Fixes
+
+* **triage:** read only the latest Master red remediation run per SHA ([#552](https://github.com/AlbanAndrieu/fastapi-sample/issues/552)) ([37f4edd](https://github.com/AlbanAndrieu/fastapi-sample/commit/37f4edd207bca3424c06adf98ea39ad9f849011b))
+
 ## [1.70.1](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.70.0...1.70.1) (2026-12-14)
 
 
