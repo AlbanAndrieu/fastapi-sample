@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 import re
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, timedelta
 from typing import Any
 
-_CYCLE = re.compile(r"^v?[0-9]+(?:\.[0-9]+){0,2}$")
-_PINNED_VERSION = re.compile(r"^v?[0-9]+\.[0-9]+\.[0-9]+$")
+_CYCLE = re.compile(r"^v?[0-9]{1,8}(?:\.[0-9]{1,8}){0,2}$")
+_PINNED_VERSION = re.compile(r"^v?[0-9]{1,8}\.[0-9]{1,8}\.[0-9]{1,8}$")
 
 
 def _fresh_source(payload: dict[str, Any], now: datetime) -> bool:
@@ -40,7 +40,7 @@ def lts_policy_state(evidence: dict[str, Any] | None) -> str:
     cycles = (evidence or {}).get("cycles")
     if not isinstance(cycles, list) or not cycles:
         return "unknown"
-    if any(type(cycle.get("isLts")) is not bool for cycle in cycles):
+    if any(not isinstance(cycle, dict) or type(cycle.get("isLts")) is not bool for cycle in cycles):
         return "unknown"
     lts = [cycle for cycle in cycles if cycle["isLts"]]
     if not lts:

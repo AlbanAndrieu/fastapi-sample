@@ -385,10 +385,8 @@ async def _fetch_lts_product(
         )
         response.raise_for_status()
         payload = response.json()
-        evidence = _latest_lts(payload)
-        if evidence is not None:
-            evidence.update(lifecycle_evidence(payload, now=datetime.now(timezone.utc)))
-        return product, evidence
+        evidence = lifecycle_evidence(payload, now=datetime.now(timezone.utc))
+        return product, {**(_latest_lts(payload) or {}), **evidence} if evidence else None
     except (httpx.HTTPError, ValueError, TypeError):
         return product, None
 

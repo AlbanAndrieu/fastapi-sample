@@ -22,7 +22,7 @@ def test_lifecycle_distinguishes_supported_non_lts_and_eol() -> None:
     assert support_state("3.16.0", evidence, today=now.date()) == "maintained"
     assert support_state("v3.15.1", evidence, today=now.date()) == "eol"
     assert support_state("3.13.2", evidence, today=now.date()) == "maintained"
-    for tag in ("3.13", "3.13.8", "3.13.2-alpine", "latest", ""):
+    for tag in ("3.13", "3.13.8", "3.13.2-alpine", "latest", "", "1." + "9" * 100 + ".0"):
         assert support_state(tag, evidence, today=now.date()) == "unknown"
     assert support_state("3.13.2", evidence, today=now.date(), stale=True) == "stale"
     payload["generated_at"] = (now - timedelta(days=3)).isoformat()
