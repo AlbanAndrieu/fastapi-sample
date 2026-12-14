@@ -282,10 +282,18 @@ async def test_status_matches_declared_service_by_container_service(
             "reason": "InSync",
             "message": ("Declared runtime identity matches one observed provider resource."),
         },
+        {
+            "type": "Running",
+            "status": "True",
+            "reason": "Running",
+            "message": "TrueNAS App and bound container are running.",
+        },
     ]
     assert payload["services"][0]["observed"]["appId"] == "litellm-albandrieu"
     assert payload["observedOnly"] == []
     assert payload["driftSummary"] == {
+        "notRunning": 0,
+        "notRunningServices": [],
         "inSync": 1,
         "declaredOnly": 0,
         "bindingConflicts": 0,
@@ -408,6 +416,13 @@ async def test_status_matches_stopped_app_by_exact_app_id_without_workloads(
     assert payload["services"][0]["observed"]["appState"] == "STOPPED"
     assert "container" not in payload["services"][0]["observed"]
     assert payload["observedOnly"] == []
+    # Réconcilié mais arrêté : la sonde doit le signaler, pas le masquer.
+    running = [c for c in payload["services"][0]["conditions"] if c["type"] == "Running"]
+    assert running == [
+        {"type": "Running", "status": "False", "reason": "AppNotRunning", "message": "TrueNAS App state is STOPPED."},
+    ]
+    assert payload["driftSummary"]["notRunning"] == 1
+    assert payload["driftSummary"]["notRunningServices"] == ["openwebui"]
 
 
 @pytest.mark.asyncio

@@ -241,11 +241,34 @@ def _reconcile_declared(
     }
     if container is not None:
         observed["container"] = container.model_dump(exclude_none=True)
+    fields = _reconciliation_fields("in_sync")
+    # Identité réconciliée ≠ service démarré : condition distincte, sans toucher à in_sync.
+    fields["conditions"].append(_running_condition(app, container, on_demand=bool(service.compose_profiles)))
     return {
         **base,
-        **_reconciliation_fields("in_sync"),
+        **fields,
         "observed": observed,
     }, {app.app_id}
+
+
+def _running_condition(
+    app: ObservedApp,
+    container: ObservedContainer | None,
+    *,
+    on_demand: bool,
+) -> dict[str, str]:
+    """Condition Running : l'App TrueNAS et le conteneur lié tournent-ils ?"""
+    state = (app.state or "").upper()
+    if state == "RUNNING":
+        container_state = (container.state or "").lower() if container is not None else "running"
+        if container_state == "running":
+            return {"type": "Running", "status": "True", "reason": "Running", "message": "TrueNAS App and bound container are running."}
+        return {"type": "Running", "status": "False", "reason": "ContainerNotRunning", "message": f"Bound container is {container_state or 'unknown'}."}
+    if on_demand:
+        return {"type": "Running", "status": "True", "reason": "ComposeProfile", "message": "On-demand service; a stopped App is expected."}
+    if state in {"DEPLOYING", ""}:
+        return {"type": "Running", "status": "Unknown", "reason": "Deploying" if state else "StateUnknown", "message": f"TrueNAS App state is {state or 'unknown'}."}
+    return {"type": "Running", "status": "False", "reason": "AppNotRunning", "message": f"TrueNAS App state is {state}."}
 
 
 async def _catalog_membership_drift(
@@ -343,7 +366,10 @@ async def build_homelab_status_payload() -> dict[str, Any]:
             "on_demand",
         )
     }
+    not_running = sorted(row["id"] for row in rows if any(c.get("type") == "Running" and c.get("status") == "False" for c in row.get("conditions", [])))
     drift_summary = {
+        "notRunning": len(not_running),
+        "notRunningServices": not_running,
         "inSync": reconciliation_counts["in_sync"],
         "declaredOnly": reconciliation_counts["declared_only"],
         "bindingConflicts": reconciliation_counts["binding_conflict"],
