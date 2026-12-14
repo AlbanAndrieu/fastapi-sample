@@ -1,0 +1,5 @@
+# Passe roadmap OpenClaw — 2026-12-14
+
+| item | classe | blocage | question ou commande de réception |
+| --- | --- | --- | --- |
+| CI_ROUGE · `Master red remediation` (run 49179665231, SHA d91887e) | RUNTIME | Seul le job `ZAP production · TrueNAS via Access` échoue, à l'étape `Enforce TrueNAS ZAP production policy` (`.github/workflows/security-zap.yml:101`) : l'une des issues preflight/root/api/openapi n'est pas `success`. Les journaux des étapes sont refusés (HTTP 403 sur le blob de logs) et les artefacts ne sont pas téléchargeables depuis la devbox : la cause exacte (Cloudflare Access DENIED, délai, alerte ZAP) est `NOT_RUN`. Toutes les autres portes (pytest, CodeQL, smoke, Docker, MegaLinter, ZAP Cloud) sont vertes ; la porte locale passe (46 tests). Aucun correctif de code justifiable sans la cause ; le workflow et la politique ZAP ne doivent pas être affaiblis. | `gh run view 49179665231 --job 151289802054 --log` puis lire le résumé `TrueNAS ZAP evidence` ; si `TRUENAS_PREFLIGHT` ≠ success, vérifier le jeton Access `zap-dast` (`docs/runbooks/zap-cloudflare-access.md`) ; propriétaire / mainteneur. |
