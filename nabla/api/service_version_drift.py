@@ -293,6 +293,59 @@ async def _fetch_renovate_prs(
     return prs, complete
 
 
+def _latest_renovate_run(payload: object) -> tuple[str, int, int]:
+    """Validate metadata independently of the job and step evidence."""
+    runs = payload.get("workflow_runs") if isinstance(payload, dict) else None
+    if not isinstance(runs, list) or len(runs) != 1:
+        return "unknown", 0, 0
+    run = runs[0]
+    if not isinstance(run, dict) or run.get("head_branch") != "master":
+        return "unknown", 0, 0
+    if run.get("event") not in {"schedule", "workflow_dispatch"}:
+        return "unknown", 0, 0
+    created = datetime.fromisoformat(run["created_at"])
+    if created.tzinfo is None:
+        return "unknown", 0, 0
+    age = datetime.now(timezone.utc) - created
+    if age < timedelta(0) or age > timedelta(days=8):
+        return "stale", 0, 0
+    if run.get("status") != "completed":
+        return "not_run", 0, 0
+    if run.get("conclusion") != "success":
+        return ("skipped" if run.get("conclusion") == "skipped" else "failed"), 0, 0
+    run_id, attempt = run.get("id"), run.get("run_attempt")
+    if type(run_id) is not int or run_id < 1 or type(attempt) is not int or attempt < 1:
+        return "unknown", 0, 0
+    return "success", run_id, attempt
+
+
+def _renovate_steps_state(steps: object) -> str:
+    if not isinstance(steps, list):
+        return "unknown"
+    for name in ("Require Renovate App credentials", "Create GitHub App token", "Renovate"):
+        matches = [step for step in steps if isinstance(step, dict) and step.get("name") == name]
+        if len(matches) != 1:
+            return "unknown"
+        if matches[0].get("conclusion") == "skipped":
+            return "skipped"
+        if matches[0].get("status") != "completed" or matches[0].get("conclusion") != "success":
+            return "unknown"
+    return "success"
+
+
+def _renovate_jobs_state(payload: object) -> str:
+    jobs = payload.get("jobs") if isinstance(payload, dict) else None
+    if not isinstance(jobs, list) or payload.get("total_count") != len(jobs) or len(jobs) >= 100:
+        return "unknown"
+    matches = [job for job in jobs if isinstance(job, dict) and job.get("name") == "renovate"]
+    if len(matches) != 1:
+        return "unknown"
+    job = matches[0]
+    if job.get("status") != "completed" or job.get("conclusion") != "success":
+        return "skipped" if job.get("conclusion") == "skipped" else "failed"
+    return _renovate_steps_state(job.get("steps"))
+
+
 async def _fetch_renovate_scan_state(
     client: httpx.AsyncClient,
     headers: dict[str, str],
@@ -305,56 +358,16 @@ async def _fetch_renovate_scan_state(
             headers=headers,
         )
         response.raise_for_status()
-        payload = response.json()
-        runs = payload.get("workflow_runs") if isinstance(payload, dict) else None
-        if not isinstance(runs, list) or len(runs) != 1:
-            return "unknown"
-        run = runs[0]
-        if not isinstance(run, dict) or run.get("head_branch") != "master":
-            return "unknown"
-        if run.get("event") not in {"schedule", "workflow_dispatch"}:
-            return "unknown"
-        created = datetime.fromisoformat(run["created_at"])
-        if created.tzinfo is None:
-            return "unknown"
-        age = datetime.now(timezone.utc) - created
-        if age < timedelta(0) or age > timedelta(days=8):
-            return "stale"
-        if run.get("status") != "completed":
-            return "not_run"
-        if run.get("conclusion") != "success":
-            return "skipped" if run.get("conclusion") == "skipped" else "failed"
-        run_id, attempt = run.get("id"), run.get("run_attempt")
-        if type(run_id) is not int or run_id < 1 or type(attempt) is not int or attempt < 1:
-            return "unknown"
+        state, run_id, attempt = _latest_renovate_run(response.json())
+        if state != "success":
+            return state
         jobs_response = await client.get(
             f"{_GITHUB}/actions/runs/{run_id}/attempts/{attempt}/jobs",
             params={"per_page": 100},
             headers=headers,
         )
         jobs_response.raise_for_status()
-        jobs_data = jobs_response.json()
-        jobs = jobs_data.get("jobs") if isinstance(jobs_data, dict) else None
-        if not isinstance(jobs, list) or jobs_data.get("total_count") != len(jobs) or len(jobs) >= 100:
-            return "unknown"
-        matches = [job for job in jobs if isinstance(job, dict) and job.get("name") == "renovate"]
-        if len(matches) != 1:
-            return "unknown"
-        job = matches[0]
-        if job.get("status") != "completed" or job.get("conclusion") != "success":
-            return "skipped" if job.get("conclusion") == "skipped" else "failed"
-        steps = job.get("steps")
-        if not isinstance(steps, list):
-            return "unknown"
-        for name in ("Require Renovate App credentials", "Create GitHub App token", "Renovate"):
-            matches = [step for step in steps if isinstance(step, dict) and step.get("name") == name]
-            if len(matches) != 1:
-                return "unknown"
-            if matches[0].get("conclusion") == "skipped":
-                return "skipped"
-            if matches[0].get("status") != "completed" or matches[0].get("conclusion") != "success":
-                return "unknown"
-        return "success"
+        return _renovate_jobs_state(jobs_response.json())
     except (httpx.HTTPError, KeyError, ValueError, TypeError, OverflowError):
         return "unknown"
 
