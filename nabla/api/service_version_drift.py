@@ -20,6 +20,7 @@ from nabla.api.homelab_runtime import fetch_truenas_runtime, match_runtime_bindi
 from nabla.api.homelab_runtime_models import TrueNASRuntimeSnapshot
 from nabla.api.homelab_declared import RuntimeBinding
 from nabla.api.site_architecture_catalog import fetch_catalog_v2_source
+from nabla.api.service_lifecycle import lifecycle_evidence, lts_policy_state, support_state
 
 _GITHUB = "https://api.github.com/repos/AlbanAndrieu/nabla-compose"
 _EOL = "https://endoflife.date/api/v1/products"
@@ -383,7 +384,11 @@ async def _fetch_lts_product(
             headers={"Accept": "application/json"},
         )
         response.raise_for_status()
-        return product, _latest_lts(response.json())
+        payload = response.json()
+        evidence = _latest_lts(payload)
+        if evidence is not None:
+            evidence.update(lifecycle_evidence(payload, now=datetime.now(timezone.utc)))
+        return product, evidence
     except (httpx.HTTPError, ValueError, TypeError):
         return product, None
 
@@ -471,7 +476,13 @@ def project_version_report(
                 runtime.stale,
             )
         )
-        catalog_lts = _lts_comparison(declared, lts.get(product) if product else None, False)
+        lifecycle = lts.get(product) if product else None
+        desired_image, observed_image = _image(declared), _image(observed)
+        same_repository = bool(desired_image and observed_image and desired_image[0] == observed_image[0])
+        today = datetime.now(timezone.utc).date()
+        catalog_support = support_state(desired_image[1] if desired_image else "", lifecycle, today=today)
+        runtime_support = support_state(observed_image[1] if observed_image and same_repository else "", lifecycle, today=today, stale=runtime.stale)
+        catalog_lts = _lts_comparison(declared, lifecycle, False)
         upgrade_action = _lts_upgrade_action(declared, observed, catalog_lts, lts_result)
         candidates = prs_by_file.get(path, [])
         repo = (_image(declared) or _image(observed) or ("", "", ""))[0]
@@ -497,6 +508,10 @@ def project_version_report(
                 "ltsVersion": ((lts[product] or {}).get("version") if product and product in lts else None),
                 "ltsState": lts_result,
                 "catalogLtsState": catalog_lts,
+                "catalogSupportState": catalog_support,
+                "runtimeSupportState": runtime_support,
+                "ltsPolicyState": lts_policy_state(lifecycle),
+                "lifecycleGeneratedAt": (lifecycle or {}).get("generatedAt"),
                 "ltsUpgradeAction": upgrade_action,
                 "ltsSource": f"{_EOL}/{product}/" if product else None,
                 "renovateState": renovate,
@@ -520,6 +535,9 @@ def project_version_report(
             "catalogDrift": counts["drift"],
             "catalogUnknown": counts["unknown"] + counts["stale"],
             "ltsBehind": lts_counts["behind"],
+            "runtimeEol": sum(item["runtimeSupportState"] == "eol" for item in services),
+            "catalogEol": sum(item["catalogSupportState"] == "eol" for item in services),
+            "supportUnknown": sum(item["runtimeSupportState"] in {"unknown", "stale"} for item in services),
             "ltsMissingUpgrades": upgrade_counts["catalog_update_review"] + upgrade_counts["deployment_update_review"],
             "ltsBranchReview": upgrade_counts["branch_review"],
             "ltsUpgradeUnknown": upgrade_counts["unknown"],

@@ -13,6 +13,20 @@ Les lignes sont rattachées à `entityRef` et à la liaison `x-nabla.runtime` de
 - Les compteurs `catalogUnknown`, `ltsUnknown`, `renovateUnknown` sont visibles et ne contribuent pas à une conformité présumée.
 - `catalogLtsState` compare la version déclarée à la même cible LTS ; `ltsUpgradeAction` distingue `catalog_update_review`, `deployment_update_review`, `branch_review`, `unknown`, `not_applicable` et `none`. `ltsMissingUpgrades` compte uniquement les deux premières actions ; une PR Renovate liée au dépôt d'image ne prouve pas qu'elle atteint la cible LTS. `branch_review` n'autorise aucun downgrade. Les recommandations ne mutent rien.
 
+## Support logiciel indépendant de LTS
+
+Le même résultat endoflife.date alimente `catalogSupportState` et
+`runtimeSupportState` (`maintained`, `eol`, `unknown`, `stale`).
+Une branche non-LTS peut rester maintenue. `ltsPolicyState` sépare
+`maintained_lts`, `no_maintained_lts`, `no_lts_listed` et `unknown`.
+Un résultat sans LTS listée ne constitue pas une attestation exhaustive
+de politique éditeur. Les cycles numériques sont comparés uniquement
+aux tags complets, sur correspondance unique et dans les bornes du
+dernier patch publié. Les tags suffixés, versions non observées, sources
+de plus de 48 heures ou dates incohérentes ne sont pas déclarés conformes.
+`lifecycleGeneratedAt` expose la date de génération du fournisseur.
+Aucune requête supplémentaire ni recommandation automatique de downgrade.
+
 ## Blocage producteur à traiter dans nabla-compose
 
 Le catalogue courant `catalog/generated/entities.json` dispose des liaisons et chemins `x-nabla.runtime.source`, mais **la couverture des tags d'images et du mapping produit LTS doit être reçue**. Les lignes sans politique ou observation restent unknown. Le périmètre actuel est TrueNAS Apps ; Kubernetes/VM/multi-images non liés restent à compléter côté producteur, sans présumer la couverture de tous les services.

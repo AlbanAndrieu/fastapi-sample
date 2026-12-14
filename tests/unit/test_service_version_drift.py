@@ -315,3 +315,19 @@ def test_renovate_scan_checks_latest_attempt_and_not_just_green_workflow() -> No
     assert asyncio.run(probe()) == "failed"
     run["created_at"] = (now - timedelta(days=9)).isoformat()
     assert asyncio.run(probe()) == "stale"
+
+
+def test_projection_reports_eol_separately_from_lts_policy() -> None:
+    evidence = {
+        "available": False,
+        "cycles": [
+            {"name": "3.7", "isLts": False, "isEol": True, "isMaintained": False, "latest": {"name": "3.7.11"}},
+        ],
+        "generatedAt": "2026-12-14T08:00:00Z",
+    }
+    report = project_version_report(catalog("grafana/loki:3.7.11", "loki"), runtime(), renovate_prs=[], renovate_complete=False, lts={"loki": evidence})
+    row = report["services"][0]
+    assert row["ltsPolicyState"] == "no_lts_listed"
+    assert row["runtimeSupportState"] == "eol"
+    assert row["catalogSupportState"] == "eol"
+    assert report["summary"]["runtimeEol"] == 1
