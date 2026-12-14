@@ -66,7 +66,7 @@ if args[:2]==['pr','list']:
 elif args[:2]==['pr','checks']:
     print(json.dumps([{'name':'tests','bucket':'fail' if os.environ.get('RED_CI')=='1' else 'pass'}]))
 elif args[:2]==['run','list']:
-    print(json.dumps([{'headSha':sha,'status':'completed','conclusion':'failure' if os.environ.get('RED_MASTER')=='1' else 'success','workflowName':name} for name in ('Master red remediation',)]+[{'headSha':sha,'status':'completed','conclusion':'failure','workflowName':'Dependabot Updates'}]))
+    print(json.dumps([{'headSha':sha,'status':'completed','conclusion':'failure' if os.environ.get('RED_MASTER')=='1' else 'success','workflowName':name} for name in ('Master red remediation',)]+([{'headSha':sha,'status':'completed','conclusion':os.environ['OLDER_MASTER_RUN'],'workflowName':'Master red remediation'}] if os.environ.get('OLDER_MASTER_RUN') else [])+[{'headSha':sha,'status':'completed','conclusion':'failure','workflowName':'Dependabot Updates'}]))
 else: sys.exit(3)
 """,
         )
@@ -203,6 +203,14 @@ os.execvp(sys.argv[3], sys.argv[3:])
         self.git("switch", "feat/agent-pass")
         self.env["FAKE_MASTER_REV"] = "origin/master^"
         self.assertIn("MASTER=GREEN", self.cmd("report").stdout)
+        self.env["RED_MASTER"] = "1"
+        self.assertIn("MASTER=RED", self.cmd("report").stdout)
+
+    def test_master_uses_latest_run_not_a_superseded_one(self) -> None:
+        # Une relance annule le run précédent du même SHA : seul le plus récent compte.
+        self.env["OLDER_MASTER_RUN"] = "cancelled"
+        self.assertIn("MASTER=GREEN", self.cmd("report").stdout)
+        self.env["OLDER_MASTER_RUN"] = "success"
         self.env["RED_MASTER"] = "1"
         self.assertIn("MASTER=RED", self.cmd("report").stdout)
 

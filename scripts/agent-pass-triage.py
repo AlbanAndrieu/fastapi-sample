@@ -107,7 +107,12 @@ def master_state() -> str:
     if runs is None:
         return "UNKNOWN"
     for sha in candidates:
-        current = [r for r in runs if r.get("headSha") == sha and str(r.get("workflowName")) in REQUIRED_MASTER_RUNS]
+        # gh liste du plus récent au plus ancien : un run relancé remplace le précédent (souvent annulé).
+        latest: dict[str, dict] = {}
+        for r in runs:
+            if r.get("headSha") == sha and str(r.get("workflowName")) in REQUIRED_MASTER_RUNS:
+                latest.setdefault(str(r.get("workflowName")), r)
+        current = list(latest.values())
         if REQUIRED_MASTER_RUNS.issubset({str(r.get("workflowName")) for r in current}):
             break
     else:
