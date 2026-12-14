@@ -1,6 +1,6 @@
 // OWNER-only H05 version evidence. Never loaded by the public directory.
 const ENDPOINT = "/api/homelab/versions";
-const VISIBLE = new Set(["drift", "behind", "different", "pending"]);
+const VISIBLE = new Set(["drift", "behind", "different", "pending", "eol"]);
 const UPGRADE_REVIEW = new Set([
   "catalog_update_review",
   "deployment_update_review",
@@ -21,12 +21,16 @@ function renderTable(panel, report, scope) {
       (scope === "unknown"
         ? ["unknown", "stale"].includes(item.catalogVersionState) ||
           ["unknown", "stale"].includes(item.ltsState) ||
-          item.ltsUpgradeAction === "unknown"
+          item.ltsUpgradeAction === "unknown" ||
+          item.renovateState === "unknown" ||
+          ["unknown", "stale"].includes(item.runtimeSupportState)
         : scope === "lts"
           ? UPGRADE_REVIEW.has(item.ltsUpgradeAction)
           : VISIBLE.has(item.catalogVersionState) ||
             VISIBLE.has(item.ltsState) ||
             VISIBLE.has(item.renovateState) ||
+            VISIBLE.has(item.catalogSupportState) ||
+            VISIBLE.has(item.runtimeSupportState) ||
             UPGRADE_REVIEW.has(item.ltsUpgradeAction)),
   );
   panel.querySelector("[data-version-table]")?.remove();
@@ -43,6 +47,7 @@ function renderTable(panel, report, scope) {
     "Observée",
     "Drift",
     "LTS",
+    "Support catalogue / runtime",
     "Upgrade LTS",
     "Renovate",
   ]) {
@@ -67,6 +72,11 @@ function renderTable(panel, report, scope) {
     if (item.ltsSource?.startsWith("https://endoflife.date/api/v1/products/")) {
       ltsCell.title = item.ltsSource;
     }
+    const support = cell(
+      row,
+      `${item.catalogSupportState ?? "unknown"} / ${item.runtimeSupportState ?? "unknown"}`,
+    );
+    support.title = `${item.ltsPolicyState ?? "unknown"} · ${item.lifecycleGeneratedAt ?? "source unverified"}`;
     cell(row, item.ltsUpgradeAction);
     const last = cell(row, item.renovateState);
     const links = Array.isArray(item.renovatePrs) ? item.renovatePrs : [];
@@ -113,7 +123,7 @@ function ensurePanel() {
   title.dataset.versionSummary = "true";
   const explainer = document.createElement("p");
   explainer.textContent =
-    "OWNER only. An unknown or stale version is not a pass. LTS is shown only when the catalog declares a reviewed lifecycle product; Renovate requires a matching image patch.";
+    "OWNER only. An unknown or stale version is not a pass. LTS is shown only when the catalog declares a reviewed lifecycle product; Renovate requires a matching image patch; no pending PR is not proof of no available updates.";
   const filter = document.createElement("select");
   filter.setAttribute("aria-label", "Version evidence filter");
   filter.dataset.versionFilter = "true";
@@ -166,8 +176,14 @@ export function installServiceVersionOverview() {
         " LTS behind · " +
         (totals.ltsMissingUpgrades ?? "—") +
         " LTS upgrades to review · " +
+        (totals.runtimeEol ?? "—") +
+        " runtime EOL · " +
         (totals.renovatePending || 0) +
-        " Renovate PR · " +
+        " Renovate PR · scan " +
+        (data.renovateScanState ?? "unknown") +
+        " · " +
+        (totals.renovateUnknown ?? "—") +
+        " Renovate unverified · " +
         (totals.catalogUnknown || 0) +
         " unverified";
       const filter = panel.querySelector("[data-version-filter]");

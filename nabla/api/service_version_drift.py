@@ -11,6 +11,7 @@ import os
 import re
 import time
 from collections import Counter
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 import httpx
@@ -19,6 +20,7 @@ from nabla.api.homelab_runtime import fetch_truenas_runtime, match_runtime_bindi
 from nabla.api.homelab_runtime_models import TrueNASRuntimeSnapshot
 from nabla.api.homelab_declared import RuntimeBinding
 from nabla.api.site_architecture_catalog import fetch_catalog_v2_source
+from nabla.api.service_lifecycle import lifecycle_evidence, lts_policy_state, support_state
 
 _GITHUB = "https://api.github.com/repos/AlbanAndrieu/nabla-compose"
 _EOL = "https://endoflife.date/api/v1/products"
@@ -292,6 +294,85 @@ async def _fetch_renovate_prs(
     return prs, complete
 
 
+def _latest_renovate_run(payload: object) -> tuple[str, int, int]:
+    """Validate metadata independently of the job and step evidence."""
+    runs = payload.get("workflow_runs") if isinstance(payload, dict) else None
+    if not isinstance(runs, list) or len(runs) != 1:
+        return "unknown", 0, 0
+    run = runs[0]
+    if not isinstance(run, dict) or run.get("head_branch") != "master":
+        return "unknown", 0, 0
+    if run.get("event") not in {"schedule", "workflow_dispatch"}:
+        return "unknown", 0, 0
+    created = datetime.fromisoformat(run["created_at"])
+    if created.tzinfo is None:
+        return "unknown", 0, 0
+    age = datetime.now(timezone.utc) - created
+    if age < timedelta(0) or age > timedelta(days=8):
+        return "stale", 0, 0
+    if run.get("status") != "completed":
+        return "not_run", 0, 0
+    if run.get("conclusion") != "success":
+        return ("skipped" if run.get("conclusion") == "skipped" else "failed"), 0, 0
+    run_id, attempt = run.get("id"), run.get("run_attempt")
+    if type(run_id) is not int or run_id < 1 or type(attempt) is not int or attempt < 1:
+        return "unknown", 0, 0
+    return "success", run_id, attempt
+
+
+def _renovate_steps_state(steps: object) -> str:
+    if not isinstance(steps, list):
+        return "unknown"
+    for name in ("Require Renovate App credentials", "Create GitHub App token", "Renovate"):
+        matches = [step for step in steps if isinstance(step, dict) and step.get("name") == name]
+        if len(matches) != 1:
+            return "unknown"
+        if matches[0].get("conclusion") == "skipped":
+            return "skipped"
+        if matches[0].get("status") != "completed" or matches[0].get("conclusion") != "success":
+            return "unknown"
+    return "success"
+
+
+def _renovate_jobs_state(payload: object) -> str:
+    jobs = payload.get("jobs") if isinstance(payload, dict) else None
+    if not isinstance(jobs, list) or payload.get("total_count") != len(jobs) or len(jobs) >= 100:
+        return "unknown"
+    matches = [job for job in jobs if isinstance(job, dict) and job.get("name") == "renovate"]
+    if len(matches) != 1:
+        return "unknown"
+    job = matches[0]
+    if job.get("status") != "completed" or job.get("conclusion") != "success":
+        return "skipped" if job.get("conclusion") == "skipped" else "failed"
+    return _renovate_steps_state(job.get("steps"))
+
+
+async def _fetch_renovate_scan_state(
+    client: httpx.AsyncClient,
+    headers: dict[str, str],
+) -> str:
+    """Check the latest master Renovate run and its actual execution step."""
+    try:
+        response = await client.get(
+            f"{_GITHUB}/actions/workflows/renovate.yml/runs",
+            params={"branch": "master", "per_page": 1},
+            headers=headers,
+        )
+        response.raise_for_status()
+        state, run_id, attempt = _latest_renovate_run(response.json())
+        if state != "success":
+            return state
+        jobs_response = await client.get(
+            f"{_GITHUB}/actions/runs/{run_id}/attempts/{attempt}/jobs",
+            params={"per_page": 100},
+            headers=headers,
+        )
+        jobs_response.raise_for_status()
+        return _renovate_jobs_state(jobs_response.json())
+    except (httpx.HTTPError, KeyError, ValueError, TypeError, OverflowError):
+        return "unknown"
+
+
 async def _fetch_lts_product(
     client: httpx.AsyncClient,
     product: str,
@@ -303,7 +384,9 @@ async def _fetch_lts_product(
             headers={"Accept": "application/json"},
         )
         response.raise_for_status()
-        return product, _latest_lts(response.json())
+        payload = response.json()
+        evidence = lifecycle_evidence(payload, now=datetime.now(timezone.utc))
+        return product, {**(_latest_lts(payload) or {}), **evidence} if evidence else None
     except (httpx.HTTPError, ValueError, TypeError):
         return product, None
 
@@ -324,13 +407,12 @@ async def _fetch_sources(products: set[str]) -> dict[str, Any]:
         if token:
             headers["Authorization"] = f"Bearer {token}"
         async with httpx.AsyncClient(timeout=3.0, follow_redirects=False) as client:
-            prs, complete = await _fetch_renovate_prs(client, headers)
-            lts = dict(
-                await asyncio.gather(
-                    *(_fetch_lts_product(client, p) for p in sorted(limited_products)),
-                ),
+            (prs, complete), scan_state, lts_rows = await asyncio.gather(
+                _fetch_renovate_prs(client, headers),
+                _fetch_renovate_scan_state(client, headers),
+                asyncio.gather(*(_fetch_lts_product(client, p) for p in sorted(limited_products))),
             )
-        value = {"prs": prs, "complete": complete, "lts": lts}
+        value = {"prs": prs, "complete": complete, "scan_state": scan_state, "lts": dict(lts_rows)}
         _source_cache.update(
             {"expires_at": time.monotonic() + _CACHE_TTL, "value": value},
         )
@@ -344,12 +426,14 @@ def project_version_report(
     renovate_prs: list[dict[str, Any]] | None,
     renovate_complete: bool,
     lts: dict[str, dict[str, Any] | None],
+    renovate_scan_state: str = "unknown",
 ) -> dict[str, Any]:
     """Deterministic, fail-closed join on complete entityRef and runtime binding."""
     prs_by_file, complete = _renovate_candidates(
         renovate_prs,
         complete=renovate_complete,
     )
+    complete = complete and renovate_scan_state == "success"
     services: list[dict[str, Any]] = []
     for entity in catalog.get("entities", []):
         if not isinstance(entity, dict) or entity.get("kind") not in {
@@ -390,13 +474,21 @@ def project_version_report(
                 runtime.stale,
             )
         )
-        catalog_lts = _lts_comparison(declared, lts.get(product) if product else None, False)
+        lifecycle = lts.get(product) if product else None
+        desired_image, observed_image = _image(declared), _image(observed)
+        same_repository = bool(desired_image and observed_image and desired_image[0] == observed_image[0])
+        today = datetime.now(timezone.utc).date()
+        catalog_support = support_state(desired_image[1] if desired_image else "", lifecycle, today=today)
+        runtime_support = support_state(observed_image[1] if observed_image and same_repository else "", lifecycle, today=today, stale=runtime.stale)
+        catalog_lts = _lts_comparison(declared, lifecycle, False)
         upgrade_action = _lts_upgrade_action(declared, observed, catalog_lts, lts_result)
         candidates = prs_by_file.get(path, [])
         repo = (_image(declared) or _image(observed) or ("", "", ""))[0]
         exact = [pr for pr in candidates if repo and repo in pr["imageRepos"]]
         possible = [pr for pr in candidates if not pr["patchKnown"] or not repo]
-        renovate = "pending" if exact else "unknown" if possible or not complete else "none"
+        declared_repo = (_image(declared) or ("", "", ""))[0]
+        compose_source = re.fullmatch(r"apps/[a-z0-9_-]+/compose\.ya?ml", path)
+        renovate = "pending" if exact else "unknown" if possible or not complete or not declared_repo or not compose_source else "none"
         # Link only to a PR with image evidence, not another service in one Compose.
         links = sorted({str(pr["url"]) for pr in exact})[:3]
         services.append(
@@ -414,6 +506,10 @@ def project_version_report(
                 "ltsVersion": ((lts[product] or {}).get("version") if product and product in lts else None),
                 "ltsState": lts_result,
                 "catalogLtsState": catalog_lts,
+                "catalogSupportState": catalog_support,
+                "runtimeSupportState": runtime_support,
+                "ltsPolicyState": lts_policy_state(lifecycle),
+                "lifecycleGeneratedAt": (lifecycle or {}).get("generatedAt"),
                 "ltsUpgradeAction": upgrade_action,
                 "ltsSource": f"{_EOL}/{product}/" if product else None,
                 "renovateState": renovate,
@@ -431,11 +527,15 @@ def project_version_report(
         "observedAt": runtime.observed_at,
         "runtimeStale": runtime.stale,
         "renovateEvidenceComplete": complete,
+        "renovateScanState": renovate_scan_state,
         "summary": {
             "services": len(services),
             "catalogDrift": counts["drift"],
             "catalogUnknown": counts["unknown"] + counts["stale"],
             "ltsBehind": lts_counts["behind"],
+            "runtimeEol": sum(item["runtimeSupportState"] == "eol" for item in services),
+            "catalogEol": sum(item["catalogSupportState"] == "eol" for item in services),
+            "supportUnknown": sum(item["runtimeSupportState"] in {"unknown", "stale"} for item in services),
             "ltsMissingUpgrades": upgrade_counts["catalog_update_review"] + upgrade_counts["deployment_update_review"],
             "ltsBranchReview": upgrade_counts["branch_review"],
             "ltsUpgradeUnknown": upgrade_counts["unknown"],
@@ -465,5 +565,6 @@ async def build_service_version_report() -> dict[str, Any]:
         runtime,
         renovate_prs=sources["prs"],
         renovate_complete=sources["complete"],
+        renovate_scan_state=sources["scan_state"],
         lts=sources["lts"],
     )
