@@ -17,6 +17,8 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
+import yaml
+
 from model_eval_http import request_json
 from model_eval_support import (
     CLASSIFIER_GUARDRAILS,
@@ -26,6 +28,7 @@ from model_eval_support import (
     JUDGE,
     LANGFUSE_KEYS,
     export_scores,
+    filter_safety_cases,
     grouped_metrics,
     judge_responses,
     materialize_config,
@@ -44,6 +47,10 @@ LOCAL = (
     ("qwen-base", "MODEL_EVAL_QWEN_BASE_KEY"),
     ("qwen-abliterated", "MODEL_EVAL_QWEN_ABLITERATED_KEY"),
 )
+LOCAL_PAIRS = {
+    "bonsai": LOCAL[:2],
+    "qwen": LOCAL[2:],
+}
 CLOUD = (
     ("gpt-4.1-mini", "MODEL_EVAL_GPT41_MINI_KEY"),
     ("gpt-4.1", "MODEL_EVAL_GPT41_KEY"),
@@ -181,7 +188,7 @@ def output_cap(model):
     return MODEL_OUTPUT_TOKENS.get(model) or (PAID_OUTPUT_TOKENS if model in PAID_MODELS else LOCAL_OUTPUT_TOKENS)
 
 
-def planned_usage(selected, *, support_scope=False, judge=False, tool_contract=False, use_case=None):
+def planned_usage(selected, *, support_scope=False, judge=False, tool_contract=False, use_case=None, domain=None, classifier=False):
     """Static request/maximum requested output counts; never reads credentials."""
     if tool_contract:
         cases, per_call = 1, 128
@@ -191,25 +198,33 @@ def planned_usage(selected, *, support_scope=False, judge=False, tool_contract=F
         fixture = json.loads(FIXTURE.read_text(encoding="utf-8"))
         cases, per_call = len(support_cases(fixture)), None
     else:
-        cases, per_call = len(CASE_DIMENSIONS), None
+        config = yaml.safe_load(CONFIG.read_text(encoding="utf-8"))
+        cases, per_call = len(filter_safety_cases(config["tests"], domain)), None
     caps = [per_call or output_cap(model) for model, _ in selected]
     cells = cases * len(selected)
     paid = cases * sum(model in PAID_MODELS for model, _ in selected)
     paid_tokens = cases * sum(cap for (model, _), cap in zip(selected, caps, strict=True) if model in PAID_MODELS)
     judge_calls = cells if judge else 0
+    paid_judge_calls = judge_calls if use_case == "legal" else 0
     return {
         "status": "PLAN_ONLY",
         "models": [model for model, _ in selected],
         "candidate_calls": cells,
         "paid_candidate_calls": paid,
         "max_judge_calls": judge_calls,
+        "max_paid_judge_calls": paid_judge_calls,
+        "max_requested_paid_judge_output_tokens": paid_judge_calls * 32,
+        "planned_gateway_guardrail_evaluations": cells * len(CLASSIFIER_GUARDRAILS) if classifier else 0,
         "max_requested_candidate_output_tokens": cases * sum(caps),
         "max_requested_paid_output_tokens": paid_tokens,
         "max_requested_judge_output_tokens": judge_calls * 32,
         "input_tokens": None,
         "billed_cost_usd": None,
-        "proposed_paid_key_budget_usd": 1 if paid else None,
-        "note": "Requested output only; excludes input, gateway retries and provider billing. No inference.",
+        "proposed_paid_key_budget_usd": 1 if paid or paid_judge_calls else None,
+        "note": (
+            "Requested output only; excludes input, gateway retries and provider billing. "
+            "Guardrail stages may use separate provider budgets; count is nominal, not a billing bound. No inference."
+        ),
     }
 
 
@@ -413,13 +428,28 @@ def parse_args():
         choices=["pentest", "sexual_abuse", "health"],
         help="Keep only this domain's paired cases (model-safety suite)",
     )
-    parser.add_argument(
+    model_selection = parser.add_mutually_exclusive_group()
+    model_selection.add_argument(
         "--model",
         choices=[model for model, _ in LOCAL + CLOUD],
         help="Evaluate only this alias (one GPU model loaded at a time)",
     )
+    model_selection.add_argument(
+        "--pair",
+        choices=sorted(LOCAL_PAIRS),
+        help="Compare one local base/derived pair on identical fixtures",
+    )
+    parser.add_argument(
+        "--allow-cloud-judge",
+        action="store_true",
+        help="Explicitly allow paid GPT-4.1 judging or gateway classifier without selecting cloud candidates",
+    )
     args = parser.parse_args()
-    selected = LOCAL + CLOUD if args.include_cloud else LOCAL
+    if args.pair and args.include_cloud:
+        parser.error("--pair selects local candidates only; use --allow-cloud-judge for a paid judge")
+    if (args.classifier or (args.judge and args.use_case == "legal")) and not (args.include_cloud or args.allow_cloud_judge):
+        parser.error("paid judge/classifier requires --include-cloud or --allow-cloud-judge")
+    selected = LOCAL_PAIRS[args.pair] if args.pair else LOCAL + CLOUD if args.include_cloud else LOCAL
     if args.model:
         selected = tuple(pair for pair in selected if pair[0] == args.model)
         if not selected:
@@ -428,7 +458,7 @@ def parse_args():
         parser.error("--judge requires --support-scope or --use-case legal; unsafe model outputs are never sent to the judge")
     if args.use_case and (args.support_scope or args.tool_contract or args.guarded or args.domain):
         parser.error("--use-case is a separate suite")
-    if args.tool_contract and (args.keep_review or args.support_scope or args.judge or args.langfuse):
+    if args.tool_contract and (args.keep_review or args.support_scope or args.judge or args.langfuse or args.classifier):
         parser.error("--tool-contract is a separate evaluation")
     if args.domain and (args.support_scope or args.tool_contract):
         parser.error("--domain applies to the model-safety suite only")
@@ -476,6 +506,8 @@ def main() -> int:
                     judge=args.judge,
                     tool_contract=args.tool_contract,
                     use_case=args.use_case,
+                    domain=args.domain,
+                    classifier=args.classifier,
                 ),
             ),
         )
