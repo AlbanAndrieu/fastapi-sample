@@ -466,13 +466,7 @@ def project_version_report(
         possible = [pr for pr in candidates if not pr["patchKnown"] or not repo]
         declared_repo = (_image(declared) or ("", "", ""))[0]
         compose_source = re.fullmatch(r"apps/[a-z0-9_-]+/compose\.ya?ml", path)
-        renovate = (
-            "pending"
-            if exact
-            else "unknown"
-            if possible or not complete or not declared_repo or not compose_source
-            else "none"
-        )
+        renovate = "pending" if exact else "unknown" if possible or not complete or not declared_repo or not compose_source else "none"
         # Link only to a PR with image evidence, not another service in one Compose.
         links = sorted({str(pr["url"]) for pr in exact})[:3]
         services.append(

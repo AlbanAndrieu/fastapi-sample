@@ -292,10 +292,7 @@ def test_renovate_scan_checks_latest_attempt_and_not_just_green_workflow() -> No
         "status": "completed",
         "conclusion": "success",
     }
-    steps = [
-        {"name": name, "status": "completed", "conclusion": "success"}
-        for name in ("Require Renovate App credentials", "Create GitHub App token", "Renovate")
-    ]
+    steps = [{"name": name, "status": "completed", "conclusion": "success"} for name in ("Require Renovate App credentials", "Create GitHub App token", "Renovate")]
 
     async def probe() -> str:
         def respond(request: httpx.Request) -> httpx.Response:
