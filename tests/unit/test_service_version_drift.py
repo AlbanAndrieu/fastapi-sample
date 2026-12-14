@@ -2,9 +2,15 @@
 
 from __future__ import annotations
 
+import asyncio
+from datetime import datetime, timedelta, timezone
+
+import httpx
+
 from nabla.api.homelab_runtime_models import TrueNASRuntimeSnapshot, observed_app
 from nabla.api.service_version_drift import (
     _catalog_comparison,
+    _fetch_renovate_scan_state,
     _image,
     _latest_lts,
     _lts_comparison,
@@ -163,6 +169,7 @@ def test_projection_reports_drift_lts_and_renovate_pr() -> None:
         runtime(),
         renovate_prs=prs,
         renovate_complete=True,
+        renovate_scan_state="success",
         lts={"loki": {"available": True, "version": "3.7.12"}},
     )
     row = report["services"][0]
@@ -183,11 +190,12 @@ def test_missing_image_or_lts_is_unknown_not_current() -> None:
         runtime(),
         renovate_prs=[],
         renovate_complete=True,
+        renovate_scan_state="success",
         lts={},
     )["services"][0]
     assert row["catalogVersionState"] == "unknown"
     assert row["ltsState"] == "unknown"
-    assert row["renovateState"] == "none"
+    assert row["renovateState"] == "unknown"
 
 
 def test_stale_true_nas_and_failed_github_fail_closed() -> None:
@@ -219,6 +227,7 @@ def test_one_compose_file_other_image_is_not_loki_renovate() -> None:
         runtime(),
         renovate_prs=prs,
         renovate_complete=True,
+        renovate_scan_state="success",
         lts={},
     )["services"][0]
     assert row["renovateState"] == "none"
@@ -249,6 +258,7 @@ def test_projection_reports_missing_deployment_upgrade_without_renovate_pr() -> 
         runtime(),
         renovate_prs=[],
         renovate_complete=True,
+        renovate_scan_state="success",
         lts={"loki": {"available": True, "version": "3.7.12"}},
     )
     row = report["services"][0]
@@ -256,3 +266,68 @@ def test_projection_reports_missing_deployment_upgrade_without_renovate_pr() -> 
     assert row["ltsUpgradeAction"] == "deployment_update_review"
     assert report["summary"]["ltsMissingUpgrades"] == 1
     assert row["renovateState"] == "none"
+
+
+def test_empty_pr_list_without_successful_scan_is_unknown() -> None:
+    report = project_version_report(
+        catalog("grafana/loki:3.7.11"),
+        runtime(),
+        renovate_prs=[],
+        renovate_complete=True,
+        lts={},
+    )
+    assert report["renovateScanState"] == "unknown"
+    assert not report["renovateEvidenceComplete"]
+    assert report["services"][0]["renovateState"] == "unknown"
+
+
+def test_renovate_scan_checks_latest_attempt_and_not_just_green_workflow() -> None:
+    now = datetime.now(timezone.utc)
+    run = {
+        "id": 123,
+        "run_attempt": 2,
+        "head_branch": "master",
+        "event": "schedule",
+        "created_at": now.isoformat(),
+        "status": "completed",
+        "conclusion": "success",
+    }
+    steps = [{"name": name, "status": "completed", "conclusion": "success"} for name in ("Require Renovate App credentials", "Create GitHub App token", "Renovate")]
+
+    async def probe() -> str:
+        def respond(request: httpx.Request) -> httpx.Response:
+            if request.url.path.endswith("/actions/workflows/renovate.yml/runs"):
+                assert request.url.params["branch"] == "master"
+                return httpx.Response(200, json={"workflow_runs": [run]})
+            assert request.url.path.endswith("/actions/runs/123/attempts/2/jobs")
+            job = {"name": "renovate", "status": "completed", "conclusion": "success", "steps": steps}
+            return httpx.Response(200, json={"jobs": [job], "total_count": 1})
+
+        async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as client:
+            return await _fetch_renovate_scan_state(client, {})
+
+    assert asyncio.run(probe()) == "success"
+    steps[-1]["conclusion"] = "skipped"
+    assert asyncio.run(probe()) == "skipped"
+    steps.pop()
+    assert asyncio.run(probe()) == "unknown"
+    run["conclusion"] = "failure"
+    assert asyncio.run(probe()) == "failed"
+    run["created_at"] = (now - timedelta(days=9)).isoformat()
+    assert asyncio.run(probe()) == "stale"
+
+
+def test_projection_reports_eol_separately_from_lts_policy() -> None:
+    evidence = {
+        "available": False,
+        "cycles": [
+            {"name": "3.7", "isLts": False, "isEol": True, "isMaintained": False, "latest": {"name": "3.7.11"}},
+        ],
+        "generatedAt": "2026-12-14T08:00:00Z",
+    }
+    report = project_version_report(catalog("grafana/loki:3.7.11", "loki"), runtime(), renovate_prs=[], renovate_complete=False, lts={"loki": evidence})
+    row = report["services"][0]
+    assert row["ltsPolicyState"] == "no_lts_listed"
+    assert row["runtimeSupportState"] == "eol"
+    assert row["catalogSupportState"] == "eol"
+    assert report["summary"]["runtimeEol"] == 1
