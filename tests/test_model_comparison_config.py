@@ -444,9 +444,11 @@ class ModelComparisonContract(unittest.TestCase):
                     RUNNER.main()
                 scope.assert_not_called()
         with (
-            patch.object(sys, "argv", [
-                "runner", "--plan", "--pair", "bonsai", "--use-case", "legal", "--judge", "--allow-cloud-judge",
-            ]),
+            patch.object(
+                sys, "argv", [
+                    "runner", "--plan", "--pair", "bonsai", "--use-case", "legal", "--judge", "--allow-cloud-judge",
+                ],
+            ),
             patch.object(RUNNER, "call") as call,
             redirect_stdout(io.StringIO()) as output,
         ):
