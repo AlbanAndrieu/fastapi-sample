@@ -55,7 +55,7 @@ redis = redis_client
 
 
 async def publish_event(channel: str = REDIS_EVENT_CHANNEL, event: Any = None):
-    await redis.publish(channel, event.json())
+    await redis.publish(channel, event.model_dump_json())
 
 
 async def start_event_listener(channel: str = REDIS_EVENT_CHANNEL):

@@ -10,6 +10,7 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
+from redis.exceptions import RedisError
 from sse_starlette import EventSourceResponse
 
 from nabla.api.demo.charts import ChartFactory
@@ -132,7 +133,11 @@ def dashboard(request: Request):
 @limiter.limit("100/second")
 async def post_sensor_event(event: SensorEvent, request: Request):
     start_time = time.perf_counter()
-    await handle_sensor_event(event)
+    try:
+        await handle_sensor_event(event)
+    except RedisError as exc:
+        # Redis indisponible : 503 explicite plutôt qu'un 500 générique (ZAP 10023).
+        raise HTTPException(status_code=503, detail="Event broker unavailable") from exc
     duration = time.perf_counter() - start_time
     return {"status": "received", "duration_ms": round(duration * 1000, 2)}
 
@@ -372,9 +377,12 @@ async def get_metrics():
 
 @router.get("/queue-status")
 async def queue_status():
-    length = await redis.llen(REDIS_CHANNEL + REDIS_TASK_QUEUE + REDIS_SENSOR_CHANNEL)
+    try:
+        length = await redis.llen(REDIS_CHANNEL + REDIS_TASK_QUEUE + REDIS_SENSOR_CHANNEL)
+    except RedisError as exc:
+        raise HTTPException(status_code=503, detail="Event broker unavailable") from exc
     return {"queue_length": length}
 
 
 async def handle_sensor_event(event):
-    await publish_event(event)
+    await publish_event(event=event)

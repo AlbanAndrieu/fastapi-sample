@@ -1,3 +1,10 @@
+## [1.70.1](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.70.0...1.70.1) (2026-12-14)
+
+
+### Bug Fixes
+
+* **sensor:** publish /events on the event channel and answer 503 on Redis outages ([#547](https://github.com/AlbanAndrieu/fastapi-sample/issues/547)) ([a4044ba](https://github.com/AlbanAndrieu/fastapi-sample/commit/a4044ba12b8ae294f58b2b171bf1036a624c18e0))
+
 # [1.70.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.69.3...1.70.0) (2026-12-13)
 
 
