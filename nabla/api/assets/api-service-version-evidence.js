@@ -21,7 +21,8 @@ function renderTable(panel, report, scope) {
       (scope === "unknown"
         ? ["unknown", "stale"].includes(item.catalogVersionState) ||
           ["unknown", "stale"].includes(item.ltsState) ||
-          item.ltsUpgradeAction === "unknown"
+          item.ltsUpgradeAction === "unknown" ||
+          item.renovateState === "unknown"
         : scope === "lts"
           ? UPGRADE_REVIEW.has(item.ltsUpgradeAction)
           : VISIBLE.has(item.catalogVersionState) ||
@@ -113,7 +114,7 @@ function ensurePanel() {
   title.dataset.versionSummary = "true";
   const explainer = document.createElement("p");
   explainer.textContent =
-    "OWNER only. An unknown or stale version is not a pass. LTS is shown only when the catalog declares a reviewed lifecycle product; Renovate requires a matching image patch.";
+    "OWNER only. An unknown or stale version is not a pass. LTS is shown only when the catalog declares a reviewed lifecycle product; Renovate requires a matching image patch; no pending PR is not proof of no available updates.";
   const filter = document.createElement("select");
   filter.setAttribute("aria-label", "Version evidence filter");
   filter.dataset.versionFilter = "true";
@@ -167,7 +168,11 @@ export function installServiceVersionOverview() {
         (totals.ltsMissingUpgrades ?? "—") +
         " LTS upgrades to review · " +
         (totals.renovatePending || 0) +
-        " Renovate PR · " +
+        " Renovate PR · scan " +
+        (data.renovateScanState ?? "unknown") +
+        " · " +
+        (totals.renovateUnknown ?? "—") +
+        " Renovate unverified · " +
         (totals.catalogUnknown || 0) +
         " unverified";
       const filter = panel.querySelector("[data-version-filter]");

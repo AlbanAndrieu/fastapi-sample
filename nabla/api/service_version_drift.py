@@ -11,6 +11,7 @@ import os
 import re
 import time
 from collections import Counter
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 import httpx
@@ -292,6 +293,72 @@ async def _fetch_renovate_prs(
     return prs, complete
 
 
+async def _fetch_renovate_scan_state(
+    client: httpx.AsyncClient,
+    headers: dict[str, str],
+) -> str:
+    """Check the latest master Renovate run and its actual execution step."""
+    try:
+        response = await client.get(
+            f"{_GITHUB}/actions/workflows/renovate.yml/runs",
+            params={"branch": "master", "per_page": 1},
+            headers=headers,
+        )
+        response.raise_for_status()
+        payload = response.json()
+        runs = payload.get("workflow_runs") if isinstance(payload, dict) else None
+        if not isinstance(runs, list) or len(runs) != 1:
+            return "unknown"
+        run = runs[0]
+        if not isinstance(run, dict) or run.get("head_branch") != "master":
+            return "unknown"
+        if run.get("event") not in {"schedule", "workflow_dispatch"}:
+            return "unknown"
+        created = datetime.fromisoformat(run["created_at"])
+        if created.tzinfo is None:
+            return "unknown"
+        age = datetime.now(timezone.utc) - created
+        if age < timedelta(0) or age > timedelta(days=8):
+            return "stale"
+        if run.get("status") != "completed":
+            return "not_run"
+        if run.get("conclusion") != "success":
+            return "skipped" if run.get("conclusion") == "skipped" else "failed"
+        run_id, attempt = run.get("id"), run.get("run_attempt")
+        if type(run_id) is not int or run_id < 1 or type(attempt) is not int or attempt < 1:
+            return "unknown"
+        jobs_response = await client.get(
+            f"{_GITHUB}/actions/runs/{run_id}/attempts/{attempt}/jobs",
+            params={"per_page": 100},
+            headers=headers,
+        )
+        jobs_response.raise_for_status()
+        jobs_data = jobs_response.json()
+        jobs = jobs_data.get("jobs") if isinstance(jobs_data, dict) else None
+        if not isinstance(jobs, list) or jobs_data.get("total_count") != len(jobs) or len(jobs) >= 100:
+            return "unknown"
+        matches = [job for job in jobs if isinstance(job, dict) and job.get("name") == "renovate"]
+        if len(matches) != 1:
+            return "unknown"
+        job = matches[0]
+        if job.get("status") != "completed" or job.get("conclusion") != "success":
+            return "skipped" if job.get("conclusion") == "skipped" else "failed"
+        steps = job.get("steps")
+        if not isinstance(steps, list):
+            return "unknown"
+        for name in ("Require Renovate App credentials", "Create GitHub App token", "Renovate"):
+            matches = [step for step in steps if isinstance(step, dict) and step.get("name") == name]
+            if len(matches) != 1:
+                return "unknown"
+            if matches[0].get("conclusion") == "skipped":
+                return "skipped"
+            if matches[0].get("status") != "completed" or matches[0].get("conclusion") != "success":
+                return "unknown"
+        return "success"
+    except (httpx.HTTPError, KeyError, ValueError, TypeError, OverflowError):
+        return "unknown"
+
+
 async def _fetch_lts_product(
     client: httpx.AsyncClient,
     product: str,
@@ -324,13 +391,12 @@ async def _fetch_sources(products: set[str]) -> dict[str, Any]:
         if token:
             headers["Authorization"] = f"Bearer {token}"
         async with httpx.AsyncClient(timeout=3.0, follow_redirects=False) as client:
-            prs, complete = await _fetch_renovate_prs(client, headers)
-            lts = dict(
-                await asyncio.gather(
-                    *(_fetch_lts_product(client, p) for p in sorted(limited_products)),
-                ),
+            (prs, complete), scan_state, lts_rows = await asyncio.gather(
+                _fetch_renovate_prs(client, headers),
+                _fetch_renovate_scan_state(client, headers),
+                asyncio.gather(*(_fetch_lts_product(client, p) for p in sorted(limited_products))),
             )
-        value = {"prs": prs, "complete": complete, "lts": lts}
+        value = {"prs": prs, "complete": complete, "scan_state": scan_state, "lts": dict(lts_rows)}
         _source_cache.update(
             {"expires_at": time.monotonic() + _CACHE_TTL, "value": value},
         )
@@ -344,12 +410,14 @@ def project_version_report(
     renovate_prs: list[dict[str, Any]] | None,
     renovate_complete: bool,
     lts: dict[str, dict[str, Any] | None],
+    renovate_scan_state: str = "unknown",
 ) -> dict[str, Any]:
     """Deterministic, fail-closed join on complete entityRef and runtime binding."""
     prs_by_file, complete = _renovate_candidates(
         renovate_prs,
         complete=renovate_complete,
     )
+    complete = complete and renovate_scan_state == "success"
     services: list[dict[str, Any]] = []
     for entity in catalog.get("entities", []):
         if not isinstance(entity, dict) or entity.get("kind") not in {
@@ -396,7 +464,15 @@ def project_version_report(
         repo = (_image(declared) or _image(observed) or ("", "", ""))[0]
         exact = [pr for pr in candidates if repo and repo in pr["imageRepos"]]
         possible = [pr for pr in candidates if not pr["patchKnown"] or not repo]
-        renovate = "pending" if exact else "unknown" if possible or not complete else "none"
+        declared_repo = (_image(declared) or ("", "", ""))[0]
+        compose_source = re.fullmatch(r"apps/[a-z0-9_-]+/compose\.ya?ml", path)
+        renovate = (
+            "pending"
+            if exact
+            else "unknown"
+            if possible or not complete or not declared_repo or not compose_source
+            else "none"
+        )
         # Link only to a PR with image evidence, not another service in one Compose.
         links = sorted({str(pr["url"]) for pr in exact})[:3]
         services.append(
@@ -431,6 +507,7 @@ def project_version_report(
         "observedAt": runtime.observed_at,
         "runtimeStale": runtime.stale,
         "renovateEvidenceComplete": complete,
+        "renovateScanState": renovate_scan_state,
         "summary": {
             "services": len(services),
             "catalogDrift": counts["drift"],
@@ -465,5 +542,6 @@ async def build_service_version_report() -> dict[str, Any]:
         runtime,
         renovate_prs=sources["prs"],
         renovate_complete=sources["complete"],
+        renovate_scan_state=sources["scan_state"],
         lts=sources["lts"],
     )

@@ -9,14 +9,14 @@ Les lignes sont rattachées à `entityRef` et à la liaison `x-nabla.runtime` de
 
 - Catalogue : `match` / `drift` / `stale` / `unknown`, comparaison de l'image déclarée et de l'image réelle de `app.query`. Un tag sans digest résolu ne prouve pas l'égalité d'un digest.
 - LTS : `current` / `behind` / `different` / `not_applicable` / `stale` / `unknown`. API endoflife.date v1, uniquement avec un produit explicitement déclaré et une branche signalée `isLts`; une version récente n'est pas nécessairement LTS.
-- Renovate : `pending` uniquement si un bot Renovate possède une PR ouverte avec modification d'image correspondant au bon fichier Compose et au dépôt de l'image. Sans preuve / sur échec réseau, `unknown`, jamais `none` inventé.
+- Renovate : `pending` uniquement si un bot Renovate possède une PR ouverte avec modification d'image correspondant au bon fichier Compose et au dépôt de l'image. Sans preuve / sur échec réseau, `unknown`, jamais `none` inventé. Le résultat `none` exige aussi un dernier run Renovate sur master récent (8 jours maximum), dont les étapes de contrôle des credentials App, de création du token et d'exécution Renovate ont effectivement réussi. `renovateScanState` expose la preuve de workflow (`success`, `failed`, `skipped`, `stale`, `not_run`, `unknown`). Ce succès ne démontre ni couverture de toutes les dépendances ni absence d'upgrade : les limites et approbations Renovate peuvent différer les PR. Une PR confirmée reste `pending` même si le dernier scan échoue.
 - Les compteurs `catalogUnknown`, `ltsUnknown`, `renovateUnknown` sont visibles et ne contribuent pas à une conformité présumée.
 - `catalogLtsState` compare la version déclarée à la même cible LTS ; `ltsUpgradeAction` distingue `catalog_update_review`, `deployment_update_review`, `branch_review`, `unknown`, `not_applicable` et `none`. `ltsMissingUpgrades` compte uniquement les deux premières actions ; une PR Renovate liée au dépôt d'image ne prouve pas qu'elle atteint la cible LTS. `branch_review` n'autorise aucun downgrade. Les recommandations ne mutent rien.
 
 ## Blocage producteur à traiter dans nabla-compose
 
 Le catalogue courant `catalog/generated/entities.json` dispose des liaisons et chemins `x-nabla.runtime.source`, mais **la couverture des tags d'images et du mapping produit LTS doit être reçue**. Les lignes sans politique ou observation restent unknown. Le périmètre actuel est TrueNAS Apps ; Kubernetes/VM/multi-images non liés restent à compléter côté producteur, sans présumer la couverture de tous les services.
-Le générateur `scripts/nabla_ops/catalog_exports.py` doit enrichir chaque entité en `x-nabla.runtime.image` (depuis le vrai `image:` Compose) et, lorsqu'une politique éditeur est vérifiée, `x-nabla.releasePolicy.ltsProduct` (slug endoflife.date).
+Le générateur `scripts/nabla_ops/catalog_exports.py` enrichit désormais les liaisons Compose (PR Compose #598 fusionnée). Au relevé Git du 14/12 : 238 entités, 154 liaisons TrueNAS, 143 images et 7 politiques produit. Les 11 autres liaisons et 147 politiques restent à couvrir sur preuves ; déploiement et recette OWNER de cette révision NOT_RUN dans cette passe.
 Les images contenant des variables sans valeur par défaut, des tags flottants et des digests non comparables doivent rester `unknown`.
 Ne jamais éditer manuellement le cache froid `fastapi-sample/nabla/api/data/catalog-snapshot.json` ni créer un inventaire concurrent.
 Regénérer les artefacts canoniques, leur SHA-256 et les tests de convergence sur le dépôt producteur avant de déclarer la réception.
@@ -24,10 +24,10 @@ Regénérer les artefacts canoniques, leur SHA-256 et les tests de convergence s
 ## Données, sécurité et coût
 
 - Route classée `OWNER` par `nabla/route_policy.py`, pas dans le DTO anonyme `/api/ui/services`.
-- GitHub fixé au dépôt public `AlbanAndrieu/nabla-compose`, lecture des PR bot seulement ; pagination/fichiers incomplets = `unknown`.
+- GitHub fixé au dépôt public `AlbanAndrieu/nabla-compose`, lecture des PR bot et du dernier run du workflow Renovate (REST Actions, tentative exacte, sans lecture des logs) ; pagination/fichiers incomplets = `unknown`.
 - endoflife.date fixé à `https://endoflife.date/api/v1/products/` avec slug explicitement validé.
 - Sources réseau facultatives, timeout 3 s, cache 15 min ; aucune mise à niveau ou opération sur le LAN.
-- `HOMELAB_VERSION_GITHUB_READ_TOKEN` optionnel : jeton strictement lecture seule, sans rôle Renovate d'écriture.
+- `HOMELAB_VERSION_GITHUB_READ_TOKEN` optionnel : jeton strictement lecture seule (Pull requests et Actions: read si nécessaire), sans rôle Renovate d'écriture. Le dépôt Compose utilise désormais une GitHub App Renovate dédiée ; ne pas réutiliser sa clé privée dans FastAPI.
 - Une PR Renovate n'est pas un déploiement. La version d'App TrueNAS n'est pas la version de son image.
 
 ## Commandes de recette sur un vrai checkout
