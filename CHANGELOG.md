@@ -1,3 +1,10 @@
+## [1.70.3](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.70.2...1.70.3) (2026-12-14)
+
+
+### Bug Fixes
+
+* **H17:** distinguish missing Renovate scan from no pending update PR ([#550](https://github.com/AlbanAndrieu/fastapi-sample/issues/550)) ([273c14f](https://github.com/AlbanAndrieu/fastapi-sample/commit/273c14f0f877e560cfb1d588042a287da78d1b4d))
+
 ## [1.70.2](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.70.1...1.70.2) (2026-12-14)
 
 
