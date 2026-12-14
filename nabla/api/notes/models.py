@@ -84,15 +84,21 @@ UtcDatetime = Annotated[datetime, AfterValidator(ensure_utc)]
 # routes, tests and the MCP/OpenAPI schema reference it. ``completed`` accepts
 # legacy string spellings ("True"/"False"/"true"/"1"...) through Pydantic's
 # lax boolean parsing; it is always serialized as a JSON boolean.
+# PostgreSQL refuse l'octet NUL dans un texte : sans ce motif, ZAP obtenait un 500
+# (ZAP 10023) au lieu d'un 422.
+NO_NUL = r"^[^\x00]*$"
+
+
 class NoteResponse(BaseModel):
     title: str = Field(
         min_length=3,
         max_length=50,
+        pattern=NO_NUL,
     )  # additional validation for the inputs
-    description: str = Field(min_length=3, max_length=50)
-    # type: str = Field(default="note", min_length=3, max_length=10)
-    type: str
-    prompt: str = Field(min_length=3, max_length=100)
+    description: str = Field(min_length=3, max_length=50, pattern=NO_NUL)
+    # Longueur de la colonne String(10) : au-delà, l'insertion échouait en 500.
+    type: str = Field(max_length=10, pattern=NO_NUL)
+    prompt: str = Field(min_length=3, max_length=100, pattern=NO_NUL)
     completed: bool = False
     # Client-provided values are accepted for compatibility but the server
     # owns the persisted creation timestamp.

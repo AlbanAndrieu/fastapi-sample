@@ -125,3 +125,13 @@ def test_notes_authorization_surface_is_preserved():
     assert ("DELETE", "/notes/{note_id}/") in note_routes
     assert note_routes.isdisjoint(MCP_ALLOWED_ROUTES)
     assert all(not getattr(route, "dependencies", None) for route in routes)
+
+
+@pytest.mark.parametrize(
+    "field, value",
+    [("title", "abc\x00def"), ("description", "abc\x00"), ("prompt", "\x00abc"), ("type", "n\x00"), ("type", "x" * 11)],
+)
+def test_note_rejects_values_postgres_cannot_store(field, value):
+    # Octet NUL ou type trop long : PostgreSQL échouait en 500 (ZAP 10023), on attend un 422.
+    with pytest.raises(ValueError):
+        NoteResponse(**(NOTE_FIELDS | {field: value}))

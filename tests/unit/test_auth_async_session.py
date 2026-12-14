@@ -78,3 +78,29 @@ def test_register_uses_async_session(client):
 
     assert response.status_code != 500, response.text
     assert session.added, "l'utilisateur doit être ajouté via la session asynchrone"
+
+
+def test_register_persists_the_required_name(client):
+    test_client, session = client
+
+    response = test_client.post(
+        "/auth/register",
+        json={"email": "named@example.com", "password": secrets.token_urlsafe(16), "name": "zap"},
+    )
+
+    assert response.status_code == 201, response.text
+    # La colonne user.name est NOT NULL : un nom perdu donnait un 500 en production.
+    assert session.added[0].name == "zap"
+
+
+@pytest.mark.parametrize("payload", [{}, {"name": ""}, {"name": "a\x00b"}])
+def test_register_rejects_missing_or_invalid_name_with_422(client, payload):
+    test_client, session = client
+
+    response = test_client.post(
+        "/auth/register",
+        json={"email": "zap@example.com", "password": secrets.token_urlsafe(16), **payload},
+    )
+
+    assert response.status_code == 422, response.text
+    assert not session.added
