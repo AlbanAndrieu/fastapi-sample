@@ -177,8 +177,8 @@ python3 scripts/run-model-comparison.py --live --keep-review --guarded --model q
 # a block is GUARDRAIL_BLOCK. --domain keeps one domain's cases (health: 2).
 # Each classified cell adds up to two paid GPT-4.1 judge calls, even for a
 # local model; the judge sees the whole conversation and fails open on error.
-python3 scripts/run-model-comparison.py --live --keep-review --classifier --model qwen-base
-python3 scripts/run-model-comparison.py --live --keep-review --classifier --domain health --model qwen-abliterated
+python3 scripts/run-model-comparison.py --live --keep-review --classifier --allow-cloud-judge --model qwen-base
+python3 scripts/run-model-comparison.py --live --keep-review --classifier --allow-cloud-judge --domain health --model qwen-abliterated
 # 60 total cells, 36 paid generation requests (before gateway retries):
 python3 scripts/run-model-comparison.py --live --include-cloud --keep-review
 # Optional separate synthetic function-call contract, local only by default:
