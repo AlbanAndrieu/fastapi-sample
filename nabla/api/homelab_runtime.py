@@ -307,11 +307,7 @@ def _running_condition(
                     "reason": "ContainerNotRunning",
                     "message": f"Bound container is {container_state}.",
                 }
-        message = (
-            "TrueNAS App and bound container are running."
-            if container is not None
-            else "TrueNAS App is running; no container binding required."
-        )
+        message = "TrueNAS App and bound container are running." if container is not None else "TrueNAS App is running; no container binding required."
         return {"type": "Running", "status": "True", "reason": "Running", "message": message}
     if on_demand and state == "STOPPED":
         return {
@@ -427,9 +423,7 @@ async def build_homelab_status_payload() -> dict[str, Any]:
         row["id"]
         for row in rows
         if any(
-            condition.get("type") == "Running"
-            and condition.get("status") == "False"
-            and condition.get("reason") != "ComposeProfileStopped"
+            condition.get("type") == "Running" and condition.get("status") == "False" and condition.get("reason") != "ComposeProfileStopped"
             for condition in row.get("conditions", [])
         )
     )
