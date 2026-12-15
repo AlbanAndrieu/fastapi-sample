@@ -7,10 +7,7 @@
 
 > **Ordre du portefeuille validé le 13/12** :
 > **H17 → H05 → H13 → H10 → H16 → H04 → H19 → H18**.
-> La passe locale FastAPI commence par le **préflight H05**, puis la recette
-> inter-dépôts H17. Ce préflight n'avance pas H05 devant H17 dans
-> [le portefeuille Compose](https://github.com/AlbanAndrieu/nabla-compose/blob/master/docs/roadmap-portfolio.md).
-> La passe locale H05 reste un préflight et ne décale pas la gate H17.
+> Préflight local H05 avant la réception H17 ; l'ordre global H17 → H05 reste inchangé.
 
 **Sémantique obligatoire :** `CODED` = code versionné et éventuellement
 fusionné ; `TESTED` = tests effectivement exécutés sur SHA précis ;
@@ -86,7 +83,7 @@ les procédures de recette restent dans les runbooks liés.
 | **AISEC-01/02/03** · FastAPI/Compose | Mesurer deux paires base/variante sur six cas juridiques synthétiques, puis ACL/guardrails. Consentement cloud explicite, scores, traces, budget/tokens, refus 429 et SHA ; aucun brut dans Git. [Résultats](model-evaluation-results.md) · [Runbook](runbooks/model-security-eval-pilot.md). |
 | **H16** · FastAPI/Compose | Valider Keycloak/Entra device grant RFC 8628, JWKS et refus d'issuer étranger avant retrait ROPC. Owner Keycloak `CODED` (#538/#539, client `fastapi-sample` du realm `nabla`, Compose #601) ; reste `KEYCLOAK_OWNER_SUBJECTS` et réception PKCE. [ADR](adr-0001-workstation-identity-broker.md). |
 | **Inventaire/H17** · Compose/FastAPI | Relier NetBox/Scanopy/ntopng et `entityRef`/ressource physique ; absence ≠ relation inventée. |
-| **RUN-01** · FastAPI/Compose | PR #557 : `Running` distingue `True`/`False`/`Unknown` des états App, conteneur lié manquant et instantanés périmés ; seul `ComposeProfileStopped` est exclu de `notRunning` (une panne de conteneur lancé reste comptée). **CODED**, réception du HEAD en CI puis relevé TrueNAS **NOT_RUN**. **Owner Compose** : identité `appId` explicite de Gatus ; **Owner FastAPI** : recette de consommation Gatus/UI et preuve `/api/homelab/status` sur image déployée. Ne pas convertir `in_sync` en `healthy` ni `Unknown` en `DOWN`. |
+| **RUN-01** · FastAPI/Compose | #557 CODED : `Running` ≠ `in_sync` ; état non prouvé = `Unknown`. Gatus `appId` : Compose ; preuve TrueNAS/UI : FastAPI (**NOT_RUN**). |
 | **F15/F17/F18** · FastAPI/Compose | Vérifier scopes GitHub App, Slack/Apprise, MCP et budgets ; aucun secret dans les logs. |
 
 **SAST-01/REUSE-01** : PR #526/#527 fusionnées (code `CODED`) ;
