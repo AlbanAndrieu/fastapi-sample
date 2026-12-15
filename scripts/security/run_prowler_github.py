@@ -59,8 +59,10 @@ def scan(out: Path, revision: str) -> int:
     if version.returncode or not re.search(r"(?<![0-9.])5[.]50[.]0(?![0-9.])", version.stdout + version.stderr):
         raise RuntimeError("unexpected Prowler version")
     result = subprocess.run(
-        [tool, "github", "--repository", REPO, "--output-formats", "json-ocsf",
-         "--output-directory", str(out), "--output-filename", FILENAME],
+        [
+            tool, "github", "--repository", REPO, "--output-formats", "json-ocsf",
+            "--output-directory", str(out), "--output-filename", FILENAME,
+        ],
         cwd=ROOT,
         env=env,
         stdout=subprocess.DEVNULL,
