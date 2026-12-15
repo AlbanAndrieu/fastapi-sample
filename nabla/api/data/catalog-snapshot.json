@@ -2338,6 +2338,9 @@
     {
       "apiVersion": "backstage.io/v1alpha1",
       "entityRef": "component:default/fastapi-sample",
+      "probeStatus": "warn",
+      "probeCorrection": "PROMETHEUS up=1, pas d'alerte"
+
       "kind": "Component",
       "metadata": {
         "annotations": {
