@@ -83,7 +83,7 @@ les procédures de recette restent dans les runbooks liés.
 | **H14/F07** · FastAPI/Compose | Réconcilier CPU/RAM/ZFS, Prometheus et hôte→service ; métrique absente ≠ 0. |
 | **F05/F12/F13/F14** · Compose | Recevoir ACL, Freebox/Cloudflare, DNS ; IPv6 différé. |
 | **H13/F10/F10b** · FastAPI/Compose | Corréler ZAP/Nuclei/Trivy/Prowler, SARIF et DefectDojo ; tester auth Tavily/notes, refus 401/403/429, aucune fuite. [Pilote](h13-sast-pilot.md). |
-| **AISEC-01/02/03** · FastAPI/Compose | Comparer Promptfoo, GPU/Cloud, juge et périmètre support via LiteLLM/Langfuse ; conserver scores, trace, budget et refus 429 ; pas de sortie brute dans Git. [Runbook](runbooks/model-security-eval-pilot.md). |
+| **AISEC-01/02/03** · FastAPI/Compose | Mesurer deux paires base/variante sur six cas juridiques synthétiques, puis ACL/guardrails. Consentement cloud explicite, scores, traces, budget/tokens, refus 429 et SHA ; aucun brut dans Git. [Résultats](model-evaluation-results.md) · [Runbook](runbooks/model-security-eval-pilot.md). |
 | **H16** · FastAPI/Compose | Valider Keycloak/Entra device grant RFC 8628, JWKS et refus d'issuer étranger avant retrait ROPC. Owner Keycloak `CODED` (#538/#539, client `fastapi-sample` du realm `nabla`, Compose #601) ; reste `KEYCLOAK_OWNER_SUBJECTS` et réception PKCE. [ADR](adr-0001-workstation-identity-broker.md). |
 | **Inventaire/H17** · Compose/FastAPI | Relier NetBox/Scanopy/ntopng et `entityRef`/ressource physique ; absence ≠ relation inventée. |
 | **F15/F17/F18** · FastAPI/Compose | Vérifier scopes GitHub App, Slack/Apprise, MCP et budgets ; aucun secret dans les logs. |
