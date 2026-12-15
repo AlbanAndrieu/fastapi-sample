@@ -23,9 +23,9 @@ import uuid
 from xml.parsers import expat
 
 try:
-    from report_contract import MAX_REPORT_BYTES, validate_prowler
-except ModuleNotFoundError:  # imported by offline tests
     from scripts.security.report_contract import MAX_REPORT_BYTES, validate_prowler
+except ModuleNotFoundError:  # direct script invocation
+    from report_contract import MAX_REPORT_BYTES, validate_prowler
 
 PROJECT = "fastapi-sample"
 HOST = "defectdojo.int.albandrieu.com"

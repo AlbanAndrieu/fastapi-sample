@@ -14,11 +14,11 @@ import shutil
 import subprocess
 
 try:
-    from report_contract import MAX_REPORT_BYTES, validate_prowler
-    from scan_attribution import scan_run_ref
-except ModuleNotFoundError:  # imported by offline tests
     from scripts.security.report_contract import MAX_REPORT_BYTES, validate_prowler
     from scripts.security.scan_attribution import scan_run_ref
+except ModuleNotFoundError:  # direct script invocation
+    from report_contract import MAX_REPORT_BYTES, validate_prowler
+    from scan_attribution import scan_run_ref
 
 ROOT = Path(__file__).resolve().parents[2]
 REPO = "AlbanAndrieu/fastapi-sample"
