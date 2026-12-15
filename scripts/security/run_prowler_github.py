@@ -42,6 +42,27 @@ def master_revision() -> str:
     return revision
 
 
+
+def _load_validated_report(out: Path, scan_exit_code: int) -> tuple[Path, bytes, int]:
+    """Validate bounded native evidence before renaming the private file."""
+    files = list(out.glob(FILENAME + "*.json"))
+    if len(files) != 1 or files[0].is_symlink() or not files[0].is_file():
+        raise RuntimeError("missing or ambiguous native Prowler report")
+    source = files[0]
+    with source.open("rb") as stream:
+        content = stream.read(MAX_REPORT_BYTES + 1)
+    if not 0 < len(content) <= MAX_REPORT_BYTES:
+        raise RuntimeError("Prowler report outside allowed size")
+    failed = validate_prowler(content)
+    if scan_exit_code == 3 and not failed:
+        raise RuntimeError("inconsistent Prowler findings verdict")
+    target = out / (FILENAME + ".json")
+    if source != target:
+        source.rename(target)
+    target.chmod(0o600)
+    return target, content, failed
+
+
 def scan(out: Path, revision: str) -> int:
     tool = shutil.which("prowler")
     if not tool:
@@ -63,14 +84,11 @@ def scan(out: Path, revision: str) -> int:
     )
     if version.returncode or not re.search(r"(?<![0-9.])5[.]50[.]0(?![0-9.])", version.stdout + version.stderr):
         raise RuntimeError("unexpected Prowler version")
+    scan_arguments = ["github", "--repository", REPO, "--output-formats", "json-ocsf"]
     result = subprocess.run(
         [
             tool,
-            "github",
-            "--repository",
-            REPO,
-            "--output-formats",
-            "json-ocsf",
+            *scan_arguments,
             "--output-directory",
             str(out),
             "--output-filename",
@@ -85,21 +103,7 @@ def scan(out: Path, revision: str) -> int:
     )
     if result.returncode not in (0, 3):
         raise RuntimeError("Prowler technical scan failure; private evidence not approved")
-    files = list(out.glob(FILENAME + "*.json"))
-    if len(files) != 1 or files[0].is_symlink() or not files[0].is_file():
-        raise RuntimeError("missing or ambiguous native Prowler report")
-    source = files[0]
-    with source.open("rb") as stream:
-        content = stream.read(MAX_REPORT_BYTES + 1)
-    if not 0 < len(content) <= MAX_REPORT_BYTES:
-        raise RuntimeError("Prowler report outside allowed size")
-    failed = validate_prowler(content)
-    if result.returncode == 3 and not failed:
-        raise RuntimeError("inconsistent Prowler findings verdict")
-    target = out / (FILENAME + ".json")
-    if source != target:
-        source.rename(target)
-    target.chmod(0o600)
+    target, content, failed = _load_validated_report(out, result.returncode)
     if master_revision() != revision:
         raise RuntimeError("master reference changed during scan")
     receipt = {
