@@ -54,14 +54,27 @@ def scan(out: Path, revision: str) -> int:
         env.pop(name, None)
     env["GITHUB_PERSONAL_ACCESS_TOKEN"] = token
     version = subprocess.run(
-        [tool, "--version"], capture_output=True, text=True, timeout=15, check=False, env=env,
+        [tool, "--version"],
+        capture_output=True,
+        text=True,
+        timeout=15,
+        check=False,
+        env=env,
     )
     if version.returncode or not re.search(r"(?<![0-9.])5[.]50[.]0(?![0-9.])", version.stdout + version.stderr):
         raise RuntimeError("unexpected Prowler version")
     result = subprocess.run(
         [
-            tool, "github", "--repository", REPO, "--output-formats", "json-ocsf",
-            "--output-directory", str(out), "--output-filename", FILENAME,
+            tool,
+            "github",
+            "--repository",
+            REPO,
+            "--output-formats",
+            "json-ocsf",
+            "--output-directory",
+            str(out),
+            "--output-filename",
+            FILENAME,
         ],
         cwd=ROOT,
         env=env,
