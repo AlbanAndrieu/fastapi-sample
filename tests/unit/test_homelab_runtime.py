@@ -467,11 +467,7 @@ async def test_running_condition_requires_fresh_runtime_evidence(
     catalog = RuntimeServiceCatalogV2.model_validate(
         {"schemaVersion": 2, "catalogRevision": "sha256:" + "a" * 64, "services": [service]},
     )
-    workloads = (
-        {"container_details": [{"service_name": "litellm", "state": container_state}]}
-        if container_state is not None
-        else {}
-    )
+    workloads = {"container_details": [{"service_name": "litellm", "state": container_state}]} if container_state is not None else {}
     runtime = TrueNASRuntimeSnapshot(
         observed_at="2026-12-15T20:00:00Z",
         configured=True,
