@@ -425,6 +425,110 @@ async def test_status_matches_stopped_app_by_exact_app_id_without_workloads(
     assert payload["driftSummary"]["notRunningServices"] == ["openwebui"]
 
 
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("app_state", "container_state", "profiles", "stale", "expected_status", "reason", "not_running"),
+    [
+        ("RUNNING", None, None, False, "Unknown", "ContainerUnobserved", 0),
+        ("RUNNING", "", None, False, "Unknown", "ContainerStateUnknown", 0),
+        ("RUNNING", "exited", None, False, "False", "ContainerNotRunning", 1),
+        ("RUNNING", "running", None, True, "Unknown", "StaleObservation", 0),
+        ("RUNNING", "running", None, False, "True", "Running", 0),
+        ("STOPPED", None, ["security"], False, "False", "ComposeProfileStopped", 0),
+        ("DEPLOYING", None, ["security"], False, "Unknown", "Deploying", 0),
+        ("UNKNOWN", None, ["security"], False, "Unknown", "StateUnknown", 0),
+        ("RUNNING", "exited", ["security"], False, "False", "ContainerNotRunning", 1),
+    ],
+)
+async def test_running_condition_requires_fresh_runtime_evidence(
+    monkeypatch,
+    app_state,
+    container_state,
+    profiles,
+    stale,
+    expected_status,
+    reason,
+    not_running,
+) -> None:
+    service = {
+        "id": "litellm",
+        "name": "LiteLLM",
+        "kind": "gateway",
+        "category": "ai",
+        "sourcePath": "apps/litellm/compose.yml",
+        "runtime": {
+            "provider": "truenas-app",
+            "appId": "litellm-albandrieu",
+            "containerService": "litellm",
+        },
+    }
+    if profiles is not None:
+        service["composeProfiles"] = profiles
+    catalog = RuntimeServiceCatalogV2.model_validate(
+        {"schemaVersion": 2, "catalogRevision": "sha256:" + "a" * 64, "services": [service]},
+    )
+    workloads = (
+        {"container_details": [{"service_name": "litellm", "state": container_state}]}
+        if container_state is not None
+        else {}
+    )
+    runtime = TrueNASRuntimeSnapshot(
+        observed_at="2026-12-15T20:00:00Z",
+        configured=True,
+        reachable=True,
+        stale=stale,
+        apps=[
+            _observed_app(
+                {
+                    "id": "litellm-albandrieu",
+                    "state": app_state,
+                    "active_workloads": workloads,
+                },
+            ),
+        ],
+    )
+
+    async def fake_catalog():
+        return catalog
+
+    async def fake_runtime():
+        return runtime
+
+    monkeypatch.setattr(homelab_runtime, "fetch_runtime_service_catalog_v2", fake_catalog)
+    monkeypatch.setattr(homelab_runtime, "fetch_truenas_runtime", fake_runtime)
+    monkeypatch.setattr(
+        homelab_runtime,
+        "_catalog_membership_drift",
+        _no_catalog_membership_drift,
+    )
+
+    payload = await build_homelab_status_payload()
+    row = payload["services"][0]
+    assert row["reconciliation"] == "in_sync"
+    assert row["conditions"][0]["status"] == "True"
+    running = [condition for condition in row["conditions"] if condition["type"] == "Running"]
+    assert len(running) == 1
+    assert running[0]["status"] == expected_status
+    assert running[0]["reason"] == reason
+    assert payload["driftSummary"]["notRunning"] == not_running
+    assert payload["driftSummary"]["notRunningServices"] == (["litellm"] if not_running else [])
+    assert payload["driftSummary"]["hasDrift"] is False
+
+
+def test_running_condition_without_container_binding_uses_app_state_only() -> None:
+    app = _observed_app({"id": "app-without-container-service", "state": "RUNNING"})
+    condition = homelab_runtime._running_condition(
+        app,
+        None,
+        on_demand=False,
+        requires_container=False,
+        stale=False,
+    )
+    assert condition["status"] == "True"
+    assert condition["message"] == "TrueNAS App is running; no container binding required."
+
+
 @pytest.mark.asyncio
 async def test_catalog_membership_drift_flags_uptime_kuma_contract_split(
     monkeypatch,
