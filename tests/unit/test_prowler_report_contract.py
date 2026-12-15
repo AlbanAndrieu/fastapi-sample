@@ -30,20 +30,18 @@ def test_native_prowler_contract_is_shared() -> None:
             report_contract.validate_prowler(json.dumps(bad).encode())
 
 
-
 def test_prowler_report_loader_preserves_fail_closed_private_evidence(tmp_path: Path) -> None:
     with pytest.raises(RuntimeError, match="missing or ambiguous"):
         run_prowler_github._load_validated_report(tmp_path, 0)
 
     raw = tmp_path / "prowler-github-raw.json"
-    payload = json.dumps(
-        [{
-            "cloud": {"provider": "github"},
-            "status_code": "PASS",
-            "finding_info": {"uid": "synthetic"},
-            "message": "synthetic",
-        }]
-    ).encode()
+    fixture = {
+        "cloud": {"provider": "github"},
+        "status_code": "PASS",
+        "finding_info": {"uid": "synthetic"},
+        "message": "synthetic",
+    }
+    payload = json.dumps([fixture]).encode()
     raw.write_bytes(payload)
 
     with pytest.raises(RuntimeError, match="inconsistent"):
@@ -60,6 +58,7 @@ def test_prowler_report_loader_preserves_fail_closed_private_evidence(tmp_path: 
     (tmp_path / "prowler-github-second.json").write_bytes(payload)
     with pytest.raises(RuntimeError, match="missing or ambiguous"):
         run_prowler_github._load_validated_report(tmp_path, 0)
+
 
 def test_prowler_producer_no_longer_imports_transport() -> None:
     root = Path(__file__).resolve().parents[2]
