@@ -18,10 +18,7 @@ def test_native_prowler_contract_is_shared() -> None:
         "finding_info": {"uid": "synthetic"},
         "message": "synthetic",
     }
-    evidence = [
-        {**record, "status_code": status}
-        for status in ("PASS", "FAIL", "MANUAL", "MUTED")
-    ]
+    evidence = [{**record, "status_code": status} for status in ("PASS", "FAIL", "MANUAL", "MUTED")]
     assert report_contract.validate_prowler(json.dumps(evidence).encode()) == 1
     for bad in (
         [],
