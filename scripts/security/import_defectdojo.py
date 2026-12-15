@@ -22,12 +22,16 @@ import stat
 import uuid
 from xml.parsers import expat
 
+try:
+    from scripts.security.report_contract import MAX_REPORT_BYTES, validate_prowler
+except ModuleNotFoundError:  # direct script invocation
+    from report_contract import MAX_REPORT_BYTES, validate_prowler
+
 PROJECT = "fastapi-sample"
 HOST = "defectdojo.int.albandrieu.com"
 EDGE_IP = "172.17.0.24"
 PORT = 443
 ENDPOINT = "/api/v2/reimport-scan/"
-MAX_REPORT_BYTES = 20 * 1024 * 1024
 MAX_RECEIPT_BYTES = 8192
 AUTHORIZED_SOURCES = ipaddress.ip_network("172.17.0.0/24")
 REPORTS = {
@@ -81,29 +85,6 @@ def _validate_trivy(report: dict) -> None:
         raise ValueError("missing Trivy findings")
     if any(not isinstance(row, dict) or row.get("Secrets") for row in results):
         raise ValueError("Trivy secret evidence is forbidden for import")
-
-
-def validate_prowler(content: bytes) -> int:
-    """Accept only nonempty native GitHub OCSF evidence from the scoped scanner."""
-    report = json.loads(content)
-    if not isinstance(report, list) or not report:
-        raise ValueError("missing Prowler OCSF findings")
-    failed = 0
-    for finding in report:
-        if not isinstance(finding, dict):
-            raise ValueError("invalid Prowler OCSF finding")
-        cloud = finding.get("cloud")
-        status = finding.get("status_code")
-        if (
-            not isinstance(cloud, dict)
-            or cloud.get("provider") != "github"
-            or status not in ("PASS", "FAIL", "MANUAL", "MUTED")
-            or not isinstance(finding.get("finding_info"), dict)
-            or not isinstance(finding.get("message"), str)
-        ):
-            raise ValueError("invalid or non-GitHub Prowler evidence")
-        failed += status == "FAIL"
-    return failed
 
 
 def _validate_zap_xml(content: bytes) -> None:
@@ -184,8 +165,7 @@ def validate_receipt(root: Path, kind: str, content: bytes) -> str:
         or receipt["critical_count"] < 0
         or type(receipt.get("prowler_failed_count", 0)) is not int
         or receipt.get("prowler_failed_count", 0) < 0
-        or (receipt["critical_count"] > 0 or receipt.get("prowler_failed_count", 0) > 0)
-        != (receipt["policy_status"] == "needs_review")
+        or (receipt["critical_count"] > 0 or receipt.get("prowler_failed_count", 0) > 0) != (receipt["policy_status"] == "needs_review")
     ):
         raise ValueError("missing complete master scan receipt")
     if kind == "prowler" and receipt.get("prowler_failed_count") != validate_prowler(content):
