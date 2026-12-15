@@ -439,14 +439,7 @@ async def build_homelab_status_payload() -> dict[str, Any]:
             for condition in row.get("conditions", [])
         )
     )
-    unmapped_not_running = sum(
-        1
-        for row in observed_only
-        if any(
-            condition["type"] == "Running" and condition["status"] == "False"
-            for condition in row["conditions"]
-        )
-    )
+    unmapped_not_running = sum(1 for row in observed_only if any(condition["type"] == "Running" and condition["status"] == "False" for condition in row["conditions"]))
     drift_summary = {
         "unmappedNotRunning": unmapped_not_running,
         "notRunning": len(not_running),
