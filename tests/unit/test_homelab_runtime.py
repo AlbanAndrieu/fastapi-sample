@@ -425,7 +425,6 @@ async def test_status_matches_stopped_app_by_exact_app_id_without_workloads(
     assert payload["driftSummary"]["notRunningServices"] == ["openwebui"]
 
 
-
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
     ("app_state", "container_state", "profiles", "stale", "expected_status", "reason", "not_running"),
