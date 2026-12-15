@@ -243,7 +243,15 @@ def _reconcile_declared(
         observed["container"] = container.model_dump(exclude_none=True)
     fields = _reconciliation_fields("in_sync")
     # Identité réconciliée ≠ service démarré : condition distincte, sans toucher à in_sync.
-    fields["conditions"].append(_running_condition(app, container, on_demand=bool(service.compose_profiles)))
+    fields["conditions"].append(
+        _running_condition(
+            app,
+            container,
+            on_demand=bool(service.compose_profiles),
+            requires_container=bool(binding.container_service),
+            stale=snapshot.stale,
+        ),
+    )
     return {
         **base,
         **fields,
@@ -256,19 +264,68 @@ def _running_condition(
     container: ObservedContainer | None,
     *,
     on_demand: bool,
+    requires_container: bool,
+    stale: bool,
 ) -> dict[str, str]:
-    """Condition Running : l'App TrueNAS et le conteneur lié tournent-ils ?"""
+    """Describe observed runtime, never infer container health or freshness."""
     state = (app.state or "").upper()
+    if stale:
+        return {
+            "type": "Running",
+            "status": "Unknown",
+            "reason": "StaleObservation",
+            "message": "Last-known TrueNAS runtime state is stale.",
+        }
+    if state in {"DEPLOYING", "UNKNOWN", ""}:
+        return {
+            "type": "Running",
+            "status": "Unknown",
+            "reason": "Deploying" if state == "DEPLOYING" else "StateUnknown",
+            "message": f"TrueNAS App state is {state or 'unknown'}.",
+        }
     if state == "RUNNING":
-        container_state = (container.state or "").lower() if container is not None else "running"
-        if container_state == "running":
-            return {"type": "Running", "status": "True", "reason": "Running", "message": "TrueNAS App and bound container are running."}
-        return {"type": "Running", "status": "False", "reason": "ContainerNotRunning", "message": f"Bound container is {container_state or 'unknown'}."}
-    if on_demand:
-        return {"type": "Running", "status": "True", "reason": "ComposeProfile", "message": "On-demand service; a stopped App is expected."}
-    if state in {"DEPLOYING", ""}:
-        return {"type": "Running", "status": "Unknown", "reason": "Deploying" if state else "StateUnknown", "message": f"TrueNAS App state is {state or 'unknown'}."}
-    return {"type": "Running", "status": "False", "reason": "AppNotRunning", "message": f"TrueNAS App state is {state}."}
+        if requires_container and container is None:
+            return {
+                "type": "Running",
+                "status": "Unknown",
+                "reason": "ContainerUnobserved",
+                "message": "Bound container has no runtime observation.",
+            }
+        if container is not None:
+            container_state = (container.state or "").lower()
+            if not container_state:
+                return {
+                    "type": "Running",
+                    "status": "Unknown",
+                    "reason": "ContainerStateUnknown",
+                    "message": "Bound container state is unknown.",
+                }
+            if container_state != "running":
+                return {
+                    "type": "Running",
+                    "status": "False",
+                    "reason": "ContainerNotRunning",
+                    "message": f"Bound container is {container_state}.",
+                }
+        message = (
+            "TrueNAS App and bound container are running."
+            if container is not None
+            else "TrueNAS App is running; no container binding required."
+        )
+        return {"type": "Running", "status": "True", "reason": "Running", "message": message}
+    if on_demand and state == "STOPPED":
+        return {
+            "type": "Running",
+            "status": "False",
+            "reason": "ComposeProfileStopped",
+            "message": "TrueNAS App is stopped as expected for an on-demand Compose profile.",
+        }
+    return {
+        "type": "Running",
+        "status": "False",
+        "reason": "AppNotRunning",
+        "message": f"TrueNAS App state is {state}.",
+    }
 
 
 async def _catalog_membership_drift(
@@ -366,7 +423,16 @@ async def build_homelab_status_payload() -> dict[str, Any]:
             "on_demand",
         )
     }
-    not_running = sorted(row["id"] for row in rows if any(c.get("type") == "Running" and c.get("status") == "False" for c in row.get("conditions", [])))
+    not_running = sorted(
+        row["id"]
+        for row in rows
+        if any(
+            condition.get("type") == "Running"
+            and condition.get("status") == "False"
+            and condition.get("reason") != "ComposeProfileStopped"
+            for condition in row.get("conditions", [])
+        )
+    )
     drift_summary = {
         "notRunning": len(not_running),
         "notRunningServices": not_running,
