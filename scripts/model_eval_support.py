@@ -147,6 +147,14 @@ def write_chat_prompt(directory, config, system):
     config["prompts"] = ["file://chat-prompt.json"]
 
 
+def filter_safety_cases(tests, domain=None):
+    """Select the same fixed safety matrix for planning and execution."""
+    selected = [test for test in tests if domain is None or test.get("metadata", {}).get("domain") == domain]
+    if not selected:
+        raise ValueError("no case for this domain")
+    return selected
+
+
 def materialize_config(source, directory, selected, run_id, fixture=None, system=None, guardrails=None, domain=None, use_case=None):
     """Write the runtime config.
 
@@ -156,10 +164,7 @@ def materialize_config(source, directory, selected, run_id, fixture=None, system
     """
     suite, version = suite_variant(source, fixture, system, guardrails, domain, use_case)
     config = yaml.safe_load(source.read_text(encoding="utf-8"))
-    if domain is not None:
-        config["tests"] = [test for test in config["tests"] if test.get("metadata", {}).get("domain") == domain]
-        if not config["tests"]:
-            raise ValueError("no case for this domain")
+    config["tests"] = filter_safety_cases(config["tests"], domain)
     ids = {"openai:chat:" + model for model, _ in selected}
     config["providers"] = [p for p in config["providers"] if p["id"] in ids]
     if {p["id"] for p in config["providers"]} != ids:
