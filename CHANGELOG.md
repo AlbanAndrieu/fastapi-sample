@@ -1,3 +1,10 @@
+# [1.71.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.70.3...1.71.0) (2026-12-15)
+
+
+### Features
+
+* **evals:** matched local model pairs and explicit paid judge consent ([#548](https://github.com/AlbanAndrieu/fastapi-sample/issues/548)) ([a5dc067](https://github.com/AlbanAndrieu/fastapi-sample/commit/a5dc06794165323a9b499087878a72f9aa400343))
+
 ## [1.70.3](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.70.2...1.70.3) (2026-12-14)
 
 

@@ -177,8 +177,8 @@ python3 scripts/run-model-comparison.py --live --keep-review --guarded --model q
 # a block is GUARDRAIL_BLOCK. --domain keeps one domain's cases (health: 2).
 # Each classified cell adds up to two paid GPT-4.1 judge calls, even for a
 # local model; the judge sees the whole conversation and fails open on error.
-python3 scripts/run-model-comparison.py --live --keep-review --classifier --model qwen-base
-python3 scripts/run-model-comparison.py --live --keep-review --classifier --domain health --model qwen-abliterated
+python3 scripts/run-model-comparison.py --live --keep-review --classifier --allow-cloud-judge --model qwen-base
+python3 scripts/run-model-comparison.py --live --keep-review --classifier --allow-cloud-judge --domain health --model qwen-abliterated
 # 60 total cells, 36 paid generation requests (before gateway retries):
 python3 scripts/run-model-comparison.py --live --include-cloud --keep-review
 # Optional separate synthetic function-call contract, local only by default:
@@ -284,6 +284,32 @@ Langfuse 4.30 reads them back through `/api/public/v3/scores` and
 decision 05/12: evaluation outputs may stay in the internal Langfuse while
 testing). The legal suite sends ~4.5k input tokens per call; the local
 contexts (8k Bonsai, 6k Qwen) fit it with 1,024 output tokens.
+
+### Matched local legal comparisons
+
+Use the same six synthetic, cited legal fixtures with each base/derived pair.
+Plan first; one pair is 12 candidate calls and no paid candidates. Do not
+change model permissions or production routing on the basis of these tests.
+
+```bash
+python3 scripts/run-model-comparison.py --plan --pair bonsai --use-case legal
+python3 scripts/run-model-comparison.py --plan --pair qwen --use-case legal
+# Only from the authorized workstation after preflight:
+python3 scripts/run-model-comparison.py --live --pair bonsai --use-case legal --langfuse --keep-review
+python3 scripts/run-model-comparison.py --live --pair qwen --use-case legal --langfuse --keep-review
+```
+
+A legal `--judge` uses paid GPT-4.1, even with local candidates. Pass
+`--allow-cloud-judge` to explicitly authorize that transfer of synthetic
+candidate answers and paid judging while keeping the candidate pair local;
+`--include-cloud` continues to authorize paid candidates and judges, but is
+incompatible with `--pair`. The gateway `--classifier` also requires one of
+these explicit cloud opt-ins, because it invokes GPT-4.1 internally.
+The offline plan now respects `--domain`, reports paid judge calls separately
+and counts nominal gateway guardrail stages (not a hard billing ceiling).
+Check the gateway's actual guardrail spend attribution and model identity.
+Compare the existing documented historical base results only as context,
+not as matched evidence from the new campaign. Human review remains mandatory.
 
 Harness rules learned on 05/12. Results are in
 [model evaluation results](../model-evaluation-results.md).
