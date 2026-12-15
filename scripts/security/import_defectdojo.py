@@ -165,8 +165,7 @@ def validate_receipt(root: Path, kind: str, content: bytes) -> str:
         or receipt["critical_count"] < 0
         or type(receipt.get("prowler_failed_count", 0)) is not int
         or receipt.get("prowler_failed_count", 0) < 0
-        or (receipt["critical_count"] > 0 or receipt.get("prowler_failed_count", 0) > 0)
-        != (receipt["policy_status"] == "needs_review")
+        or (receipt["critical_count"] > 0 or receipt.get("prowler_failed_count", 0) > 0) != (receipt["policy_status"] == "needs_review")
     ):
         raise ValueError("missing complete master scan receipt")
     if kind == "prowler" and receipt.get("prowler_failed_count") != validate_prowler(content):
