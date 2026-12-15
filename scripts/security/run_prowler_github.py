@@ -42,7 +42,6 @@ def master_revision() -> str:
     return revision
 
 
-
 def _load_validated_report(out: Path, scan_exit_code: int) -> tuple[Path, bytes, int]:
     """Validate bounded native evidence before renaming the private file."""
     files = list(out.glob(FILENAME + "*.json"))
