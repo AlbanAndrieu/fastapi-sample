@@ -292,6 +292,7 @@ async def test_status_matches_declared_service_by_container_service(
     assert payload["services"][0]["observed"]["appId"] == "litellm-albandrieu"
     assert payload["observedOnly"] == []
     assert payload["driftSummary"] == {
+        "unmappedNotRunning": 0,
         "notRunning": 0,
         "notRunningServices": [],
         "inSync": 1,
@@ -306,7 +307,22 @@ async def test_status_matches_declared_service_by_container_service(
 
 
 @pytest.mark.asyncio
-async def test_status_reports_unmanaged_truenas_apps(monkeypatch) -> None:
+@pytest.mark.parametrize(
+    ("app_state", "stale", "expected_status", "unmapped_not_running"),
+    [
+        ("RUNNING", False, "True", 0),
+        ("STOPPED", False, "False", 1),
+        ("STOPPED", True, "Unknown", 0),
+        ("DEPLOYING", False, "Unknown", 0),
+    ],
+)
+async def test_status_reports_unmanaged_truenas_apps(
+    monkeypatch,
+    app_state,
+    stale,
+    expected_status,
+    unmapped_not_running,
+) -> None:
     catalog = RuntimeServiceCatalogV2.model_validate(
         {
             "schemaVersion": 2,
@@ -318,7 +334,8 @@ async def test_status_reports_unmanaged_truenas_apps(monkeypatch) -> None:
         observed_at="2026-08-24T16:00:00Z",
         configured=True,
         reachable=True,
-        apps=[_observed_app({"id": "legacy-app", "state": "RUNNING"})],
+        stale=stale,
+        apps=[_observed_app({"id": "legacy-app", "state": app_state})],
     )
 
     async def fake_catalog():
@@ -347,6 +364,11 @@ async def test_status_reports_unmanaged_truenas_apps(monkeypatch) -> None:
         "message": "Observed provider resource has no declared catalog identity.",
     }
     assert payload["observedOnly"][0]["observed"]["appId"] == "legacy-app"
+    assert payload["observedOnly"][0]["conditions"][1]["type"] == "Running"
+    assert payload["observedOnly"][0]["conditions"][1]["status"] == expected_status
+    assert payload["driftSummary"]["unmappedNotRunning"] == unmapped_not_running
+    # An unmatched App is not a proven outage of a declared service.
+    assert payload["driftSummary"]["notRunning"] == 0
     assert payload["driftSummary"]["observedOnly"] == 1
     assert payload["driftSummary"]["hasDrift"] is True
 

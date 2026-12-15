@@ -388,8 +388,13 @@ async def build_homelab_status_payload() -> dict[str, Any]:
         rows.append(row)
         matched_app_ids.update(app_ids)
 
-    observed_only = [
-        {
+    # Unmatched Apps have an observed state, but no known operating policy.
+    # Never count them as unexpected outages of declared services.
+    observed_only = []
+    for app in runtime.apps:
+        if app.app_id in matched_app_ids:
+            continue
+        row: dict[str, Any] = {
             "id": f"truenas:{app.app_id}",
             "name": app.name,
             "declared": False,
@@ -404,9 +409,16 @@ async def build_homelab_status_payload() -> dict[str, Any]:
                 "containers": [container.model_dump(exclude_none=True) for container in app.containers],
             },
         }
-        for app in runtime.apps
-        if app.app_id not in matched_app_ids
-    ]
+        row["conditions"].append(
+            _running_condition(
+                app,
+                None,
+                on_demand=False,
+                requires_container=False,
+                stale=runtime.stale or not runtime.reachable,
+            ),
+        )
+        observed_only.append(row)
 
     reconciliation_counts = {
         state: sum(1 for row in rows if row.get("reconciliation") == state)
@@ -427,7 +439,16 @@ async def build_homelab_status_payload() -> dict[str, Any]:
             for condition in row.get("conditions", [])
         )
     )
+    unmapped_not_running = sum(
+        1
+        for row in observed_only
+        if any(
+            condition["type"] == "Running" and condition["status"] == "False"
+            for condition in row["conditions"]
+        )
+    )
     drift_summary = {
+        "unmappedNotRunning": unmapped_not_running,
         "notRunning": len(not_running),
         "notRunningServices": not_running,
         "inSync": reconciliation_counts["in_sync"],
