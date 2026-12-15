@@ -86,7 +86,7 @@ les procédures de recette restent dans les runbooks liés.
 | **AISEC-01/02/03** · FastAPI/Compose | Comparer Promptfoo, GPU/Cloud, juge et périmètre support via LiteLLM/Langfuse ; conserver scores, trace, budget et refus 429 ; pas de sortie brute dans Git. [Runbook](runbooks/model-security-eval-pilot.md). |
 | **H16** · FastAPI/Compose | Valider Keycloak/Entra device grant RFC 8628, JWKS et refus d'issuer étranger avant retrait ROPC. Owner Keycloak `CODED` (#538/#539, client `fastapi-sample` du realm `nabla`, Compose #601) ; reste `KEYCLOAK_OWNER_SUBJECTS` et réception PKCE. [ADR](adr-0001-workstation-identity-broker.md). |
 | **Inventaire/H17** · Compose/FastAPI | Relier NetBox/Scanopy/ntopng et `entityRef`/ressource physique ; absence ≠ relation inventée. |
-| **RUN-01** · FastAPI/Compose | `Running` + `notRunning` `CODED`. Reste : `appId` Gatus, lecture Gatus/UI. Preuve : relevé TrueNAS. |
+| **RUN-01** · FastAPI/Compose | PR #557 : `Running` distingue `True`/`False`/`Unknown` des états App, conteneur lié manquant et instantanés périmés ; seul `ComposeProfileStopped` est exclu de `notRunning` (une panne de conteneur lancé reste comptée). **CODED**, réception du HEAD en CI puis relevé TrueNAS **NOT_RUN**. **Owner Compose** : identité `appId` explicite de Gatus ; **Owner FastAPI** : recette de consommation Gatus/UI et preuve `/api/homelab/status` sur image déployée. Ne pas convertir `in_sync` en `healthy` ni `Unknown` en `DOWN`. |
 | **F15/F17/F18** · FastAPI/Compose | Vérifier scopes GitHub App, Slack/Apprise, MCP et budgets ; aucun secret dans les logs. |
 
 **SAST-01/REUSE-01** : PR #526/#527 fusionnées (code `CODED`) ;
