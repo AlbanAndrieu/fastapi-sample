@@ -201,10 +201,7 @@ async def _with_relayed_states(projected: PublicUiServices, catalog: SiteArchite
         # One ambiguous display title must not disable verified relay updates
         # for every other service. Never attach a verdict to either collision.
         reverse = {
-            title: entity.metadata.name
-            for entity in relevant
-            if ids[entity.metadata.name] == 1
-            if (title := entity.metadata.title or entity.metadata.name) and titles[title] == 1
+            title: entity.metadata.name for entity in relevant if ids[entity.metadata.name] == 1 if (title := entity.metadata.title or entity.metadata.name) and titles[title] == 1
         }
         # TrueNAS alone sees what is not deployed: drop it only for a
         # uniquely mapped catalog identity. Leave ambiguous rows unchanged.
