@@ -1,3 +1,10 @@
+## [1.73.1](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.73.0...1.73.1) (2026-12-16)
+
+
+### Bug Fixes
+
+* **h05:** preserve unambiguous TrueNAS relay when titles collide ([#567](https://github.com/AlbanAndrieu/fastapi-sample/issues/567)) ([766dd77](https://github.com/AlbanAndrieu/fastapi-sample/commit/766dd77047ea44dfc4f553d755ee03cf622b5f3e))
+
 # [1.73.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.72.0...1.73.0) (2026-12-16)
 
 
