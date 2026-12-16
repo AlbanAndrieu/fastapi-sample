@@ -122,7 +122,9 @@ Recette à retenir : `--relay-fidelity` vert, puis comparaison des deux vues
 **juste après** un relais (`--max-cloud-relay-age 900 --require-fresh`) ; les
 écarts restants s'expliquent par l'historique TrueNAS entre le relais et la
 mesure. Résiduel : stabilité ok↔warn des sondes TrueNAS (owner FastAPI/Compose
-selon la source de la sonde).
+selon la source de la sonde) ; `scripts/diagnose-homelab-dns.py` teste encore
+`sample.int.albandrieu.com` (route retirée, 404) — owner FastAPI, prochaine
+preuve : défauts du script sans ce nom.
 
 **Projection Cloud à titres ambigus (correctif logiciel à recevoir)** : une
 collision de titres Backstage ne doit plus invalider tout le relais signé.

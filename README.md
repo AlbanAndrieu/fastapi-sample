@@ -785,7 +785,7 @@ The former internal Traefik route `https://sample.int.albandrieu.com` was
 removed in `nabla-compose` (`apps/sample/compose.yml`) and answers 404 since
 (checked 16/12/2026); use `http://172.17.0.24:8091` from the LAN. The ingress
 notes below are kept as history until the `diagnose-homelab-dns.py` defaults
-drop that hostname (see the H05 row of the engineering roadmap).
+drop that hostname (see `docs/runbooks/cloud-probe-evidence-coverage.md`).
 
 The protected public route is `https://fastapi-sample.albandrieu.com`.
 
