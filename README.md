@@ -32,9 +32,13 @@ mise run hooks
 Install the locked environment and start the API:
 
 ```bash
-uv sync --frozen
+mise run init                 # uv sync --frozen + Git hooks
+cp .env.example .env.local    # then fill in the POSTGRES_* values
+just db-upgrade               # apply the Alembic migrations
 uv run fastapi dev --port 8080
 ```
+
+A dev container with the same setup is defined in `.devcontainer/`.
 
 Use the complete ASGI entrypoint when testing lifespan, MCP or A2A resources:
 

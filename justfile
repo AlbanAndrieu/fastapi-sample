@@ -44,6 +44,10 @@ offline-sync:
 offline-test:
     UV_OFFLINE=true bash scripts/run-pytest-compact.sh
 
+# Apply the versioned Alembic migrations to the POSTGRES_* database.
+db-upgrade:
+    uv run --no-sync alembic upgrade head
+
 # Run the local FastAPI development server.
 dev:
     uv run fastapi dev --port 8080

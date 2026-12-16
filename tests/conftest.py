@@ -48,3 +48,10 @@ for key in (
     "GIT_WORK_TREE",
 ):
     os.environ.pop(key, None)
+
+# macOS: tempfile returns /var/folders/..., but /var is a symlink to /private/var.
+# Private-evidence readers reject non-canonical parents by design, so tests use
+# the resolved temporary directory, as on Linux.
+import tempfile  # noqa: E402
+
+tempfile.tempdir = os.path.realpath(tempfile.gettempdir())
