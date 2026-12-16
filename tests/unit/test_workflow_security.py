@@ -110,7 +110,14 @@ def test_dependency_version_updates_are_renovate_only_and_grouped() -> None:
     assert not any(preset.startswith(":enableVulnerabilityAlerts") for preset in renovate["extends"])
 
     rules = renovate["packageRules"]
-    assert not any(rule.get("automerge") is True for rule in rules)
+    # Décision du propriétaire (16/12/2026) : automerge natif pour les groupes non
+    # majeurs uniquement ; majeures, jira et cryptography restent relues à la main.
+    assert renovate["platformAutomerge"] is True
+    automerged = {rule.get("groupName") for rule in rules if rule.get("automerge") is True}
+    assert automerged == {"npm runtime dependencies", "npm devDependencies", "automation toolchain", "Docker images"}
+    for rule in rules:
+        if rule.get("automerge") is True:
+            assert not {"major", "replacement"} & set(rule.get("matchUpdateTypes", []))
 
     dev_rule = next(rule for rule in rules if rule.get("groupName") == "npm devDependencies")
     assert dev_rule["matchDepTypes"] == ["devDependencies"]
@@ -128,7 +135,7 @@ def test_dependency_version_updates_are_renovate_only_and_grouped() -> None:
 
     lock_maintenance = renovate["lockFileMaintenance"]
     assert lock_maintenance["enabled"] is True
-    assert lock_maintenance["automerge"] is False
+    assert lock_maintenance["automerge"] is True
     assert lock_maintenance["schedule"] == ["* 0-8 1-7 * 1"]
 
 
