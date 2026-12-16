@@ -8,6 +8,7 @@ No URLs, IPs, ports, dependencies, security posture or probe evidence escape.
 from __future__ import annotations
 
 import asyncio
+from collections import Counter
 import os
 import time
 from typing import Annotated, Literal
@@ -194,27 +195,25 @@ async def _with_relayed_states(projected: PublicUiServices, catalog: SiteArchite
     if relayed:
         # Only names already present in the reviewed public v2 projection
         # may receive a LAN verdict. An ambiguous ID is never assigned.
-        counts: dict[str, int] = {}
-        for entity in catalog.entities:
-            if entity.kind in ("API", "Component", "Resource"):
-                counts[entity.metadata.name] = counts.get(entity.metadata.name, 0) + 1
-        ref_to_name = {
-            entity.metadata.name: entity.metadata.title or entity.metadata.name
-            for entity in catalog.entities
-            if entity.kind in ("API", "Component", "Resource") and counts.get(entity.metadata.name) == 1
+        relevant = [entity for entity in catalog.entities if entity.kind in ("API", "Component", "Resource")]
+        ids = Counter(entity.metadata.name for entity in relevant)
+        titles = Counter(entity.metadata.title or entity.metadata.name for entity in relevant)
+        # One ambiguous display title must not disable verified relay updates
+        # for every other service. Never attach a verdict to either collision.
+        reverse = {
+            title: entity.metadata.name for entity in relevant if ids[entity.metadata.name] == 1 if (title := entity.metadata.title or entity.metadata.name) and titles[title] == 1
         }
-        reverse = {name: ident for ident, name in ref_to_name.items()}
-        if len(reverse) == len(ref_to_name):
-            # TrueNAS alone sees what is not deployed: drop it, as TrueNAS does.
-            services = [
-                service.model_copy(update={"state": relayed[reverse[service.name]]}) if service.name in reverse and reverse[service.name] in relayed else service
-                for service in projected.services
-                if relayed.get(reverse.get(service.name, "")) != "inactive"
-            ]
-            if services != projected.services:
-                # An old relayed sample is history, never a current verdict.
-                board = "fresh" if relayed_age < public_status_relay.FRESH_SECONDS else "stale"
-                projected = projected.model_copy(update={"services": services, "boardState": board})
+        # TrueNAS alone sees what is not deployed: drop it only for a
+        # uniquely mapped catalog identity. Leave ambiguous rows unchanged.
+        services = [
+            service.model_copy(update={"state": relayed[reverse[service.name]]}) if service.name in reverse and reverse[service.name] in relayed else service
+            for service in projected.services
+            if relayed.get(reverse.get(service.name, "")) != "inactive"
+        ]
+        if services != projected.services:
+            # An old relayed sample is history, never a current verdict.
+            board = "fresh" if relayed_age < public_status_relay.FRESH_SECONDS else "stale"
+            projected = projected.model_copy(update={"services": services, "boardState": board})
     return projected
 
 

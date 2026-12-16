@@ -100,6 +100,18 @@ Prochaine preuve, après déploiement Cloud et TrueNAS : lire
 `public_status_relay_rows` au relais suivant. Si les lignes manquent,
 corriger le filtre état/âge du board passif dans `wake_once`.
 
+**Projection Cloud à titres ambigus (correctif logiciel à recevoir)** : une
+collision de titres Backstage ne doit plus invalider tout le relais signé.
+Seuls les titres ou identifiants non uniques sont exclus de la correspondance
+vers la vue publique ; les autres restent éligibles, y compris les verdicts
+`inactive`. Les tests synthétiques du lecteur Cloud sont dans
+`tests/unit/test_ui_public_services.py` ; aucune identité, URL ou donnée
+OWNER supplémentaire n'est exposée. Cette correction ne prouve pas encore
+la cause exacte des écarts observés le 16/12. Pour l'accepter, comparer
+le SHA réellement servi, `relayRows`, les noms non ambigus attendus et les
+écarts du comparateur sur deux observations datées. Les contrôles de
+fraîcheur et l'activation TrueNAS restent inchangés.
+
 ## Historique de réception H05 — 09/12 (non actuel)
 
 | **H05 · F03/F09** — FastAPI (projection), Compose (collecte) | **Couverture et cohérence Cloud ↔ TrueNAS**. #481, #500 (comparateur fail closed : `--require-same-revision`, `--require-fresh`, `--fail-on-gap`), #522 (`--max-age-seconds` exige un âge de sonde frais, limite finie ≥ 0 ; `--expect-total` > 0 et `--explained` exige `--fail-on-gap`; provenance `source/ageSeconds`) et #506 (versions/LTS/Renovate OWNER) fusionnées, `CODED/TESTED` hors ligne. **Propriétaires** : FastAPI pour comparaison et recette, Compose pour observations TrueNAS. **Recette 09/12** : même `catalogRevision` ; TrueNAS `ae500555` fresh 148 ; Cloud 1.61.3 stale hors créneau, 222 dont 74 inactifs non filtrés. **Blocages** : Cloud ne filtre pas les inactifs (lignes `not_deployed` du board TrueNAS absentes du relais) ; Compose doit émettre `runtime.image` et un mapping `releasePolicy.ltsProduct` vérifié. | Au SHA déployé, lire `GET /api/ui/services` après veille et retour réseau ; enregistrer `boardState`, `catalogRevision`, date, `source`/âge de chaque observation et somme exacte des cinq classes d'état. Comparer **26 services publics** Cloud/TrueNAS et expliquer chaque écart (lifecycle, visibilité, sonde, révision). [Recette H05](#recette-ciblée-h05). |
