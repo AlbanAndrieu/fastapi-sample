@@ -1,3 +1,10 @@
+## [1.71.1](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.71.0...1.71.1) (2026-12-16)
+
+
+### Bug Fixes
+
+* **homelab:** surface stopped TrueNAS Apps through a Running condition ([#557](https://github.com/AlbanAndrieu/fastapi-sample/issues/557)) ([e2b927f](https://github.com/AlbanAndrieu/fastapi-sample/commit/e2b927f03561618deafde637f02a8e349291ef9b))
+
 # [1.71.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.70.3...1.71.0) (2026-12-15)
 
 
