@@ -18,20 +18,27 @@ def generate_personal_ssh_keys(directory: str | Path, key_name: str, comment: Op
     such as databases or webservers without having to save them into
     ~/.ssh
     """
-    raise NotImplementedError
-    # TODO: Implement
     try:
         directory = Path(directory)
         if not directory.is_dir():
             raise ValueError(f"Directory '{directory}' does not exist.")
 
-        os.chdir(directory)
+        private_key_path = directory / key_name
+        public_key_path = directory / f"{key_name}.pub"
+
+        # Generate SSH key pair
+        cmd = f"-t ed25519 -f {private_key_path} -C '{comment or ''}' -N ''"
+        _ssh_keygen(cmd)
+
+        # Confirm files exist
+        if not private_key_path.exists() or not public_key_path.exists():
+            raise RuntimeError("Failed to generate SSH key files.")
 
         return True
     except Exception as e:
         print(f"Error generating ssh keys: {e}")
         return False
-    # Note: Perhaps return the two generated files?
+    # Returns True if both key files are generated successfully.
 
 
 def generate_ssh_config_file(directory: str | Path) -> bool:
