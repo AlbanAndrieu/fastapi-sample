@@ -391,11 +391,7 @@ async def test_relay_updates_unique_titles_even_when_other_titles_collide(monkey
     )
 
     result = await ui_public_services._with_relayed_states(projected, catalog)
-    assert [(item.name, item.state) for item in result.services] == [
-        ("Shared", "unknown"),
-        ("Gatus", "warn"),
-        ("Shared", "unknown"),
-    ] or sorted((item.name, item.state) for item in result.services) == [
+    assert sorted((item.name, item.state) for item in result.services) == [
         ("Gatus", "warn"),
         ("Shared", "unknown"),
         ("Shared", "unknown"),
