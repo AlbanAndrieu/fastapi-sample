@@ -373,6 +373,64 @@ async def test_stale_public_peek_keeps_sanitized_rows_with_probe_clocks(monkeypa
     await health_board.reset_health_board_cache()
 
 
+@pytest.mark.asyncio
+async def test_relay_updates_unique_titles_even_when_other_titles_collide(monkeypatch):
+    """A duplicate human title is not a reason to discard unrelated H05 evidence."""
+    catalog = SiteArchitectureCatalogV2.model_validate(
+        v2_catalog(
+            entity("garage", title="Shared"),
+            entity("postgres", title="Shared"),
+            entity("gatus", title="Gatus"),
+        ),
+    )
+    projected = project_public_ui_services(catalog, {"state": "pending"})
+    monkeypatch.setattr(
+        ui_public_services.public_status_relay,
+        "read_states",
+        AsyncMock(return_value=({"garage": "inactive", "postgres": "fail", "gatus": "warn"}, 5.0)),
+    )
+
+    result = await ui_public_services._with_relayed_states(projected, catalog)
+    assert [(item.name, item.state) for item in result.services] == [
+        ("Shared", "unknown"),
+        ("Gatus", "warn"),
+        ("Shared", "unknown"),
+    ] or sorted((item.name, item.state) for item in result.services) == [
+        ("Gatus", "warn"),
+        ("Shared", "unknown"),
+        ("Shared", "unknown"),
+    ]
+    assert len(result.services) == 3  # Signed "inactive" cannot hide an ambiguous title.
+    assert result.boardState == "fresh"
+    assert (result.relayRows, result.relayAgeSeconds) == (3, 5)
+
+
+@pytest.mark.asyncio
+async def test_relay_skips_duplicate_entity_ids_without_losing_unique_service(monkeypatch):
+    """Same metadata.name across kinds never grants one service another verdict."""
+    catalog = SiteArchitectureCatalogV2.model_validate(
+        v2_catalog(
+            entity("shared", kind="Component", title="Component name"),
+            entity("shared", kind="Resource", title="Resource name"),
+            entity("gatus", title="Gatus"),
+        ),
+    )
+    projected = project_public_ui_services(catalog, {"state": "pending"})
+    monkeypatch.setattr(
+        ui_public_services.public_status_relay,
+        "read_states",
+        AsyncMock(return_value=({"shared": "fail", "gatus": "ok"}, 2.0)),
+    )
+
+    result = await ui_public_services._with_relayed_states(projected, catalog)
+    assert {item.name: item.state for item in result.services} == {
+        "Component name": "unknown",
+        "Resource name": "unknown",
+        "Gatus": "ok",
+    }
+    assert result.boardState == "fresh"
+
+
 @pytest.mark.parametrize(("age", "expected"), [(10.0, "fresh"), (3600.0, "stale")])
 @pytest.mark.asyncio
 async def test_relayed_lan_state_older_than_fresh_window_is_stale(monkeypatch, age, expected):
