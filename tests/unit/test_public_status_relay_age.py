@@ -163,4 +163,4 @@ async def test_relay_filter_receipt_is_aggregated_and_does_not_log_names(
     assert fields[expected_filter] == 1
     assert fields["inactive_added"] == (0 if case == "expired" else 1)
     assert fields["rows"] == len(args[0])
-    assert "active" not in repr(fields) and "retired" not in repr(fields)
+    assert all(isinstance(value, int) and not isinstance(value, bool) for value in fields.values())
