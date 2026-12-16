@@ -53,3 +53,9 @@ def test_poll_waits_through_pending_and_slow_down() -> None:
 def test_poll_stops_on_denial() -> None:
     with pytest.raises(RuntimeError, match="access_denied"):
         MODULE.poll("https://x.test/token", "cli", DEVICE, post=lambda *_: (400, {"error": "access_denied"}), sleep=lambda _: None)
+
+
+def test_opener_does_not_send_default_python_user_agent():
+    # Cloudflare refuse « Python-urllib/x.y » (403) devant Keycloak.
+    agents = [value for name, value in MODULE.OPENER.addheaders if name.lower() == "user-agent"]
+    assert agents == ["fastapi-sample-oidc-device/1"]
