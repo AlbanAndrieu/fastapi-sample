@@ -1,3 +1,10 @@
+# [1.72.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.71.2...1.72.0) (2026-12-16)
+
+
+### Features
+
+* **dev:** one-command setup, env template and DB migration recipe ([#564](https://github.com/AlbanAndrieu/fastapi-sample/issues/564)) ([e14a4e2](https://github.com/AlbanAndrieu/fastapi-sample/commit/e14a4e2a96be40a0b5631970faaa4b7a68cf940f))
+
 ## [1.71.2](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.71.1...1.71.2) (2026-12-16)
 
 

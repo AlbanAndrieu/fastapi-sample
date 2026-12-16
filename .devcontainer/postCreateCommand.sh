@@ -1,9 +1,7 @@
 #!/bin/bash
-set -ex
-WORKSPACE_DIR=$(pwd)
-export POETRY_VERSION=${POETRY_VERSION:-"2.2.1"}
-pip install "poetry==${POETRY_VERSION}"
-poetry config cache-dir "${WORKSPACE_DIR}/.cache"
-poetry config virtualenvs.in-project true
-poetry install --with format,test,extra,open_telemetry,api,deployment,influxdb,panda,temporal,utils,webui
+# Same setup as `mise run init`: locked dependencies, then the canonical Git hooks.
+set -euxo pipefail
+uv sync --frozen
+uv run --no-sync prek install --force --prepare-hooks --hook-type pre-commit --hook-type commit-msg
+uv run --no-sync prek install --force --config .pre-commit-pre-push.yaml --prepare-hooks --hook-type pre-push
 echo "Done!"
