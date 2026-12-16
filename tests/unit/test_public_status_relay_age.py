@@ -110,6 +110,7 @@ async def test_old_snapshot_age_cannot_relay_inactive(monkeypatch):
     args, _ = sender.await_args
     assert args == ([], REVISION)
 
+
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
     ("case", "expected_filter"),
@@ -120,20 +121,26 @@ async def test_old_snapshot_age_cannot_relay_inactive(monkeypatch):
     ],
 )
 async def test_relay_filter_receipt_is_aggregated_and_does_not_log_names(
-    monkeypatch, case, expected_filter,
+    monkeypatch,
+    case,
+    expected_filter,
 ):
     board_age = relay.TTL if case == "expired" else 7
     sender = _producer(
         monkeypatch,
         {"state": "fresh", "age_seconds": board_age, "homelab": {"services": []}},
     )
-    observations = [] if case == "unobserved" else [
-        SimpleNamespace(
-            entityRef="component:default/active",
-            state="warn" if case == "mismatch" else "ok",
-            ageSeconds=None,
-        ),
-    ]
+    observations = (
+        []
+        if case == "unobserved"
+        else [
+            SimpleNamespace(
+                entityRef="component:default/active",
+                state="warn" if case == "mismatch" else "ok",
+                ageSeconds=None,
+            ),
+        ]
+    )
     monkeypatch.setattr(
         site_health_v2,
         "project_site_health_v2",
