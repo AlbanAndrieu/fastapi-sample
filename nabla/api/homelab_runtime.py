@@ -241,11 +241,87 @@ def _reconcile_declared(
     }
     if container is not None:
         observed["container"] = container.model_dump(exclude_none=True)
+    fields = _reconciliation_fields("in_sync")
+    # Identité réconciliée ≠ service démarré : condition distincte, sans toucher à in_sync.
+    fields["conditions"].append(
+        _running_condition(
+            app,
+            container,
+            on_demand=bool(service.compose_profiles),
+            requires_container=bool(binding.container_service),
+            stale=snapshot.stale,
+        ),
+    )
     return {
         **base,
-        **_reconciliation_fields("in_sync"),
+        **fields,
         "observed": observed,
     }, {app.app_id}
+
+
+def _running_condition(
+    app: ObservedApp,
+    container: ObservedContainer | None,
+    *,
+    on_demand: bool,
+    requires_container: bool,
+    stale: bool,
+) -> dict[str, str]:
+    """Describe observed runtime, never infer container health or freshness."""
+    state = (app.state or "").upper()
+    if stale:
+        return {
+            "type": "Running",
+            "status": "Unknown",
+            "reason": "StaleObservation",
+            "message": "Last-known TrueNAS runtime state is stale.",
+        }
+    if state in {"DEPLOYING", "UNKNOWN", ""}:
+        return {
+            "type": "Running",
+            "status": "Unknown",
+            "reason": "Deploying" if state == "DEPLOYING" else "StateUnknown",
+            "message": f"TrueNAS App state is {state or 'unknown'}.",
+        }
+    if state == "RUNNING":
+        if requires_container and container is None:
+            return {
+                "type": "Running",
+                "status": "Unknown",
+                "reason": "ContainerUnobserved",
+                "message": "Bound container has no runtime observation.",
+            }
+        if container is not None:
+            container_state = (container.state or "").lower()
+            if not container_state:
+                return {
+                    "type": "Running",
+                    "status": "Unknown",
+                    "reason": "ContainerStateUnknown",
+                    "message": "Bound container state is unknown.",
+                }
+            if container_state != "running":
+                return {
+                    "type": "Running",
+                    "status": "False",
+                    "reason": "ContainerNotRunning",
+                    "message": f"Bound container is {container_state}.",
+                }
+        message = "TrueNAS App and bound container are running." if container is not None else "TrueNAS App is running; no container binding required."
+        return {"type": "Running", "status": "True", "reason": "Running", "message": message}
+    if on_demand and state == "STOPPED":
+        return {
+            "type": "Running",
+            "status": "False",
+            "reason": "ComposeProfileStopped",
+            "message": "TrueNAS App is stopped as expected for an on-demand Compose profile.",
+        }
+    return {
+        "type": "Running",
+        "status": "False",
+        "reason": "AppNotRunning",
+        "message": f"TrueNAS App state is {state}.",
+    }
 
 
 async def _catalog_membership_drift(
@@ -312,8 +388,13 @@ async def build_homelab_status_payload() -> dict[str, Any]:
         rows.append(row)
         matched_app_ids.update(app_ids)
 
-    observed_only = [
-        {
+    # Unmatched Apps have an observed state, but no known operating policy.
+    # Never count them as unexpected outages of declared services.
+    observed_only = []
+    for app in runtime.apps:
+        if app.app_id in matched_app_ids:
+            continue
+        row: dict[str, Any] = {
             "id": f"truenas:{app.app_id}",
             "name": app.name,
             "declared": False,
@@ -328,9 +409,16 @@ async def build_homelab_status_payload() -> dict[str, Any]:
                 "containers": [container.model_dump(exclude_none=True) for container in app.containers],
             },
         }
-        for app in runtime.apps
-        if app.app_id not in matched_app_ids
-    ]
+        row["conditions"].append(
+            _running_condition(
+                app,
+                None,
+                on_demand=False,
+                requires_container=False,
+                stale=runtime.stale or not runtime.reachable,
+            ),
+        )
+        observed_only.append(row)
 
     reconciliation_counts = {
         state: sum(1 for row in rows if row.get("reconciliation") == state)
@@ -343,7 +431,19 @@ async def build_homelab_status_payload() -> dict[str, Any]:
             "on_demand",
         )
     }
+    not_running = sorted(
+        row["id"]
+        for row in rows
+        if any(
+            condition.get("type") == "Running" and condition.get("status") == "False" and condition.get("reason") != "ComposeProfileStopped"
+            for condition in row.get("conditions", [])
+        )
+    )
+    unmapped_not_running = sum(1 for row in observed_only if any(condition["type"] == "Running" and condition["status"] == "False" for condition in row["conditions"]))
     drift_summary = {
+        "unmappedNotRunning": unmapped_not_running,
+        "notRunning": len(not_running),
+        "notRunningServices": not_running,
         "inSync": reconciliation_counts["in_sync"],
         "declaredOnly": reconciliation_counts["declared_only"],
         "bindingConflicts": reconciliation_counts["binding_conflict"],
