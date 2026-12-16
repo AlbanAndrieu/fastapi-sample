@@ -1,3 +1,10 @@
+# [1.73.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.72.0...1.73.0) (2026-12-16)
+
+
+### Features
+
+* **h05:** expose bounded reasons for missing TrueNAS relay rows ([#566](https://github.com/AlbanAndrieu/fastapi-sample/issues/566)) ([4df2bbd](https://github.com/AlbanAndrieu/fastapi-sample/commit/4df2bbdcc707196a98a5ed0d4674ddb6c4692cf1))
+
 # [1.72.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.71.2...1.72.0) (2026-12-16)
 
 
