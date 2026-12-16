@@ -302,3 +302,20 @@ def test_catalog_source_unknown_is_not_accepted(tmp_path):
     invalid = _write(tmp_path, "c.json", {**_snap([("A", "ok")]), "catalogSource": "untrusted"})
     valid = _write(tmp_path, "t.json", _snap([("A", "ok")]))
     assert mod.main([str(invalid), str(valid)]) == 2
+
+
+def test_cloud_fresh_without_relay_fails_the_relay_requirement(tmp_path, capsys):
+    """H05 du 16/12 : un Cloud « fresh » par ses seules sondes publiques n'est pas un relais."""
+    nas = _write(tmp_path, "t.json", _snap([("A", "ok")]))
+    args = ["--max-cloud-relay-age", "900"]
+    no_relay = _write(tmp_path, "c0.json", {**_snap([("A", "ok")]), "relayRows": 0, "relayAgeSeconds": None})
+    assert mod.main([str(no_relay), str(nas), *args]) == 1
+    assert "aucun relais TrueNAS" in capsys.readouterr().err
+    absent = _write(tmp_path, "c1.json", _snap([("A", "ok")]))
+    assert mod.main([str(absent), str(nas), *args]) == 1
+    old = _write(tmp_path, "c2.json", {**_snap([("A", "ok")]), "relayRows": 5, "relayAgeSeconds": 1200})
+    assert mod.main([str(old), str(nas), *args]) == 1
+    assert "vieux de 1200s" in capsys.readouterr().err
+    fresh = _write(tmp_path, "c3.json", {**_snap([("A", "ok")]), "relayRows": 5, "relayAgeSeconds": 60})
+    assert mod.main([str(fresh), str(nas), *args]) == 0
+    assert json.loads(capsys.readouterr().out)["cloud"]["relay"] == {"rows": 5, "ageSeconds": 60}

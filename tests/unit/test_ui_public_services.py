@@ -90,7 +90,11 @@ def test_public_overview_strictly_excludes_probe_and_network_fields():
         "catalogRevision",
         "boardState",
         "services",
+        # Compteur et âge du relais (H05) : aucune adresse, sonde ni identité.
+        "relayRows",
+        "relayAgeSeconds",
     }
+    assert (payload["relayRows"], payload["relayAgeSeconds"]) == (None, None)
     assert not any(sensitive in str(payload) for sensitive in ("172.17.0.24", "private.invalid", "8443", "NEVER-ECHO", "entityRef"))
 
 
@@ -388,6 +392,8 @@ async def test_relayed_lan_state_older_than_fresh_window_is_stale(monkeypatch, a
     result = await ui_public_services.get_public_ui_services(None)
     assert {item.name: item.state for item in result.services}["Garage"] == "ok"
     assert result.boardState == expected
+    # La recette H05 distingue un relais appliqué d'un « fresh » de sondes publiques.
+    assert (result.relayRows, result.relayAgeSeconds) == (1, int(age))
 
 
 @pytest.mark.parametrize(("age", "expected"), [(10.0, "fresh"), (3600.0, "stale")])
@@ -418,6 +424,8 @@ async def test_cold_cloud_replica_first_page_uses_redis_light_samples(monkeypatc
         light.reset_light_public_checks()
     assert {item.name: item.state for item in result.services} == {"Garage": "ok", "postgres": "unknown"}
     assert result.boardState == expected
+    # « fresh » sans relais : zéro ligne relayée, âge absent (jamais 0).
+    assert (result.relayRows, result.relayAgeSeconds) == (0, None)
 
 
 @pytest.mark.asyncio

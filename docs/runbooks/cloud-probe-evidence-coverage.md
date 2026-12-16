@@ -78,6 +78,28 @@ python3 scripts/compare-ui-services.py cloud.json truenas.json \
 
 **Fin de réception :** archive de preuve datée avec environnement, SHA/image, révision, source, refus, âge, comptes cohérents et client autorisé. Voir [recette accueil](home-operations-transition.md), [contrôle de télémétrie](fastapi-observability-acceptance.md) et [transition Freebox](freebox-edge-cutover-20261121.md).
 
+## Relais reçu mais non appliqué — 16/12
+
+Le 15/12 à 21:03 : 2 écarts ok↔warn (Plumber). Le 16/12, après le relais de
+08:00 : 27 puis 32 écarts, alors que les deux côtés sont `fresh` et sur la
+même révision. TrueNAS a envoyé le relais (`sent`), puis le Cloud l'a accepté
+(202, même processus, sans redémarrage), mais ne l'applique pas. Un Cloud
+peut être `fresh` avec ses seules sondes publiques. Ce `fresh` ne prouve donc
+pas qu'un relais a été reçu.
+
+Preuves ajoutées :
+
+- `/api/ui/services` côté Cloud expose `relayRows` (0 sans relais) et
+  `relayAgeSeconds` (absent sans relais) ; hors Cloud, les deux restent `null` ;
+- journaux `public_status_relay_rows` (TrueNAS, lignes envoyées et lignes de
+  la vue) et `public_status_relay_accepted` (Cloud, lignes reçues) ;
+- `compare-ui-services.py --max-cloud-relay-age 900` échoue sans relais
+  appliqué ou si le relais est trop vieux.
+
+Prochaine preuve, après déploiement Cloud et TrueNAS : lire
+`public_status_relay_rows` au relais suivant. Si les lignes manquent,
+corriger le filtre état/âge du board passif dans `wake_once`.
+
 ## Historique de réception H05 — 09/12 (non actuel)
 
 | **H05 · F03/F09** — FastAPI (projection), Compose (collecte) | **Couverture et cohérence Cloud ↔ TrueNAS**. #481, #500 (comparateur fail closed : `--require-same-revision`, `--require-fresh`, `--fail-on-gap`), #522 (`--max-age-seconds` exige un âge de sonde frais, limite finie ≥ 0 ; `--expect-total` > 0 et `--explained` exige `--fail-on-gap`; provenance `source/ageSeconds`) et #506 (versions/LTS/Renovate OWNER) fusionnées, `CODED/TESTED` hors ligne. **Propriétaires** : FastAPI pour comparaison et recette, Compose pour observations TrueNAS. **Recette 09/12** : même `catalogRevision` ; TrueNAS `ae500555` fresh 148 ; Cloud 1.61.3 stale hors créneau, 222 dont 74 inactifs non filtrés. **Blocages** : Cloud ne filtre pas les inactifs (lignes `not_deployed` du board TrueNAS absentes du relais) ; Compose doit émettre `runtime.image` et un mapping `releasePolicy.ltsProduct` vérifié. | Au SHA déployé, lire `GET /api/ui/services` après veille et retour réseau ; enregistrer `boardState`, `catalogRevision`, date, `source`/âge de chaque observation et somme exacte des cinq classes d'état. Comparer **26 services publics** Cloud/TrueNAS et expliquer chaque écart (lifecycle, visibilité, sonde, révision). [Recette H05](#recette-ciblée-h05). |
