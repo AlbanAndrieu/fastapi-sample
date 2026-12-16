@@ -18,6 +18,8 @@ SERVICE_FANOUT_BUDGET_SEC = 4.0
 INTERNAL_PROBE_CONCURRENCY = 16
 MAX_INTERNAL_PROBES_PER_REFRESH = 48
 MAX_PUBLIC_PROBES_PER_REFRESH = 12
+# Next rotating window per probe budget (public / internal), advanced per refresh.
+_rotation_cursor: dict[int, int] = {}
 
 
 def priority_source(services: list[CatalogRoute]) -> str:
@@ -90,7 +92,15 @@ def select_probe_subset(
     slots = limit - len(fixed)
     clock = time.monotonic() if now is None else now
     bucket = int(clock // HEALTH_CACHE_TTL_SEC)
-    start = (bucket * slots) % len(remainder)
+    if now is None:
+        # Refreshes are request-driven (~60 s on TrueNAS, not 30): a clock window
+        # then skipped two buckets per refresh and moved back 15 slots instead of
+        # forward 37, leaving 40 LAN services unobserved (16/12/2026). Advance one
+        # window per actual refresh; the clock only seeds it after a cold start.
+        start = _rotation_cursor.get(limit, bucket * slots) % len(remainder)
+        _rotation_cursor[limit] = start + slots
+    else:
+        start = (bucket * slots) % len(remainder)
     rotating = [remainder[(start + offset) % len(remainder)] for offset in range(min(slots, len(remainder)))]
     return [*fixed, *rotating]
 

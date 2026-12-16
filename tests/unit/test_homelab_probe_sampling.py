@@ -413,3 +413,23 @@ def test_unobserved_public_slots_preserve_declared_url_without_private_backend()
         assert "host" not in slot and "port" not in slot
     finally:
         homelab_probe_evidence.reset_probe_evidence()
+
+
+def test_rotation_covers_every_service_whatever_the_refresh_period(monkeypatch) -> None:
+    """Request-driven refreshes every 60 s must not alias with the 30 s bucket."""
+    services = [_service(f"lan-{i}", 25000 + i) for i in range(100)]
+    clock = {"now": 1_000.0}
+    monkeypatch.setattr(homelab_probe_policy.time, "monotonic", lambda: clock["now"])
+    monkeypatch.setattr(homelab_probe_policy, "_rotation_cursor", {})
+    seen: set[str] = set()
+    for _ in range(3):  # ceil(100 / 48) refreshes, one every two clock buckets
+        seen |= {service.service_id for service in homelab_probe_policy.select_probe_subset(services, limit=48)}
+        clock["now"] += 60.0
+    assert seen == {service.service_id for service in services}
+
+
+def test_clock_window_alone_misses_services_at_a_60_second_refresh() -> None:
+    """Negative control: the pinned-clock window reproduces the 16/12 starvation."""
+    services = [_service(f"lan-{i}", 25000 + i) for i in range(100)]
+    seen = {s.service_id for i in range(3) for s in homelab_probe_policy.select_probe_subset(services, limit=48, now=1_000.0 + 60.0 * i)}
+    assert seen != {service.service_id for service in services}

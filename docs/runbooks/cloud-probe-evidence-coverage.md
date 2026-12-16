@@ -118,6 +118,18 @@ TrueNAS (aucune ligne écartée par `wake_once`).
   TrueNAS, et Dozzle entre visible et `inactive`. Ce ne sont pas des défauts
   Cloud.
 
+- **Cause des bascules ok↔warn** : sur TrueNAS, 40 des 100 sondes LAN restaient
+  `not-executed` (`unobserved_slots` identiques d'un cycle à l'autre). Un
+  service public RUNNING sans sonde interne tombe alors en `warn`, et ses
+  dépendants aussi (Langfuse ← ClickHouse/MinIO). La fenêtre de rotation
+  suivait l'horloge par tranches de 30 s alors que les rafraîchissements, à la
+  demande, arrivent toutes les ~60 s : 2 × 37 = 74 ≡ −15 (mod 89), soit 12 à 15
+  nouveaux services par cycle au lieu de 37. Correctif : curseur avancé à chaque
+  rafraîchissement (`select_probe_subset`), amorcé par l'horloge après un
+  démarrage à froid. Preuve attendue après déploiement TrueNAS :
+  `probe_summary.internal.unobserved_slots` vide et `evidence.coverage_percent`
+  proche de 100.
+
 Recette à retenir : `--relay-fidelity` vert, puis comparaison des deux vues
 **juste après** un relais (`--max-cloud-relay-age 900 --require-fresh`) ; les
 écarts restants s'expliquent par l'historique TrueNAS entre le relais et la
