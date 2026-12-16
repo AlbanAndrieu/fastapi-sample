@@ -43,7 +43,6 @@
 - **Refactoring** uniquement après profilage ou régression reproductible ; jamais par nombre de lignes seul. **Atlas L2** (mypy, ruleset et garde agent) reste à planifier à part.
 - **H03/H09** (secret/TLS) seulement comme prérequis conditionnel de la porte active.
 - **IPv6 Freebox/R7000**, média/VPN et upgrades non indispensables restent différés dans le [portefeuille Compose](https://github.com/AlbanAndrieu/nabla-compose/blob/master/docs/roadmap-portfolio.md).
-- **F04 / qualité de master** : les correctifs auth/500, CI, formatage et protections dev sont fusionnés, sans ticket de développement à rejouer. Les preuves ZAP/runtime résiduelles relèvent de H13 ; conserver l'[historique](runbooks/2026-12-14-openclaw-roadmap-pass.md), pas la ligne P0 obsolète.
 
 ## Responsabilités et clôture
 
