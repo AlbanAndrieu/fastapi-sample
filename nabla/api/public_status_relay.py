@@ -245,6 +245,9 @@ def register_routes(app: FastAPI) -> None:
             return _response(422, "invalid_payload")
         if not await _save(data):
             return _response(409, "stale_or_storage_unavailable")
+        from nabla.utils.logger import logger
+
+        logger.info("public_status_relay_accepted", rows=len(data["services"]))
         return _response(202, "accepted")
 
 
@@ -394,6 +397,10 @@ async def wake_once(app: Any) -> str:
     if _send_inactive():
         relayed = {row["id"] for row in rows}
         rows.extend(row for row in inactive_rows(catalog, board, board_age) if row["id"] not in relayed)
+    # Une file vide ou tronquée reste visible : « sent » seul ne prouve pas la couverture.
+    from nabla.utils.logger import logger
+
+    logger.info("public_status_relay_rows", rows=min(len(rows), MAX_ROWS), view_rows=len(view.get("services", [])))
     return await send(rows[:MAX_ROWS], catalog.catalogRevision)
 
 

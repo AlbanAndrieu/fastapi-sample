@@ -56,6 +56,10 @@ class PublicUiServices(BaseModel):
     boardState: BoardState
     catalogSource: CatalogSource = "backstage-v2"
     services: list[PublicUiService] = Field(max_length=2000)
+    # Cloud seulement : un relais TrueNAS absent (0) se distingue d'un tableau
+    # « fresh » grâce aux seules sondes publiques. None hors Cloud.
+    relayRows: int | None = Field(default=None, ge=0)
+    relayAgeSeconds: int | None = Field(default=None, ge=0)
 
 
 def public_ui_services_enabled() -> bool:
@@ -186,6 +190,7 @@ def _with_light_states(
 async def _with_relayed_states(projected: PublicUiServices, catalog: SiteArchitectureCatalogV2) -> PublicUiServices:
     """Attach signed TrueNAS LAN states to reviewed, unambiguous public names only."""
     relayed, relayed_age = await public_status_relay.read_states(catalog.catalogRevision)
+    projected = projected.model_copy(update={"relayRows": len(relayed), "relayAgeSeconds": int(relayed_age) if relayed else None})
     if relayed:
         # Only names already present in the reviewed public v2 projection
         # may receive a LAN verdict. An ambiguous ID is never assigned.

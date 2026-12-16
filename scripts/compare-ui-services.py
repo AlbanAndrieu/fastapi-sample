@@ -87,6 +87,7 @@ def summarize(data: dict[str, Any], *, indexed: dict[str, str] | None = None) ->
         "sum_matches": not unexpected and sum(counts.get(s, 0) for s in STATES) == total,
         "unexpected_states": unexpected,
         "provenance": _provenance(data),
+        "relay": _relay(data),
     }
 
 
@@ -108,6 +109,15 @@ def _provenance(data: dict[str, Any]) -> dict[str, Any]:
     source = cache.get("source")
     valid_source = isinstance(source, str) and bool(source.strip())
     return {"source": source if valid_source else None, "ageSeconds": age if valid_age else None}
+
+
+def _relay(data: dict[str, Any]) -> dict[str, Any]:
+    """Relais TrueNAS reçu par le Cloud ; une valeur absente reste ``None`` (jamais 0)."""
+    rows, age = data.get("relayRows"), data.get("relayAgeSeconds")
+    return {
+        "rows": rows if isinstance(rows, int) and not isinstance(rows, bool) and rows >= 0 else None,
+        "ageSeconds": age if _is_nonnegative_finite(age) else None,
+    }
 
 
 def _index_services(data: dict[str, Any], origin: str) -> dict[str, str]:
@@ -206,6 +216,13 @@ def _build_parser() -> argparse.ArgumentParser:
         help="exit 1 unless both observations include a nonblank source and finite nonnegative age",
     )
     parser.add_argument(
+        "--max-cloud-relay-age",
+        type=_max_age,
+        default=None,
+        metavar="SECONDS",
+        help="exit 1 unless the Cloud snapshot carries a non-empty TrueNAS relay younger than this (H05: 'fresh' from public probes alone is not a relay)",
+    )
+    parser.add_argument(
         "--fail-on-gap",
         action="store_true",
         help="exit 1 when a service exists on one side only or its state differs (H05: every gap must be explained)",
@@ -240,6 +257,14 @@ def _check_board_requirements(report: dict[str, Any], args: argparse.Namespace) 
             ok = False
         if args.require_fresh and board["boardState"] != "fresh":
             print(f"ERREUR: boardState {board['boardState']!r} côté {side}, 'fresh' exigé", file=sys.stderr)
+            ok = False
+    if args.max_cloud_relay_age is not None:
+        relay = report["cloud"]["relay"]
+        if not relay["rows"] or relay["ageSeconds"] is None:
+            print(f"ERREUR: aucun relais TrueNAS appliqué côté Cloud (lignes={relay['rows']}, NOT_RUN)", file=sys.stderr)
+            ok = False
+        elif relay["ageSeconds"] > args.max_cloud_relay_age:
+            print(f"ERREUR: relais Cloud vieux de {relay['ageSeconds']}s, maximum {args.max_cloud_relay_age}s", file=sys.stderr)
             ok = False
     if args.require_same_revision and not report["diff"]["same_revision"]:
         print("ERREUR: catalogRevision différente entre Cloud et TrueNAS, écarts non comparables", file=sys.stderr)

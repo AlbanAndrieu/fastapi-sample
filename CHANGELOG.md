@@ -1,3 +1,11 @@
+## [1.71.2](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.71.1...1.71.2) (2026-12-16)
+
+
+### Bug Fixes
+
+* **deps:** override vulnerable semver ranges (CVE-2026-137201) ([#561](https://github.com/AlbanAndrieu/fastapi-sample/issues/561)) ([16d3a49](https://github.com/AlbanAndrieu/fastapi-sample/commit/16d3a49ea0aaf484462ac2f4f7c42bbd3ccb9b0b))
+* **h05:** expose Cloud relay rows and age, fail comparison without relay ([#562](https://github.com/AlbanAndrieu/fastapi-sample/issues/562)) ([2f8fabb](https://github.com/AlbanAndrieu/fastapi-sample/commit/2f8fabbf1cc25b0b60f57b5b822894f433b58ccd))
+
 ## [1.71.1](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.71.0...1.71.1) (2026-12-16)
 
 
