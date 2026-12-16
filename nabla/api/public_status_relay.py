@@ -385,22 +385,42 @@ async def wake_once(app: Any) -> str:
     projected = project_site_health_v2(catalog, board)
     age_by_ref = {item.entityRef: item for item in projected.observations}
     ref_by_name = {entity.metadata.name: entity.entityRef for entity in catalog.entities if entity.kind in ("API", "Component", "Resource")}
+    # Only aggregate counts cross into logs: never emit entity names or raw evidence.
+    candidates = public_view_rows(view, catalog)
+    exclusions: Counter[str] = Counter()
     rows = []
-    for row in public_view_rows(view, catalog):
+    for row in candidates:
         observation = age_by_ref.get(ref_by_name.get(row["id"], ""))
-        if observation is not None and observation.state == row["state"]:
-            age = observation.ageSeconds
-            if age is None:
-                age = board_age
-            if age < TTL:
-                rows.append({**row, "age": age})
+        if observation is None:
+            exclusions["unobserved"] += 1
+            continue
+        if observation.state != row["state"]:
+            exclusions["state_mismatch"] += 1
+            continue
+        age = observation.ageSeconds if observation.ageSeconds is not None else board_age
+        if age >= TTL:
+            exclusions["expired"] += 1
+            continue
+        rows.append({**row, "age": age})
+    active_rows = len(rows)
     if _send_inactive():
         relayed = {row["id"] for row in rows}
         rows.extend(row for row in inactive_rows(catalog, board, board_age) if row["id"] not in relayed)
-    # Une file vide ou tronquée reste visible : « sent » seul ne prouve pas la couverture.
+    # A successful HTTP 202 does not prove complete coverage or Cloud application.
     from nabla.utils.logger import logger
 
-    logger.info("public_status_relay_rows", rows=min(len(rows), MAX_ROWS), view_rows=len(view.get("services", [])))
+    logger.info(
+        "public_status_relay_rows",
+        rows=min(len(rows), MAX_ROWS),
+        view_rows=len(view.get("services", [])),
+        candidates=len(candidates),
+        matched=active_rows,
+        inactive_added=len(rows) - active_rows,
+        filtered_unobserved=exclusions["unobserved"],
+        filtered_state_mismatch=exclusions["state_mismatch"],
+        filtered_expired=exclusions["expired"],
+        truncated=max(0, len(rows) - MAX_ROWS),
+    )
     return await send(rows[:MAX_ROWS], catalog.catalogRevision)
 
 

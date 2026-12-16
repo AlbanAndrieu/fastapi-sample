@@ -109,3 +109,58 @@ async def test_old_snapshot_age_cannot_relay_inactive(monkeypatch):
     assert await relay.wake_once(None) == "sent"
     args, _ = sender.await_args
     assert args == ([], REVISION)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("case", "expected_filter"),
+    [
+        ("unobserved", "filtered_unobserved"),
+        ("mismatch", "filtered_state_mismatch"),
+        ("expired", "filtered_expired"),
+    ],
+)
+async def test_relay_filter_receipt_is_aggregated_and_does_not_log_names(
+    monkeypatch,
+    case,
+    expected_filter,
+):
+    board_age = relay.TTL if case == "expired" else 7
+    sender = _producer(
+        monkeypatch,
+        {"state": "fresh", "age_seconds": board_age, "homelab": {"services": []}},
+    )
+    observations = (
+        []
+        if case == "unobserved"
+        else [
+            SimpleNamespace(
+                entityRef="component:default/active",
+                state="warn" if case == "mismatch" else "ok",
+                ageSeconds=None,
+            ),
+        ]
+    )
+    monkeypatch.setattr(
+        site_health_v2,
+        "project_site_health_v2",
+        lambda *_: SimpleNamespace(observations=observations),
+    )
+    recorded = []
+    monkeypatch.setattr(
+        "nabla.utils.logger.logger",
+        SimpleNamespace(info=lambda event, **fields: recorded.append((event, fields))),
+    )
+
+    assert await relay.wake_once(None) == "sent"
+    args, _ = sender.await_args
+    assert args[1] == REVISION
+    assert len(recorded) == 1
+    event, fields = recorded[0]
+    assert event == "public_status_relay_rows"
+    assert fields["view_rows"] == fields["candidates"] == 1
+    assert fields["matched"] == 0
+    assert fields[expected_filter] == 1
+    assert fields["inactive_added"] == (0 if case == "expired" else 1)
+    assert fields["rows"] == len(args[0])
+    assert all(isinstance(value, int) and not isinstance(value, bool) for value in fields.values())
