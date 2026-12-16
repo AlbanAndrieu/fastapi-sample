@@ -17,9 +17,7 @@
   "customManagers": [
     {
       "customType": "regex",
-      "managerFilePatterns": [
-        "/\\.yml$/"
-      ],
+      "managerFilePatterns": ["/\\.yml$/"],
       "datasourceTemplate": "custom.hashicorp",
       "matchStrings": [
         "#\\s*renovate:\\s*(datasource=(?<datasource>.*?) )?depName=(?<depName>.*?)( versioning=(?<versioning>.*?))?\\s*\\w*:\\s*(?<currentValue>.*)\\s"
@@ -41,124 +39,70 @@
   },
   "packageRules": [
     {
-      "matchDatasources": [
-        "custom.Ubuntu24LinuxRelease"
-      ],
+      "matchDatasources": ["custom.Ubuntu24LinuxRelease"],
       "extractVersion": "^release-(?<version>\\d+)/$"
     },
     {
-      "description": "Batch npm runtime patch/minor updates weekly",
-      "matchManagers": [
-        "npm"
-      ],
-      "matchDepTypes": [
-        "dependencies"
-      ],
-      "matchUpdateTypes": [
-        "minor",
-        "patch"
-      ],
+      "description": "Batch npm runtime patch/minor updates weekly; automerge once required checks pass",
+      "matchManagers": ["npm"],
+      "matchDepTypes": ["dependencies"],
+      "matchUpdateTypes": ["minor", "patch"],
       "groupName": "npm runtime dependencies",
-      "schedule": [
-        "* 0-8 * * 1"
-      ],
-      "automerge": false
+      "schedule": ["* 0-8 * * 1"],
+      "automerge": true
     },
     {
-      "description": "Batch npm development patch/minor updates monthly",
-      "matchManagers": [
-        "npm"
-      ],
-      "matchDepTypes": [
-        "devDependencies"
-      ],
-      "matchUpdateTypes": [
-        "minor",
-        "patch"
-      ],
+      "description": "Batch npm development patch/minor updates monthly; automerge once required checks pass",
+      "matchManagers": ["npm"],
+      "matchDepTypes": ["devDependencies"],
+      "matchUpdateTypes": ["minor", "patch"],
       "groupName": "npm devDependencies",
-      "schedule": [
-        "* 0-8 1-7 * 1"
-      ],
+      "schedule": ["* 0-8 1-7 * 1"],
       "minimumReleaseAge": "7 days",
-      "automerge": false
+      "automerge": true
     },
     {
-      "description": "Batch GitHub Actions and pre-commit maintenance monthly",
-      "matchManagers": [
-        "github-actions",
-        "pre-commit"
-      ],
+      "description": "Batch GitHub Actions and pre-commit maintenance monthly; automerge once required checks pass",
+      "matchManagers": ["github-actions", "pre-commit"],
       "groupName": "automation toolchain",
-      "schedule": [
-        "* 0-8 1-7 * 1"
-      ],
-      "automerge": false,
-      "matchUpdateTypes": [
-        "minor",
-        "patch",
-        "digest",
-        "pin",
-        "pinDigest"
-      ],
+      "schedule": ["* 0-8 1-7 * 1"],
+      "automerge": true,
+      "matchUpdateTypes": ["minor", "patch", "digest", "pin", "pinDigest"],
       "groupSlug": "automation-toolchain"
     },
     {
-      "description": "Batch Docker non-major updates weekly",
-      "matchDatasources": [
-        "docker"
-      ],
-      "matchUpdateTypes": [
-        "minor",
-        "patch",
-        "digest",
-        "pinDigest"
-      ],
+      "description": "Batch Docker non-major updates weekly; automerge once required checks pass",
+      "matchDatasources": ["docker"],
+      "matchUpdateTypes": ["minor", "patch", "digest", "pinDigest"],
       "groupName": "Docker images",
-      "schedule": [
-        "* 0-8 * * 1"
-      ],
-      "automerge": false
+      "schedule": ["* 0-8 * * 1"],
+      "automerge": true
     },
     {
       "description": "Require dashboard approval for major updates",
-      "matchUpdateTypes": [
-        "major",
-        "replacement"
-      ],
+      "matchUpdateTypes": ["major", "replacement"],
       "dependencyDashboardApproval": true,
       "automerge": false
     },
     {
-      "matchPackageNames": [
-        "/^jira.*/"
-      ],
+      "matchPackageNames": ["/^jira.*/"],
       "groupName": "jira",
       "automerge": false
     },
     {
-      "matchPackageNames": [
-        "/^cryptography.*/"
-      ],
+      "matchPackageNames": ["/^cryptography.*/"],
       "groupName": "cryptography",
       "automerge": false
     }
   ],
   "lockFileMaintenance": {
     "enabled": true,
-    "schedule": [
-      "* 0-8 1-7 * 1"
-    ],
-    "automerge": false
+    "schedule": ["* 0-8 1-7 * 1"],
+    "automerge": true
   },
   "rangeStrategy": "bump",
-  "ignoreDeps": [
-    "lodash",
-    "express"
-  ],
-  "ignorePaths": [
-    "tests/**"
-  ],
+  "ignoreDeps": ["lodash", "express"],
+  "ignorePaths": ["tests/**"],
   "minimumReleaseAgeBehaviour": "timestamp-optional",
   "internalChecksFilter": "strict",
   "automerge": false,
@@ -168,5 +112,6 @@
   "osvVulnerabilityAlerts": false,
   "vulnerabilityAlerts": {
     "enabled": false
-  }
+  },
+  "platformAutomerge": true
 }
