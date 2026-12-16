@@ -96,6 +96,7 @@ preuves SAST/crypto `DEPLOYED/ACCEPTED NOT_RUN`.
 - **RoutePolicy / ASGI / JWT / MCP** : couvrir signature, issuer, audience, JWKS indisponible, WebSocket/A2A et refus avant activation stricte ; aucune ouverture OWNER pour corriger l'UI.
 - **Refactoring ciblé** : `home-operations.js`, `home-operations-model.js` et diagnostics API ; extractions uniquement après mesure ou régression reproductible, pas par métrique arbitraire de lignes. #523 : handlers `users` sync ; `get_user_db` doit encore fournir une vraie session async à fastapi-users.
 - **PT-01 — CODED** : extension H05/H17 `scripts/agent_plugins/fastapi_roadmap.py`, [moteur et pilote opt-in](../AGENTS.md), [décision factory OpenClaw #58](https://github.com/AlbanAndrieu/nabla-openclaw/pull/58). Parité réelle `NOT_RUN` ; CLI natif conservé ; aucune exécution autonome avant parité, ni accès LAN ou secret implicite.
+- **Atlas L2** : mypy hors gate, ruleset, deny agent.
 - **IPv6 Netgear/Freebox** : différé par décision opérateur. La planification appartient à la [roadmap Compose](https://github.com/AlbanAndrieu/nabla-compose/blob/master/docs/roadmap.md).
 
 
