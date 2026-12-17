@@ -1,3 +1,15 @@
+# [1.74.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.73.2...1.74.0) (2026-12-17)
+
+
+### Bug Fixes
+
+* **auth:** send an explicit User-Agent from the OIDC device-grant script ([#571](https://github.com/AlbanAndrieu/fastapi-sample/issues/571)) ([3da3031](https://github.com/AlbanAndrieu/fastapi-sample/commit/3da303174500394a372f6753435c04431c071499))
+
+
+### Features
+
+* **hook_utils:** génération de clés SSH personnelles dans generate_personal_ssh_keys ([#569](https://github.com/AlbanAndrieu/fastapi-sample/issues/569)) ([d991da7](https://github.com/AlbanAndrieu/fastapi-sample/commit/d991da7b49655783b9f24710d85d8904ccbb80a7))
+
 ## [1.73.2](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.73.1...1.73.2) (2026-12-17)
 
 
