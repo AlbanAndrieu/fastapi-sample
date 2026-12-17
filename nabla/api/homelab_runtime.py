@@ -340,7 +340,7 @@ async def _catalog_membership_drift(
             "services": [],
         }
 
-    # shortcut: services.json and service-topology.json are keyed by entity name; join on the full entity ref once P2.1.f re-sources them from Backstage.
+    # shortcut: jointure sur le nom d'entité (sans kind/namespace) entre catalogue V2, déclaré et inventaire opérateur ; passer à l'entityRef complet si deux kinds partagent un nom.
     presentation_by_id = {route.entity_ref.split("/", 1)[1]: route.name for route in presentation}
     declared_by_id = {service.service_id: service.name for service in declared_services}
     topology_by_id = {node.id: node.name for node in topology.nodes}

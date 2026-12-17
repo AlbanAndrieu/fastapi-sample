@@ -1,5 +1,5 @@
 {
-  "catalogRevision": "sha256:5d9a3acf773875c72dbc7de9baa58dd00c7dd9793dbb301ee8850736e1d75d62",
+  "catalogRevision": "sha256:002823618728ff034afc233c51e60d3f4a578bae01f3cb710a388d606f6ddd3f",
   "identityBindings": {
     "2fauth": "component:default/2fauth",
     "akvorado-console": "component:default/akvorado-console",
@@ -70,6 +70,7 @@
     "mcp-gatus": "component:default/mcp-gatus",
     "mcp-grafana": "component:default/mcp-grafana",
     "mcp-sentry": "component:default/mcp-sentry",
+    "mcpentra": "component:default/mcpentra",
     "mimir": "resource:default/mimir",
     "minio": "resource:default/minio",
     "mongo": "resource:default/mongo",
@@ -81,12 +82,12 @@
     "nginx-proxy-manager": "component:default/nginx-proxy-manager",
     "npmplus": "component:default/npmplus",
     "ntopng": "component:default/ntopng",
+    "ntopng-exporter": "component:default/ntopng-exporter",
     "obsidian": "component:default/obsidian",
     "ollama": "component:default/ollama",
     "op-connect-api": "component:default/op-connect-api",
     "op-connect-sync": "component:default/op-connect-sync",
     "opencre": "component:default/opencre",
-    "openhands": "component:default/openhands",
     "openrag-backend": "component:default/openrag-backend",
     "openrag-frontend": "component:default/openrag-frontend",
     "opensearch": "resource:default/opensearch",
@@ -163,8 +164,9 @@
     },
     {
       "category": "network",
-      "description": "Native TrueNAS App for network DNS filtering. It remains runtime-owned by TrueNAS until migration to repository-owned Compose.",
-      "id": "adguard-home",
+      "criticality": "low",
+      "description": "Network-wide DNS ad blocking, installed as a TrueNAS catalog App.",
+      "id": "adguardhome",
       "kind": "native-truenas-dns-filter",
       "lifecycle": {
         "phase": "foundation",
@@ -173,9 +175,10 @@
       "name": "AdGuard Home",
       "runtime": {
         "appId": "adguard-home",
+        "containerService": "adguard",
         "provider": "truenas-app"
       },
-      "sourcePath": "catalog/homelab-services.json"
+      "sourcePath": "catalog/catalog-info.yaml"
     },
     {
       "category": "observability",
@@ -300,8 +303,7 @@
         "networks": ["intranet"],
         "provider": "truenas-app"
       },
-      "sourcePath": "apps/apprise/compose.yml",
-      "status": "planned"
+      "sourcePath": "apps/apprise/compose.yml"
     },
     {
       "category": "observability",
@@ -440,6 +442,18 @@
     {
       "category": "security",
       "criticality": "high",
+      "description": "Automated in-cluster TLS certificate issuance/renewal on the Talos cluster. Gated in the Kubara candidate config pending issuer review (no public certificate issuer by default).",
+      "icon": "🔏",
+      "id": "cert-manager",
+      "kind": "certificate-manager",
+      "name": "cert-manager",
+      "presentationRole": "support",
+      "sourcePath": "catalog/catalog-info.yaml",
+      "status": "planned"
+    },
+    {
+      "category": "security",
+      "criticality": "high",
       "description": "clamd scans the TrueNAS datasets through the clamav-scan cron jobs; TCP/3310 on port 30005.",
       "id": "clamav",
       "internalUrl": "https://clamav.int.albandrieu.com",
@@ -479,20 +493,20 @@
     {
       "category": "network",
       "criticality": "high",
-      "description": "TrueNAS-hosted cloudflared connector for outbound-established Cloudflare Tunnel ingress that bypasses Traefik.",
-      "id": "cloudflared",
+      "description": "Public edge tunnel provider for reviewed homelab routes.",
+      "id": "cloudflare-tunnel",
       "kind": "tunnel-connector",
       "lifecycle": {
         "phase": "foundation",
         "priority": 10
       },
-      "name": "Cloudflare Tunnel Connector",
+      "name": "Cloudflare Tunnel",
       "presentationRole": "support",
       "runtime": {
         "appId": "cloudflared",
         "provider": "truenas-app"
       },
-      "sourcePath": "docs/dns-ingress-ownership.md"
+      "sourcePath": "catalog/catalog-info.yaml"
     },
     {
       "category": "development",
@@ -510,7 +524,8 @@
         "containerService": "code-server",
         "provider": "truenas-app"
       },
-      "sourcePath": "apps/code/compose.yml"
+      "sourcePath": "apps/code/compose.yml",
+      "status": "disabled"
     },
     {
       "category": "security",
@@ -529,8 +544,7 @@
         "provider": "truenas-app"
       },
       "securityFunctions": ["detect", "respond"],
-      "sourcePath": "apps/crowdsec/compose.yml",
-      "status": "active"
+      "sourcePath": "apps/crowdsec/compose.yml"
     },
     {
       "category": "security",
@@ -678,7 +692,6 @@
       },
       "securityFunctions": ["identify", "detect"],
       "sourcePath": "apps/dependency-track/compose.yml",
-      "status": "active",
       "url": "http://172.17.0.24:31084"
     },
     {
@@ -694,8 +707,7 @@
         "provider": "truenas-app"
       },
       "securityFunctions": ["identify", "detect"],
-      "sourcePath": "apps/dependency-track/compose.yml",
-      "status": "active"
+      "sourcePath": "apps/dependency-track/compose.yml"
     },
     {
       "category": "infrastructure",
@@ -730,7 +742,7 @@
     {
       "category": "operations",
       "criticality": "medium",
-      "description": "Docker container management UI.",
+      "description": "Docker inventory UI with a restricted read-only API intermediary.",
       "id": "dockhand",
       "kind": "container-management",
       "monitoring": {
@@ -743,9 +755,11 @@
       "runtime": {
         "appId": "dockhand",
         "containerService": "dockhand",
+        "networks": ["observer", "ui"],
         "provider": "truenas-app"
       },
-      "sourcePath": "apps/dockhand/compose.yml"
+      "sourcePath": "apps/dockhand/compose.yml",
+      "status": "disabled"
     },
     {
       "category": "ai",
@@ -796,6 +810,19 @@
       "status": "disabled"
     },
     {
+      "category": "network",
+      "criticality": "low",
+      "description": "Domain registration monitoring, installed as a TrueNAS catalog App.",
+      "id": "domain-watchdog",
+      "kind": "monitoring",
+      "name": "Domain Watchdog",
+      "runtime": {
+        "appId": "domain-watchdog",
+        "provider": "truenas-app"
+      },
+      "sourcePath": "catalog/catalog-info.yaml"
+    },
+    {
       "category": "observability",
       "criticality": "medium",
       "description": "Live Docker log viewer and MCP-enabled operations UI.",
@@ -814,7 +841,8 @@
         "networks": ["docker-proxy", "traefik_network"],
         "provider": "truenas-app"
       },
-      "sourcePath": "apps/dozzle/compose.yml"
+      "sourcePath": "apps/dozzle/compose.yml",
+      "status": "disabled"
     },
     {
       "category": "productivity",
@@ -834,7 +862,8 @@
         "containerService": "drawio",
         "provider": "truenas-app"
       },
-      "sourcePath": "apps/drawio/compose.yml"
+      "sourcePath": "apps/drawio/compose.yml",
+      "status": "disabled"
     },
     {
       "category": "security",
@@ -860,7 +889,6 @@
       },
       "securityFunctions": ["govern", "identify"],
       "sourcePath": "apps/dsomm/compose.yml",
-      "status": "active",
       "url": "http://172.17.0.24:31088"
     },
     {
@@ -877,8 +905,7 @@
         "provider": "truenas-app"
       },
       "securityFunctions": ["govern", "identify"],
-      "sourcePath": "apps/dsomm/compose.yml",
-      "status": "active"
+      "sourcePath": "apps/dsomm/compose.yml"
     },
     {
       "category": "infrastructure",
@@ -889,7 +916,20 @@
       "kind": "control-plane-store",
       "name": "etcd",
       "presentationRole": "core",
-      "sourcePath": "docs/homelab-health-observability.md"
+      "sourcePath": "catalog/catalog-info.yaml",
+      "status": "disabled"
+    },
+    {
+      "category": "security",
+      "criticality": "high",
+      "description": "Syncs Kubernetes Secrets from HashiCorp Vault into the Talos cluster. Gated in the Kubara candidate config: no unreviewed external secret provider.",
+      "icon": "🔐",
+      "id": "external-secrets",
+      "kind": "secrets-operator",
+      "name": "External Secrets Operator",
+      "presentationRole": "support",
+      "sourcePath": "catalog/catalog-info.yaml",
+      "status": "planned"
     },
     {
       "category": "development",
@@ -931,7 +971,8 @@
     },
     {
       "category": "productivity",
-      "description": "TrueNAS catalog App with its own bundled PostgreSQL.",
+      "criticality": "low",
+      "description": "RSS feed reader, installed as a TrueNAS catalog App.",
       "id": "freshrss",
       "kind": "feed-reader",
       "name": "FreshRSS",
@@ -939,7 +980,7 @@
         "appId": "freshrss",
         "provider": "truenas-app"
       },
-      "sourcePath": "catalog/homelab-services.json"
+      "sourcePath": "catalog/catalog-info.yaml"
     },
     {
       "category": "data",
@@ -999,15 +1040,18 @@
     },
     {
       "category": "operations",
-      "description": "Standalone TrueNAS catalog App.",
+      "criticality": "low",
+      "description": "Host monitoring dashboard, installed as a TrueNAS catalog App.",
       "id": "glances",
       "kind": "host-monitor",
       "name": "Glances",
       "runtime": {
         "appId": "glances",
+        "containerService": "glances",
         "provider": "truenas-app"
       },
-      "sourcePath": "catalog/service-topology.static.json"
+      "sourcePath": "catalog/catalog-info.yaml",
+      "status": "disabled"
     },
     {
       "category": "media",
@@ -1029,6 +1073,24 @@
       "securityFunctions": ["protect"],
       "sourcePath": "apps/media-acquisition/compose.yml",
       "status": "planned"
+    },
+    {
+      "category": "ai",
+      "criticality": "high",
+      "description": "Logical GPU inference capability consumed by AI gateways and RAG services; currently backed by the workstation and intended to gain a cloud fallback.",
+      "id": "gpu-openai-compatible-inference",
+      "kind": "ai-inference-capability",
+      "monitoring": {
+        "conditions": ["[STATUS] == 200"],
+        "target": "http://172.17.0.57:11434/api/version",
+        "type": "http"
+      },
+      "name": "GPU OpenAI-Compatible Inference",
+      "presentationRole": "support",
+      "runtime": {
+        "provider": "host"
+      },
+      "sourcePath": "catalog/catalog-info.yaml"
     },
     {
       "category": "observability",
@@ -1082,12 +1144,16 @@
     {
       "category": "operations",
       "criticality": "low",
-      "description": "Application dashboard retained from the legacy homelab inventory and classified canonically for topology consumers.",
+      "description": "Application dashboard, installed as a TrueNAS catalog App.",
       "id": "heimdall",
       "kind": "dashboard",
       "name": "Heimdall",
       "presentationRole": "support",
-      "sourcePath": "catalog/homelab-services.json",
+      "runtime": {
+        "appId": "heimdall",
+        "provider": "truenas-app"
+      },
+      "sourcePath": "catalog/catalog-info.yaml",
       "url": "https://heimdall.albandrieu.com"
     },
     {
@@ -1164,7 +1230,7 @@
     {
       "category": "automation",
       "criticality": "medium",
-      "description": "Home automation control plane on the TrueNAS bridge network; IoT devices on the pfSense OPT network are reached by explicit address.",
+      "description": "Legacy Home Assistant Compose App, superseded 2026-12-04 by the fresh HAOS VM (H19); stopped with data kept for rollback.",
       "id": "homeassistant",
       "kind": "home-automation",
       "monitoring": {
@@ -1180,7 +1246,8 @@
         "networks": ["intranet", "traefik_network"],
         "provider": "truenas-app"
       },
-      "sourcePath": "apps/homeassistant/compose.yml"
+      "sourcePath": "apps/homeassistant/compose.yml",
+      "status": "disabled"
     },
     {
       "category": "security",
@@ -1201,8 +1268,7 @@
         "provider": "truenas-app"
       },
       "securityFunctions": ["detect"],
-      "sourcePath": "apps/honeypot/compose.yml",
-      "status": "active"
+      "sourcePath": "apps/honeypot/compose.yml"
     },
     {
       "category": "data",
@@ -1223,15 +1289,17 @@
     },
     {
       "category": "productivity",
-      "description": "Standalone static TrueNAS catalog App.",
-      "id": "it-tools",
+      "criticality": "low",
+      "description": "Developer utilities collection, installed as a TrueNAS catalog App.",
+      "id": "ittools",
       "kind": "web-tool",
       "name": "IT Tools",
       "runtime": {
         "appId": "it-tools",
+        "containerService": "it-tools",
         "provider": "truenas-app"
       },
-      "sourcePath": "catalog/service-topology.static.json"
+      "sourcePath": "catalog/catalog-info.yaml"
     },
     {
       "category": "media",
@@ -1328,20 +1396,21 @@
     },
     {
       "category": "productivity",
-      "description": "TrueNAS catalog App with its own bundled Meilisearch and Chrome.",
+      "criticality": "low",
+      "description": "Bookmark and read-later manager, installed as a TrueNAS catalog App.",
       "id": "karakeep",
       "kind": "bookmark-manager",
-      "name": "Karakeep",
+      "name": "KaraKeep",
       "runtime": {
         "appId": "karakeep",
         "provider": "truenas-app"
       },
-      "sourcePath": "catalog/homelab-services.json"
+      "sourcePath": "catalog/catalog-info.yaml"
     },
     {
       "category": "security",
       "criticality": "critical",
-      "description": "Central OIDC/SAML identity provider backed by the shared PostgreSQL service.",
+      "description": "Central OIDC/SAML identity provider. Migrating from the (deleted) TrueNAS App to the Talos/Kubernetes cluster (kubernetes/keycloak/); not currently running.",
       "id": "keycloak",
       "kind": "identity-provider",
       "monitoring": {
@@ -1356,18 +1425,32 @@
         "networks": ["intranet"],
         "provider": "truenas-app"
       },
-      "sourcePath": "apps/keycloak/compose.yml"
+      "sourcePath": "apps/keycloak/compose.yml",
+      "status": "planned"
+    },
+    {
+      "category": "infrastructure",
+      "criticality": "high",
+      "description": "Kubara CLI/GitOps bootstrap (pinned v0.14.0) that generates and reconciles the in-cluster platform (Argo CD + Helm) on the Talos cluster. Existing Talos VMs, Cilium CNI and TrueNAS CSI stay managed outside Kubara.",
+      "icon": "🧭",
+      "id": "kubara",
+      "kind": "gitops-bootstrap",
+      "name": "Kubara",
+      "presentationRole": "support",
+      "sourcePath": "catalog/catalog-info.yaml",
+      "status": "planned"
     },
     {
       "category": "infrastructure",
       "criticality": "critical",
-      "description": "Target Kubernetes cluster bootstrapped on Talos Linux VMs hosted by TrueNAS.",
+      "description": "Talos-backed Kubernetes cluster hosted on TrueNAS.",
       "icon": "☸️",
       "id": "kubernetes",
       "kind": "orchestrator",
-      "name": "Kubernetes (Talos)",
+      "name": "Kubernetes",
       "presentationRole": "core",
-      "sourcePath": "docs/truenas-talos-bootstrap.md"
+      "sourcePath": "catalog/catalog-info.yaml",
+      "status": "disabled"
     },
     {
       "category": "ai",
@@ -1470,7 +1553,7 @@
       "kind": "metrics-exporter",
       "lifecycle": {
         "phase": "applications",
-        "priority": 90
+        "priority": 75
       },
       "name": "Lidarr exporter",
       "presentationRole": "support",
@@ -1496,7 +1579,26 @@
     },
     {
       "category": "ai",
-      "description": "Standalone TrueNAS catalog App; no other App points to it.",
+      "criticality": "low",
+      "description": "LLM proxy and gateway running on the workstation.",
+      "id": "litellm-albandrieu",
+      "kind": "ai-service",
+      "monitoring": {
+        "conditions": ["[STATUS] == 200"],
+        "target": "http://172.17.0.57:4000/health/liveliness",
+        "type": "http"
+      },
+      "name": "LiteLLM - albandrieu",
+      "presentationRole": "service",
+      "runtime": {
+        "provider": "host"
+      },
+      "sourcePath": "catalog/catalog-info.yaml"
+    },
+    {
+      "category": "ai",
+      "criticality": "low",
+      "description": "Local AI models, installed as a TrueNAS catalog App.",
       "id": "localai",
       "kind": "inference-server",
       "name": "LocalAI",
@@ -1504,7 +1606,8 @@
         "appId": "localai",
         "provider": "truenas-app"
       },
-      "sourcePath": "catalog/homelab-services.json"
+      "sourcePath": "catalog/catalog-info.yaml",
+      "status": "disabled"
     },
     {
       "category": "observability",
@@ -1625,6 +1728,27 @@
       "sourcePath": "apps/mcp-sentry/compose.yml"
     },
     {
+      "category": "security",
+      "criticality": "low",
+      "description": "Read-only Model Context Protocol server over the Microsoft Entra ID directory (Microsoft Graph, Lokka), LAN-only behind a bearer.",
+      "id": "mcpentra",
+      "kind": "mcp-server",
+      "monitoring": {
+        "host": "172.17.0.24",
+        "port": 8018,
+        "type": "port"
+      },
+      "name": "Entra ID MCP",
+      "presentationRole": "support",
+      "runtime": {
+        "containerService": "mcpentra",
+        "provider": "truenas-app"
+      },
+      "securityFunctions": ["identify"],
+      "sourcePath": "apps/mcpentra/compose.yml",
+      "status": "planned"
+    },
+    {
       "category": "observability",
       "icon": "📐",
       "id": "mimir",
@@ -1669,7 +1793,8 @@
         "networks": ["intranet"],
         "provider": "truenas-app"
       },
-      "sourcePath": "apps/mongo/compose.yml"
+      "sourcePath": "apps/mongo/compose.yml",
+      "status": "disabled"
     },
     {
       "category": "automation",
@@ -1679,10 +1804,10 @@
       "name": "n8n",
       "runtime": {
         "containerService": "n8n",
+        "networks": ["intranet"],
         "provider": "truenas-app"
       },
-      "sourcePath": "apps/n8n/compose.yml",
-      "status": "active"
+      "sourcePath": "apps/n8n/compose.yml"
     },
     {
       "category": "security",
@@ -1727,7 +1852,6 @@
       },
       "securityFunctions": ["identify"],
       "sourcePath": "apps/netbox/compose.yml",
-      "status": "active",
       "url": "http://172.17.0.24:31082"
     },
     {
@@ -1742,8 +1866,7 @@
         "networks": ["intranet"],
         "provider": "truenas-app"
       },
-      "sourcePath": "apps/netbox/compose.yml",
-      "status": "active"
+      "sourcePath": "apps/netbox/compose.yml"
     },
     {
       "category": "development",
@@ -1828,6 +1951,22 @@
       "url": "http://172.17.0.24:31080"
     },
     {
+      "category": "observability",
+      "id": "ntopng-exporter",
+      "kind": "metrics-exporter",
+      "monitoring": {
+        "conditions": ["[STATUS] == 200"],
+        "target": "http://172.17.0.24:9475/metrics",
+        "type": "http"
+      },
+      "name": "ntopng Exporter",
+      "runtime": {
+        "containerService": "ntopng-exporter",
+        "provider": "truenas-app"
+      },
+      "sourcePath": "apps/ntopng-exporter/compose.yml"
+    },
+    {
       "category": "productivity",
       "icon": "💎",
       "id": "obsidian",
@@ -1849,7 +1988,8 @@
         "containerService": "ollama",
         "provider": "truenas-app"
       },
-      "sourcePath": "apps/ollama/compose.yml"
+      "sourcePath": "apps/ollama/compose.yml",
+      "status": "disabled"
     },
     {
       "category": "security",
@@ -1890,7 +2030,8 @@
     },
     {
       "category": "network",
-      "description": "Standalone TrueNAS catalog App.",
+      "criticality": "low",
+      "description": "Retired manual browser speed test; TrueNAS App may be started only on operator demand.",
       "id": "open-speed-test",
       "kind": "web-tool",
       "lifecycle": {
@@ -1902,7 +2043,8 @@
         "appId": "open-speed-test",
         "provider": "truenas-app"
       },
-      "sourcePath": "catalog/homelab-services.json"
+      "sourcePath": "catalog/catalog-info.yaml",
+      "status": "disabled"
     },
     {
       "category": "ai",
@@ -1919,6 +2061,21 @@
     },
     {
       "category": "ai",
+      "criticality": "low",
+      "description": "OpenClaw agent gateway, installed as a TrueNAS App outside this repository's Compose files.",
+      "id": "openclaw",
+      "kind": "ai-agent-gateway",
+      "name": "OpenClaw",
+      "runtime": {
+        "appId": "openclaw-gateway",
+        "containerService": "openclaw-gateway",
+        "provider": "truenas-app"
+      },
+      "sourcePath": "catalog/catalog-info.yaml"
+    },
+    {
+      "category": "ai",
+      "criticality": "low",
       "description": "Declared here because the generator does not read the apps/openclaw submodule.",
       "id": "openclaw-devbox",
       "kind": "development-environment",
@@ -1927,19 +2084,7 @@
         "appId": "openclaw-devbox",
         "provider": "truenas-app"
       },
-      "sourcePath": "apps/openclaw/deploy/truenas/devbox/compose.yml"
-    },
-    {
-      "category": "ai",
-      "description": "Declared here because the generator does not read the apps/openclaw submodule.",
-      "id": "openclaw-gateway",
-      "kind": "ai-agent-gateway",
-      "name": "OpenClaw Gateway",
-      "runtime": {
-        "appId": "openclaw-gateway",
-        "provider": "truenas-app"
-      },
-      "sourcePath": "apps/openclaw/deploy/truenas/compose.yml"
+      "sourcePath": "catalog/catalog-info.yaml"
     },
     {
       "category": "security",
@@ -1962,27 +2107,6 @@
       "sourcePath": "apps/opencre/compose.yml",
       "status": "planned",
       "url": "http://172.17.0.24:31089"
-    },
-    {
-      "category": "ai",
-      "criticality": "medium",
-      "description": "Self-hosted coding-agent environment with Docker-backed sandboxes.",
-      "id": "openhands",
-      "kind": "ai-coding-agent",
-      "monitoring": {
-        "host": "172.17.0.24",
-        "port": 3010,
-        "type": "port"
-      },
-      "name": "OpenHands",
-      "presentationRole": "service",
-      "runtime": {
-        "appId": "openhands",
-        "containerService": "openhands",
-        "networks": ["intranet"],
-        "provider": "truenas-app"
-      },
-      "sourcePath": "apps/openhands/compose.yml"
     },
     {
       "category": "ai",
@@ -2072,8 +2196,7 @@
         "networks": ["nabla-security"],
         "provider": "truenas-app"
       },
-      "sourcePath": "apps/opensearch/compose.yml",
-      "status": "active"
+      "sourcePath": "apps/opensearch/compose.yml"
     },
     {
       "category": "observability",
@@ -2117,6 +2240,37 @@
         "provider": "truenas-app"
       },
       "sourcePath": "apps/openwebui/compose.yml"
+    },
+    {
+      "category": "ai",
+      "criticality": "low",
+      "description": "AI document tagging for Paperless-ngx, installed as a TrueNAS catalog App.",
+      "id": "paperless-ai",
+      "kind": "ai-service",
+      "name": "Paperless AI",
+      "runtime": {
+        "appId": "paperless-ai",
+        "provider": "truenas-app"
+      },
+      "sourcePath": "catalog/catalog-info.yaml"
+    },
+    {
+      "category": "productivity",
+      "criticality": "low",
+      "description": "Document management system, installed as a TrueNAS catalog App.",
+      "id": "paperless-ngx",
+      "kind": "document-management",
+      "lifecycle": {
+        "blocksLaterWaves": false,
+        "phase": "applications",
+        "priority": 50
+      },
+      "name": "Paperless-ngx",
+      "runtime": {
+        "appId": "paperless-ngx",
+        "provider": "truenas-app"
+      },
+      "sourcePath": "catalog/catalog-info.yaml"
     },
     {
       "category": "network",
@@ -2167,7 +2321,7 @@
       },
       "name": "pfSense Unbound",
       "presentationRole": "core",
-      "sourcePath": "docs/dns-ingress-ownership.md"
+      "sourcePath": "catalog/catalog-info.yaml"
     },
     {
       "category": "network",
@@ -2247,7 +2401,6 @@
       },
       "securityFunctions": ["identify", "protect"],
       "sourcePath": "apps/plumber/compose.yml",
-      "status": "active",
       "url": "http://172.17.0.24:31070"
     },
     {
@@ -2263,8 +2416,7 @@
         "provider": "truenas-app"
       },
       "securityFunctions": ["identify", "protect"],
-      "sourcePath": "apps/plumber/compose.yml",
-      "status": "active"
+      "sourcePath": "apps/plumber/compose.yml"
     },
     {
       "category": "development",
@@ -2278,8 +2430,7 @@
         "networks": ["intranet"],
         "provider": "truenas-app"
       },
-      "sourcePath": "apps/plumber/compose.yml",
-      "status": "active"
+      "sourcePath": "apps/plumber/compose.yml"
     },
     {
       "category": "operations",
@@ -2341,7 +2492,8 @@
     },
     {
       "category": "data",
-      "description": "Shared native TrueNAS PostgreSQL App used by repository-managed consumers. Keep it as a runtime-owned native service until migration to repository-owned Compose.",
+      "criticality": "critical",
+      "description": "Shared native TrueNAS PostgreSQL service used by homelab consumers.",
       "icon": "🐘",
       "id": "postgresql",
       "kind": "native-truenas-database",
@@ -2352,9 +2504,10 @@
       "name": "PostgreSQL",
       "runtime": {
         "appId": "postgres",
+        "containerService": "postgres",
         "provider": "truenas-app"
       },
-      "sourcePath": "catalog/homelab-services.json"
+      "sourcePath": "catalog/catalog-info.yaml"
     },
     {
       "category": "observability",
@@ -2386,6 +2539,7 @@
       "name": "Alertmanager",
       "runtime": {
         "containerService": "alertmanager",
+        "networks": ["intranet"],
         "provider": "truenas-app"
       },
       "sourcePath": "apps/prometheus/compose.yml"
@@ -2559,7 +2713,8 @@
     },
     {
       "category": "productivity",
-      "description": "TrueNAS catalog App with its own bundled PostgreSQL and the shared Redis.",
+      "criticality": "low",
+      "description": "Resume builder, installed as a TrueNAS catalog App.",
       "id": "reactive-resume",
       "kind": "application",
       "name": "Reactive Resume",
@@ -2567,7 +2722,7 @@
         "appId": "reactive-resume",
         "provider": "truenas-app"
       },
-      "sourcePath": "catalog/homelab-services.json"
+      "sourcePath": "catalog/catalog-info.yaml"
     },
     {
       "category": "media",
@@ -2739,6 +2894,7 @@
         "provider": "truenas-app"
       },
       "sourcePath": "apps/sentry/compose.yml",
+      "status": "disabled",
       "url": "https://sentry.int.albandrieu.com"
     },
     {
@@ -2762,7 +2918,8 @@
         "networks": ["intranet"],
         "provider": "truenas-app"
       },
-      "sourcePath": "apps/sentry-clickhouse/compose.yml"
+      "sourcePath": "apps/sentry-clickhouse/compose.yml",
+      "status": "disabled"
     },
     {
       "category": "network",
@@ -2781,7 +2938,8 @@
         "networks": ["intranet", "sentry", "traefik_network"],
         "provider": "truenas-app"
       },
-      "sourcePath": "apps/sentry/compose.yml"
+      "sourcePath": "apps/sentry/compose.yml",
+      "status": "disabled"
     },
     {
       "category": "observability",
@@ -2795,7 +2953,8 @@
         "networks": ["intranet", "sentry"],
         "provider": "truenas-app"
       },
-      "sourcePath": "apps/sentry/compose.yml"
+      "sourcePath": "apps/sentry/compose.yml",
+      "status": "disabled"
     },
     {
       "category": "observability",
@@ -2810,7 +2969,8 @@
         "networks": ["intranet", "sentry"],
         "provider": "truenas-app"
       },
-      "sourcePath": "apps/sentry/compose.yml"
+      "sourcePath": "apps/sentry/compose.yml",
+      "status": "disabled"
     },
     {
       "category": "observability",
@@ -2824,7 +2984,8 @@
         "networks": ["intranet", "sentry"],
         "provider": "truenas-app"
       },
-      "sourcePath": "apps/sentry/compose.yml"
+      "sourcePath": "apps/sentry/compose.yml",
+      "status": "disabled"
     },
     {
       "category": "observability",
@@ -2838,7 +2999,8 @@
         "networks": ["intranet", "sentry"],
         "provider": "truenas-app"
       },
-      "sourcePath": "apps/sentry/compose.yml"
+      "sourcePath": "apps/sentry/compose.yml",
+      "status": "disabled"
     },
     {
       "category": "development",
@@ -2859,7 +3021,7 @@
       "runtime": {
         "provider": "external"
       },
-      "sourcePath": "catalog/service-topology.static.json"
+      "sourcePath": "catalog/catalog-info.yaml"
     },
     {
       "category": "development",
@@ -2952,7 +3114,7 @@
       "runtime": {
         "provider": "external"
       },
-      "sourcePath": "config/secrets/manifest.json"
+      "sourcePath": "catalog/catalog-info.yaml"
     },
     {
       "category": "security",
@@ -2996,7 +3158,7 @@
     {
       "category": "infrastructure",
       "criticality": "critical",
-      "description": "Immutable Talos Linux platform for the Kubernetes control-plane and worker VMs on TrueNAS.",
+      "description": "Immutable operating system for the homelab Kubernetes nodes.",
       "icon": "🔷",
       "id": "talos",
       "kind": "kubernetes-os",
@@ -3015,7 +3177,29 @@
         "instances": ["taloscp01", "taloswk01", "taloswk02"],
         "provider": "truenas-vm"
       },
-      "sourcePath": "docs/truenas-talos-bootstrap.md"
+      "sourcePath": "catalog/catalog-info.yaml",
+      "status": "disabled"
+    },
+    {
+      "category": "infrastructure",
+      "criticality": "low",
+      "description": "Talos worker VM taloswkws (172.17.0.53, libvirt macvtap on eno1) on the GPU workstation (172.17.0.57): 8 GiB, 4 vCPU of schedulable capacity as a regular worker (test taint removed 07/12), isolated from the GPU inference stack. LAN-only, no WAN exposure.",
+      "icon": "🔷",
+      "id": "talos-worker-ws",
+      "kind": "kubernetes-os",
+      "monitoring": {
+        "host": "172.17.0.53",
+        "port": 50000,
+        "target": "tcp://172.17.0.53:50000",
+        "type": "port"
+      },
+      "name": "Talos worker (workstation)",
+      "presentationRole": "support",
+      "runtime": {
+        "instances": ["taloswkws"],
+        "provider": "host"
+      },
+      "sourcePath": "catalog/catalog-info.yaml"
     },
     {
       "category": "observability",
@@ -3036,7 +3220,8 @@
     },
     {
       "category": "network",
-      "description": "Standalone TrueNAS catalog App (HTTP 30388, SOCKS 30389); no other App points to it.",
+      "criticality": "low",
+      "description": "3proxy forward proxy, installed as a TrueNAS catalog App.",
       "id": "three-proxy",
       "kind": "forward-proxy",
       "lifecycle": {
@@ -3048,7 +3233,8 @@
         "appId": "three-proxy",
         "provider": "truenas-app"
       },
-      "sourcePath": "catalog/service-topology.static.json"
+      "sourcePath": "catalog/catalog-info.yaml",
+      "status": "disabled"
     },
     {
       "category": "network",
@@ -3069,6 +3255,18 @@
         "provider": "truenas-app"
       },
       "sourcePath": "apps/traefik/compose.yml"
+    },
+    {
+      "category": "network",
+      "criticality": "high",
+      "description": "In-cluster Traefik ingress / Gateway API on the Talos cluster, distinct from the TrueNAS Traefik. Enabled in the Kubara candidate config as the single in-cluster ingress controller.",
+      "icon": "🚦",
+      "id": "traefik-k8s",
+      "kind": "ingress-controller",
+      "name": "Traefik (Kubernetes)",
+      "presentationRole": "support",
+      "sourcePath": "catalog/catalog-info.yaml",
+      "status": "planned"
     },
     {
       "category": "infrastructure",
@@ -3100,6 +3298,18 @@
       "sourcePath": "apps/uptimekuma/compose.yml",
       "status": "planned",
       "url": "http://172.17.0.24:31050"
+    },
+    {
+      "category": "security",
+      "criticality": "critical",
+      "description": "In-cluster HashiCorp Vault (Helm chart 0.34.1, app 2.0.4) as the secret backend for External Secrets. Does not replace Vaultwarden, which remains the TrueNAS runtime secret source.",
+      "icon": "🗝️",
+      "id": "vault",
+      "kind": "secrets-store",
+      "name": "HashiCorp Vault",
+      "presentationRole": "core",
+      "sourcePath": "catalog/catalog-info.yaml",
+      "status": "planned"
     },
     {
       "category": "security",
@@ -3204,8 +3414,28 @@
       "sourcePath": "apps/wazuh/compose.yml"
     },
     {
+      "category": "infrastructure",
+      "criticality": "medium",
+      "description": "Operator Linux workstation hosting GPU inference and personal service instances on the LAN.",
+      "id": "workstation",
+      "kind": "host",
+      "monitoring": {
+        "host": "172.17.0.57",
+        "port": 9100,
+        "target": "tcp://172.17.0.57:9100",
+        "type": "port"
+      },
+      "name": "Workstation",
+      "presentationRole": "support",
+      "runtime": {
+        "provider": "host"
+      },
+      "sourcePath": "catalog/catalog-info.yaml"
+    },
+    {
       "category": "observability",
-      "description": "TrueNAS catalog App with its own bundled PostgreSQL.",
+      "criticality": "low",
+      "description": "Zabbix monitoring server, installed as a TrueNAS catalog App.",
       "id": "zabbix",
       "kind": "monitoring",
       "name": "Zabbix",
@@ -3213,27 +3443,36 @@
         "appId": "zabbix",
         "provider": "truenas-app"
       },
-      "sourcePath": "catalog/service-topology.static.json"
+      "sourcePath": "catalog/catalog-info.yaml",
+      "status": "disabled"
     }
   ],
   "operationalOnlyNodeIds": [
-    "adguard-home",
-    "cloudflared",
+    "adguardhome",
+    "cert-manager",
+    "cloudflare-tunnel",
     "docker",
+    "domain-watchdog",
     "etcd",
+    "external-secrets",
     "freshrss",
     "garage-admin",
     "glances",
+    "gpu-openai-compatible-inference",
     "heimdall",
-    "it-tools",
+    "ittools",
     "karakeep",
+    "kubara",
     "kubernetes",
     "langfuse",
+    "litellm-albandrieu",
     "localai",
     "open-speed-test",
     "open-terminal",
+    "openclaw",
     "openclaw-devbox",
-    "openclaw-gateway",
+    "paperless-ai",
+    "paperless-ngx",
     "pfsense",
     "pfsense-unbound",
     "postgresql",
@@ -3244,12 +3483,16 @@
     "supabase",
     "sybase",
     "talos",
+    "talos-worker-ws",
     "three-proxy",
+    "traefik-k8s",
     "truenas",
+    "vault",
     "wazuh",
+    "workstation",
     "zabbix"
   ],
-  "operatorRevision": "sha256:eeaeab6aaa44978ecf9f77c4dbdd7beb3f0c829501cff4d919164032b9e8cab8",
+  "operatorRevision": "sha256:7a4e6fbced3c2e4c3050a015c8059bc32ad56d76715cefeb1a79b76f4d7129f5",
   "relations": [
     {
       "description": "Compose workload is hosted by the Docker runtime on TrueNAS.",
@@ -3260,8 +3503,7 @@
       "type": "hostedBy"
     },
     {
-      "description": "The Akvorado console queries flow history from the shared ClickHouse service.",
-      "evidence": ["apps/akvorado/config/akvorado.yaml:clickhousedb"],
+      "evidence": ["apps/akvorado/catalog-info.yaml:spec.dependsOn"],
       "source": "akvorado-console",
       "strength": "required",
       "target": "clickhouse",
@@ -3288,20 +3530,18 @@
       "type": "hostedBy"
     },
     {
-      "description": "Decoded IPFIX/NetFlow records are published to the dedicated Akvorado Kafka topic.",
-      "evidence": ["apps/akvorado/config/akvorado.yaml:kafka.topic"],
+      "evidence": ["apps/akvorado/catalog-info.yaml:spec.dependsOn"],
       "source": "akvorado-inlet",
       "strength": "required",
       "target": "kafka",
-      "type": "routesTo"
+      "type": "dependsOn"
     },
     {
-      "description": "Akvorado manages and queries its dedicated schema in the shared ClickHouse service.",
-      "evidence": ["apps/akvorado/config/akvorado.yaml:clickhousedb"],
+      "evidence": ["apps/akvorado/catalog-info.yaml:spec.dependsOn"],
       "source": "akvorado-orchestrator",
       "strength": "required",
       "target": "clickhouse",
-      "type": "storesIn"
+      "type": "dependsOn"
     },
     {
       "description": "Compose workload is hosted by the Docker runtime on TrueNAS.",
@@ -3314,20 +3554,18 @@
       "type": "hostedBy"
     },
     {
-      "description": "Akvorado uses the shared Kafka broker for its dedicated flow topic.",
-      "evidence": ["apps/akvorado/config/akvorado.yaml:kafka"],
+      "evidence": ["apps/akvorado/catalog-info.yaml:spec.dependsOn"],
       "source": "akvorado-orchestrator",
       "strength": "required",
       "target": "kafka",
       "type": "dependsOn"
     },
     {
-      "description": "Enriched network-flow records are persisted in the dedicated Akvorado ClickHouse database.",
-      "evidence": ["apps/akvorado/config/akvorado.yaml:clickhousedb"],
+      "evidence": ["apps/akvorado/catalog-info.yaml:spec.dependsOn"],
       "source": "akvorado-outlet",
       "strength": "required",
       "target": "clickhouse",
-      "type": "storesIn"
+      "type": "dependsOn"
     },
     {
       "description": "Compose workload is hosted by the Docker runtime on TrueNAS.",
@@ -3340,8 +3578,7 @@
       "type": "hostedBy"
     },
     {
-      "description": "Akvorado Outlet consumes the dedicated flow topic from shared Kafka.",
-      "evidence": ["apps/akvorado/config/akvorado.yaml:kafka"],
+      "evidence": ["apps/akvorado/catalog-info.yaml:spec.dependsOn"],
       "source": "akvorado-outlet",
       "strength": "required",
       "target": "kafka",
@@ -3454,14 +3691,11 @@
       "type": "hostedBy"
     },
     {
-      "description": "AutoXpose discovers containers through the restricted Docker API proxy.",
-      "evidence": [
-        "apps/autoxpose/compose.yml:DOCKER_HOST=tcp://docker-socket-proxy:2375"
-      ],
+      "evidence": ["apps/autoxpose/catalog-info.yaml:spec.dependsOn"],
       "source": "autoxpose",
       "strength": "required",
       "target": "docker-socket-proxy",
-      "type": "consumesApi"
+      "type": "dependsOn"
     },
     {
       "description": "Compose workload is hosted by the Docker runtime on TrueNAS.",
@@ -3474,20 +3708,18 @@
       "type": "hostedBy"
     },
     {
-      "description": "Bazarr reads the movie library through the Radarr API.",
-      "evidence": ["docs/arr-media-library-roadmap.md:P5 Bazarr"],
+      "evidence": ["apps/bazarr/catalog-info.yaml:spec.dependsOn"],
       "source": "bazarr",
       "strength": "required",
       "target": "radarr",
-      "type": "consumesApi"
+      "type": "dependsOn"
     },
     {
-      "description": "Bazarr reads the series library through the Sonarr API.",
-      "evidence": ["docs/arr-media-library-roadmap.md:P5 Bazarr"],
+      "evidence": ["apps/bazarr/catalog-info.yaml:spec.dependsOn"],
       "source": "bazarr",
       "strength": "required",
       "target": "sonarr",
-      "type": "consumesApi"
+      "type": "dependsOn"
     },
     {
       "description": "Traefik exposes the UI only through bazarr.int.albandrieu.com.",
@@ -3498,12 +3730,11 @@
       "type": "exposedBy"
     },
     {
-      "description": "The exporter reads the Bazarr API with the instance API key.",
-      "evidence": ["apps/bazarr/compose.yml:URL=http://bazarr:6767"],
+      "evidence": ["apps/bazarr/catalog-info.yaml:spec.dependsOn"],
       "source": "bazarr-exporter",
       "strength": "required",
       "target": "bazarr",
-      "type": "consumesApi"
+      "type": "dependsOn"
     },
     {
       "description": "Compose workload is hosted by the Docker runtime on TrueNAS.",
@@ -3554,11 +3785,26 @@
       "type": "hostedBy"
     },
     {
-      "evidence": ["apps/cartography/compose.yml:NEO4J_URL"],
+      "evidence": ["apps/cartography/catalog-info.yaml:spec.dependsOn"],
       "source": "cartography",
       "strength": "required",
       "target": "neo4j-security",
-      "type": "storesIn"
+      "type": "dependsOn"
+    },
+    {
+      "description": "cert-manager runs as a workload on the Talos Kubernetes cluster.",
+      "evidence": ["config/kubara/config.candidate.yaml:services.cert-manager"],
+      "source": "cert-manager",
+      "strength": "required",
+      "target": "kubernetes",
+      "type": "hostedBy"
+    },
+    {
+      "evidence": ["apps/clamav/catalog-info.yaml:spec.dependsOn"],
+      "source": "clamav",
+      "strength": "required",
+      "target": "docker",
+      "type": "dependsOn"
     },
     {
       "description": "Compose workload is hosted by the Docker runtime on TrueNAS.",
@@ -3688,6 +3934,13 @@
       "type": "hostedBy"
     },
     {
+      "evidence": ["apps/ddns-updater/catalog-info.yaml:spec.dependsOn"],
+      "source": "ddns-updater",
+      "strength": "required",
+      "target": "docker",
+      "type": "dependsOn"
+    },
+    {
       "description": "Compose workload is hosted by the Docker runtime on TrueNAS.",
       "evidence": [
         "apps/ddns-updater/compose.yml:ddns-updater.x-nabla.runtime.containerService"
@@ -3725,18 +3978,18 @@
       "type": "hostedBy"
     },
     {
-      "evidence": ["apps/defectdojo/compose.yml:DD_DATABASE_URL"],
+      "evidence": ["apps/defectdojo/catalog-info.yaml:spec.dependsOn"],
       "source": "defectdojo-api",
       "strength": "required",
       "target": "postgresql",
-      "type": "storesIn"
+      "type": "dependsOn"
     },
     {
-      "evidence": ["apps/defectdojo/compose.yml:DD_CELERY_BROKER_URL"],
+      "evidence": ["apps/defectdojo/catalog-info.yaml:spec.dependsOn"],
       "source": "defectdojo-api",
       "strength": "required",
       "target": "redis",
-      "type": "storesIn"
+      "type": "dependsOn"
     },
     {
       "evidence": ["apps/defectdojo/compose.yml:defectdojo-celerybeat"],
@@ -3766,11 +4019,11 @@
       "type": "hostedBy"
     },
     {
-      "evidence": ["apps/defectdojo/compose.yml:DD_DATABASE_URL"],
+      "evidence": ["apps/defectdojo/catalog-info.yaml:spec.dependsOn"],
       "source": "defectdojo-initializer",
       "strength": "required",
       "target": "postgresql",
-      "type": "storesIn"
+      "type": "dependsOn"
     },
     {
       "evidence": ["apps/defectdojo/compose.yml:defectdojo-celeryworker"],
@@ -3817,11 +4070,11 @@
       "type": "hostedBy"
     },
     {
-      "evidence": ["apps/dependency-track/compose.yml:DT_DATASOURCE_URL"],
+      "evidence": ["apps/dependency-track/catalog-info.yaml:spec.dependsOn"],
       "source": "dependency-track-api",
       "strength": "required",
       "target": "postgresql",
-      "type": "storesIn"
+      "type": "dependsOn"
     },
     {
       "description": "Prometheus scrapes the Dependency-Track API server metrics endpoint.",
@@ -3840,14 +4093,11 @@
       "type": "hostedBy"
     },
     {
-      "description": "The proxy consumes the local Docker Engine API and exposes an allowlisted subset to trusted clients.",
-      "evidence": [
-        "apps/docker-socket-proxy/compose.yml:/var/run/docker.sock:ro"
-      ],
+      "evidence": ["catalog/catalog-info.yaml:spec.dependsOn"],
       "source": "docker-socket-proxy",
       "strength": "required",
       "target": "docker",
-      "type": "consumesApi"
+      "type": "dependsOn"
     },
     {
       "description": "Compose workload is hosted by the Docker runtime on TrueNAS.",
@@ -3868,6 +4118,13 @@
       "strength": "required",
       "target": "docker",
       "type": "hostedBy"
+    },
+    {
+      "evidence": ["apps/dockhand/catalog-info.yaml:spec.dependsOn"],
+      "source": "dockhand",
+      "strength": "required",
+      "target": "docker-socket-proxy",
+      "type": "dependsOn"
     },
     {
       "description": "Compose workload is hosted by the Docker runtime on TrueNAS.",
@@ -3906,14 +4163,11 @@
       "type": "hostedBy"
     },
     {
-      "description": "Doco-CD performs Docker discovery and deployments through the restricted proxy.",
-      "evidence": [
-        "docker-compose-truenas.yml:DOCKER_HOST=tcp://docker-socket-proxy:2375"
-      ],
+      "evidence": ["catalog/catalog-info.yaml:spec.dependsOn"],
       "source": "doco-cd",
       "strength": "required",
       "target": "docker-socket-proxy",
-      "type": "consumesApi"
+      "type": "dependsOn"
     },
     {
       "description": "Compose workload is hosted by the Docker runtime on TrueNAS.",
@@ -3926,14 +4180,11 @@
       "type": "hostedBy"
     },
     {
-      "description": "Dozzle reads containers, events and logs through the read-only Docker API proxy.",
-      "evidence": [
-        "apps/dozzle/compose.yml:DOCKER_HOST=tcp://docker-socket-proxy:2375"
-      ],
+      "evidence": ["apps/dozzle/catalog-info.yaml:spec.dependsOn"],
       "source": "dozzle",
       "strength": "required",
       "target": "docker-socket-proxy",
-      "type": "consumesApi"
+      "type": "dependsOn"
     },
     {
       "description": "Compose workload is hosted by the Docker runtime on TrueNAS.",
@@ -3984,6 +4235,24 @@
       "type": "hostedBy"
     },
     {
+      "description": "External Secrets Operator runs as a workload on the Talos Kubernetes cluster.",
+      "evidence": [
+        "config/kubara/config.candidate.yaml:services.external-secrets"
+      ],
+      "source": "external-secrets",
+      "strength": "required",
+      "target": "kubernetes",
+      "type": "hostedBy"
+    },
+    {
+      "description": "External Secrets Operator reads secret material from HashiCorp Vault to materialize Kubernetes Secrets.",
+      "evidence": ["config/kubernetes-tools/versions.env:VAULT_CHART_VERSION"],
+      "source": "external-secrets",
+      "strength": "required",
+      "target": "vault",
+      "type": "consumesApi"
+    },
+    {
       "description": "The TrueNAS staging endpoint fastapi-sample.albandrieu.com is exposed through Cloudflare Access and an outbound-established Cloudflare Tunnel; production FastAPI Cloud remains independent.",
       "evidence": [
         "docs/dns-ingress-ownership.md:fastapi-sample.albandrieu.com",
@@ -3991,7 +4260,7 @@
       ],
       "source": "fastapi-sample",
       "strength": "optional",
-      "target": "cloudflared",
+      "target": "cloudflare-tunnel",
       "type": "exposedBy"
     },
     {
@@ -4016,8 +4285,7 @@
       "type": "routesTo"
     },
     {
-      "description": "TrueNAS staging uses the always-on shared PostgreSQL service; Supabase remains a separate cloud integration and must not overload the local POSTGRES_* identity.",
-      "evidence": ["apps/sample/README.md:Local PostgreSQL staging policy"],
+      "evidence": ["apps/sample/catalog-info.yaml:spec.dependsOn"],
       "source": "fastapi-sample",
       "strength": "required",
       "target": "postgresql",
@@ -4088,7 +4356,7 @@
       "evidence": ["docs/dns-ingress-ownership.md:Garage exposure boundary"],
       "source": "garage-webui",
       "strength": "required",
-      "target": "cloudflared",
+      "target": "cloudflare-tunnel",
       "type": "exposedBy"
     },
     {
@@ -4139,6 +4407,16 @@
       "strength": "required",
       "target": "protonvpn",
       "type": "dependsOn"
+    },
+    {
+      "description": "Runs on the operator workstation (172.17.0.57).",
+      "evidence": [
+        "apps/litellm/config.yaml:api_base http://172.17.0.57:11434"
+      ],
+      "source": "gpu-openai-compatible-inference",
+      "strength": "required",
+      "target": "workstation",
+      "type": "hostedBy"
     },
     {
       "description": "Compose workload is hosted by the Docker runtime on TrueNAS.",
@@ -4193,20 +4471,18 @@
       "type": "hostedBy"
     },
     {
-      "description": "Graylog stores application configuration and metadata in the shared MongoDB service.",
-      "evidence": ["apps/graylog/compose.yml:GRAYLOG_MONGODB_URI"],
+      "evidence": ["apps/graylog/catalog-info.yaml:spec.dependsOn"],
       "source": "graylog",
       "strength": "required",
       "target": "mongo",
       "type": "dependsOn"
     },
     {
-      "description": "Graylog stores log indices in the shared OpenSearch 2.x security cluster.",
-      "evidence": ["apps/graylog/compose.yml:GRAYLOG_ELASTICSEARCH_HOSTS"],
+      "evidence": ["apps/graylog/catalog-info.yaml:spec.dependsOn"],
       "source": "graylog",
       "strength": "required",
       "target": "opensearch-security",
-      "type": "storesIn"
+      "type": "dependsOn"
     },
     {
       "description": "Compose workload is hosted by the Docker runtime on TrueNAS.",
@@ -4257,15 +4533,11 @@
       "type": "hostedBy"
     },
     {
-      "description": "Hermes sends model requests to LiteLLM with its dedicated hermes virtual key.",
-      "evidence": [
-        "config/hermes/config.yaml:model.base_url",
-        "config/hermes/litellm-key-policy.json:key_alias"
-      ],
+      "evidence": ["apps/hermes/catalog-info.yaml:spec.dependsOn"],
       "source": "hermes",
       "strength": "required",
       "target": "litellm",
-      "type": "consumesApi"
+      "type": "dependsOn"
     },
     {
       "description": "The read-only nabla_observe MCP queries allowlisted Prometheus aggregates and Hermes LiteLLM cost.",
@@ -4292,6 +4564,13 @@
       "strength": "required",
       "target": "docker",
       "type": "hostedBy"
+    },
+    {
+      "evidence": ["apps/homarr/catalog-info.yaml:spec.dependsOn"],
+      "source": "homarr",
+      "strength": "required",
+      "target": "docker-socket-proxy",
+      "type": "dependsOn"
     },
     {
       "description": "The Homarr assistant uses LiteLLM as a custom OpenAI-compatible provider (model qwen).",
@@ -4380,7 +4659,7 @@
       "evidence": ["terraform/cloudflare/tunnel.tofu:joplin.albandrieu.com"],
       "source": "joplin",
       "strength": "required",
-      "target": "cloudflared",
+      "target": "cloudflare-tunnel",
       "type": "exposedBy"
     },
     {
@@ -4394,8 +4673,7 @@
       "type": "hostedBy"
     },
     {
-      "description": "Joplin persists notes, users and synchronization state in the shared PostgreSQL service.",
-      "evidence": ["apps/joplin/compose.yml:POSTGRES_HOST"],
+      "evidence": ["apps/joplin/catalog-info.yaml:spec.dependsOn"],
       "source": "joplin",
       "strength": "required",
       "target": "postgresql",
@@ -4456,6 +4734,14 @@
       "type": "hostedBy"
     },
     {
+      "description": "On the Talos target, Keycloak's admin/DB credentials are delivered as a Kubernetes Secret synced by External Secrets from Vault, replacing the TrueNAS /mnt/cpool runtime secret file.",
+      "evidence": ["kubernetes/keycloak/deployment.yaml"],
+      "source": "keycloak",
+      "strength": "optional",
+      "target": "external-secrets",
+      "type": "dependsOn"
+    },
+    {
       "description": "Keycloak stores realm, client and identity state in the shared PostgreSQL service.",
       "evidence": ["apps/keycloak/compose.yml:KC_DB_URL"],
       "source": "keycloak",
@@ -4472,10 +4758,23 @@
       "type": "observedBy"
     },
     {
-      "description": "Kubernetes control-plane availability depends on a healthy etcd state store.",
-      "evidence": [
-        "docs/homelab-health-observability.md:etcd direct health gate and control-plane criticality"
-      ],
+      "description": "On the Talos target, Keycloak is fronted by the in-cluster Traefik ingress instead of the TrueNAS NodePort.",
+      "evidence": ["kubernetes/keycloak/service.yaml"],
+      "source": "keycloak",
+      "strength": "optional",
+      "target": "traefik-k8s",
+      "type": "exposedBy"
+    },
+    {
+      "description": "Kubara bootstraps and reconciles the in-cluster platform (Argo CD + Helm charts) on the Talos Kubernetes cluster.",
+      "evidence": ["config/kubara/config.candidate.yaml:clusters[0].services"],
+      "source": "kubara",
+      "strength": "optional",
+      "target": "kubernetes",
+      "type": "automates"
+    },
+    {
+      "evidence": ["catalog/catalog-info.yaml:spec.dependsOn"],
       "source": "kubernetes",
       "strength": "required",
       "target": "etcd",
@@ -4502,8 +4801,7 @@
       "type": "hostedBy"
     },
     {
-      "description": "The OpenRAG Langflow runtime accesses the shared OpenSearch service.",
-      "evidence": ["apps/langflow/compose.yml:OPENSEARCH_HOST"],
+      "evidence": ["apps/langflow/catalog-info.yaml:spec.dependsOn"],
       "source": "langflow",
       "strength": "required",
       "target": "opensearch",
@@ -4544,14 +4842,11 @@
       "type": "consumesApi"
     },
     {
-      "description": "Langfuse Web uses S3-compatible object storage for media and exports.",
-      "evidence": [
-        "apps/langfuse/compose.yml:LANGFUSE_S3_MEDIA_UPLOAD_ENDPOINT"
-      ],
+      "evidence": ["apps/langfuse/catalog-info.yaml:spec.dependsOn"],
       "source": "langfuse-web",
       "strength": "required",
       "target": "minio",
-      "type": "storesIn"
+      "type": "dependsOn"
     },
     {
       "description": "Langfuse Web stores transactional application data in PostgreSQL.",
@@ -4596,15 +4891,11 @@
       "type": "partOf"
     },
     {
-      "description": "Langfuse Worker uses S3-compatible object storage for event, media and export data.",
-      "evidence": [
-        "apps/langfuse/compose.yml:LANGFUSE_S3_EVENT_UPLOAD_ENDPOINT",
-        "apps/langfuse/compose.yml:LANGFUSE_S3_MEDIA_UPLOAD_ENDPOINT"
-      ],
+      "evidence": ["apps/langfuse/catalog-info.yaml:spec.dependsOn"],
       "source": "langfuse-worker",
       "strength": "required",
       "target": "minio",
-      "type": "storesIn"
+      "type": "dependsOn"
     },
     {
       "description": "Langfuse Worker stores transactional application data in PostgreSQL.",
@@ -4651,14 +4942,11 @@
       "type": "consumesApi"
     },
     {
-      "description": "Lidarr sends releases to qBittorrent through gluetun:8080.",
-      "evidence": [
-        "docs/arr-media-library-roadmap.md:P4 download client gluetun:8080"
-      ],
+      "evidence": ["apps/lidarr/catalog-info.yaml:spec.dependsOn"],
       "source": "lidarr",
       "strength": "required",
       "target": "qbittorrent",
-      "type": "consumesApi"
+      "type": "dependsOn"
     },
     {
       "description": "Traefik exposes the UI only through lidarr.int.albandrieu.com.",
@@ -4679,12 +4967,11 @@
       "type": "hostedBy"
     },
     {
-      "description": "The exporter reads the Lidarr API with the instance API key.",
-      "evidence": ["apps/lidarr/compose.yml:URL=http://lidarr:8686"],
+      "evidence": ["apps/lidarr/catalog-info.yaml:spec.dependsOn"],
       "source": "lidarr-exporter",
       "strength": "required",
       "target": "lidarr",
-      "type": "consumesApi"
+      "type": "dependsOn"
     },
     {
       "description": "Prometheus scrapes lidarr-exporter:9707 (job exportarr_lidarr).",
@@ -4703,6 +4990,13 @@
       "strength": "required",
       "target": "docker",
       "type": "hostedBy"
+    },
+    {
+      "evidence": ["apps/litellm/catalog-info.yaml:spec.dependsOn"],
+      "source": "litellm",
+      "strength": "required",
+      "target": "gpu-openai-compatible-inference",
+      "type": "dependsOn"
     },
     {
       "description": "The LiteLLM MCP gateway serves the read-only tools of the Homarr MCP endpoint.",
@@ -4764,14 +5058,6 @@
       "type": "routesTo"
     },
     {
-      "description": "LiteLLM routes local model and embedding requests to Ollama runtimes.",
-      "evidence": ["apps/litellm/config.yaml:model_list"],
-      "source": "litellm",
-      "strength": "required",
-      "target": "ollama",
-      "type": "routesTo"
-    },
-    {
       "description": "LiteLLM enables its Prometheus callback and budget metrics.",
       "evidence": ["apps/litellm/config.yaml:callbacks.prometheus"],
       "source": "litellm",
@@ -4786,6 +5072,23 @@
       "strength": "optional",
       "target": "redis",
       "type": "dependsOn"
+    },
+    {
+      "evidence": ["catalog/catalog-info.yaml:spec.dependsOn"],
+      "source": "litellm-albandrieu",
+      "strength": "required",
+      "target": "workstation",
+      "type": "dependsOn"
+    },
+    {
+      "description": "Runs on the operator workstation (172.17.0.57).",
+      "evidence": [
+        "catalog/catalog-info.yaml:litellm-albandrieu x-nabla.exposure backend.host"
+      ],
+      "source": "litellm-albandrieu",
+      "strength": "required",
+      "target": "workstation",
+      "type": "hostedBy"
     },
     {
       "description": "Compose workload is hosted by the Docker runtime on TrueNAS.",
@@ -4933,6 +5236,16 @@
     {
       "description": "Compose workload is hosted by the Docker runtime on TrueNAS.",
       "evidence": [
+        "apps/mcpentra/compose.yml:mcpentra.x-nabla.runtime.containerService"
+      ],
+      "source": "mcpentra",
+      "strength": "required",
+      "target": "docker",
+      "type": "hostedBy"
+    },
+    {
+      "description": "Compose workload is hosted by the Docker runtime on TrueNAS.",
+      "evidence": [
         "apps/grafana/compose.yml:mimir.x-nabla.runtime.containerService"
       ],
       "source": "mimir",
@@ -5029,11 +5342,11 @@
       "type": "hostedBy"
     },
     {
-      "evidence": ["apps/netbox/compose.yml:DB_HOST"],
+      "evidence": ["apps/netbox/catalog-info.yaml:spec.dependsOn"],
       "source": "netbox",
       "strength": "required",
       "target": "postgresql",
-      "type": "storesIn"
+      "type": "dependsOn"
     },
     {
       "description": "Prometheus scrapes the NetBox metrics endpoint.",
@@ -5044,11 +5357,11 @@
       "type": "observedBy"
     },
     {
-      "evidence": ["apps/netbox/compose.yml:REDIS_HOST"],
+      "evidence": ["apps/netbox/catalog-info.yaml:spec.dependsOn"],
       "source": "netbox",
       "strength": "required",
       "target": "redis",
-      "type": "storesIn"
+      "type": "dependsOn"
     },
     {
       "description": "Compose workload is hosted by the Docker runtime on TrueNAS.",
@@ -5106,6 +5419,32 @@
       "strength": "required",
       "target": "docker",
       "type": "hostedBy"
+    },
+    {
+      "description": "Compose workload is hosted by the Docker runtime on TrueNAS.",
+      "evidence": [
+        "apps/ntopng-exporter/compose.yml:ntopng-exporter.x-nabla.runtime.containerService"
+      ],
+      "source": "ntopng-exporter",
+      "strength": "required",
+      "target": "docker",
+      "type": "hostedBy"
+    },
+    {
+      "description": "The exporter reads hosts, interfaces and L7 protocols from the ntopng REST API v2.",
+      "evidence": ["apps/ntopng-exporter/ntopng-exporter.yaml:ntopng.endpoint"],
+      "source": "ntopng-exporter",
+      "strength": "required",
+      "target": "ntopng",
+      "type": "consumesApi"
+    },
+    {
+      "description": "Prometheus scrapes the ntopng metrics from this exporter.",
+      "evidence": ["apps/prometheus/prometheus.yml:job_name=ntopng"],
+      "source": "ntopng-exporter",
+      "strength": "optional",
+      "target": "prometheus",
+      "type": "observedBy"
     },
     {
       "description": "Compose workload is hosted by the Docker runtime on TrueNAS.",
@@ -5176,7 +5515,7 @@
       "evidence": [
         "apps/openclaw/deploy/truenas/compose.yml:networks.docker-proxy"
       ],
-      "source": "openclaw-gateway",
+      "source": "openclaw",
       "strength": "required",
       "target": "docker-socket-proxy",
       "type": "consumesApi"
@@ -5187,7 +5526,7 @@
         "apps/openclaw/deploy/truenas/compose.yml:networks.litellm",
         "apps/openclaw/deploy/truenas/openclaw.json:models.providers"
       ],
-      "source": "openclaw-gateway",
+      "source": "openclaw",
       "strength": "required",
       "target": "litellm",
       "type": "consumesApi"
@@ -5195,15 +5534,14 @@
     {
       "description": "Gateway skills trigger n8n workflows.",
       "evidence": ["truenas:openclaw-gateway:N8N_BASE_URL"],
-      "source": "openclaw-gateway",
+      "source": "openclaw",
       "strength": "optional",
       "target": "n8n",
       "type": "consumesApi"
     },
     {
-      "description": "The Gateway joins the external network openclaw-devbox created by the devbox App.",
-      "evidence": ["apps/openclaw/deploy/truenas/compose.yml:networks.devbox"],
-      "source": "openclaw-gateway",
+      "evidence": ["catalog/catalog-info.yaml:spec.dependsOn"],
+      "source": "openclaw",
       "strength": "required",
       "target": "openclaw-devbox",
       "type": "dependsOn"
@@ -5211,7 +5549,7 @@
     {
       "description": "Gateway web search uses SearXNG and falls back to another backend (WEB_SEARCH_BACKEND=auto).",
       "evidence": ["truenas:openclaw-gateway:SEARXNG_BASE_URL"],
-      "source": "openclaw-gateway",
+      "source": "openclaw",
       "strength": "optional",
       "target": "searxng",
       "type": "consumesApi"
@@ -5222,16 +5560,6 @@
         "apps/opencre/compose.yml:opencre.x-nabla.runtime.containerService"
       ],
       "source": "opencre",
-      "strength": "required",
-      "target": "docker",
-      "type": "hostedBy"
-    },
-    {
-      "description": "Compose workload is hosted by the Docker runtime on TrueNAS.",
-      "evidence": [
-        "apps/openhands/compose.yml:openhands.x-nabla.runtime.containerService"
-      ],
-      "source": "openhands",
       "strength": "required",
       "target": "docker",
       "type": "hostedBy"
@@ -5253,6 +5581,13 @@
       "strength": "required",
       "target": "docling",
       "type": "consumesApi"
+    },
+    {
+      "evidence": ["apps/openrag/catalog-info.yaml:spec.dependsOn"],
+      "source": "openrag-backend",
+      "strength": "required",
+      "target": "gpu-openai-compatible-inference",
+      "type": "dependsOn"
     },
     {
       "description": "OpenRAG backend invokes the shared Langflow service.",
@@ -5373,14 +5708,11 @@
       "type": "hostedBy"
     },
     {
-      "description": "The exporter collects metrics from the shared OpenSearch 2.x security cluster.",
-      "evidence": [
-        "apps/opensearch-exporter/compose.yml:opensearch-security:9200"
-      ],
+      "evidence": ["apps/opensearch-exporter/catalog-info.yaml:spec.dependsOn"],
       "source": "opensearch-security-exporter",
       "strength": "required",
       "target": "opensearch-security",
-      "type": "consumesApi"
+      "type": "dependsOn"
     },
     {
       "description": "Prometheus scrapes metrics from the OpenSearch Security exporter.",
@@ -5407,7 +5739,7 @@
       "evidence": ["apps/openwebui/compose.yml:ports"],
       "source": "openwebui",
       "strength": "required",
-      "target": "cloudflared",
+      "target": "cloudflare-tunnel",
       "type": "exposedBy"
     },
     {
@@ -5421,27 +5753,30 @@
       "type": "hostedBy"
     },
     {
-      "description": "Open WebUI sends chat and RAG OpenAI-compatible requests through LiteLLM.",
-      "evidence": [
-        "apps/openwebui/compose.yml:OPENAI_API_BASE_URL",
-        "apps/openwebui/compose.yml:RAG_OPENAI_API_BASE_URL"
-      ],
+      "evidence": ["apps/openwebui/catalog-info.yaml:spec.dependsOn"],
       "source": "openwebui",
       "strength": "required",
       "target": "litellm",
-      "type": "consumesApi"
+      "type": "dependsOn"
     },
     {
       "description": "Open WebUI agents can invoke the Open Terminal tool API.",
-      "evidence": ["apps/openwebui/compose.yml:x-nabla.relations[2]"],
+      "evidence": ["apps/openwebui/compose.yml:x-nabla.relations[1]"],
       "source": "openwebui",
       "strength": "optional",
       "target": "open-terminal",
       "type": "consumesApi"
     },
     {
+      "evidence": ["apps/openwebui/catalog-info.yaml:spec.dependsOn"],
+      "source": "openwebui",
+      "strength": "required",
+      "target": "openrag-backend",
+      "type": "dependsOn"
+    },
+    {
       "description": "Open WebUI can delegate web search to the SearXNG integration.",
-      "evidence": ["apps/openwebui/compose.yml:x-nabla.relations[1]"],
+      "evidence": ["apps/openwebui/compose.yml:x-nabla.relations[0]"],
       "source": "openwebui",
       "strength": "optional",
       "target": "searxng",
@@ -5476,11 +5811,7 @@
       "type": "observedBy"
     },
     {
-      "description": "Private int.albandrieu.com resolution through pfSense/Unbound depends on the Pi-hole authority at 172.17.0.24:53; public recursion remains independent.",
-      "evidence": [
-        "docs/dns-ingress-ownership.md:Resolver architecture and precedence",
-        "docs/dns-ingress-ownership.md:pfSense / Unbound"
-      ],
+      "evidence": ["catalog/catalog-info.yaml:spec.dependsOn"],
       "source": "pfsense-unbound",
       "strength": "required",
       "target": "pihole",
@@ -5507,14 +5838,11 @@
       "type": "hostedBy"
     },
     {
-      "description": "DNS Sync discovers services through the restricted Docker socket proxy.",
-      "evidence": [
-        "apps/pihole/compose.yml:DOCKER_HOST=tcp://docker-socket-proxy:2375"
-      ],
+      "evidence": ["apps/pihole/catalog-info.yaml:spec.dependsOn"],
       "source": "pihole-dns-sync",
       "strength": "required",
       "target": "docker-socket-proxy",
-      "type": "consumesApi"
+      "type": "dependsOn"
     },
     {
       "description": "DNS Sync reconciles private service records through the Pi-hole API.",
@@ -5553,11 +5881,11 @@
       "type": "hostedBy"
     },
     {
-      "evidence": ["apps/plumber/compose.yml:API_DOMAIN"],
+      "evidence": ["apps/plumber/catalog-info.yaml:spec.dependsOn"],
       "source": "plumber",
       "strength": "required",
       "target": "plumber-api",
-      "type": "consumesApi"
+      "type": "dependsOn"
     },
     {
       "description": "Compose workload is hosted by the Docker runtime on TrueNAS.",
@@ -5570,18 +5898,18 @@
       "type": "hostedBy"
     },
     {
-      "evidence": ["apps/plumber/compose.yml:JOBS_DB_HOST"],
+      "evidence": ["apps/plumber/catalog-info.yaml:spec.dependsOn"],
       "source": "plumber-api",
       "strength": "required",
       "target": "postgresql",
-      "type": "storesIn"
+      "type": "dependsOn"
     },
     {
-      "evidence": ["apps/plumber/compose.yml:JOBS_REDIS_HOST"],
+      "evidence": ["apps/plumber/catalog-info.yaml:spec.dependsOn"],
       "source": "plumber-api",
       "strength": "required",
       "target": "redis",
-      "type": "storesIn"
+      "type": "dependsOn"
     },
     {
       "description": "Compose workload is hosted by the Docker runtime on TrueNAS.",
@@ -5599,6 +5927,13 @@
       "strength": "required",
       "target": "plumber-api",
       "type": "partOf"
+    },
+    {
+      "evidence": ["apps/portracker/catalog-info.yaml:spec.dependsOn"],
+      "source": "portracker",
+      "strength": "required",
+      "target": "docker",
+      "type": "dependsOn"
     },
     {
       "description": "Compose workload is hosted by the Docker runtime on TrueNAS.",
@@ -5621,16 +5956,14 @@
       "type": "hostedBy"
     },
     {
-      "description": "The exporter queries the shared PostgreSQL service.",
-      "evidence": ["apps/postgres-exporter/compose.yml:DATA_SOURCE_NAME"],
+      "evidence": ["apps/postgres-exporter/catalog-info.yaml:spec.dependsOn"],
       "source": "postgres-exporter",
       "strength": "required",
       "target": "postgresql",
       "type": "dependsOn"
     },
     {
-      "description": "Dumps the listed databases from the shared PostgreSQL service with the read-only pgbackup role.",
-      "evidence": ["apps/postgresbackup/compose.yml:POSTGRES_HOST"],
+      "evidence": ["apps/postgresbackup/catalog-info.yaml:spec.dependsOn"],
       "source": "postgresbackup",
       "strength": "required",
       "target": "postgresql",
@@ -5655,6 +5988,14 @@
       "type": "storesIn"
     },
     {
+      "description": "Alertmanager forwards deduplicated alerts to the shared Apprise API.",
+      "evidence": ["apps/prometheus/alertmanager.yml:webhook_configs"],
+      "source": "prometheus-alertmanager",
+      "strength": "required",
+      "target": "apprise",
+      "type": "consumesApi"
+    },
+    {
       "description": "Compose workload is hosted by the Docker runtime on TrueNAS.",
       "evidence": [
         "apps/prometheus/compose.yml:alertmanager.x-nabla.runtime.containerService"
@@ -5675,8 +6016,7 @@
       "type": "hostedBy"
     },
     {
-      "description": "Prowlarr sends indexer traffic only through the Gluetun HTTP proxy (Settings > General > Proxy).",
-      "evidence": ["docs/arr-media-library-roadmap.md:P3 proxy gluetun:8888"],
+      "evidence": ["apps/prowlarr/catalog-info.yaml:spec.dependsOn"],
       "source": "prowlarr",
       "strength": "required",
       "target": "gluetun",
@@ -5735,12 +6075,11 @@
       "type": "observedBy"
     },
     {
-      "description": "The exporter reads the Prowlarr API with the instance API key.",
-      "evidence": ["apps/prowlarr/compose.yml:URL=http://prowlarr:9696"],
+      "evidence": ["apps/prowlarr/catalog-info.yaml:spec.dependsOn"],
       "source": "prowlarr-exporter",
       "strength": "required",
       "target": "prowlarr",
-      "type": "consumesApi"
+      "type": "dependsOn"
     },
     {
       "description": "Compose workload is hosted by the Docker runtime on TrueNAS.",
@@ -5817,14 +6156,13 @@
       "type": "observedBy"
     },
     {
-      "description": "The exporter reads the qBittorrent WebUI API with a dedicated API key.",
       "evidence": [
-        "apps/qbittorrent-exporter/compose.yml:QBITTORRENT_BASE_URL"
+        "apps/qbittorrent-exporter/catalog-info.yaml:spec.dependsOn"
       ],
       "source": "qbittorrent-exporter",
       "strength": "required",
       "target": "qbittorrent",
-      "type": "consumesApi"
+      "type": "dependsOn"
     },
     {
       "description": "Compose workload is hosted by the Docker runtime on TrueNAS.",
@@ -5845,14 +6183,11 @@
       "type": "consumesApi"
     },
     {
-      "description": "Radarr sends releases to qBittorrent through gluetun:8080.",
-      "evidence": [
-        "docs/arr-media-library-roadmap.md:P4 download client gluetun:8080"
-      ],
+      "evidence": ["apps/radarr/catalog-info.yaml:spec.dependsOn"],
       "source": "radarr",
       "strength": "required",
       "target": "qbittorrent",
-      "type": "consumesApi"
+      "type": "dependsOn"
     },
     {
       "description": "Traefik exposes the UI only through radarr.int.albandrieu.com.",
@@ -5881,16 +6216,14 @@
       "type": "observedBy"
     },
     {
-      "description": "The exporter reads the Radarr API with the instance API key.",
-      "evidence": ["apps/radarr/compose.yml:URL=http://radarr:7878"],
+      "evidence": ["apps/radarr/catalog-info.yaml:spec.dependsOn"],
       "source": "radarr-exporter",
       "strength": "required",
       "target": "radarr",
-      "type": "consumesApi"
+      "type": "dependsOn"
     },
     {
-      "description": "Reactive Resume uses the shared Redis App at 172.17.0.24:30059.",
-      "evidence": ["truenas:ix-reactive-resume-reactive-resume-1:REDIS_URL"],
+      "evidence": ["catalog/catalog-info.yaml:spec.dependsOn"],
       "source": "reactive-resume",
       "strength": "required",
       "target": "redis",
@@ -5907,20 +6240,18 @@
       "type": "hostedBy"
     },
     {
-      "description": "Recyclarr rewrites Radarr quality profiles and custom-format scores.",
-      "evidence": ["apps/recyclarr/config/recyclarr.yml:radarr"],
+      "evidence": ["apps/recyclarr/catalog-info.yaml:spec.dependsOn"],
       "source": "recyclarr",
       "strength": "required",
       "target": "radarr",
-      "type": "automates"
+      "type": "dependsOn"
     },
     {
-      "description": "Recyclarr rewrites Sonarr quality profiles and custom-format scores.",
-      "evidence": ["apps/recyclarr/config/recyclarr.yml:sonarr"],
+      "evidence": ["apps/recyclarr/catalog-info.yaml:spec.dependsOn"],
       "source": "recyclarr",
       "strength": "required",
       "target": "sonarr",
-      "type": "automates"
+      "type": "dependsOn"
     },
     {
       "description": "Compose workload is hosted by the Docker runtime on TrueNAS.",
@@ -5943,12 +6274,11 @@
       "type": "hostedBy"
     },
     {
-      "description": "Scanopy stores topology, inventory, and discovery history in its dedicated scanopy database on the shared PostgreSQL service.",
-      "evidence": ["apps/scanopy/compose.yml:SCANOPY_DATABASE_URL"],
+      "evidence": ["apps/scanopy/catalog-info.yaml:spec.dependsOn"],
       "source": "scanopy",
       "strength": "required",
       "target": "postgresql",
-      "type": "storesIn"
+      "type": "dependsOn"
     },
     {
       "description": "Scanopy consumes discovery data from its integrated daemon.",
@@ -5987,12 +6317,11 @@
       "type": "hostedBy"
     },
     {
-      "description": "Scrutiny stores SMART history in the shared InfluxDB service.",
-      "evidence": ["apps/scrutiny/compose.yml:SCRUTINY_WEB_INFLUXDB_HOST"],
+      "evidence": ["apps/scrutiny/catalog-info.yaml:spec.dependsOn"],
       "source": "scrutiny",
       "strength": "required",
       "target": "influxdb",
-      "type": "storesIn"
+      "type": "dependsOn"
     },
     {
       "description": "Compose workload is hosted by the Docker runtime on TrueNAS.",
@@ -6023,28 +6352,25 @@
       "type": "hostedBy"
     },
     {
-      "description": "Seerr signs users in with their Jellyfin accounts and reads the library.",
-      "evidence": ["docs/arr-media-library-roadmap.md:P5 Seerr"],
+      "evidence": ["apps/seerr/catalog-info.yaml:spec.dependsOn"],
       "source": "seerr",
       "strength": "required",
       "target": "jellyfin",
-      "type": "authenticatesVia"
+      "type": "dependsOn"
     },
     {
-      "description": "Seerr sends approved movie requests to Radarr.",
-      "evidence": ["docs/arr-media-library-roadmap.md:P5 Seerr"],
+      "evidence": ["apps/seerr/catalog-info.yaml:spec.dependsOn"],
       "source": "seerr",
       "strength": "required",
       "target": "radarr",
-      "type": "consumesApi"
+      "type": "dependsOn"
     },
     {
-      "description": "Seerr sends approved series requests to Sonarr.",
-      "evidence": ["docs/arr-media-library-roadmap.md:P5 Seerr"],
+      "evidence": ["apps/seerr/catalog-info.yaml:spec.dependsOn"],
       "source": "seerr",
       "strength": "required",
       "target": "sonarr",
-      "type": "consumesApi"
+      "type": "dependsOn"
     },
     {
       "description": "Traefik exposes Seerr only through seerr.int.albandrieu.com.",
@@ -6065,24 +6391,21 @@
       "type": "hostedBy"
     },
     {
-      "description": "Sentry publishes and consumes event streams through shared Kafka.",
-      "evidence": ["apps/sentry/compose.yml:SENTRY_EVENTSTREAM"],
+      "evidence": ["apps/sentry/catalog-info.yaml:spec.dependsOn"],
       "source": "sentry",
       "strength": "required",
       "target": "kafka",
       "type": "dependsOn"
     },
     {
-      "description": "Sentry application metadata is stored in the dedicated sentry PostgreSQL database.",
-      "evidence": ["apps/sentry/compose.yml:SENTRY_POSTGRES_HOST=172.17.0.24"],
+      "evidence": ["apps/sentry/catalog-info.yaml:spec.dependsOn"],
       "source": "sentry",
       "strength": "required",
       "target": "postgresql",
       "type": "dependsOn"
     },
     {
-      "description": "Sentry uses the shared Redis database 3.",
-      "evidence": ["apps/sentry/compose.yml:SENTRY_REDIS_HOST=redis"],
+      "evidence": ["apps/sentry/catalog-info.yaml:spec.dependsOn"],
       "source": "sentry",
       "strength": "required",
       "target": "redis",
@@ -6143,18 +6466,14 @@
       "type": "hostedBy"
     },
     {
-      "description": "Relay publishes processing traffic to shared Kafka.",
-      "evidence": ["apps/sentry/compose.yml:RELAY_KAFKA_BROKER_URL=kafka:9092"],
+      "evidence": ["apps/sentry/catalog-info.yaml:spec.dependsOn"],
       "source": "sentry-relay",
       "strength": "required",
       "target": "kafka",
       "type": "dependsOn"
     },
     {
-      "description": "Relay uses the shared Redis service.",
-      "evidence": [
-        "/mnt/cpool/secrets/runtime/sentry/.env.secrets:RELAY_REDIS_URL"
-      ],
+      "evidence": ["apps/sentry/catalog-info.yaml:spec.dependsOn"],
       "source": "sentry-relay",
       "strength": "required",
       "target": "redis",
@@ -6181,24 +6500,21 @@
       "type": "hostedBy"
     },
     {
-      "description": "Snuba consumes Sentry event streams from shared Kafka.",
-      "evidence": ["apps/sentry/compose.yml:DEFAULT_BROKERS=kafka:9092"],
+      "evidence": ["apps/sentry/catalog-info.yaml:spec.dependsOn"],
       "source": "sentry-snuba-api",
       "strength": "required",
       "target": "kafka",
       "type": "dependsOn"
     },
     {
-      "description": "Snuba uses the shared Redis service for runtime state.",
-      "evidence": ["apps/sentry/compose.yml:REDIS_HOST=redis"],
+      "evidence": ["apps/sentry/catalog-info.yaml:spec.dependsOn"],
       "source": "sentry-snuba-api",
       "strength": "required",
       "target": "redis",
       "type": "dependsOn"
     },
     {
-      "description": "Snuba reads and writes Sentry analytical state in ClickHouse.",
-      "evidence": ["apps/sentry/compose.yml:CLICKHOUSE_HOST=sentry-clickhouse"],
+      "evidence": ["apps/sentry/catalog-info.yaml:spec.dependsOn"],
       "source": "sentry-snuba-api",
       "strength": "required",
       "target": "sentry-clickhouse",
@@ -6215,10 +6531,7 @@
       "type": "hostedBy"
     },
     {
-      "description": "Taskbroker persists task streams through shared Kafka.",
-      "evidence": [
-        "apps/sentry/compose.yml:TASKBROKER_KAFKA_CLUSTERS__DEFAULT__ADDRESS=kafka:9092"
-      ],
+      "evidence": ["apps/sentry/catalog-info.yaml:spec.dependsOn"],
       "source": "sentry-taskbroker",
       "strength": "required",
       "target": "kafka",
@@ -6298,14 +6611,11 @@
       "type": "consumesApi"
     },
     {
-      "description": "Sonarr sends releases to qBittorrent through gluetun:8080.",
-      "evidence": [
-        "docs/arr-media-library-roadmap.md:P4 download client gluetun:8080"
-      ],
+      "evidence": ["apps/sonarr/catalog-info.yaml:spec.dependsOn"],
       "source": "sonarr",
       "strength": "required",
       "target": "qbittorrent",
-      "type": "consumesApi"
+      "type": "dependsOn"
     },
     {
       "description": "Traefik exposes the UI only through sonarr.int.albandrieu.com.",
@@ -6334,12 +6644,11 @@
       "type": "observedBy"
     },
     {
-      "description": "The exporter reads the Sonarr API with the instance API key.",
-      "evidence": ["apps/sonarr/compose.yml:URL=http://sonarr:8989"],
+      "evidence": ["apps/sonarr/catalog-info.yaml:spec.dependsOn"],
       "source": "sonarr-exporter",
       "strength": "required",
       "target": "sonarr",
-      "type": "consumesApi"
+      "type": "dependsOn"
     },
     {
       "description": "Compose workload is hosted by the Docker runtime on TrueNAS.",
@@ -6415,6 +6724,25 @@
       "type": "hostedBy"
     },
     {
+      "description": "The Talos worker VM taloswkws on the GPU workstation is a node of the nabla-talos cluster (Ready 07/12/2026) for test workloads.",
+      "evidence": ["docs/runbooks/talos-workstation-worker-node.md"],
+      "source": "talos-worker-ws",
+      "strength": "optional",
+      "target": "kubernetes",
+      "type": "partOf"
+    },
+    {
+      "description": "The Talos worker VM taloswkws runs under libvirt (macvtap on eno1) on the operator workstation (172.17.0.57).",
+      "evidence": [
+        "docs/runbooks/talos-workstation-worker-node.md",
+        "config/talos/nodes/taloswkws.yaml"
+      ],
+      "source": "talos-worker-ws",
+      "strength": "required",
+      "target": "workstation",
+      "type": "hostedBy"
+    },
+    {
       "description": "Compose workload is hosted by the Docker runtime on TrueNAS.",
       "evidence": [
         "apps/grafana/compose.yml:tempo.x-nabla.runtime.containerService"
@@ -6435,6 +6763,14 @@
       "type": "hostedBy"
     },
     {
+      "description": "The in-cluster Traefik ingress controller runs as a workload on the Talos Kubernetes cluster.",
+      "evidence": ["config/kubara/config.candidate.yaml:services.traefik"],
+      "source": "traefik-k8s",
+      "strength": "required",
+      "target": "kubernetes",
+      "type": "hostedBy"
+    },
+    {
       "description": "Compose workload is hosted by the Docker runtime on TrueNAS.",
       "evidence": [
         "apps/uptimekuma/compose.yml:uptimekuma.x-nabla.runtime.containerService"
@@ -6442,6 +6778,14 @@
       "source": "uptimekuma",
       "strength": "required",
       "target": "docker",
+      "type": "hostedBy"
+    },
+    {
+      "description": "HashiCorp Vault runs as a workload on the Talos Kubernetes cluster.",
+      "evidence": ["config/kubernetes-tools/versions.env:VAULT_CHART_VERSION"],
+      "source": "vault",
+      "strength": "required",
+      "target": "kubernetes",
       "type": "hostedBy"
     },
     {
@@ -6461,7 +6805,7 @@
       ],
       "source": "vaultwarden-rest-api",
       "strength": "required",
-      "target": "cloudflared",
+      "target": "cloudflare-tunnel",
       "type": "dependsOn"
     },
     {
@@ -6745,8 +7089,7 @@
         "networks": ["intranet"],
         "provider": "truenas-app"
       },
-      "sourcePath": "apps/apprise/compose.yml",
-      "status": "planned"
+      "sourcePath": "apps/apprise/compose.yml"
     },
     {
       "category": "observability",
@@ -6947,7 +7290,8 @@
         "containerService": "code-server",
         "provider": "truenas-app"
       },
-      "sourcePath": "apps/code/compose.yml"
+      "sourcePath": "apps/code/compose.yml",
+      "status": "disabled"
     },
     {
       "category": "security",
@@ -6967,8 +7311,7 @@
         "provider": "truenas-app"
       },
       "securityFunctions": ["detect", "respond"],
-      "sourcePath": "apps/crowdsec/compose.yml",
-      "status": "active"
+      "sourcePath": "apps/crowdsec/compose.yml"
     },
     {
       "category": "security",
@@ -7124,7 +7467,6 @@
       },
       "securityFunctions": ["identify", "detect"],
       "sourcePath": "apps/dependency-track/compose.yml",
-      "status": "active",
       "url": "http://172.17.0.24:31084"
     },
     {
@@ -7141,8 +7483,7 @@
         "provider": "truenas-app"
       },
       "securityFunctions": ["identify", "detect"],
-      "sourcePath": "apps/dependency-track/compose.yml",
-      "status": "active"
+      "sourcePath": "apps/dependency-track/compose.yml"
     },
     {
       "category": "infrastructure",
@@ -7169,7 +7510,7 @@
       "category": "operations",
       "composeService": "dockhand",
       "criticality": "medium",
-      "description": "Docker container management UI.",
+      "description": "Docker inventory UI with a restricted read-only API intermediary.",
       "id": "dockhand",
       "kind": "container-management",
       "monitoring": {
@@ -7182,9 +7523,11 @@
       "runtime": {
         "appId": "dockhand",
         "containerService": "dockhand",
+        "networks": ["observer", "ui"],
         "provider": "truenas-app"
       },
-      "sourcePath": "apps/dockhand/compose.yml"
+      "sourcePath": "apps/dockhand/compose.yml",
+      "status": "disabled"
     },
     {
       "category": "ai",
@@ -7256,7 +7599,8 @@
         "networks": ["docker-proxy", "traefik_network"],
         "provider": "truenas-app"
       },
-      "sourcePath": "apps/dozzle/compose.yml"
+      "sourcePath": "apps/dozzle/compose.yml",
+      "status": "disabled"
     },
     {
       "category": "productivity",
@@ -7277,7 +7621,8 @@
         "containerService": "drawio",
         "provider": "truenas-app"
       },
-      "sourcePath": "apps/drawio/compose.yml"
+      "sourcePath": "apps/drawio/compose.yml",
+      "status": "disabled"
     },
     {
       "category": "security",
@@ -7304,7 +7649,6 @@
       },
       "securityFunctions": ["govern", "identify"],
       "sourcePath": "apps/dsomm/compose.yml",
-      "status": "active",
       "url": "http://172.17.0.24:31088"
     },
     {
@@ -7322,8 +7666,7 @@
         "provider": "truenas-app"
       },
       "securityFunctions": ["govern", "identify"],
-      "sourcePath": "apps/dsomm/compose.yml",
-      "status": "active"
+      "sourcePath": "apps/dsomm/compose.yml"
     },
     {
       "category": "development",
@@ -7564,7 +7907,7 @@
       "category": "automation",
       "composeService": "homeassistant",
       "criticality": "medium",
-      "description": "Home automation control plane on the TrueNAS bridge network; IoT devices on the pfSense OPT network are reached by explicit address.",
+      "description": "Legacy Home Assistant Compose App, superseded 2026-12-04 by the fresh HAOS VM (H19); stopped with data kept for rollback.",
       "id": "homeassistant",
       "kind": "home-automation",
       "monitoring": {
@@ -7580,7 +7923,8 @@
         "networks": ["intranet", "traefik_network"],
         "provider": "truenas-app"
       },
-      "sourcePath": "apps/homeassistant/compose.yml"
+      "sourcePath": "apps/homeassistant/compose.yml",
+      "status": "disabled"
     },
     {
       "category": "security",
@@ -7602,8 +7946,7 @@
         "provider": "truenas-app"
       },
       "securityFunctions": ["detect"],
-      "sourcePath": "apps/honeypot/compose.yml",
-      "status": "active"
+      "sourcePath": "apps/honeypot/compose.yml"
     },
     {
       "category": "data",
@@ -7724,7 +8067,7 @@
       "category": "security",
       "composeService": "keycloak",
       "criticality": "critical",
-      "description": "Central OIDC/SAML identity provider backed by the shared PostgreSQL service.",
+      "description": "Central OIDC/SAML identity provider. Migrating from the (deleted) TrueNAS App to the Talos/Kubernetes cluster (kubernetes/keycloak/); not currently running.",
       "id": "keycloak",
       "kind": "identity-provider",
       "monitoring": {
@@ -7739,7 +8082,8 @@
         "networks": ["intranet"],
         "provider": "truenas-app"
       },
-      "sourcePath": "apps/keycloak/compose.yml"
+      "sourcePath": "apps/keycloak/compose.yml",
+      "status": "planned"
     },
     {
       "category": "ai",
@@ -7839,7 +8183,7 @@
       "kind": "metrics-exporter",
       "lifecycle": {
         "phase": "applications",
-        "priority": 90
+        "priority": 75
       },
       "name": "Lidarr exporter",
       "presentationRole": "support",
@@ -7989,6 +8333,28 @@
       "sourcePath": "apps/mcp-sentry/compose.yml"
     },
     {
+      "category": "security",
+      "composeService": "mcpentra",
+      "criticality": "low",
+      "description": "Read-only Model Context Protocol server over the Microsoft Entra ID directory (Microsoft Graph, Lokka), LAN-only behind a bearer.",
+      "id": "mcpentra",
+      "kind": "mcp-server",
+      "monitoring": {
+        "host": "172.17.0.24",
+        "port": 8018,
+        "type": "port"
+      },
+      "name": "Entra ID MCP",
+      "presentationRole": "support",
+      "runtime": {
+        "containerService": "mcpentra",
+        "provider": "truenas-app"
+      },
+      "securityFunctions": ["identify"],
+      "sourcePath": "apps/mcpentra/compose.yml",
+      "status": "planned"
+    },
+    {
       "category": "observability",
       "composeService": "mimir",
       "icon": "📐",
@@ -8036,7 +8402,8 @@
         "networks": ["intranet"],
         "provider": "truenas-app"
       },
-      "sourcePath": "apps/mongo/compose.yml"
+      "sourcePath": "apps/mongo/compose.yml",
+      "status": "disabled"
     },
     {
       "category": "automation",
@@ -8047,10 +8414,10 @@
       "name": "n8n",
       "runtime": {
         "containerService": "n8n",
+        "networks": ["intranet"],
         "provider": "truenas-app"
       },
-      "sourcePath": "apps/n8n/compose.yml",
-      "status": "active"
+      "sourcePath": "apps/n8n/compose.yml"
     },
     {
       "category": "security",
@@ -8097,7 +8464,6 @@
       },
       "securityFunctions": ["identify"],
       "sourcePath": "apps/netbox/compose.yml",
-      "status": "active",
       "url": "http://172.17.0.24:31082"
     },
     {
@@ -8113,8 +8479,7 @@
         "networks": ["intranet"],
         "provider": "truenas-app"
       },
-      "sourcePath": "apps/netbox/compose.yml",
-      "status": "active"
+      "sourcePath": "apps/netbox/compose.yml"
     },
     {
       "category": "development",
@@ -8203,6 +8568,23 @@
       "url": "http://172.17.0.24:31080"
     },
     {
+      "category": "observability",
+      "composeService": "ntopng-exporter",
+      "id": "ntopng-exporter",
+      "kind": "metrics-exporter",
+      "monitoring": {
+        "conditions": ["[STATUS] == 200"],
+        "target": "http://172.17.0.24:9475/metrics",
+        "type": "http"
+      },
+      "name": "ntopng Exporter",
+      "runtime": {
+        "containerService": "ntopng-exporter",
+        "provider": "truenas-app"
+      },
+      "sourcePath": "apps/ntopng-exporter/compose.yml"
+    },
+    {
       "category": "productivity",
       "composeService": "obsidian",
       "icon": "💎",
@@ -8226,7 +8608,8 @@
         "containerService": "ollama",
         "provider": "truenas-app"
       },
-      "sourcePath": "apps/ollama/compose.yml"
+      "sourcePath": "apps/ollama/compose.yml",
+      "status": "disabled"
     },
     {
       "category": "security",
@@ -8289,28 +8672,6 @@
       "sourcePath": "apps/opencre/compose.yml",
       "status": "planned",
       "url": "http://172.17.0.24:31089"
-    },
-    {
-      "category": "ai",
-      "composeService": "openhands",
-      "criticality": "medium",
-      "description": "Self-hosted coding-agent environment with Docker-backed sandboxes.",
-      "id": "openhands",
-      "kind": "ai-coding-agent",
-      "monitoring": {
-        "host": "172.17.0.24",
-        "port": 3010,
-        "type": "port"
-      },
-      "name": "OpenHands",
-      "presentationRole": "service",
-      "runtime": {
-        "appId": "openhands",
-        "containerService": "openhands",
-        "networks": ["intranet"],
-        "provider": "truenas-app"
-      },
-      "sourcePath": "apps/openhands/compose.yml"
     },
     {
       "category": "ai",
@@ -8406,8 +8767,7 @@
         "networks": ["nabla-security"],
         "provider": "truenas-app"
       },
-      "sourcePath": "apps/opensearch/compose.yml",
-      "status": "active"
+      "sourcePath": "apps/opensearch/compose.yml"
     },
     {
       "category": "observability",
@@ -8555,7 +8915,6 @@
       },
       "securityFunctions": ["identify", "protect"],
       "sourcePath": "apps/plumber/compose.yml",
-      "status": "active",
       "url": "http://172.17.0.24:31070"
     },
     {
@@ -8572,8 +8931,7 @@
         "provider": "truenas-app"
       },
       "securityFunctions": ["identify", "protect"],
-      "sourcePath": "apps/plumber/compose.yml",
-      "status": "active"
+      "sourcePath": "apps/plumber/compose.yml"
     },
     {
       "category": "development",
@@ -8588,8 +8946,7 @@
         "networks": ["intranet"],
         "provider": "truenas-app"
       },
-      "sourcePath": "apps/plumber/compose.yml",
-      "status": "active"
+      "sourcePath": "apps/plumber/compose.yml"
     },
     {
       "category": "operations",
@@ -8684,6 +9041,7 @@
       "name": "Alertmanager",
       "runtime": {
         "containerService": "alertmanager",
+        "networks": ["intranet"],
         "provider": "truenas-app"
       },
       "sourcePath": "apps/prometheus/compose.yml"
@@ -9015,6 +9373,7 @@
         "provider": "truenas-app"
       },
       "sourcePath": "apps/sentry/compose.yml",
+      "status": "disabled",
       "url": "https://sentry.int.albandrieu.com"
     },
     {
@@ -9039,7 +9398,8 @@
         "networks": ["intranet"],
         "provider": "truenas-app"
       },
-      "sourcePath": "apps/sentry-clickhouse/compose.yml"
+      "sourcePath": "apps/sentry-clickhouse/compose.yml",
+      "status": "disabled"
     },
     {
       "category": "network",
@@ -9059,7 +9419,8 @@
         "networks": ["intranet", "sentry", "traefik_network"],
         "provider": "truenas-app"
       },
-      "sourcePath": "apps/sentry/compose.yml"
+      "sourcePath": "apps/sentry/compose.yml",
+      "status": "disabled"
     },
     {
       "category": "observability",
@@ -9074,7 +9435,8 @@
         "networks": ["intranet", "sentry"],
         "provider": "truenas-app"
       },
-      "sourcePath": "apps/sentry/compose.yml"
+      "sourcePath": "apps/sentry/compose.yml",
+      "status": "disabled"
     },
     {
       "category": "observability",
@@ -9090,7 +9452,8 @@
         "networks": ["intranet", "sentry"],
         "provider": "truenas-app"
       },
-      "sourcePath": "apps/sentry/compose.yml"
+      "sourcePath": "apps/sentry/compose.yml",
+      "status": "disabled"
     },
     {
       "category": "observability",
@@ -9105,7 +9468,8 @@
         "networks": ["intranet", "sentry"],
         "provider": "truenas-app"
       },
-      "sourcePath": "apps/sentry/compose.yml"
+      "sourcePath": "apps/sentry/compose.yml",
+      "status": "disabled"
     },
     {
       "category": "observability",
@@ -9120,7 +9484,8 @@
         "networks": ["intranet", "sentry"],
         "provider": "truenas-app"
       },
-      "sourcePath": "apps/sentry/compose.yml"
+      "sourcePath": "apps/sentry/compose.yml",
+      "status": "disabled"
     },
     {
       "category": "development",

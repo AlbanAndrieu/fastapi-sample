@@ -69,7 +69,9 @@ Le fournisseur est `https://raw.githubusercontent.com/AlbanAndrieu/nabla-compose
 
 Les anciens `/api/homelab-services` et `/api/public-homelab/v1` ont été **supprimés du routeur** ; `HOMELAB_V1_HTTP_ENABLED` a été retiré. Les pages `nabla-site-alban` consomment `/api/site/catalog/v2` et `/api/site/health/v2` avec une clé SERVICE côté serveur. En cas de panne, elles restent indisponibles plutôt que de réactiver une source v1.
 
-`nabla/api/catalog_routes.py` reste nécessaire **en interne** pour `/sickz`, les sondes et la posture d'exposition : il projette directement le Backstage v2 vérifié, sans servir de route HTTP héritée. `/api/homelab-topology` reste provisoirement protégé pour la page opérateur `/api/topology` ; son contenu et le `service-topology.json` correspondant n'ont pas encore été remplacés par une projection v2 équivalente. Les sources v1 de `nabla-compose` restent opérationnelles tant que les derniers lecteurs TrueNAS n'ont pas migré et que la parité d'exposition n'est pas établie.
+`nabla/api/catalog_routes.py` reste nécessaire **en interne** pour `/sickz`, les sondes et la posture d'exposition : il projette directement le Backstage v2 vérifié, sans servir de route HTTP héritée. `/api/homelab-topology` reste protégé pour la page opérateur `/api/topology`. Depuis la PR #448, il lit `catalog/generated/operator-inventory.json` et refuse toute `catalogRevision` différente de celle du catalogue V2, ou toute `operatorRevision` dont l'empreinte ne correspond pas (`nabla/api/homelab_topology.py`). Il ne lit plus `service-topology.json`. Les sources v1 de `nabla-compose` restent opérationnelles tant que les derniers lecteurs **hors FastAPI** (TrueNAS, Gatus/Prometheus) n'ont pas migré et que la parité d'exposition n'est pas établie.
+
+**Recensement des lecteurs V1 côté FastAPI, 17/12/2026 : aucun.** `rg 'services\.json|service-topology'` sur `nabla/` ne trouve que des commentaires. Le catalogue (`entities.json`) et l'inventaire opérateur portent la même révision. Reçu du même jour : voir [ci-dessous](#reçu-h17--révision-et-acl-17122026).
 
 Le retrait des routes de Git n'est pas une preuve de déploiement Cloud ou TrueNAS. Vérifier les GET anonymes négatifs et les deux GET SERVICE authentifiés sur le SHA effectivement déployé.
 
@@ -123,3 +125,21 @@ références actives. `nabla-site-alban` n'utilise déjà plus l'endpoint
 l'ancien endpoint dans le routeur, V2 strict sur le runtime, validation du
 `catalogRevision`, puis recette TrueNAS et Site Alban sur les SHA déployés.
 La fusion Git ne constitue pas une preuve de recette runtime.
+
+## Reçu H17 — révision et ACL, 17/12/2026
+
+Lecture seule depuis la workstation (LAN), sans clé. C'est un reçu partiel : il ne vaut pas `ACCEPTED`.
+
+| Vue | `catalogRevision` = Compose `master` | Entités / services | Version servie |
+| --- | --- | --- | --- |
+| Compose `catalog/generated/entities.json` | référence | 238 entités | — |
+| Compose `operator-inventory.json` | oui | 187 nœuds | — |
+| FastAPI Cloud `/api/ui/services` | oui | 141 services | 1.73.1, `build_revision` absent (Cloud ne fournit pas de SHA) |
+| FastAPI TrueNAS `:8091/api/ui/services` | oui | 233 services | 1.73.1, `build_revision` = `master` |
+| Site Alban `/api/homelab-catalog-v2` | oui | 238 entités | — |
+
+- **ACL négatives** : `/api/site/catalog/v2`, `/api/site/health/v2`, `/api/homelab/versions` et `/api/homelab-topology` répondent HTTP 401 sans clé, sur Cloud comme sur TrueNAS. `/api/site/catalog/v2` répond aussi 401 avec une clé invalide.
+- **Projection publique du Site** : aucune adresse RFC 1918, aucun nom `*.int.albandrieu.com`, aucun port explicite dans les 112 Ko servis.
+- **Instantané à froid** : `nabla/api/data/` portait encore une révision antérieure, dont des nœuds citaient `catalog/homelab-services.json` comme source. Il a été rafraîchi par `scripts/refresh-catalog-snapshot.sh` à la révision de `master`.
+- **Couverture images et politiques (hors ligne, instantané `sha256:00282361…`)** : sur 154 entités `truenas-app`, 143 déclarent une image, dont 115 déterministes au sens de `/api/homelab/versions` (39 épinglées par digest) ; 28 restent `unknown` par construction (19 variables sans défaut, 9 tags flottants `latest`). Seules 7 entités portent `releasePolicy.ltsProduct` (grafana, grafana-loki, opensearch, prometheus, python, redis, traefik), toutes avec une image déterministe : la comparaison LTS ne couvre donc que 7 services, les autres restent `not_applicable`. Étendre `ltsProduct` relève de Compose.
+- **Reste `NOT_RUN`** : GET SERVICE et OWNER authentifiés, identité hôte et image (digest) des deux FastAPI, comparaison `/api/homelab/versions` (image et LTS), rollback.
