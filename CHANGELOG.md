@@ -1,3 +1,10 @@
+## [1.73.2](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.73.1...1.73.2) (2026-12-17)
+
+
+### Bug Fixes
+
+* **h05:** fidélité du relais prouvée, rotation des sondes LAN corrigée ([#568](https://github.com/AlbanAndrieu/fastapi-sample/issues/568)) ([d38d5c9](https://github.com/AlbanAndrieu/fastapi-sample/commit/d38d5c98c0b5dc15c60d72afeef54fe1270a4c9a))
+
 ## [1.73.1](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.73.0...1.73.1) (2026-12-16)
 
 
