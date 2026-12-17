@@ -30,7 +30,8 @@ _PRODUCT = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}$")
 _IMAGE = re.compile(
     r"^(?P<repo>[a-zA-Z0-9._/-]+)(?::(?P<tag>[a-zA-Z0-9._-]+))?(?:@(?P<digest>sha256:[a-f0-9]{64}))?$",
 )
-_DEFAULT_TAG = re.compile(r"\$\{[A-Z_][A-Z_0-9]*:-([a-zA-Z0-9._-]+)\}")
+# Défaut Compose : tag seul, ou référence épinglée « repo:tag@sha256:… » ; jamais de « $ » ni de « } ».
+_DEFAULT_TAG = re.compile(r"\$\{[A-Z_][A-Z_0-9]*:-([a-zA-Z0-9._/:@-]+)\}")
 _VERSION = re.compile(r"^v?(\d+)(?:\.(\d+))?(?:\.(\d+))?$")
 _source_cache: dict[str, Any] = {"expires_at": 0.0, "value": None}
 _source_lock = asyncio.Lock()
