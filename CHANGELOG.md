@@ -1,3 +1,10 @@
+## [1.74.2](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.74.1...1.74.2) (2026-12-17)
+
+
+### Bug Fixes
+
+* **versions:** résoudre les défauts d'image Compose épinglés par digest ([#573](https://github.com/AlbanAndrieu/fastapi-sample/issues/573)) ([689da6b](https://github.com/AlbanAndrieu/fastapi-sample/commit/689da6b6e6b8602122cabd1330faf7c36c8f3d47))
+
 ## [1.74.1](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.74.0...1.74.1) (2026-12-17)
 
 
