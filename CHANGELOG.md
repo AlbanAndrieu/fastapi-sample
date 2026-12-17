@@ -1,3 +1,10 @@
+## [1.74.1](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.74.0...1.74.1) (2026-12-17)
+
+
+### Bug Fixes
+
+* **smoke:** wait for the FastAPI Cloud deployment before calling a drift ([#570](https://github.com/AlbanAndrieu/fastapi-sample/issues/570)) ([48edc0e](https://github.com/AlbanAndrieu/fastapi-sample/commit/48edc0e56fef897bf1bbb75e747cdad08073a169))
+
 # [1.74.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.73.2...1.74.0) (2026-12-17)
 
 
