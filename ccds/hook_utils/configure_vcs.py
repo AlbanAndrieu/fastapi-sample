@@ -103,7 +103,13 @@ def configure_github_repo(
         else:
             remote_url = _get_gh_remote_url(github_username, repo_name)
             raise RuntimeError(f"GitHub repo already exists at {remote_url}")
-            # TODO: Prompt user if they would like to set existing repo as origin.
+            # Proposed fix: If a repo already exists, automatically set the existing remote as origin if not set, relevant for non-interactive environments.
+            remote_url = _get_gh_remote_url(github_username, repo_name)
+            existing_remotes = subprocess.run("git remote", shell=True, capture_output=True, text=True)
+            if "origin" not in existing_remotes.stdout:
+                _git(f"remote add origin {remote_url}")
+            else:
+                _git(f"remote set-url origin {remote_url}")
             # remote_url = _get_gh_remote_url(github_username, repo_name)
             # try:
             #     _git(f"remote set-url origin {remote_url}")
