@@ -46,7 +46,14 @@ def run_pytest(module: str, tests: str) -> int | None:
         Path(work, "target.py").write_text(module, encoding="utf-8")
         Path(work, "test_target.py").write_text(tests, encoding="utf-8")
         binds = []
-        for path in {
+        # uv relie le venv via un répertoire « cpython-3.13-… » lui-même lien vers
+        # l'install exacte : chaque saut doit exister dans le bac à sable.
+        hops = set()
+        link = python
+        while link.is_symlink() and len(hops) < 8:
+            link = link.parent / os.readlink(link)
+            hops.add(str(link.parent.parent))
+        for path in hops | {
             "/usr",
             "/lib",
             "/lib64",
