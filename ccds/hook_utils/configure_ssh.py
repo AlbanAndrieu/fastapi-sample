@@ -18,23 +18,44 @@ def generate_personal_ssh_keys(directory: str | Path, key_name: str, comment: Op
     such as databases or webservers without having to save them into
     ~/.ssh
     """
-    raise NotImplementedError
-    # TODO: Implement
     try:
         directory = Path(directory)
         if not directory.is_dir():
             raise ValueError(f"Directory '{directory}' does not exist.")
 
-        os.chdir(directory)
+        private_key_path = directory / key_name
+        public_key_path = directory / f"{key_name}.pub"
+
+        # Generate SSH key pair
+        cmd = f"-t ed25519 -f {private_key_path} -C '{comment or ''}' -N ''"
+        _ssh_keygen(cmd)
+
+        # Confirm files exist
+        if not private_key_path.exists() or not public_key_path.exists():
+            raise RuntimeError("Failed to generate SSH key files.")
 
         return True
     except Exception as e:
         print(f"Error generating ssh keys: {e}")
         return False
-    # Note: Perhaps return the two generated files?
+    # Returns True if both key files are generated successfully.
 
 
 def generate_ssh_config_file(directory: str | Path) -> bool:
     """Generate the config.ssh file."""
-    # TODO: Implement
-    raise NotImplementedError
+    try:
+        directory = Path(directory)
+        config_path = directory / "config.ssh"
+        if not directory.is_dir():
+            raise ValueError(f"Directory '{directory}' does not exist.")
+        # Write minimal SSH config example
+        config_content = "Host *\n    IdentitiesOnly yes\n    ForwardAgent no\n"
+        config_path.write_text(config_content)
+        # Confirm file exists
+        if not config_path.exists():
+            raise RuntimeError("Failed to create config.ssh file.")
+        return True
+    except Exception as e:
+        print(f"Error generating config.ssh file: {e}")
+        return False
+    # Returns True if config.ssh is created successfully.

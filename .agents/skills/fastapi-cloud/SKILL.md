@@ -23,11 +23,13 @@ FastAPI Sample has two production observer scopes plus the developer workstation
 
 - **TrueNAS homelab production** — preferred for private homelab state when the
   caller is on the trusted LAN:
-  - `https://sample.int.albandrieu.com/api`
-  - `https://sample.int.albandrieu.com/api/homelab/health`
-  - `https://sample.int.albandrieu.com/api/homelab/runtime`
-  - `https://sample.int.albandrieu.com/api/homelab/status`
-  - direct fallback: `http://172.17.0.24:8091`
+  - `http://172.17.0.24:8091/api`
+  - `http://172.17.0.24:8091/api/homelab/health`
+  - `http://172.17.0.24:8091/api/homelab/runtime`
+  - `http://172.17.0.24:8091/api/homelab/status`
+  - the legacy `sample.int.albandrieu.com` Traefik router was removed in
+    `nabla-compose` (`apps/sample/compose.yml`): it answers 404 (checked
+    16/12/2026), do not use it as evidence
 - **FastAPI Cloud production** — external/WAN observer:
   - `https://fastapi-sample.fastapicloud.dev/api`
   - `https://fastapi-sample.fastapicloud.dev/api/homelab/health`
