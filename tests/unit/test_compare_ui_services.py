@@ -319,3 +319,51 @@ def test_cloud_fresh_without_relay_fails_the_relay_requirement(tmp_path, capsys)
     fresh = _write(tmp_path, "c3.json", {**_snap([("A", "ok")]), "relayRows": 5, "relayAgeSeconds": 60})
     assert mod.main([str(fresh), str(nas), *args]) == 0
     assert json.loads(capsys.readouterr().out)["cloud"]["relay"] == {"rows": 5, "ageSeconds": 60}
+
+
+def _fidelity_inputs(tmp_path, relay_state, rev="sha256:" + "a" * 64):
+    catalog = {
+        "catalogRevision": rev,
+        "entities": [
+            {"kind": "Component", "entityRef": "component:default/app", "metadata": {"name": "app", "title": "App"}},
+            {"kind": "Component", "entityRef": "component:default/dup-a", "metadata": {"name": "dup-a", "title": "Dup"}},
+            {"kind": "Component", "entityRef": "component:default/dup-b", "metadata": {"name": "dup-b", "title": "Dup"}},
+        ],
+    }
+    health = {
+        "catalogRevision": rev,
+        "observations": [
+            {"entityRef": "component:default/app", "state": relay_state, "source": "truenas-relay"},
+            {"entityRef": "component:default/dup-a", "state": "fail", "source": "truenas-relay"},
+            {"entityRef": "component:default/app", "state": "fail", "source": "public-http"},
+        ],
+    }
+    return _write(tmp_path, "h.json", health), _write(tmp_path, "cat.json", catalog)
+
+
+def test_relay_fidelity_accepts_cloud_view_that_applies_the_relay(tmp_path, capsys):
+    cloud = _write(tmp_path, "c.json", _snap([("App", "warn"), ("Dup", "ok")]))
+    nas = _write(tmp_path, "t.json", _snap([("App", "ok")]))
+    health, catalog = _fidelity_inputs(tmp_path, "warn")
+    assert mod.main([str(cloud), str(nas), "--relay-fidelity", str(health), str(catalog)]) == 0
+    out = json.loads(capsys.readouterr().out)
+    # Only the relay source counts, and the ambiguous "Dup" title is never matched.
+    assert out["relay_fidelity"] == {"relayed": 1, "mismatches": {}}
+
+
+def test_relay_fidelity_fails_when_cloud_keeps_its_own_verdict(tmp_path, capsys):
+    cloud = _write(tmp_path, "c.json", _snap([("App", "ok")]))
+    nas = _write(tmp_path, "t.json", _snap([("App", "ok")]))
+    health, catalog = _fidelity_inputs(tmp_path, "warn")
+    assert mod.main([str(cloud), str(nas), "--relay-fidelity", str(health), str(catalog)]) == 1
+    assert json.loads(capsys.readouterr().out)["relay_fidelity"]["mismatches"] == {"App": {"cloud": "ok", "relay": "warn"}}
+
+
+def test_relay_fidelity_without_relayed_service_or_with_other_revision_fails(tmp_path, capsys):
+    cloud = _write(tmp_path, "c.json", _snap([("Other", "ok")]))
+    nas = _write(tmp_path, "t.json", _snap([("Other", "ok")]))
+    health, catalog = _fidelity_inputs(tmp_path, "ok")
+    assert mod.main([str(cloud), str(nas), "--relay-fidelity", str(health), str(catalog)]) == 1
+    capsys.readouterr()
+    health, catalog = _fidelity_inputs(tmp_path, "ok", rev="sha256:" + "b" * 64)
+    assert mod.main([str(cloud), str(nas), "--relay-fidelity", str(health), str(catalog)]) == 2

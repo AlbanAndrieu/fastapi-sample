@@ -96,9 +96,47 @@ Preuves ajoutées :
 - `compare-ui-services.py --max-cloud-relay-age 900` échoue sans relais
   appliqué ou si le relais est trop vieux.
 
-Prochaine preuve, après déploiement Cloud et TrueNAS : lire
-`public_status_relay_rows` au relais suivant. Si les lignes manquent,
-corriger le filtre état/âge du board passif dans `wake_once`.
+**Résolu le 16/12 (1.71.2 des deux côtés)** : le relais est appliqué. Relais
+de 21:00 : 203 lignes = 108 états connus + 95 `inactive`, soit toute la vue
+TrueNAS (aucune ligne écartée par `wake_once`).
+
+## Fidélité du relais et écarts expliqués — 16/12 21:14
+
+- **Fidélité** : chaque état de la vue Cloud égale le verdict `truenas-relay`
+  que le Cloud détient (109 services relayés, 0 écart). Contrôle reproductible :
+  `compare-ui-services.py … --relay-fidelity cloud-health-v2.json entities.json`
+  (`/api/site/health/v2` Cloud avec `X-Diagnostics-Key`, catalogue canonique
+  `nabla-compose/catalog/generated/entities.json` de la même révision).
+- **Piège de mesure** : à la première requête après expiration, le board
+  TrueNAS répond `stale` avec tous les services `unknown`, puis `fresh`. Relire
+  TrueNAS jusqu'à `boardState=fresh` (et passer `--require-fresh`) ; les
+  mesures de 21:03 (24 écarts) et 21:13 (108) en étaient faussées.
+- **Écarts restants entre vues fraîches** (10, plus Dozzle seulement côté
+  Cloud) : le Cloud montre l'échantillon TrueNAS de 21:00 ; TrueNAS change
+  ensuite lui-même. Entre 20:36, 21:00, 21:14 et 21:40, TrueNAS a basculé
+  ok↔warn pour ClickHouse, Langfuse Web/Worker, MinIO, KaraKeep, 2FAuth,
+  TrueNAS, et Dozzle entre visible et `inactive`. Ce ne sont pas des défauts
+  Cloud.
+
+- **Cause des bascules ok↔warn** : sur TrueNAS, 40 des 100 sondes LAN restaient
+  `not-executed` (`unobserved_slots` identiques d'un cycle à l'autre). Un
+  service public RUNNING sans sonde interne tombe alors en `warn`, et ses
+  dépendants aussi (Langfuse ← ClickHouse/MinIO). La fenêtre de rotation
+  suivait l'horloge par tranches de 30 s alors que les rafraîchissements, à la
+  demande, arrivent toutes les ~60 s : 2 × 37 = 74 ≡ −15 (mod 89), soit 12 à 15
+  nouveaux services par cycle au lieu de 37. Correctif : curseur avancé à chaque
+  rafraîchissement (`select_probe_subset`), amorcé par l'horloge après un
+  démarrage à froid. Preuve attendue après déploiement TrueNAS :
+  `probe_summary.internal.unobserved_slots` vide et `evidence.coverage_percent`
+  proche de 100.
+
+Recette à retenir : `--relay-fidelity` vert, puis comparaison des deux vues
+**juste après** un relais (`--max-cloud-relay-age 900 --require-fresh`) ; les
+écarts restants s'expliquent par l'historique TrueNAS entre le relais et la
+mesure. Résiduel : stabilité ok↔warn des sondes TrueNAS (owner FastAPI/Compose
+selon la source de la sonde) ; `scripts/diagnose-homelab-dns.py` teste encore
+`sample.int.albandrieu.com` (route retirée, 404) — owner FastAPI, prochaine
+preuve : défauts du script sans ce nom.
 
 **Projection Cloud à titres ambigus (correctif logiciel à recevoir)** : une
 collision de titres Backstage ne doit plus invalider tout le relais signé.
