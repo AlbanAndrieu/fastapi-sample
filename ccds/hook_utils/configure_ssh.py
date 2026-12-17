@@ -43,5 +43,19 @@ def generate_personal_ssh_keys(directory: str | Path, key_name: str, comment: Op
 
 def generate_ssh_config_file(directory: str | Path) -> bool:
     """Generate the config.ssh file."""
-    # TODO: Implement
-    raise NotImplementedError
+    try:
+        directory = Path(directory)
+        config_path = directory / "config.ssh"
+        if not directory.is_dir():
+            raise ValueError(f"Directory '{directory}' does not exist.")
+        # Write minimal SSH config example
+        config_content = "Host *\n    IdentitiesOnly yes\n    ForwardAgent no\n"
+        config_path.write_text(config_content)
+        # Confirm file exists
+        if not config_path.exists():
+            raise RuntimeError("Failed to create config.ssh file.")
+        return True
+    except Exception as e:
+        print(f"Error generating config.ssh file: {e}")
+        return False
+    # Returns True if config.ssh is created successfully.
