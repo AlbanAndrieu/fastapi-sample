@@ -34,6 +34,9 @@ class NoRedirect(HTTPRedirectHandler):
 
 
 OPENER = build_opener(NoRedirect)
+# Le bot management Cloudflare devant Keycloak renvoie 403 au User-Agent par défaut
+# « Python-urllib » : on s'identifie explicitement.
+OPENER.addheaders = [("User-Agent", "fastapi-sample-oidc-device/1")]
 
 
 def check_url(url: str, *, loopback_only: bool = False) -> str:
