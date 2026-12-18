@@ -1,3 +1,10 @@
+## [1.75.1](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.75.0...1.75.1) (2026-12-18)
+
+
+### Bug Fixes
+
+* **triage:** treat skipped optional checks as neutral; record H05 acceptance ([#579](https://github.com/AlbanAndrieu/fastapi-sample/issues/579)) ([33eb73f](https://github.com/AlbanAndrieu/fastapi-sample/commit/33eb73f86dc648d30c5b60121fbf5ac00be4323a))
+
 # [1.75.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.74.3...1.75.0) (2026-12-18)
 
 
