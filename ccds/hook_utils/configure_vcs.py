@@ -57,7 +57,11 @@ def _set_existing_github_origin(directory: Union[str, Path], remote_url: str) ->
     if not (directory / ".git").exists():
         subprocess.run(["git", "init"], cwd=directory, check=True, capture_output=True)
     remotes = subprocess.run(
-        ["git", "remote"], cwd=directory, check=True, capture_output=True, text=True,
+        ["git", "remote"],
+        cwd=directory,
+        check=True,
+        capture_output=True,
+        text=True,
     ).stdout.splitlines()
     operation = "set-url" if "origin" in remotes else "add"
     subprocess.run(["git", "remote", operation, "origin", remote_url], cwd=directory, check=True)
@@ -121,8 +125,14 @@ def configure_github_repo(
         if not init_local_git_repo(directory):
             return False
         command = [
-            "gh", "repo", "create", repo_name, f"--{visibility}",
-            "--source=.", "--remote=origin", "--push",
+            "gh",
+            "repo",
+            "create",
+            repo_name,
+            f"--{visibility}",
+            "--source=.",
+            "--remote=origin",
+            "--push",
         ]
         if description:
             command.extend(["--description", description])
