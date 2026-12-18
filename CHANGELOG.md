@@ -1,3 +1,10 @@
+# [1.75.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.74.3...1.75.0) (2026-12-18)
+
+
+### Features
+
+* **sickz:** sonde anonyme du catalogue Site depuis FastAPI Cloud (H17) ([#577](https://github.com/AlbanAndrieu/fastapi-sample/issues/577)) ([aa285e3](https://github.com/AlbanAndrieu/fastapi-sample/commit/aa285e3560efb430fb783d5a49ecf1982b879768))
+
 ## [1.74.3](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.74.2...1.74.3) (2026-12-18)
 
 
