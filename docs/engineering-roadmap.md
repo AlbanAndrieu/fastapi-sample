@@ -44,7 +44,7 @@
 ## P2 — Dette suivie et décisions différées
 
 - **RoutePolicy / ASGI / JWT / MCP** : signatures, issuer/audience, JWKS, WebSocket/A2A et refus avant politique stricte ; aucune ouverture OWNER pour améliorer l'UI.
-- **Refactoring** uniquement après profilage ou régression reproductible ; jamais par nombre de lignes seul. **Atlas L3** : reste mypy dans la gate, `tests/integration` en CI avec Postgres/Redis éphémères (preuve : PASSED, pas SKIPPED) et test de contrat `/api/public-topology` partagé avec nabla-compose.
+- **Refactoring** uniquement après profilage ou régression reproductible ; jamais par nombre de lignes seul. **Atlas L3** : reste mypy dans la gate, jobs « PostgreSQL/Redis integration » en contrôles requis (ruleset, propriétaire) et règles `deny` versionnées pour Codex.
 - **Page opérateur · liens TLS/SSH** : l'UI DefectDojo est liée par son nom interne Traefik (`defectdojo.int.albandrieu.com`), absent de l'exposition du catalogue V2 (propriétaire nabla-compose : le déclarer). Le scan SSH LAN n'a pas de run publié (lien vers le script seulement). **Relay détaillé (#597)** : `CODED`/`TESTED` ; il porte aussi l'image observée par TrueNAS, ce qui réduit les « unknown » de 📦 Versions sur Cloud. Le producteur tourne sur TrueNAS (1.80.0) : déploiement Cloud, puis `TRUENAS_SERVICE_STATUS_RELAY_SEND_DETAIL=true` côté TrueNAS (propriétaire nabla-compose), réception `NOT_RUN` ([recette](runbooks/cloud-probe-evidence-coverage.md)).
 - **H03/H09** (secret/TLS) seulement comme prérequis conditionnel de la porte active.
 - **IPv6 Freebox/R7000**, média/VPN et upgrades non indispensables restent différés dans le [portefeuille Compose](https://github.com/AlbanAndrieu/nabla-compose/blob/master/docs/roadmap-portfolio.md).

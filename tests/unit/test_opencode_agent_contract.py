@@ -12,7 +12,11 @@ def test_opencode_uses_repository_maintainer_and_native_skills() -> None:
     config = json.loads((ROOT / "opencode.json").read_text(encoding="utf-8"))
 
     assert config["default_agent"] == "fastapi-maintainer"
-    assert config["permission"]["skill"]["*"] == "allow"
+    rules = [(rule["action"], rule["resource"], rule["effect"]) for rule in config["permissions"]]
+    assert ("skill", "*", "allow") in rules
+    for denied in (("read", "*.env"), ("read", "*.env.secrets*"), ("shell", "gh pr merge *"), ("shell", "*--no-verify*")):
+        assert (*denied, "deny") in rules
+    assert "permission" not in config
     assert config["instructions"] == ["AGENTS.md"]
     assert config["tool_output"] == {"max_lines": 600, "max_bytes": 32000}
     assert config["compaction"] == {"auto": True, "prune": True, "tail_turns": 6}

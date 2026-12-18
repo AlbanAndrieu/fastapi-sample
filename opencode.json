@@ -58,11 +58,6 @@
     }
   },
   "default_agent": "fastapi-maintainer",
-  "permission": {
-    "skill": {
-      "*": "allow"
-    }
-  },
   "tool_output": {
     "max_lines": 600,
     "max_bytes": 32000
@@ -71,5 +66,47 @@
     "auto": true,
     "prune": true,
     "tail_turns": 6
-  }
+  },
+  "permissions": [
+    {
+      "action": "skill",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "read",
+      "resource": "*.env",
+      "effect": "deny"
+    },
+    {
+      "action": "read",
+      "resource": "*.env.local",
+      "effect": "deny"
+    },
+    {
+      "action": "read",
+      "resource": "*.env.secrets*",
+      "effect": "deny"
+    },
+    {
+      "action": "read",
+      "resource": "*mise.local.toml",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "gh pr merge *",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "git push * master*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "*--no-verify*",
+      "effect": "deny"
+    }
+  ]
 }
