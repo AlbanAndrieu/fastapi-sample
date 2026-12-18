@@ -1,3 +1,10 @@
+## [1.76.2](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.76.1...1.76.2) (2026-12-18)
+
+
+### Bug Fixes
+
+* H05 ACCEPTED lu par le triage et mise utilisable sans secrets ([#580](https://github.com/AlbanAndrieu/fastapi-sample/issues/580)) ([089c4ec](https://github.com/AlbanAndrieu/fastapi-sample/commit/089c4ec1f2b88788068d4e313cc6e36bb254d4b0)), closes [#578](https://github.com/AlbanAndrieu/fastapi-sample/issues/578)
+
 ## [1.76.1](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.76.0...1.76.1) (2026-12-18)
 
 
