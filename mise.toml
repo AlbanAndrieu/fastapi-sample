@@ -48,11 +48,8 @@ PROJECT_NAME = "{{ config_root | basename }}"
 # STATSIG_API_KEY = { required = true }
 # SENTRY_DSN = { required = true }
 
-# Postgres (must be set in environment or mise.local.toml; no DATABASE_URL / DB_URL)
-POSTGRES_HOST = { required = "Set POSTGRES_HOST (e.g. localhost or db service name)" }
-POSTGRES_USER = { required = "Set POSTGRES_USER" }
-POSTGRES_PASSWORD = { required = "Set POSTGRES_PASSWORD" } #nosec allow:gitleaks
-POSTGRES_DB = { required = "Set POSTGRES_DB" }
+# Postgres : exigé seulement avec MISE_ENV=secrets (mise.secrets.toml), sinon
+# un clone propre sans .env.local ne peut plus lancer `mise exec` (gates agent).
 
 # Feature flags (must be explicitly configured)
 # ENABLE_BETA_FEATURES = { required = true }
