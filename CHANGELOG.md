@@ -1,3 +1,10 @@
+# [1.76.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.75.1...1.76.0) (2026-12-18)
+
+
+### Features
+
+* **agents:** versioned agent guardrails, opt-in secrets and review templates ([#578](https://github.com/AlbanAndrieu/fastapi-sample/issues/578)) ([106d428](https://github.com/AlbanAndrieu/fastapi-sample/commit/106d428d25f11a52807e0477b9804b4c0a7b7b61))
+
 ## [1.75.1](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.75.0...1.75.1) (2026-12-18)
 
 
