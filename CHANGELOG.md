@@ -1,3 +1,10 @@
+## [1.76.1](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.76.0...1.76.1) (2026-12-18)
+
+
+### Bug Fixes
+
+* **hook_utils:** correction gestion origin non-interactive [roadmap-pass] ([#576](https://github.com/AlbanAndrieu/fastapi-sample/issues/576)) ([0831881](https://github.com/AlbanAndrieu/fastapi-sample/commit/0831881ada44957045c4a01c142a43f22ecb8a91))
+
 # [1.76.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.75.1...1.76.0) (2026-12-18)
 
 
