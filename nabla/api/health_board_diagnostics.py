@@ -196,10 +196,16 @@ async def build_sickz_snapshot(
                 "exception_type": type(exc).__name__,
             },
         }
-    return enrich_pfsense_port_annotations(
+    payload = enrich_pfsense_port_annotations(
         payload,
         runtime_scope=runtime_mode(request.url.hostname),
     )
+    # H17 : refus anonyme du catalogue Site, observable seulement hors du CIDR propriétaire.
+    if runtime_mode(request.url.hostname) in ("fastapi_cloud", "cloud_paas"):
+        from nabla.api.sickz_site_catalog import probe_site_catalog_anonymous
+
+        payload = {**payload, "site_catalog_anonymous": await probe_site_catalog_anonymous()}
+    return payload
 
 
 async def build_runtime_snapshot(
