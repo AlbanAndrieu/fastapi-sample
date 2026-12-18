@@ -64,7 +64,9 @@ sha=subprocess.check_output(['git','rev-parse',os.environ.get('FAKE_MASTER_REV',
 if args[:2]==['pr','list']:
     print(json.dumps([{'number':42,'title':'agent pass','headRefName':'feat/agent-pass', 'headRefOid':subprocess.check_output(['git','rev-parse','HEAD'],text=True).strip(), 'baseRefName':'master','isDraft':os.environ.get('OPEN_PR','1')=='1'}] if os.environ.get('HAS_PR','1')=='1' else []))
 elif args[:2]==['pr','checks']:
-    print(json.dumps([{'name':'tests','bucket':'fail' if os.environ.get('RED_CI')=='1' else 'pass'}]))
+    checks=[] if os.environ.get('ONLY_EXTRA_CHECKS')=='1' else [{'name':'tests','bucket':'fail' if os.environ.get('RED_CI')=='1' else 'pass'}]
+    checks+=[{'name':'optional','bucket':b} for b in os.environ.get('EXTRA_BUCKETS','').split(',') if b]
+    print(json.dumps(checks))
 elif args[:2]==['run','list']:
     print(json.dumps([{'headSha':sha,'status':'completed','conclusion':'failure' if os.environ.get('RED_MASTER')=='1' else 'success','workflowName':name} for name in ('Master red remediation',)]+([{'headSha':sha,'status':'completed','conclusion':os.environ['OLDER_MASTER_RUN'],'workflowName':'Master red remediation'}] if os.environ.get('OLDER_MASTER_RUN') else [])+[{'headSha':sha,'status':'completed','conclusion':'failure','workflowName':'Dependabot Updates'}]))
 else: sys.exit(3)
@@ -220,6 +222,17 @@ os.execvp(sys.argv[3], sys.argv[3:])
         self.assertIn("CI=RED", report.stdout)
         self.assertNotIn("✅", report.stdout)
         self.assertIn("SILENCE=NO", report.stdout)
+
+    def test_skipped_optional_jobs_are_neutral_but_never_enough_alone(self) -> None:
+        self.env["EXTRA_BUCKETS"] = "skipping,skipping"
+        self.assertIn("CI=GREEN", self.cmd("report").stdout)
+        self.env["EXTRA_BUCKETS"] = "skipping,pending"
+        self.assertIn("CI=PENDING", self.cmd("report").stdout)
+        self.env["EXTRA_BUCKETS"] = "skipping"
+        self.env["ONLY_EXTRA_CHECKS"] = "1"
+        self.assertIn("CI=PENDING", self.cmd("report").stdout)
+        self.env["EXTRA_BUCKETS"] = "skipping,fail"
+        self.assertIn("CI=RED", self.cmd("report").stdout)
 
     def test_orphan_worker_is_failure_not_endless_in_progress(self) -> None:
         sha = self.git("rev-parse", "HEAD")

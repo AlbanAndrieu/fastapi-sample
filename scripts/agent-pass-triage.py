@@ -351,7 +351,9 @@ def report(allow_silence: bool) -> int:
         checks = gh_json("pr_checks", number=number)
         if checks:
             buckets = {str(c.get("bucket", "")).lower() for c in checks}
-            ci = "GREEN" if buckets == {"pass"} else "RED" if buckets & {"fail", "cancel"} else "PENDING"
+            # Décision propriétaire 18/12 : un job optionnel ignoré (`skipping`) est neutre ;
+            # il faut au moins un succès et aucun contrôle en attente ou en échec.
+            ci = "RED" if buckets & {"fail", "cancel"} else "GREEN" if buckets - {"skipping"} == {"pass"} else "PENDING"
     green = item == "PR_GATE" and master == "GREEN" and ci == "GREEN" and all(v == "TESTED" for v in gate_status.values())
     icon = "✅" if green else "❌" if master == "RED" or ci == "RED" or "FAIL" in gate_status.values() else "⏳"
     silence = "YES" if green and allow_silence else "NO"
