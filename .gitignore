@@ -425,3 +425,6 @@ buildNumber.properties
 agents.lock
 .agents/.gitignore
 junit.xml
+
+# Personal Claude Code permissions (shared rules live in .claude/settings.json)
+.claude/settings.local.json

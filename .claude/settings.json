@@ -1,0 +1,15 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(./.env)",
+      "Read(./.env.local)",
+      "Read(./.env.secrets*)",
+      "Read(./mise.local.toml)",
+      "Bash(gh pr merge*)",
+      "Bash(git push * master*)",
+      "Bash(git push --no-verify*)",
+      "Bash(git commit --no-verify*)"
+    ]
+  },
+  "enabledMcpjsonServers": ["fastapi-sample", "github", "vercel", "sentry"]
+}

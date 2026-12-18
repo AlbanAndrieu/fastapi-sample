@@ -1,0 +1,36 @@
+name: Bug
+description: Comportement incorrect de l'application ou de ses outils.
+labels: [bug]
+body:
+  - type: textarea
+    id: context
+    attributes:
+      label: Contexte
+      description: Environnement (local, Cloud, TrueNAS), version ou SHA, route ou commande concernée.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Étapes de reproduction
+      placeholder: "1. ...\n2. ..."
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Résultat attendu
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Résultat observé
+      description: Sortie ou journal utile, sans aucun secret ni jeton.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Critère d'acceptation
+      description: La preuve qui permettra de fermer ce ticket (test, commande, résultat).

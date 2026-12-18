@@ -11,7 +11,33 @@
 | État de preuve, public vs OWNER ? | [Modèle de diagnostics](platform-service-diagnostics-model.md) |
 | Architecture des vues et du catalogue ? | [UI et topologie](api-ui-architecture.md), [handoff V2 Site Alban](site-architecture-catalog-handoff.md) |
 | Standards de sécurité / continuité ? | [Guardrails](homelab-security-roadmap.md), [BIA](business-impact-analysis.md) |
+| Décisions d'architecture ? | [ADR 0001 identité](adr-0001-workstation-identity-broker.md), [ADR 0002 Compose TrueNAS](adr-0002-truenas-compose-in-app-repo.md) |
 | Agents, tests, scripts ? | [AGENTS.md](../AGENTS.md), [Playbook conditionnel](agent-execution-playbook.md), [scripts](../scripts/README.md) |
+
+## Vue d'ensemble des composants
+
+```mermaid
+flowchart LR
+  entry["server_all.py / nabla/main.py"] --> factory["nabla/app_factory.py"]
+  factory --> api["Routes FastAPI : nabla/api/"]
+  factory --> mcp["MCP /mcp : nabla/mcp/"]
+  factory --> a2a["A2A /a2a : nabla/a2a_app.py"]
+  factory --> life["Lifespan : nabla/lifespan.py"]
+  api --> pg[("PostgreSQL : nabla/api/db/, alembic/")]
+  life --> redis[("Redis : nabla/api/demo/socket/redis.py")]
+  rt["compose.yml (TrueNAS)"] -.-> entry
+  nc["nabla-compose apps/fastapi-sample"] -.-> rt
+```
+
+| Composant | Chemin | Rôle |
+| --- | --- | --- |
+| Point d'entrée | [server_all.py](../server_all.py), [nabla/main.py](../nabla/main.py) | Exporte `app` et `mcp` |
+| Assemblage | [nabla/app_factory.py](../nabla/app_factory.py), [nabla/routes.py](../nabla/routes.py) | Routeurs, montages, options |
+| API et UI `/api` | [nabla/api/](../nabla/api/) | Endpoints, santé, topologie ; voir [UI et topologie](api-ui-architecture.md) |
+| MCP et A2A | [nabla/mcp/](../nabla/mcp/), [nabla/a2a_app.py](../nabla/a2a_app.py) | Outils agents sur `/mcp`, `/a2a` si activé |
+| Cycle de vie | [nabla/lifespan.py](../nabla/lifespan.py) | Connexions Postgres et Redis au démarrage, pas à l'import |
+| Données | [nabla/api/db/](../nabla/api/db/), [alembic/](../alembic/) | Modèles et migrations (`just db-upgrade`) |
+| Runtime | [compose.yml](../compose.yml), [docker-compose.yaml](../docker-compose.yaml) | TrueNAS ([ADR 0002](adr-0002-truenas-compose-in-app-repo.md)) et local |
 
 ## Runbooks opérateur — entrée unique par sujet
 

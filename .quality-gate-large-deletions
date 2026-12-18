@@ -28,3 +28,5 @@ f1870d62aac1c78aee80bf637cad22b4b879b975 docs/runbooks/home-operations-transitio
 02aab1854250b40a1c834dba5636832faef168b9 nabla/api/truenas_federation.py
 # Reviewed: H13/SAST-01 sections moved verbatim to docs/h13-sast-pilot.md (roadmap 16 KB cap).
 bff8c1458d76e000e86d342e986b752795671a75 docs/engineering-roadmap.md
+# Reviewed: stale WARP.md (pyenv/poetry) replaced by a pointer to AGENTS.md.
+d65fd379fb573719d5332cf97c21f42de39f70e9 WARP.md

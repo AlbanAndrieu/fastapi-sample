@@ -40,7 +40,7 @@
 ## P2 — Dette suivie et décisions différées
 
 - **RoutePolicy / ASGI / JWT / MCP** : signatures, issuer/audience, JWKS, WebSocket/A2A et refus avant politique stricte ; aucune ouverture OWNER pour améliorer l'UI.
-- **Refactoring** uniquement après profilage ou régression reproductible ; jamais par nombre de lignes seul. **Atlas L2** (mypy, ruleset et garde agent) reste à planifier à part.
+- **Refactoring** uniquement après profilage ou régression reproductible ; jamais par nombre de lignes seul. **Atlas L3** : reste mypy dans la gate, `tests/integration` en CI avec Postgres/Redis éphémères (preuve : PASSED, pas SKIPPED) et test de contrat `/api/public-topology` partagé avec nabla-compose.
 - **H03/H09** (secret/TLS) seulement comme prérequis conditionnel de la porte active.
 - **IPv6 Freebox/R7000**, média/VPN et upgrades non indispensables restent différés dans le [portefeuille Compose](https://github.com/AlbanAndrieu/nabla-compose/blob/master/docs/roadmap-portfolio.md).
 
