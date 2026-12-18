@@ -2,13 +2,21 @@
 
 from __future__ import annotations
 
+import importlib.util
 import subprocess
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
-from ccds.hook_utils import configure_vcs as vcs
+SPEC = importlib.util.spec_from_file_location(
+    "configure_vcs_under_test",
+    Path(__file__).resolve().parents[2] / "ccds" / "hook_utils" / "configure_vcs.py",
+)
+assert SPEC is not None
+assert SPEC.loader is not None
+vcs = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(vcs)
 
 
 def _git(directory: Path, *args: str) -> str:
