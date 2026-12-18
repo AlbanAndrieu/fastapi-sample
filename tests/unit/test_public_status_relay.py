@@ -13,6 +13,7 @@ from fastapi.testclient import TestClient
 import httpx
 from pydantic import SecretStr
 import pytest
+from structlog.testing import capture_logs
 
 from nabla import lifespan
 from nabla.api import public_status_relay as relay
@@ -129,6 +130,34 @@ async def test_read_states_is_revision_bound_and_expiring(monkeypatch):
     assert 2 <= observations["gatus"][1] < relay.FRESH_SECONDS
     assert await relay.read_states("sha256:" + "a" * 64) == ({}, 0.0)
     relay._received = None
+
+
+class _FailingRedis:
+    """Redis qui échoue avec un message qui ne doit jamais être journalisé."""
+
+    async def get(self, _key):
+        raise ConnectionError("refused SENTINEL-MESSAGE-NOT-LOGGED")
+
+    async def eval(self, *_args):
+        raise TimeoutError("timeout SENTINEL-MESSAGE-NOT-LOGGED")
+
+
+@pytest.mark.asyncio
+async def test_storage_failures_are_logged_once_without_url_or_message(monkeypatch):
+    async def failing():
+        return _FailingRedis()
+
+    monkeypatch.setattr(relay, "_redis", failing)
+    monkeypatch.setattr(relay, "_storage_failure_logged_at", {})
+    payload = relay.build_payload(REVISION, [{"id": "gatus", "state": "ok", "age": 2}], now=datetime.now(timezone.utc))
+    with capture_logs() as logs:
+        assert await relay.read_states(REVISION) == ({}, 0.0)
+        assert await relay.read_states(REVISION) == ({}, 0.0)
+        assert await relay._save(payload) is False
+    failures = [entry for entry in logs if entry["event"] == "public_status_relay_storage_failed"]
+    # Une ligne par chemin malgré deux lectures ; type d'exception seulement.
+    assert [(entry["operation"], entry["error"]) for entry in failures] == [("read", "ConnectionError"), ("save", "TimeoutError")]
+    assert "SENTINEL-MESSAGE-NOT-LOGGED" not in repr(logs)
 
 
 def test_send_budget_is_spaced_and_capped(monkeypatch):
