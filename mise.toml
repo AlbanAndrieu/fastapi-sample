@@ -36,7 +36,8 @@ lockfile = true
 sops.strict = false
 
 [env]
-_.file = [".env.secrets", ".env.secrets.yaml", ".env.local"]
+# Secrets are opt-in: MISE_ENV=secrets also loads mise.secrets.toml.
+_.file = [".env.local"]
 
 ENV = "dev"
 
