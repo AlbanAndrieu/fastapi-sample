@@ -1,3 +1,10 @@
+## [1.74.3](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.74.2...1.74.3) (2026-12-18)
+
+
+### Bug Fixes
+
+* **H05:** journaliser les échecs Redis du relais au lieu de les taire ([#575](https://github.com/AlbanAndrieu/fastapi-sample/issues/575)) ([49a0ff3](https://github.com/AlbanAndrieu/fastapi-sample/commit/49a0ff3e52a5129539cf645c42fe42db9ce10e27))
+
 ## [1.74.2](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.74.1...1.74.2) (2026-12-17)
 
 
