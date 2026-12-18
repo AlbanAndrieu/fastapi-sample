@@ -44,7 +44,7 @@ def _reject_json_constant(value: str) -> None:
     raise ValueError(f"invalid JSON constant: {value}")
 
 
-def load_snapshot(path: Path) -> dict[str, Any]:
+def load_snapshot(path: Path, key: str = "services") -> dict[str, Any]:
     # Read a bounded number of bytes, not a size check followed by an
     # unbounded read from a file that might be replaced in between.
     with path.open("rb") as stream:
@@ -57,8 +57,8 @@ def load_snapshot(path: Path) -> dict[str, Any]:
         parse_float=_finite_float,
         parse_constant=_reject_json_constant,
     )
-    if not isinstance(data, dict) or not isinstance(data.get("services"), list):
-        raise ValueError(f"{path.name}: missing 'services' list")
+    if not isinstance(data, dict) or not isinstance(data.get(key), list):
+        raise ValueError(f"{path.name}: missing '{key}' list")
     return data
 
 
@@ -157,6 +157,32 @@ def _compare_indexed(
     }
 
 
+def relay_fidelity(cloud: dict[str, Any], health: dict[str, Any], catalog: dict[str, Any]) -> dict[str, Any]:
+    """Compare each Cloud UI state with the TrueNAS relay verdict Cloud holds for it.
+
+    ``health`` is Cloud's authenticated ``/api/site/health/v2``; ``catalog`` is
+    the canonical Backstage graph that maps public titles to entity refs. A
+    title or name shared by two entities is never matched.
+    """
+    revision = cloud["catalogRevision"]
+    for origin, data in (("health-v2", health), ("catalog", catalog)):
+        if data.get("catalogRevision") != revision:
+            raise ValueError(f"{origin}: catalogRevision differs from the Cloud snapshot")
+    entities = [e for e in catalog["entities"] if isinstance(e, dict) and e.get("kind") in ("API", "Component", "Resource")]
+    metadata = [e.get("metadata") if isinstance(e.get("metadata"), dict) else {} for e in entities]
+    names = Counter(m.get("name") for m in metadata)
+    titles = Counter(m.get("title") or m.get("name") for m in metadata)
+    ref_by_title = {
+        m.get("title") or m.get("name"): e.get("entityRef")
+        for e, m in zip(entities, metadata, strict=True)
+        if titles[m.get("title") or m.get("name")] == 1 and names[m.get("name")] == 1
+    }
+    relayed = {o["entityRef"]: o["state"] for o in health["observations"] if isinstance(o, dict) and o.get("source") == "truenas-relay" and isinstance(o.get("entityRef"), str)}
+    checked = {name: (state, relayed[ref]) for name, state in _index_services(cloud, "cloud").items() if (ref := ref_by_title.get(name)) in relayed}
+    mismatches = {name: {"cloud": ui, "relay": relay} for name, (ui, relay) in sorted(checked.items()) if ui != relay}
+    return {"relayed": len(checked), "mismatches": mismatches}
+
+
 def _max_age(value: str) -> float:
     """Reject NaN/inf/negative limits: ``age > nan`` is always False and would accept any age."""
     try:
@@ -221,6 +247,13 @@ def _build_parser() -> argparse.ArgumentParser:
         default=None,
         metavar="SECONDS",
         help="exit 1 unless the Cloud snapshot carries a non-empty TrueNAS relay younger than this (H05: 'fresh' from public probes alone is not a relay)",
+    )
+    parser.add_argument(
+        "--relay-fidelity",
+        nargs=2,
+        type=Path,
+        metavar=("HEALTH_V2", "CATALOG"),
+        help="exit 1 unless every Cloud UI state equals the TrueNAS relay verdict Cloud holds (H05: Cloud applies the relay)",
     )
     parser.add_argument(
         "--fail-on-gap",
@@ -325,6 +358,10 @@ def main(argv: list[str] | None = None) -> int:
         validate_snapshot(cloud, "cloud")
         validate_snapshot(truenas, "truenas")
         report = _report(cloud, truenas)
+        if args.relay_fidelity:
+            health = load_snapshot(args.relay_fidelity[0], key="observations")
+            catalog = load_snapshot(args.relay_fidelity[1], key="entities")
+            report["relay_fidelity"] = relay_fidelity(cloud, health, catalog)
     except (OSError, ValueError, KeyError, UnicodeError) as exc:
         print(f"ERREUR: {exc}", file=sys.stderr)
         return 2
@@ -332,7 +369,11 @@ def main(argv: list[str] | None = None) -> int:
     board_ok = _check_board_requirements(report, args)
     provenance_ok = _check_provenance(report, args)
     gaps_ok = _check_gaps(report, args)
-    return 0 if board_ok and provenance_ok and gaps_ok else 1
+    fidelity = report.get("relay_fidelity")
+    fidelity_ok = fidelity is None or (fidelity["relayed"] > 0 and not fidelity["mismatches"])
+    if not fidelity_ok:
+        print(f"ERREUR: la vue Cloud ne reprend pas le relais ({fidelity['relayed']} relayés, {len(fidelity['mismatches'])} écarts)", file=sys.stderr)
+    return 0 if board_ok and provenance_ok and gaps_ok and fidelity_ok else 1
 
 
 if __name__ == "__main__":

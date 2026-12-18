@@ -78,6 +78,17 @@ def test_drift_exact_tag_and_compose_default() -> None:
     assert _catalog_comparison("grafana/loki:3.7.11", "example/loki:3.7.11", False) == "drift"
 
 
+def test_drift_pinned_compose_defaults() -> None:
+    digest = "sha256:" + "a" * 64
+    whole = "$" + "{NETBOX_IMAGE:-docker.io/netboxcommunity/netbox:v4.3.2@" + digest + "}"
+    assert _image(whole) == ("netboxcommunity/netbox", "v4.3.2", digest)
+    tag_only = "prom/prometheus:" + "$" + "{PROMETHEUS_IMG:-v3.16.0@" + digest + "}"
+    assert _image(tag_only) == ("prom/prometheus", "v3.16.0", digest)
+    # Un défaut flottant reste inconnu ; un défaut imbriqué n'est pas résolu.
+    assert _image("$" + "{NEO4J_IMAGE:-neo4j:latest}") is None
+    assert _image("$" + "{A:-" + "$" + "{B:-neo4j:5}}") is None
+
+
 def test_floating_tags_are_not_version_evidence() -> None:
     assert _image("ghcr.io/llm/litellm:main-stable") is None
     assert _catalog_comparison("redis:latest", "redis:latest", False) == "unknown"

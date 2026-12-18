@@ -781,9 +781,11 @@ The host-side port is `8091`; container port `8080` is internal to the
 mapping. A listener on host `:8080` does **not** conflict with
 `8091:8080`.
 
-The internal Traefik route is `https://sample.int.albandrieu.com`.
-It is intentionally the only `Host(...)` router for this container because the
-current Pi-hole synchronizer extracts one hostname per Docker container.
+The former internal Traefik route `https://sample.int.albandrieu.com` was
+removed in `nabla-compose` (`apps/sample/compose.yml`) and answers 404 since
+(checked 16/12/2026); use `http://172.17.0.24:8091` from the LAN. The ingress
+notes below are kept as history until the `diagnose-homelab-dns.py` defaults
+drop that hostname (see `docs/runbooks/cloud-probe-evidence-coverage.md`).
 
 The protected public route is `https://fastapi-sample.albandrieu.com`.
 

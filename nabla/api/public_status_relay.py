@@ -56,6 +56,23 @@ _VIEW_ATTEMPTS = 4
 _VIEW_RETRY_SECONDS = 30.0  # The health board refreshes in the background.
 _received: dict[str, Any] | None = None
 _sent_at: deque[float] = deque()
+# Un échec Redis du relais était silencieux (lecture = « 0 ligne », écriture =
+# 409) : on journalise le type d'exception, au plus une fois par minute et par chemin.
+_STORAGE_FAILURE_LOG_SECONDS = 60.0
+_storage_failure_logged_at: dict[str, float] = {}
+
+
+def _log_storage_failure(operation: str, exc: BaseException) -> None:
+    now = time.monotonic()
+    if now - _storage_failure_logged_at.get(operation, -_STORAGE_FAILURE_LOG_SECONDS) < _STORAGE_FAILURE_LOG_SECONDS:
+        return
+    _storage_failure_logged_at[operation] = now
+    from nabla.utils.logger import logger
+
+    # Jamais l'URL ni le message (peuvent contenir l'hôte ou le mot de passe).
+    logger.warning("public_status_relay_storage_failed", operation=operation, error=type(exc).__name__)
+
+
 _RESPONSE_HEADERS = {"Cache-Control": "private, no-store"}
 
 
@@ -171,8 +188,9 @@ async def _save(data: dict[str, Any]) -> bool:
                 timeout=0.5,
             )
             return accepted == 1
-        except Exception:
+        except Exception as exc:
             # No permissive fallback when shared state could be inconsistent.
+            _log_storage_failure("save", exc)
             return False
     if _received is not None and _received["observed_at"] >= data["observed_at"]:
         return False
@@ -191,7 +209,8 @@ async def read_observations(revision: str) -> tuple[dict[str, tuple[str, int]], 
                 raw = raw.decode("utf-8")
             if isinstance(raw, str) and len(raw) <= MAX_BODY:
                 data = json.loads(raw)
-        except Exception:
+        except Exception as exc:
+            _log_storage_failure("read", exc)
             return {}, 0.0
     else:
         data = _received

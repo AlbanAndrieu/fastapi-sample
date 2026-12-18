@@ -1,3 +1,43 @@
+## [1.74.3](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.74.2...1.74.3) (2026-12-18)
+
+
+### Bug Fixes
+
+* **H05:** journaliser les échecs Redis du relais au lieu de les taire ([#575](https://github.com/AlbanAndrieu/fastapi-sample/issues/575)) ([49a0ff3](https://github.com/AlbanAndrieu/fastapi-sample/commit/49a0ff3e52a5129539cf645c42fe42db9ce10e27))
+
+## [1.74.2](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.74.1...1.74.2) (2026-12-17)
+
+
+### Bug Fixes
+
+* **versions:** résoudre les défauts d'image Compose épinglés par digest ([#573](https://github.com/AlbanAndrieu/fastapi-sample/issues/573)) ([689da6b](https://github.com/AlbanAndrieu/fastapi-sample/commit/689da6b6e6b8602122cabd1330faf7c36c8f3d47))
+
+## [1.74.1](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.74.0...1.74.1) (2026-12-17)
+
+
+### Bug Fixes
+
+* **smoke:** wait for the FastAPI Cloud deployment before calling a drift ([#570](https://github.com/AlbanAndrieu/fastapi-sample/issues/570)) ([48edc0e](https://github.com/AlbanAndrieu/fastapi-sample/commit/48edc0e56fef897bf1bbb75e747cdad08073a169))
+
+# [1.74.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.73.2...1.74.0) (2026-12-17)
+
+
+### Bug Fixes
+
+* **auth:** send an explicit User-Agent from the OIDC device-grant script ([#571](https://github.com/AlbanAndrieu/fastapi-sample/issues/571)) ([3da3031](https://github.com/AlbanAndrieu/fastapi-sample/commit/3da303174500394a372f6753435c04431c071499))
+
+
+### Features
+
+* **hook_utils:** génération de clés SSH personnelles dans generate_personal_ssh_keys ([#569](https://github.com/AlbanAndrieu/fastapi-sample/issues/569)) ([d991da7](https://github.com/AlbanAndrieu/fastapi-sample/commit/d991da7b49655783b9f24710d85d8904ccbb80a7))
+
+## [1.73.2](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.73.1...1.73.2) (2026-12-17)
+
+
+### Bug Fixes
+
+* **h05:** fidélité du relais prouvée, rotation des sondes LAN corrigée ([#568](https://github.com/AlbanAndrieu/fastapi-sample/issues/568)) ([d38d5c9](https://github.com/AlbanAndrieu/fastapi-sample/commit/d38d5c98c0b5dc15c60d72afeef54fe1270a4c9a))
+
 ## [1.73.1](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.73.0...1.73.1) (2026-12-16)
 
 
