@@ -52,7 +52,8 @@ def test_replace_origin_uses_exact_argv_and_preserves_other_remotes(
 
 
 def test_existing_github_repo_creates_local_origin_without_push(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     directory = tmp_path / "project"
     directory.mkdir()
@@ -70,21 +71,22 @@ def test_existing_github_repo_creates_local_origin_without_push(
     monkeypatch.setattr(vcs, "_gh", fake_gh)
     monkeypatch.setattr(vcs, "_github_repo_exists", lambda *_args: True)
     monkeypatch.setattr(
-        vcs, "_git", lambda *_args, **_kwargs: pytest.fail("unexpected push"),
+        vcs,
+        "_git",
+        lambda *_args, **_kwargs: pytest.fail("unexpected push"),
     )
 
     assert vcs.configure_github_repo(directory, "project") is True
     assert (directory / ".git").exists()
-    assert _git(directory, "remote", "get-url", "origin") == (
-        "https://github.com/example/project.git"
-    )
+    assert _git(directory, "remote", "get-url", "origin") == ("https://github.com/example/project.git")
     assert _git(directory, "rev-list", "--all", "--count") == "0"
 
 
 def test_invalid_directory_is_not_initialized(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="does not exist"):
         vcs._set_existing_github_origin(
-            tmp_path / "missing", "https://github.com/example/demo.git",
+            tmp_path / "missing",
+            "https://github.com/example/demo.git",
         )
 
 
@@ -95,6 +97,4 @@ def test_protocol_fallback_produces_full_https_url(
         raise subprocess.CalledProcessError(1, ["gh", "config"])
 
     monkeypatch.setattr(vcs, "_gh", unavailable)
-    assert vcs._get_gh_remote_url("example", "demo") == (
-        "https://github.com/example/demo.git"
-    )
+    assert vcs._get_gh_remote_url("example", "demo") == ("https://github.com/example/demo.git")
