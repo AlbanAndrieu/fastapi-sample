@@ -3,6 +3,7 @@
   "extends": ["github>renovatebot/.github"],
   "platformAutomerge": true,
   "prCreation": "immediate",
+  "minimumReleaseAge": "7 days",
   "packageRules": [
     {
       "description": "Trigger breaking release for major updates",

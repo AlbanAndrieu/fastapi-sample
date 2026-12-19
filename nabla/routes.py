@@ -15,6 +15,7 @@ from prometheus_client.openmetrics.exposition import (
 )
 from starlette.routing import Mount
 
+from nabla.api.audit_snapshot import register_audit_snapshot_route
 from nabla.api.health_routes import register_health_routes
 from nabla.api.github_webhooks import register_github_webhook_routes
 from nabla.api.public_status_relay import register_routes as register_public_status_relay_routes
@@ -279,6 +280,7 @@ def register_routes(app: FastAPI, *, database: bool = True) -> None:
             },
         )
 
+    register_audit_snapshot_route(app)
     register_health_routes(app)
     register_owner_ui_session_routes(app)
     register_github_webhook_routes(app)

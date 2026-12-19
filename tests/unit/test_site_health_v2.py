@@ -6,7 +6,7 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 from fastapi import FastAPI, Request
 from fastapi.testclient import TestClient
-from pydantic import SecretStr
+from pydantic import SecretStr, ValidationError
 
 from nabla import access_control
 from nabla.api import health_routes, public_status_light, public_status_relay, site_health_v2
@@ -311,6 +311,11 @@ async def test_cloud_site_health_reads_passive_sources_without_starting_probes(m
     monkeypatch.setenv("FASTAPI_CLOUD_PUBLIC_LIGHT_PROBES_ENABLED", "true")
     catalog = _catalog()
     monkeypatch.setattr(site_health_v2, "fetch_site_catalog_v2", AsyncMock(return_value=catalog))
+    source = {
+        "catalogRevision": catalog.catalogRevision,
+        "entities": [{"entityRef": "resource:default/postgres", "metadata": {"labels": {"albandrieu.com/operational-state": "active"}}}],
+    }
+    monkeypatch.setattr(site_health_v2, "fetch_catalog_v2_source", AsyncMock(return_value=source))
     monkeypatch.setattr(site_health_v2, "fastapi_cloud_runtime_detected", lambda _host: True)
     monkeypatch.setattr(site_health_v2.health_board, "peek_public_health_board_snapshot", AsyncMock(return_value={"state": "pending"}))
     deep = AsyncMock(side_effect=AssertionError("Cloud V2 must not start private probes"))
@@ -324,6 +329,8 @@ async def test_cloud_site_health_reads_passive_sources_without_starting_probes(m
     request = Request({"type": "http", "scheme": "https", "server": ("fastapi-sample.fastapicloud.dev", 443), "path": "/api/site/health/v2", "headers": []})
     result = await site_health_v2.fetch_site_health_v2(request)
     assert [entry.state for entry in result.services] == ["ok", "unknown"]
+    # ARCH-01 : relais âgé de 901 s > FRESH_SECONDS, la preuve existe mais est périmée.
+    assert [entry.reason for entry in result.services] == [None, "stale_evidence"]
     assert len(result.observations) == 3
     read.assert_awaited_once_with(catalog.catalogRevision)
     deep.assert_not_called()
@@ -370,3 +377,104 @@ def test_stale_snapshot_age_is_applied_to_observation_clock():
     projected = project_site_health_v2(_catalog(), board)
     assert projected.services[0].state == "warn"
     assert projected.observations[0].ageSeconds == 10
+
+
+# --- ARCH-01 : raison fermée d'un UNKNOWN -------------------------------------
+
+
+def _one(name="garage", spec=None):
+    return SiteArchitectureCatalogV2(
+        catalogRevision="sha256:" + "a" * 64,
+        entities=[
+            SiteV2Entity(
+                kind="Component",
+                entityRef=f"component:default/{name}",
+                sourcePath=f"apps/{name}/catalog-info.yaml",
+                metadata=SiteV2Metadata(name=name),
+                spec=spec or {},
+            ),
+        ],
+    )
+
+
+def _board(*rows, state="fresh", age=1):
+    return {"state": state, "age_seconds": age, "homelab": {"services": list(rows)}}
+
+
+_REF_GARAGE = "component:default/garage"
+
+
+@pytest.mark.parametrize(
+    ("catalog", "board", "lifecycles", "expected"),
+    [
+        pytest.param(_one(), _board(), {_REF_GARAGE: "retired"}, "retired", id="retired-label"),
+        pytest.param(_one(spec={"lifecycle": "deprecated"}), _board(), {}, "retired", id="retired-spec"),
+        pytest.param(_one(), _board({"id": "garage", "state": "unknown", "lifecycle_state": "retired"}), {}, "retired", id="retired-row"),
+        pytest.param(_one(), _board(), {_REF_GARAGE: "planned"}, "planned", id="planned-label"),
+        pytest.param(_one(), _board({"id": "garage", "state": "unknown", "lifecycle": "disabled", "not_deployed": True}), {}, "disabled", id="disabled-row"),
+        pytest.param(_one(), _board({"id": "garage", "state": "unknown", "lifecycle": "job", "not_deployed": True}), {}, "not_deployed", id="not-deployed"),
+        pytest.param(_one(), _board({"id": "garage", "state": "ok"}, {"id": "garage", "state": "ok"}), {}, "ambiguous", id="ambiguous-duplicate-id"),
+        pytest.param(_one(), _board({"id": "garage", "state": "ok", "observation_stale": True}), {}, "stale_evidence", id="stale-row"),
+        pytest.param(_one(), _board({"id": "garage", "state": "ok", "probe_age_seconds": 200, "probe_stale_after_seconds": 120}), {}, "stale_evidence", id="expired-probe"),
+        pytest.param(_one(), _board({"id": "other", "state": "ok"}), {}, "not_observed", id="no-row"),
+        pytest.param(_one(), _board({"id": "garage", "state": "unknown"}), {}, "no_evidence", id="row-without-verdict"),
+        pytest.param(_one(), {"state": "pending"}, {}, "no_evidence", id="pending-board"),
+    ],
+)
+def test_unknown_reason_is_closed_and_explains_each_cause(catalog, board, lifecycles, expected):
+    entry = project_site_health_v2(catalog, board, lifecycles).services[0]
+    assert entry.state == "unknown"
+    assert entry.reason == expected
+    assert entry.model_dump() == {"entityRef": _REF_GARAGE, "state": "unknown", "reason": expected}
+
+
+def test_declared_lifecycle_outranks_runtime_evidence():
+    # Doublon ET preuve périmée, mais le catalogue déclare "planned" : le cycle de vie prime.
+    board = _board({"id": "garage", "state": "ok", "observation_stale": True}, {"id": "garage", "state": "ok"})
+    entry = project_site_health_v2(_one(), board, {_REF_GARAGE: "planned"}).services[0]
+    assert (entry.state, entry.reason) == ("unknown", "planned")
+
+
+def test_lifecycle_label_never_hides_a_verified_state():
+    # Un service "planned" qui répond reste ok, sans raison sérialisée.
+    entry = project_site_health_v2(_one(), _board({"id": "garage", "state": "ok"}), {_REF_GARAGE: "planned"}).services[0]
+    assert entry.state == "ok"
+    assert entry.reason is None
+    assert entry.model_dump() == {"entityRef": _REF_GARAGE, "state": "ok"}
+
+
+@pytest.mark.parametrize(
+    ("relayed", "lifecycles", "expected"),
+    [
+        pytest.param({"garage": ("ok", public_status_relay.FRESH_SECONDS + 7450)}, {}, "stale_evidence", id="stale-relay"),
+        pytest.param({"other": ("ok", 10)}, {}, "not_observed", id="relay-without-row"),
+        pytest.param({"garage": ("inactive", 10)}, {}, "not_deployed", id="relay-inactive"),
+        pytest.param({"garage": ("ok", public_status_relay.FRESH_SECONDS + 1)}, {_REF_GARAGE: "disabled"}, "disabled", id="lifecycle-over-stale-relay"),
+        pytest.param({}, {}, "no_evidence", id="no-relay"),
+    ],
+)
+def test_cloud_unknown_reason_from_catalog_and_relay(relayed, lifecycles, expected):
+    catalog = _one()
+    projected = project_site_health_v2(catalog, {"state": "pending"}, lifecycles)
+    entry = with_cloud_observations(catalog, projected, relayed, {}, {}).services[0]
+    assert (entry.state, entry.reason) == ("unknown", expected)
+
+
+def test_cloud_fresh_relay_clears_the_reason():
+    catalog = _one()
+    projected = project_site_health_v2(catalog, {"state": "pending"})
+    entry = with_cloud_observations(catalog, projected, {"garage": ("warn", 10)}, {}, {}).services[0]
+    assert entry.model_dump() == {"entityRef": _REF_GARAGE, "state": "warn"}
+
+
+@pytest.mark.parametrize(
+    ("state", "reason"),
+    [
+        pytest.param("unknown", "down", id="outside-enum"),
+        pytest.param("unknown", "https://private.invalid", id="url-is-not-a-reason"),
+        pytest.param("ok", "planned", id="reason-on-known-state"),
+    ],
+)
+def test_reason_rejects_values_outside_the_contract(state, reason):
+    with pytest.raises(ValidationError):
+        site_health_v2.SiteHealthServiceV2(entityRef=_REF_GARAGE, state=state, reason=reason)

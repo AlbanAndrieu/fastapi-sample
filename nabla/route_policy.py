@@ -44,7 +44,10 @@ METRICS = RoutePolicy(Visibility.INTERNAL, Credential.METRICS_KEY)
 MCP = RoutePolicy(Visibility.INTERNAL, Credential.MCP_KEY)
 WEBSOCKET = RoutePolicy(Visibility.INTERNAL, Credential.ACCESS_JWT)
 
-_PUBLIC = frozenset({"/health", "/livez", "/api/public-homelab/v1", "/api/ui/services", "/api/site/rss/v1"})
+# /api/audit/snapshot : le handler ne sert que les lectures LAN directes (nabla/api/audit_snapshot.py).
+_PUBLIC = frozenset(
+    {"/health", "/livez", "/api/public-homelab/v1", "/api/ui/services", "/api/site/rss/v1", "/api/audit/snapshot"},
+)
 _DIAGNOSTIC_EXACT = frozenset(
     {
         "/api/homelab-services",  # Retired route: keep denial if accidentally re-registered.

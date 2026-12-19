@@ -20,6 +20,7 @@ from nabla.api.site_architecture_catalog import (
     SiteCatalogV2Unavailable,
     fetch_catalog_v2_source,
     load_catalog_snapshot,
+    operational_state,
 )
 
 _log = logging.getLogger(__name__)
@@ -162,7 +163,7 @@ def routes_from_catalog(raw: Mapping[str, Any]) -> tuple[CatalogRoute, ...]:
                     probe_rank=policy.get("rank"),
                     probe_position=policy.get("position") or 0,
                     schedule=(metadata.get("labels") or {}).get("albandrieu.com/operational-schedule"),
-                    lifecycle=(metadata.get("labels") or {}).get("albandrieu.com/operational-state"),
+                    lifecycle=operational_state(entity),
                 ),
             )
     service_ids = [route.service_id for route in routes]

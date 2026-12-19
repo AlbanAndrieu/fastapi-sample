@@ -37,15 +37,21 @@ MAX_BODY = 32768
 # FastAPI Cloud Hobby counts awake replica-hours (180 h Nano) and always
 # scales to zero; every accepted POST wakes Cloud. TrueNAS sends only at the
 # owner's wake slots (one retry each); the rolling daily cap is a safety net.
-WAKE_HOURS = (8, 12, 18, 21)  # Europe/Paris: morning, noon, evening, night.
+# Décision propriétaire du 20/12 (F06/#458) : un créneau par heure au lieu de
+# 4 par jour, soit 24 réveils Cloud par jour au lieu de 4 (x6), hors retries.
+WAKE_HOURS = tuple(range(24))  # Europe/Paris, à chaque heure pile.
 _WAKE_ZONE = ZoneInfo("Europe/Paris")
-# Longest silence 21:00 -> 08:00 is 11 h (12 h on the autumn DST night),
-# plus a 30 min margin; afterwards states are UNKNOWN.
+# Le plus long silence entre deux créneaux est 1 h (2 h la nuit du passage à
+# l'heure d'hiver). TTL inchangé (12,5 h) : une preuve survit au créneau suivant
+# et à ~11 créneaux manqués (panne TrueNAS), affichée "stale" puis UNKNOWN.
 TTL = 45000
+# Reste 900 : Site Alban rejette tout le DTO si une observation truenas-relay
+# "fresh" a ageSeconds >= 900 (lib/siteHealthV2.ts). Entre deux créneaux
+# horaires, une preuve devient donc "stale" après 15 min.
 FRESH_SECONDS = 900  # Older relayed evidence is displayed "stale", never "fresh".
 MAX_ROWS = 300  # TrueNAS confirmed 118 of 217 public services on 26/11.
 _MIN_GAP = 300.0
-_DAILY_SENDS = 24
+_DAILY_SENDS = 48  # 24 créneaux, chacun garde son unique retry.
 _REF = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 _REVISION = re.compile(r"^sha256:[0-9a-f]{64}$")
 _SIGNATURE = re.compile(r"^sha256=[0-9a-f]{64}$")
@@ -450,7 +456,9 @@ def next_wake(now: datetime) -> datetime:
         day = local.date() + timedelta(days=offset)
         for hour in WAKE_HOURS:
             slot = datetime(day.year, day.month, day.day, hour, tzinfo=_WAKE_ZONE)
-            if slot > local:
+            # Comparer des instants réels : la 02:00 inexistante du passage à
+            # l'heure d'été tombe sur l'instant de 03:00, sans double réveil.
+            if slot.astimezone(timezone.utc) > now.astimezone(timezone.utc):
                 return slot
     raise AssertionError("WAKE_HOURS must not be empty")
 
