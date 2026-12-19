@@ -8,6 +8,10 @@ on:
         required: false
       CF_ACCESS_CLIENT_SECRET:
         required: false
+  # Unique déclenchement hebdomadaire (contrat du 20/12/2026) ; l'appel post-merge
+  # depuis Master red remediation reste événementiel, pas planifié.
+  schedule:
+    - cron: "0 4 * * 1"
   workflow_dispatch:
 
 permissions:
@@ -96,6 +100,16 @@ jobs:
           name: zap-api-truenas
           path: reports/dast/openapi.json
           if-no-files-found: error
+          retention-days: 7
+
+      # Parties déjà minimisées par le scanner TrueNAS (aucun fichier brut) ; agrégées plus bas.
+      - name: Publish minimized TrueNAS DefectDojo parts
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: zap-fastapi-part-truenas
+          path: reports/dast/*.min.json
+          if-no-files-found: ignore
           retention-days: 7
 
       - name: Enforce TrueNAS ZAP production policy
@@ -198,6 +212,15 @@ jobs:
           artifact_name: zap-web-fastapi-cloud-api
           cmd_options: '-I -T 4 -s -z "-configfile /zap/wrk/.zap/scan-attribution.properties"'
 
+      # Le scan suivant écrase report_json.json : réduire tout de suite, puis supprimer le brut.
+      - name: Minimize Cloud Web report for DefectDojo
+        if: ${{ always() && steps.zap_web_cloud_api.outcome != 'skipped' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          trap 'rm -f -- report_json.json' EXIT
+          python3 scripts/security/zap_minimize.py minimize report_json.json reports/dast/cloud-web.min.json
+
       - name: ZAP OpenAPI active scan · FastAPI Cloud
         id: zap_api_cloud
         if: ${{ steps.preflight_cloud.outcome == 'success' }}
@@ -212,6 +235,23 @@ jobs:
           fail_action: true
           artifact_name: zap-api-fastapi-cloud
           cmd_options: '-I -T 4 -s -z "-configfile /zap/wrk/.zap/scan-attribution.properties"'
+
+      - name: Minimize Cloud OpenAPI report for DefectDojo
+        if: ${{ always() && steps.zap_api_cloud.outcome != 'skipped' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          trap 'rm -f -- report_json.json' EXIT
+          python3 scripts/security/zap_minimize.py minimize report_json.json reports/dast/cloud-api.min.json
+
+      - name: Publish minimized Cloud DefectDojo parts
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: zap-fastapi-part-cloud
+          path: reports/dast/*.min.json
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Delete temporary attribution metadata
         if: always()
@@ -240,3 +280,51 @@ jobs:
               exit 1
             fi
           done
+
+  defectdojo_report:
+    name: ZAP DefectDojo report · TrueNAS + Cloud
+    needs: [dast_truenas, dast_cloud]
+    if: ${{ always() && !cancelled() && (needs.dast_truenas.result != 'skipped' || needs.dast_cloud.result != 'skipped') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout exact source SHA and minimizer
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Download minimized ZAP parts
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          pattern: zap-fastapi-part-*
+          path: zap-parts
+          merge-multiple: true
+
+      # Revalide chaque partie puis fusionne par origine ; en cas d'échec, rien n'est téléversé.
+      - name: Merge and validate collector report
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          parts=(zap-parts/*.min.json)
+          if (( ${#parts[@]} == 0 )); then
+            echo "::error::No minimized ZAP part available (NOT_RUN); nothing published"
+            exit 1
+          fi
+          python3 scripts/security/zap_minimize.py merge zap-defectdojo/report_json.json "${parts[@]}"
+          {
+            echo "## ZAP DefectDojo report"
+            echo "- Source SHA: ${GITHUB_SHA}"
+            echo "- Parts merged: ${#parts[@]}"
+            jq -r '.site[] | "- \(.["@name"]): \(.alerts | length) HIGH rule(s)"' zap-defectdojo/report_json.json
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # Le collecteur TrueNAS exige l'unique membre report_json.json dans ce ZIP.
+      - name: Publish collector-compatible minimized ZAP report
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: zap-fastapi-report-${{ github.run_id }}
+          path: zap-defectdojo/report_json.json
+          if-no-files-found: error
+          retention-days: 7

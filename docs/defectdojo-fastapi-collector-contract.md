@@ -146,3 +146,29 @@ signale une anomalie de clôture/paramétrage. `closed` désigne une action
 observée, jamais une résolution validée. Pas de MTTR, score ni changement
 d'état. Reçu absent : NOT_RUN, compteurs null; invalide : UNVERIFIED.
 Le montage et le rapprochement avec le vrai Test restent NOT_RUN.
+
+## Cadence des scans et rapport ZAP importable — 20/12/2026
+
+Décision du propriétaire du 20/12/2026, alignée sur Site Alban et le
+collecteur nabla-compose (05:50 UTC) :
+
+- **Trivy SCA** (`Docker CI`) : cron quotidien `0 3 * * *` ; l'artefact
+  `defectdojo-fastapi-trivy-<sha>` (unique membre `trivy-results.json`,
+  rétention 3 jours) est produit sur chaque run `schedule`/`workflow_dispatch`
+  de `master`. La publication d'image (GHCR/Docker Hub) reste limitée au cron
+  hebdomadaire `0 6 * * 3` via `github.event.schedule`.
+- **ZAP** (`OWASP ZAP Web and API`) : un seul cron hebdomadaire `0 4 * * 1`
+  couvrant TrueNAS (via Cloudflare Access) et FastAPI Cloud ; l'appel
+  post-merge de `Master red remediation` reste événementiel. Rétention 7 jours.
+- Le job `defectdojo_report` agrège les parties minimisées
+  (`zap-fastapi-part-truenas`, `zap-fastapi-part-cloud`) et publie
+  `zap-fastapi-report-<run_id>`, unique membre `report_json.json` au profil
+  partagé `{"site": [{"@name": "https://<hôte>", "alerts": [{"pluginid",
+  "riskcode": "3", "alert": "ZAP passive rule <id>"}]}]}` : une entrée par
+  origine autorisée, alertes HIGH seulement, sans URL, instance, preuve,
+  requête/réponse, cookie ni en-tête. Minimiseur :
+  `scripts/security/zap_minimize.py` (copie de `validate_minimized` du contrat
+  nabla-compose `scripts/security/zap_report_contract.py`) ; toute partie non
+  canonique fait échouer la fusion et rien n'est téléversé.
+- Une origine absente du rapport signifie « non scannée » (préflight refusé ou
+  scan sauté), jamais « corrigée ». Collecte réelle sur TrueNAS : NOT_RUN.

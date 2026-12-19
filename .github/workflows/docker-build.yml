@@ -13,7 +13,10 @@ on:
         required: false
       CI_PIP_GITLABNABLA_TOKEN:
         required: false
+  # Trivy SCA quotidien pour le collecteur DefectDojo (05:50 UTC) ; la publication
+  # d'image reste limitée au cron hebdomadaire du mercredi (contrat du 20/12/2026).
   schedule:
+    - cron: "0 3 * * *"
     - cron: "0 6 * * 3"
   workflow_dispatch:
 
@@ -46,14 +49,14 @@ jobs:
         uses: docker/setup-buildx-action@37fe631027851001ddb9b187196cc803df7f5f0e # v4.3.0
 
       - name: Login to Docker Hub
-        if: github.event_name == 'schedule' && env.DOCKER_USERNAME != '' && env.DOCKER_PASSWORD != ''
+        if: github.event_name == 'schedule' && github.event.schedule == '0 6 * * 3' && env.DOCKER_USERNAME != '' && env.DOCKER_PASSWORD != ''
         uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
         with:
           username: ${{ env.DOCKER_USERNAME }}
           password: ${{ env.DOCKER_PASSWORD }}
 
       - name: Login to GitHub Container Registry
-        if: github.event_name == 'schedule'
+        if: github.event_name == 'schedule' && github.event.schedule == '0 6 * * 3'
         uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
         with:
           registry: ghcr.io
@@ -87,13 +90,13 @@ jobs:
         run: docker image inspect "${GHCR_TAG}" --format='{{.Size}} bytes'
 
       - name: Push image to GHCR
-        if: github.event_name == 'schedule'
+        if: github.event_name == 'schedule' && github.event.schedule == '0 6 * * 3'
         env:
           GHCR_TAG: ${{ steps.meta.outputs.ghcr_tag }}
         run: docker push "${GHCR_TAG}"
 
       - name: Push image to Docker Hub
-        if: github.event_name == 'schedule' && env.DOCKER_USERNAME != '' && env.DOCKER_PASSWORD != ''
+        if: github.event_name == 'schedule' && github.event.schedule == '0 6 * * 3' && env.DOCKER_USERNAME != '' && env.DOCKER_PASSWORD != ''
         env:
           GHCR_TAG: ${{ steps.meta.outputs.ghcr_tag }}
         shell: bash
@@ -182,9 +185,9 @@ jobs:
           set -euo pipefail
           trivy convert --format sarif --output trivy-results.sarif trivy-results.json
 
-      # Reuse the existing weekly/manual Docker CI scan. Native vulnerability
-      # JSON goes to one private collector source; never publish secret/DAST
-      # evidence, and do not start extra scheduled CI.
+      # Publié à chaque run planifié (quotidien et hebdomadaire) ou manuel de master.
+      # Le JSON natif de vulnérabilités va à une seule source privée du collecteur ;
+      # jamais de preuve de secret ni de DAST.
       - name: Publish native Trivy report for LAN collector
         if: ${{ github.ref == 'refs/heads/master' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && steps.trivy_publication.outcome == 'success' }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
