@@ -1,3 +1,10 @@
+# [1.78.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.77.1...1.78.0) (2026-12-19)
+
+
+### Features
+
+* **model-eval:** GPT-5.4, GPT-6 Astra et suites homelab, sécurité, agentique ([#585](https://github.com/AlbanAndrieu/fastapi-sample/issues/585)) ([524ca12](https://github.com/AlbanAndrieu/fastapi-sample/commit/524ca12ab9dcf1c2f64fbbdb5cd2d06b76fbca51))
+
 ## [1.77.1](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.77.0...1.77.1) (2026-12-19)
 
 
