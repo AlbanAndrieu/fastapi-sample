@@ -2,9 +2,7 @@
 
 Procedure for the bounded `check_model_security` MCP tool and
 `POST /v1/mcp/ops/model-security/check` delivered by
-[#486](https://github.com/AlbanAndrieu/fastapi-sample/pull/486). The status and
-the next acceptance proof live only in the
-[engineering roadmap](../engineering-roadmap.md) (row **AISEC-01**).
+[#486](https://github.com/AlbanAndrieu/fastapi-sample/pull/486). La roadmap conserve l'état et les preuves (AISEC-01/02/03) ; le [backlog OpenSpec](../../openspec/changes/add-mcp-deception-controls/tasks.md) porte les résidus et leurs critères de sortie. Cette procédure ne crée pas une deuxième liste de tâches.
 
 ## Runtime prerequisites
 
