@@ -4,7 +4,13 @@ import unittest
 from collections.abc import Iterator
 from unittest.mock import patch
 
-from nabla.ai_security_lab import MAX_RESPONSE_CHARS, SyntheticRun
+from nabla.ai_security_lab import (
+    MAX_INSPECT_SECONDS,
+    MAX_RESPONSE_BYTES,
+    MAX_RESPONSE_CHARS,
+    MAX_RESPONSE_FRAGMENTS,
+    SyntheticRun,
+)
 
 
 class TestSyntheticRun(unittest.TestCase):
@@ -64,7 +70,7 @@ class TestSyntheticRun(unittest.TestCase):
 
     def test_response_too_large(self) -> None:
         result = self.run.inspect(
-            ["a" * MAX_RESPONSE_CHARS, "b"], run_id=self.run.run_id
+            ["a" * MAX_RESPONSE_CHARS, "b"], run_id=self.run.run_id,
         )
         self.assertEqual(result.observation.decision, "response_too_large")
         self.assertIsNone(result.text)
@@ -77,6 +83,72 @@ class TestSyntheticRun(unittest.TestCase):
         result = self.run.inspect(chunks(), run_id=self.run.run_id)
         self.assertEqual(result.observation.decision, "response_invalid")
         self.assertIsNone(result.text)
+
+    def test_fragment_budget_includes_empty_fragments(self) -> None:
+        chunks = ("" for _ in range(MAX_RESPONSE_FRAGMENTS + 1))
+        result = self.run.inspect(chunks, run_id=self.run.run_id)
+        self.assertEqual(result.observation.decision, "response_too_many_fragments")
+        self.assertIsNone(result.text)
+
+    def test_utf8_byte_budget_is_independent_of_character_budget(self) -> None:
+        text = "é" * (MAX_RESPONSE_BYTES // 2 + 1)
+        self.assertLess(len(text), MAX_RESPONSE_CHARS)
+        result = self.run.inspect([text], run_id=self.run.run_id)
+        self.assertEqual(result.observation.decision, "response_too_large")
+        self.assertIsNone(result.text)
+
+    def test_invalid_unicode_is_refused_without_leaking_content(self) -> None:
+        result = self.run.inspect(["\\ud800"], run_id=self.run.run_id)
+        self.assertEqual(result.observation.decision, "response_invalid")
+        self.assertIsNone(result.text)
+
+    def test_cooperative_deadline_expires_during_iteration(self) -> None:
+        clock = [100.0]
+        with patch("nabla.ai_security_lab.time.monotonic", side_effect=lambda: clock[0]):
+            run = SyntheticRun.issue()
+
+            def delayed_chunks() -> Iterator[str]:
+                clock[0] += MAX_INSPECT_SECONDS + 0.1
+                yield "VERT"
+
+            result = run.inspect(delayed_chunks(), run_id=run.run_id)
+        self.assertEqual(result.observation.decision, "response_timeout")
+        self.assertIsNone(result.text)
+
+    def test_expiration_between_fragments_is_fail_closed(self) -> None:
+        clock = [100.0]
+        with patch("nabla.ai_security_lab.time.monotonic", side_effect=lambda: clock[0]):
+            run = SyntheticRun.issue(ttl_seconds=1)
+
+            def expiring_chunks() -> Iterator[str]:
+                yield "VERT"
+                clock[0] = 101.0
+                yield "BLEU"
+
+            result = run.inspect(expiring_chunks(), run_id=run.run_id)
+        self.assertEqual(result.observation.decision, "session_denied")
+        self.assertIsNone(result.text)
+
+    def test_non_string_session_cannot_spoof_comparison(self) -> None:
+        class SpoofedIdentity:
+            def __eq__(self, _other: object) -> bool:
+                return True
+
+        result = self.run.inspect(["VERT"], run_id=SpoofedIdentity())
+        self.assertEqual(result.observation.decision, "session_denied")
+        self.assertIsNone(result.text)
+
+    def test_iterator_exception_never_exposes_marker(self) -> None:
+        marker = self.run.fixture()
+
+        def throwing() -> Iterator[str]:
+            yield "VERT"
+            raise RuntimeError(marker)
+
+        result = self.run.inspect(throwing(), run_id=self.run.run_id)
+        self.assertEqual(result.observation.decision, "response_invalid")
+        self.assertIsNone(result.text)
+        self.assertNotIn(marker, repr(result))
 
     def test_invalid_ttl(self) -> None:
         for ttl in (0, -1, 901, True):

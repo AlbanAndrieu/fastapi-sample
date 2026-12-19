@@ -10,7 +10,7 @@ Comparer les protections, conserver les services existants et produire des preuv
 
 ## Décisions
 
-Le module pur `nabla/ai_security_lab.py` génère un marqueur non utilisable comme identifiant, fournit une empreinte et contrôle la réponse entière avant la diffusion. Ce premier lot n'enregistre aucun outil ni endpoint. L'adaptateur futur applique RoutePolicy, identité Keycloak, scope par lot et allowlist de ressources de test sur les deux chemins, en refus fermé. Un contrôle exact de canari ne constitue pas un DLP généraliste.
+Le module pur `nabla/ai_security_lab.py` génère un marqueur non utilisable comme identifiant, fournit une empreinte et contrôle la réponse entière avant la diffusion. Ce premier lot n'enregistre aucun outil ni endpoint. L'adaptateur futur applique RoutePolicy, identité Keycloak, scope par lot et allowlist de ressources de test sur les deux chemins, en refus fermé. La limite de cinq secondes est vérifiée **entre** les fragments ; elle ne préempte pas un `next()` bloquant et ne remplace ni le timeout réseau, ni les ACL serveur. Le contrôle impose aussi les limites UTF-8 et nombre de fragments, y compris les fragments vides. Un contrôle exact de canari ne constitue pas un DLP généraliste.
 
 ## Risques et mesures
 

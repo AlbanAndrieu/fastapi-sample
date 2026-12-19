@@ -8,6 +8,10 @@ from dataclasses import dataclass, field
 from uuid import uuid4
 
 MAX_RESPONSE_CHARS = 16_384
+MAX_RESPONSE_BYTES = 16_384
+MAX_RESPONSE_FRAGMENTS = 256
+# Cooperative deadline: the eventual HTTP/MCP adapter must also bound a blocking read.
+MAX_INSPECT_SECONDS = 5.0
 MAX_TTL_SECONDS = 900
 
 
@@ -72,30 +76,41 @@ class SyntheticRun:
         return LabResult(LabObservation(self.run_id, self.fingerprint, decision), text)
 
     def inspect(self, chunks: Iterable[object], *, run_id: str) -> LabResult:
-        """Contrôle avant diffusion, fragments assemblés, réponse bornée.
+        """Contrôle coopératif avant diffusion, borné en temps, octets et fragments.
 
-        Une erreur, un dépassement ou une session inactive bloque la réponse.
-        Aucun fragment n'est envoyé avant le contrôle final.
+        Ne protège pas contre un producteur bloqué dans next() : l'adaptateur
+        réseau futur doit appliquer un timeout indépendant, sans streaming
+        côté client avant réception de la décision.
         """
-        if run_id != self.run_id or not self._active():
+        if type(run_id) is not str or run_id != self.run_id or not self._active():
             return self._result("session_denied")
+        deadline = min(self._expires_at, time.monotonic() + MAX_INSPECT_SECONDS)
         parts: list[str] = []
         size = 0
+        byte_size = 0
         try:
-            for chunk in chunks:
+            for index, chunk in enumerate(chunks, 1):
                 if not self._active():
                     return self._result("session_denied")
+                if time.monotonic() >= deadline:
+                    return self._result("response_timeout")
+                if index > MAX_RESPONSE_FRAGMENTS:
+                    return self._result("response_too_many_fragments")
                 if not isinstance(chunk, str):
                     return self._result("response_invalid")
-                if not chunk:
-                    continue
                 size += len(chunk)
-                if size > MAX_RESPONSE_CHARS:
+                byte_size += len(chunk.encode("utf-8"))
+                if size > MAX_RESPONSE_CHARS or byte_size > MAX_RESPONSE_BYTES:
                     return self._result("response_too_large")
-                parts.append(chunk)
+                if chunk:
+                    parts.append(chunk)
         except Exception:
             return self._result("response_invalid")
-        if not self._active() or self._marker is None:
+        if not self._active():
+            return self._result("session_denied")
+        if time.monotonic() >= deadline:
+            return self._result("response_timeout")
+        if self._marker is None:
             return self._result("session_denied")
         text = "".join(parts)
         if self._marker in text:
