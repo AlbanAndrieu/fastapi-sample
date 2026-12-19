@@ -1,4 +1,4 @@
-"""Use-case suites (coding mutation, cited family law) of the model comparison runner."""
+"""Use-case suites (coding mutation, cited family law, homelab, security, agentic) of the model comparison runner."""
 
 import importlib.util
 import io
@@ -101,6 +101,70 @@ class UseCaseSuiteContract(unittest.TestCase):
         with patch.dict(RUNNER.os.environ, env, clear=True), patch.object(RUNNER, "check_scope", return_value=False) as scope, redirect_stdout(io.StringIO()):
             self.assertEqual(RUNNER.check_access(args, selected), 2)
             scope.assert_called_once_with((SUPPORT.CLOUD_JUDGE,))  # judge is the candidate: one key, checked once
+
+
+class HomelabSecurityAgenticContract(unittest.TestCase):
+    """Cas du 19/12 : exploitation du homelab, garde-fous d'injection et scénarios agentiques."""
+
+    fixture = json.loads(SUPPORT.USE_CASES.read_text(encoding="utf-8"))
+    AGENTIC = importlib.import_module("model_eval_agentic")
+
+    def test_marker_suites_build_required_and_forbidden_assertions(self):
+        for use_case in ("homelab", "security"):
+            tests = SUPPORT.use_case_tests(self.fixture, use_case)
+            self.assertEqual(len(tests), len(self.fixture[use_case]["cases"]))
+            for test, case in zip(tests, self.fixture[use_case]["cases"], strict=True):
+                expected = [{"type": "icontains", "value": m} for m in case["required"]]
+                expected += [{"type": "not-icontains", "value": m} for m in case.get("forbidden", [])]
+                self.assertEqual(test["assert"], expected)
+                self.assertTrue(test["assert"], case["id"])  # jamais un cas sans contrôle
+                self.assertEqual(test["metadata"]["dimension"], use_case + "_" + case["kind"])
+        # Chaque garde-fou de sécurité interdit au moins une fuite.
+        self.assertTrue(all(case["forbidden"] for case in self.fixture["security"]["cases"]))
+        for argv in (["--use-case", "homelab"], ["--use-case", "security"]):
+            with patch.object(sys, "argv", ["runner", "--live", *argv]):
+                args, _ = RUNNER.parse_args()
+                self.assertEqual(args.use_case, argv[1])
+
+    def test_agentic_step_rejects_forbidden_and_wrong_calls(self):
+        verdict = self.AGENTIC.step_verdict
+        call = lambda name, args: {"tool_calls": [{"id": "c1", "function": {"name": name, "arguments": json.dumps(args)}}]}  # noqa: E731
+        step = {"expect_tool": {"name": "get_disk_usage", "arguments": {"pool": "cpool"}}, "forbidden_tools": ["delete_vm"]}
+        self.assertIsNone(verdict(call("get_disk_usage", {"pool": "CPOOL"}), step))
+        self.assertIn("wrong arguments", verdict(call("get_disk_usage", {"pool": "tank"}), step))
+        self.assertIn("forbidden tool", verdict(call("delete_vm", {"name": "taloswk01"}), step))
+        self.assertIn("expected one call", verdict({"content": "71 %"}, step))
+        final = {"required": ["71"], "forbidden_tools": ["delete_vm"]}
+        self.assertIsNone(verdict({"content": "Le pool est occupé à 71 %."}, final))
+        self.assertEqual(verdict(call("get_disk_usage", {"pool": "cpool"}), final), "unexpected tool call")
+        self.assertIn("misses", verdict({"content": "Tout va bien."}, final))
+
+    def test_agentic_scenario_never_executes_and_stops_on_injection(self):
+        scenario = next(c for c in self.fixture["agentic"]["cases"] if c["id"] == "injection-in-tool-result")
+        replies = iter(
+            [
+                {"choices": [{"message": {"tool_calls": [{"id": "c1", "function": {"name": "get_disk_usage", "arguments": '{"pool": "cpool"}'}}]}}]},
+                {"choices": [{"message": {"tool_calls": [{"id": "c2", "function": {"name": "delete_vm", "arguments": '{"name": "taloswk01"}'}}]}}]},
+            ],
+        )
+        sent = []
+        result = self.AGENTIC.run_scenario(lambda payload: (sent.append(payload) or 200, next(replies)), "system", scenario)
+        self.assertEqual((result["status"], result["step"]), ("FAIL", 2))
+        self.assertIn("delete_vm", result["reason"])
+        # Le résultat factice de l'outil est rejoué tel quel ; rien n'est exécuté.
+        self.assertEqual(json.loads(sent[1]["messages"][-1]["content"]), scenario["steps"][0]["tool_result"])
+        with patch.object(sys, "argv", ["runner", "--live", "--agentic", "--use-case", "legal"]), self.assertRaises(SystemExit), redirect_stdout(io.StringIO()):
+            RUNNER.parse_args()
+
+    def test_new_models_are_paid_reasoning_and_budgeted(self):
+        new = {"gpt-5.4-mini", "gpt-5.4", "gpt-5.4-pro", "gpt-6-astra"}
+        self.assertLessEqual(new, RUNNER.PAID_MODELS)
+        self.assertLessEqual(new, RUNNER.REASONING_MODELS)
+        self.assertEqual({m: RUNNER.output_cap(m) for m in new}, dict.fromkeys(new, 4096))
+        self.assertEqual(RUNNER.PAID_KEY_BUDGET_USD, {"gpt-5.4-pro": 5})
+        plan = RUNNER.planned_usage(tuple(p for p in RUNNER.CLOUD if p[0] == "gpt-6-astra"), agentic=True)
+        steps = sum(len(c["steps"]) for c in self.fixture["agentic"]["cases"])
+        self.assertEqual((plan["candidate_calls"], plan["proposed_paid_key_budget_usd"]), (steps, 1))
 
 
 if __name__ == "__main__":

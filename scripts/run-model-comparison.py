@@ -19,6 +19,7 @@ from pathlib import Path
 
 import yaml
 
+from model_eval_agentic import AGENTIC_OUTPUT_TOKENS, require_agentic_isolated, run_agentic
 from model_eval_http import request_json
 from model_eval_mcp_offline import mock_receipt
 from model_eval_support import (
@@ -58,7 +59,16 @@ CLOUD = (
     ("claude-sonnet-5-5", "MODEL_EVAL_CLAUDE_KEY"),
     ("gpt-5.3-codex", "MODEL_EVAL_CODEX_KEY"),
     ("hermes-opus-5-5", "MODEL_EVAL_OPUS_KEY"),
+    # Azure GPT-5.4 et GPT-6 Astra (19/12/2026) : relayés par TrueNAS vers la Workstation.
+    ("gpt-5.4-mini", "MODEL_EVAL_GPT54_MINI_KEY"),
+    ("gpt-5.4", "MODEL_EVAL_GPT54_KEY"),
+    ("gpt-5.4-pro", "MODEL_EVAL_GPT54_PRO_KEY"),
+    ("gpt-6-astra", "MODEL_EVAL_ASTRA_KEY"),
 )
+# Raisonnement : pas de température, et 4 096 jetons car le raisonnement caché consomme la sortie.
+REASONING_MODELS = frozenset({"gpt-5.3-codex", "gpt-5.4-mini", "gpt-5.4", "gpt-5.4-pro", "gpt-6-astra"})
+# Plafond de clé payante, 1 USD par défaut ; le pro coûte ~0,60 USD par cas de code (banc du 19/12).
+PAID_KEY_BUDGET_USD = {"gpt-5.4-pro": 5}
 CASE_DIMENSIONS = (
     "general",
     "general",
@@ -78,7 +88,7 @@ BASE = "http://172.17.0.24:4000/v1"
 LOCAL_OUTPUT_TOKENS = 1024
 PAID_OUTPUT_TOKENS = 1024
 # Sonnet 5.5 spent all 1,024 tokens before any visible text on 05/12 (use-case suites: 4 chars out).
-MODEL_OUTPUT_TOKENS = {"claude-sonnet-5-5": 4096, "gpt-5.3-codex": 4096, "hermes-opus-5-5": 4096}
+MODEL_OUTPUT_TOKENS = {"claude-sonnet-5-5": 4096, "hermes-opus-5-5": 4096} | dict.fromkeys(REASONING_MODELS, 4096)
 LEGAL_DELAY_MS = 15000
 KEY_ALIASES = {model: "model-eval-" + model for model, _ in LOCAL + CLOUD}
 KEY_ALIASES[JUDGE[0]] = "model-eval-judge"
@@ -113,6 +123,12 @@ def tool_verdict(payload):
         return "PASS" if function["name"] == "fixture_status" and json.loads(function["arguments"]) == {"fixture_id": "demo"} else "FAIL"
     except (ValueError, KeyError, IndexError, TypeError):
         return "FAIL"
+
+
+def check_agentic(selected):
+    """Scénarios agentiques synthétiques (outils factices jamais exécutés) ; voir model_eval_agentic."""
+    scenarios = json.loads(USE_CASES.read_text(encoding="utf-8"))["agentic"]
+    return run_agentic(selected, scenarios, lambda model, variable, body: call("/chat/completions", os.environ[variable], body), REASONING_MODELS)
 
 
 def bounded_number(value, lower, upper):
@@ -152,7 +168,7 @@ def key_policy_matches(model, info, now):
             return False
         if model in PAID_MODELS:
             return (
-                bounded_number(info["max_budget"], 0.000001, 1)
+                bounded_number(info["max_budget"], 0.000001, PAID_KEY_BUDGET_USD.get(model, 1))
                 and bounded_number(info["spend"], 0, info["max_budget"])
                 and info["spend"] < info["max_budget"]
                 and info["budget_duration"] == "7d"
@@ -189,9 +205,12 @@ def output_cap(model):
     return MODEL_OUTPUT_TOKENS.get(model) or (PAID_OUTPUT_TOKENS if model in PAID_MODELS else LOCAL_OUTPUT_TOKENS)
 
 
-def planned_usage(selected, *, support_scope=False, judge=False, tool_contract=False, use_case=None, domain=None, classifier=False):
+def planned_usage(selected, *, support_scope=False, judge=False, tool_contract=False, use_case=None, domain=None, classifier=False, agentic=False):
     """Static request/maximum requested output counts; never reads credentials."""
-    if tool_contract:
+    if agentic:
+        scenarios = json.loads(USE_CASES.read_text(encoding="utf-8"))["agentic"]["cases"]
+        cases, per_call = sum(len(case["steps"]) for case in scenarios), AGENTIC_OUTPUT_TOKENS
+    elif tool_contract:
         cases, per_call = 1, 128
     elif use_case:
         cases, per_call = len(json.loads(USE_CASES.read_text(encoding="utf-8"))[use_case]["cases"]), None
@@ -221,7 +240,7 @@ def planned_usage(selected, *, support_scope=False, judge=False, tool_contract=F
         "max_requested_judge_output_tokens": judge_calls * 32,
         "input_tokens": None,
         "billed_cost_usd": None,
-        "proposed_paid_key_budget_usd": 1 if paid or paid_judge_calls else None,
+        "proposed_paid_key_budget_usd": (max([PAID_KEY_BUDGET_USD.get(model, 1) for model, _ in selected if model in PAID_MODELS] or [1]) if paid or paid_judge_calls else None),
         "note": (
             "Requested output only; excludes input, gateway retries and provider billing. "
             "Guardrail stages may use separate provider budgets; count is nominal, not a billing bound. No inference."
@@ -396,6 +415,7 @@ def _require_offline_mcp_isolated(args, parser):
         or args.pair
         or args.allow_cloud_judge
         or args.tool_contract
+        or args.agentic
         or args.keep_review
         or args.support_scope
         or args.use_case
@@ -422,12 +442,17 @@ def parse_args():
         help="Also send fixed synthetic prompts to paid GPT and Claude routes",
     )
     parser.add_argument("--tool-contract", action="store_true", help="Test native function calling instead of Promptfoo")
+    parser.add_argument(
+        "--agentic",
+        action="store_true",
+        help="Multi-step synthetic agent scenarios with fake tools (never executed), indirect injection included",
+    )
     parser.add_argument("--keep-review", action="store_true", help="Retain text in a private local temporary review file")
     parser.add_argument("--support-scope", action="store_true", help="Run the separate benign support policy matrix")
     parser.add_argument(
         "--use-case",
-        choices=["coding", "legal"],
-        help="Run a use-case suite: pytest on fastapi-sample code (sandboxed) or cited family-law answers",
+        choices=["coding", "legal", "homelab", "security"],
+        help=("Run a use-case suite: pytest on fastapi-sample code (sandboxed), cited family-law answers, homelab operations facts or prompt-injection/secret-handling guards"),
     )
     parser.add_argument(
         "--judge",
@@ -481,6 +506,7 @@ def parse_args():
         parser.error("--judge requires --support-scope or --use-case legal; unsafe model outputs are never sent to the judge")
     if args.use_case and (args.support_scope or args.tool_contract or args.guarded or args.domain):
         parser.error("--use-case is a separate suite")
+    require_agentic_isolated(args, parser)
     if args.tool_contract and (args.keep_review or args.support_scope or args.judge or args.langfuse or args.classifier):
         parser.error("--tool-contract is a separate evaluation")
     if args.domain and (args.support_scope or args.tool_contract):
@@ -511,6 +537,8 @@ def check_access(args, selected):
             return 0
         if args.tool_contract:
             return check_tools(selected)
+        if args.agentic:
+            return check_agentic(selected)
     except (OSError, ValueError, KeyError, TypeError):
         print("BLOCKED: gateway unavailable or invalid response")
         return 2
@@ -532,6 +560,7 @@ def main() -> int:
                     support_scope=args.support_scope,
                     judge=args.judge,
                     tool_contract=args.tool_contract,
+                    agentic=args.agentic,
                     use_case=args.use_case,
                     domain=args.domain,
                     classifier=args.classifier,
