@@ -4,6 +4,7 @@ name: OpenSpec validation
 on:
   pull_request:
     branches: [master]
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - "openspec/**"
       - "docs/engineering-roadmap.md"
@@ -20,6 +21,7 @@ concurrency:
 jobs:
   validate:
     name: Validate OpenSpec contracts (strict)
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
