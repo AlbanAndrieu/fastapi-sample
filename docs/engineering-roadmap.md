@@ -37,6 +37,7 @@
 | **AISEC-01/02/03** | **FastAPI/Compose** ; pilote existant et suite historique conservés, nouveau canari CODED et bornes renforcées, 16 tests ciblés offline, PR #582 fusionnée. Résidus et preuves : [add-mcp-deception-controls](../openspec/changes/add-mcp-deception-controls/tasks.md) ; H04 BLOCKED pour recette connectée. [Procédure](runbooks/model-security-eval-pilot.md). |
 | **H21 · F16 FreshRSS** | **Compose** : cron unique, secret HMAC, fraîcheur et expiration ; **FastAPI** : prompt Langfuse `production`, LiteLLM, publication et GET Cloud `state=published` récents. Aucune activation du Site avant preuve. [Recette](runbooks/freshrss-ai-publication.md). |
 | **F15/F17/F18 · intégrations** | **FastAPI/Compose** : scopes GitHub App, MCP/Keycloak, Slack/Apprise, budgets ; tests de refus et absence de secrets dans les logs. |
+| **ARCH-01 · raisons des UNKNOWN** | **FastAPI** : `GET /api/site/health/v2` ajoute `reason` (énumération fermée, seulement si `unknown`) ; cycle de vie du label catalogue `albandrieu.com/operational-state` > ambiguïté > preuve périmée > non observé, calculable sur Cloud (catalogue V2 + relais). CODED/TESTED (tests unitaires offline). **Site Alban** : afficher la raison sur `/architecture` ; DEPLOYED `NOT_RUN`, cadence du relais inchangée. |
 | **PT-01 · pass-triage commun** | **OpenClaw/FastAPI** : prouver parité des reçus H05/H17 et des portes L1/L2/L3 au même SHA avant de remplacer le CLI natif ; aucun accès LAN implicite. |
 
 ## P2 — Dette suivie et décisions différées

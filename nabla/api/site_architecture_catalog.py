@@ -47,6 +47,7 @@ _CRITICALITY_LABELS = (
     "albandrieu.com/business-criticality",
 )
 _SPEC_SCALARS = ("type", "lifecycle")
+OPERATIONAL_STATE_LABEL = "albandrieu.com/operational-state"
 _SPEC_REFS = ("owner", "system", "domain", "subcomponentOf")
 _SPEC_RELATIONS = ("dependsOn", "consumesApis", "providesApis", "children")
 
@@ -307,6 +308,24 @@ async def fetch_site_catalog_v2() -> SiteArchitectureCatalogV2:
 async def fetch_catalog_v2_source() -> dict[str, Any]:
     """Revision-verified entities.json for server-side readers (route intent)."""
     return (await _fetch_verified_catalog_v2())[0]
+
+
+def operational_state(entity: Any) -> str | None:
+    """Label d'état opérationnel (active, planned, disabled, retired) d'une entité source."""
+    metadata = entity.get("metadata") if isinstance(entity, dict) else None
+    labels = metadata.get("labels") if isinstance(metadata, dict) else None
+    value = labels.get(OPERATIONAL_STATE_LABEL) if isinstance(labels, dict) else None
+    return value if isinstance(value, str) else None
+
+
+def operational_states(raw: object) -> dict[str, str]:
+    """entityRef -> état opérationnel, lu dans l'entities.json vérifié (LAN et Cloud)."""
+    entities = raw.get("entities") if isinstance(raw, dict) else None
+    return {
+        entity["entityRef"]: state
+        for entity in (entities if isinstance(entities, list) else ())
+        if isinstance(entity, dict) and isinstance(entity.get("entityRef"), str) and (state := operational_state(entity)) is not None
+    }
 
 
 def reset_site_catalog_v2_cache() -> None:
