@@ -20,7 +20,7 @@ sont pas terminées. Une spec dans `changes/` est une cible, non l'état
 déployé. Les specs acceptées rejoignent `specs/` lors de l'archivage revu.
 
 Les roadmaps restent les index des priorités, identifiants historiques,
-responsabilités, blocages et reçus. Pour les lots DECEPTION/AISEC migrés,
+responsabilités, blocages et reçus. Pour tous les lots migrés,
 `changes/<id>/tasks.md` est le seul backlog détaillé ; conserver les IDs
 TP/HP/W15/AISEC/A9 et les preuves historiques sans recréer de tâches.
 Écrire les propositions, décisions et scénarios en français ; seuls les
@@ -29,3 +29,24 @@ structure, pas la sécurité ni la réalité du runtime.
 
 Aucune modification de service, d'identité, de réseau, d'OS ou activation
 issue de cette initialisation. Appliquer les gates locales et les PR Draft.
+
+## Correspondance des chantiers restants — 19 décembre 2026
+
+La [roadmap FastAPI](../docs/engineering-roadmap.md) demeure la source de vérité pour l'ordre, les preuves reçues et les statuts. Les changements ci-dessous sont **ouverts**, documentent des résidus exécutables et ne valent jamais `ACCEPTED` par leur simple présence.
+
+| Porte ou lot | Changement OpenSpec | Responsable principal |
+| --- | --- | --- |
+| H17/F11 — Catalogue V2 | [receive-catalog-v2-h17](changes/receive-catalog-v2-h17/tasks.md) | FastAPI / Compose / Site |
+| H05/F03/F09 — Résidus après ACCEPTED | [close-relay-residuals-h05](changes/close-relay-residuals-h05/tasks.md) | FastAPI / Compose |
+| H13/F10 — CTEM, SAST/DAST, crypto | [receive-ctem-crypto-h13](changes/receive-ctem-crypto-h13/tasks.md) | FastAPI / Compose / DefectDojo |
+| H10/RUN-01 — TrueNAS/Gatus | [accept-truenas-profiles-h10](changes/accept-truenas-profiles-h10/tasks.md) | Compose ; FastAPI UI |
+| H16 — ESO et Keycloak | [verify-keycloak-eso-h16](changes/verify-keycloak-eso-h16/tasks.md) | Compose ; FastAPI auth |
+| H04 — Isolation Deception | [prove-deception-isolation-h04](changes/prove-deception-isolation-h04/tasks.md) ; [projection privée](changes/add-deception-evidence-projection/tasks.md) | Compose ; FastAPI reçus |
+| H19 → H18 — HAOS / IoT | [verify-haos-iot-h19-h18](changes/verify-haos-iot-h19-h18/tasks.md) | Compose/HAOS |
+| F01/F06, F02/F08, H14/F07 — UI/mesures | [verify-ui-runtime-observability-p1](changes/verify-ui-runtime-observability-p1/tasks.md) | FastAPI / Compose |
+| H21/F16 — FreshRSS/LLM | [verify-freshrss-publishing-h21](changes/verify-freshrss-publishing-h21/tasks.md) | Compose / FastAPI |
+| AISEC-01/02/03 — Benchmark | [evaluate-model-security-aisec](changes/evaluate-model-security-aisec/tasks.md) ; [canaris MCP existants](changes/add-mcp-deception-controls/tasks.md) | FastAPI / Compose |
+| F15/F17/F18, PT-01 — Factory, intégrations | [verify-integrations-agent-parity-p1](changes/verify-integrations-agent-parity-p1/tasks.md) | FastAPI / OpenClaw |
+| P2 — RoutePolicy/CI/contrat de topologie | [harden-routepolicy-ci-p2](changes/harden-routepolicy-ci-p2/tasks.md) | FastAPI / Compose |
+
+**Ordre global conservé** : H17 → H05 (résidu d'une porte déjà acceptée) → H13 → H10 → H16 → H04 → H19 → H18 ; H10 conditionne H04/H16, H19 précède H18. P1/P2 sont des lots conditionnels, jamais une autorisation d'activation. IPv6 Freebox/R7000, médias et upgrades non indispensables restent différés dans Compose, sans nouvelle spec active ici.

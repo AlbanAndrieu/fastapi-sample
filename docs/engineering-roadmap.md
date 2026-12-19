@@ -6,6 +6,8 @@
 
 ## Règles de réception et nettoyage
 
+**Suivi des chantiers par OpenSpec :** [index des changements actifs](../openspec/README.md). Les exigences et tâches non closes y sont détaillées par lot, tandis que ce fichier garde les priorités, preuves et décisions de réception ; le code déjà livré n'est pas à refaire.
+
 `CODED` = code versionné ; `TESTED` = tests réussis au SHA ; `DEPLOYED` = image/digest effectivement observés ; `ACCEPTED` = recette indépendante, datée et réussie. Fusion Git, CI verte, `STALE`, `DENIED`, `SKIPPED` et `NOT_RUN` ne sont pas interchangeables. Pas de `DOWN` ou `OK` inféré d'une sonde absente. La preuve inclut heure UTC, environnement, SHA/image, `entityRef`, `catalogRevision`, provenance, résultat attendu/réel et rollback.
 
 **Suppression du backlog actif :** ne pas rouvrir les changements de code déjà fusionnés. Les tests de réception manquants demeurent sous leur porte Hxx ; les PR et incidents historiques ne constituent pas une deuxième liste de tâches. [Archive de référence](https://github.com/AlbanAndrieu/fastapi-sample/blob/64462bf225706dda86ad759b535aa1c9c6e4ff9e/docs/engineering-roadmap.md) · [Détails 13/12](archive/2026-12-13-fastapi-p1-and-h05-h17-h13-evidence.md) · [Backlog archivé](engineering-backlog.md).
