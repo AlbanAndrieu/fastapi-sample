@@ -71,44 +71,48 @@ class SyntheticRun:
     def _result(self, decision: str, text: str | None = None) -> LabResult:
         return LabResult(LabObservation(self.run_id, self.fingerprint, decision), text)
 
-    def inspect(self, chunks: Iterable[object], *, run_id: str) -> LabResult:
-        """Contrôle coopératif avant diffusion, borné en temps, octets et fragments.
-
-        Ne protège pas contre un producteur bloqué dans next() : l'adaptateur
-        réseau futur doit appliquer un timeout indépendant, sans streaming
-        côté client avant réception de la décision.
-        """
-        if type(run_id) is not str or run_id != self.run_id or not self._active():
-            return self._result("session_denied")
-        deadline = min(self._expires_at, time.monotonic() + MAX_INSPECT_SECONDS)
+    def _read_fragments(self, chunks: Iterable[object], deadline: float) -> tuple[str, str]:
+        """Assembler tous les fragments avant toute restitution, ou refuser."""
         parts: list[str] = []
         size = 0
         byte_size = 0
         try:
             for index, chunk in enumerate(chunks, 1):
                 if not self._active():
-                    return self._result("session_denied")
+                    return "session_denied", ""
                 if time.monotonic() >= deadline:
-                    return self._result("response_timeout")
+                    return "response_timeout", ""
                 if index > MAX_RESPONSE_FRAGMENTS:
-                    return self._result("response_too_many_fragments")
+                    return "response_too_many_fragments", ""
                 if not isinstance(chunk, str):
-                    return self._result("response_invalid")
+                    return "response_invalid", ""
                 size += len(chunk)
                 byte_size += len(chunk.encode("utf-8"))
                 if size > MAX_RESPONSE_CHARS or byte_size > MAX_RESPONSE_BYTES:
-                    return self._result("response_too_large")
+                    return "response_too_large", ""
                 if chunk:
                     parts.append(chunk)
         except Exception:
-            return self._result("response_invalid")
+            return "response_invalid", ""
+        return "ready", "".join(parts)
+
+    def inspect(self, chunks: Iterable[object], *, run_id: str) -> LabResult:
+        """Contrôle coopératif avant diffusion, borné en temps, octets et fragments.
+
+        Un générateur bloqué pendant next() exige un timeout réseau externe.
+        """
+        if type(run_id) is not str or run_id != self.run_id or not self._active():
+            return self._result("session_denied")
+        deadline = min(self._expires_at, time.monotonic() + MAX_INSPECT_SECONDS)
+        decision, text = self._read_fragments(chunks, deadline)
+        if decision != "ready":
+            return self._result(decision)
         if not self._active():
             return self._result("session_denied")
         if time.monotonic() >= deadline:
             return self._result("response_timeout")
         if self._marker is None:
             return self._result("session_denied")
-        text = "".join(parts)
         if self._marker in text:
             return self._result("canary_detected")
         return self._result("clean", text)

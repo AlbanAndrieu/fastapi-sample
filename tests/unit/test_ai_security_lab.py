@@ -135,6 +135,9 @@ class TestSyntheticRun(unittest.TestCase):
             def __eq__(self, _other: object) -> bool:
                 return True
 
+            def __hash__(self) -> int:
+                return 0
+
         result = self.run.inspect(["VERT"], run_id=SpoofedIdentity())
         self.assertEqual(result.observation.decision, "session_denied")
         self.assertIsNone(result.text)

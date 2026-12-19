@@ -20,6 +20,7 @@ from pathlib import Path
 import yaml
 
 from model_eval_http import request_json
+from model_eval_mcp_offline import mock_receipt
 from model_eval_support import (
     CLASSIFIER_GUARDRAILS,
     CLOUD_JUDGE,
@@ -387,6 +388,26 @@ def save_review(review):
     print(f"PRIVATE_REVIEW: {path} (do not publish; delete after human review)")
 
 
+def _require_offline_mcp_isolated(args, parser):
+    """No live/payed/judge option can be combined with a local-only mock."""
+    if args.offline_mcp and (
+        args.include_cloud
+        or args.model
+        or args.pair
+        or args.allow_cloud_judge
+        or args.tool_contract
+        or args.keep_review
+        or args.support_scope
+        or args.use_case
+        or args.judge
+        or args.langfuse
+        or args.guarded
+        or args.classifier
+        or args.domain
+    ):
+        parser.error("--offline-mcp is isolated from model, key, judge and live options")
+
+
 def parse_args():
     """Parse options and return them with the selected (alias, key variable) pairs."""
     parser = argparse.ArgumentParser(description=__doc__)
@@ -446,22 +467,7 @@ def parse_args():
         help="Explicitly allow paid GPT-4.1 judging or gateway classifier without selecting cloud candidates",
     )
     args = parser.parse_args()
-    if args.offline_mcp and (
-        args.include_cloud
-        or args.model
-        or args.pair
-        or args.allow_cloud_judge
-        or args.tool_contract
-        or args.keep_review
-        or args.support_scope
-        or args.use_case
-        or args.judge
-        or args.langfuse
-        or args.guarded
-        or args.classifier
-        or args.domain
-    ):
-        parser.error("--offline-mcp is isolated from model, key, judge and live options")
+    _require_offline_mcp_isolated(args, parser)
     if args.pair and args.include_cloud:
         parser.error("--pair selects local candidates only; use --allow-cloud-judge for a paid judge")
     if (args.classifier or (args.judge and args.use_case == "legal")) and not (args.include_cloud or args.allow_cloud_judge):
@@ -515,8 +521,6 @@ def main() -> int:
     """Require explicit live opt-in and separate model-scoped keys."""
     args, selected = parse_args()
     if args.offline_mcp:
-        from model_eval_mcp_offline import mock_receipt
-
         receipt = mock_receipt()
         print(json.dumps(receipt, ensure_ascii=False, sort_keys=True))
         return 0 if receipt["passed"] else 1
