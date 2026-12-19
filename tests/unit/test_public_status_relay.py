@@ -230,10 +230,9 @@ PARIS = ZoneInfo("Europe/Paris")
     ("now", "expected"),
     [
         (datetime(2026, 11, 26, 6, 59, tzinfo=timezone.utc), datetime(2026, 11, 26, 8, tzinfo=PARIS)),
-        (datetime(2026, 11, 26, 7, 0, tzinfo=timezone.utc), datetime(2026, 11, 26, 12, tzinfo=PARIS)),  # 08:00 is past
-        (datetime(2026, 11, 26, 13, 0, tzinfo=timezone.utc), datetime(2026, 11, 26, 18, tzinfo=PARIS)),
-        (datetime(2026, 11, 26, 17, 30, tzinfo=timezone.utc), datetime(2026, 11, 26, 21, tzinfo=PARIS)),
-        (datetime(2026, 11, 26, 20, 30, tzinfo=timezone.utc), datetime(2026, 11, 27, 8, tzinfo=PARIS)),
+        (datetime(2026, 11, 26, 7, 0, tzinfo=timezone.utc), datetime(2026, 11, 26, 9, tzinfo=PARIS)),  # 08:00 is past
+        (datetime(2026, 11, 26, 13, 0, tzinfo=timezone.utc), datetime(2026, 11, 26, 15, tzinfo=PARIS)),
+        (datetime(2026, 11, 26, 22, 30, tzinfo=timezone.utc), datetime(2026, 11, 27, 0, tzinfo=PARIS)),  # minuit
         (datetime(2026, 7, 1, 5, 59, tzinfo=timezone.utc), datetime(2026, 7, 1, 8, tzinfo=PARIS)),  # CEST
     ],
 )
@@ -251,8 +250,10 @@ def test_relayed_states_outlive_the_longest_gap_between_slots():
         # Same-tzinfo subtraction is wall-clock; compare real instants in UTC.
         gaps.append((following.astimezone(timezone.utc) - slot.astimezone(timezone.utc)).total_seconds())
         slot = following
-    # 21:00 -> 08:00 lasts 12 h on the autumn DST night.
-    assert max(gaps) == 12 * 3600
+    # Créneau horaire (décision du 20/12) : 2 h seulement la nuit du passage à
+    # l'heure d'hiver, et jamais deux réveils au même instant à l'heure d'été.
+    assert max(gaps) == 2 * 3600
+    assert min(gaps) == 3600
     assert max(gaps) + 1800 <= relay.TTL
     assert len(relay.WAKE_HOURS) <= relay._DAILY_SENDS
 
