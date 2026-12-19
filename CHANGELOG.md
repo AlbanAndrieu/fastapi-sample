@@ -1,3 +1,10 @@
+# [1.77.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.76.2...1.77.0) (2026-12-19)
+
+
+### Features
+
+* **aisec:** AI Security Lab V3 — OpenSpec en français ([#582](https://github.com/AlbanAndrieu/fastapi-sample/issues/582)) ([e64114a](https://github.com/AlbanAndrieu/fastapi-sample/commit/e64114a735bcd32f9a8b656274eac93a2f60093c))
+
 ## [1.76.2](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.76.1...1.76.2) (2026-12-18)
 
 
