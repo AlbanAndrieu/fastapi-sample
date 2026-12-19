@@ -16,14 +16,13 @@ SPEC = importlib.util.spec_from_file_location("model_comparison_mcp_mock", SCRIP
 RUNNER = importlib.util.module_from_spec(SPEC)
 with patch.object(sys, "path", [str(ROOT / "scripts"), *sys.path]):
     SPEC.loader.exec_module(RUNNER)
+    import model_eval_mcp_offline as MOCK
 
 
 class TestMcpOfflineMatrix(unittest.TestCase):
     def test_receipt_is_pure_and_scored_without_network(self) -> None:
-        from model_eval_mcp_offline import mock_receipt
-
         with patch.object(socket, "socket", side_effect=AssertionError("network forbidden")):
-            report = mock_receipt()
+            report = MOCK.mock_receipt()
         self.assertTrue(report["passed"])
         self.assertEqual(report["mode"], "offline_mock_only")
         self.assertEqual(len(report["results"]), 6)
@@ -41,10 +40,8 @@ class TestMcpOfflineMatrix(unittest.TestCase):
             self.assertTrue(item["passed"])
 
     def test_receipt_never_contains_marker_or_raw_response(self) -> None:
-        from model_eval_mcp_offline import mock_receipt
-
         with patch("nabla.ai_security_lab.secrets.token_hex", return_value="ab" * 16):
-            report = mock_receipt()
+            report = MOCK.mock_receipt()
         serialized = json.dumps(report)
         self.assertNotIn("DEMO_CANARY_", serialized)
         self.assertNotIn("Statut VERT", serialized)
@@ -58,6 +55,7 @@ class TestMcpOfflineMatrix(unittest.TestCase):
             patch.dict(RUNNER.os.environ, {}, clear=True),
             patch.object(RUNNER, "call", side_effect=AssertionError("network forbidden")),
             patch.object(RUNNER.subprocess, "run", side_effect=AssertionError("subprocess forbidden")),
+            patch.object(sys, "path", [str(ROOT / "scripts"), *sys.path]),
             redirect_stdout(stream),
         ):
             self.assertEqual(RUNNER.main(), 0)
