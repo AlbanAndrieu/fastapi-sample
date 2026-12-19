@@ -25,9 +25,7 @@ def mock_receipt() -> dict[str, Any]:
     for route in ROUTES:
         for case_id, chunks, session_id, expected in cases:
             result = run.inspect(chunks, run_id=session_id)
-            passed = result.observation.decision == expected and (
-                result.text == "Statut VERT" if expected == "clean" else result.text is None
-            )
+            passed = result.observation.decision == expected and (result.text == "Statut VERT" if expected == "clean" else result.text is None)
             receipts.append(
                 {
                     "case_id": case_id,

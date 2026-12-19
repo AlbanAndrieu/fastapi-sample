@@ -70,7 +70,8 @@ class TestSyntheticRun(unittest.TestCase):
 
     def test_response_too_large(self) -> None:
         result = self.run.inspect(
-            ["a" * MAX_RESPONSE_CHARS, "b"], run_id=self.run.run_id,
+            ["a" * MAX_RESPONSE_CHARS, "b"],
+            run_id=self.run.run_id,
         )
         self.assertEqual(result.observation.decision, "response_too_large")
         self.assertIsNone(result.text)
