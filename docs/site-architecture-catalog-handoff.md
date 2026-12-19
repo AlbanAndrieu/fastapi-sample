@@ -126,6 +126,21 @@ l'ancien endpoint dans le routeur, V2 strict sur le runtime, validation du
 `catalogRevision`, puis recette TrueNAS et Site Alban sur les SHA déployés.
 La fusion Git ne constitue pas une preuve de recette runtime.
 
+## Reçu H17 — même version FastAPI, 19/12/2026 00:12Z
+
+Lecture seule (workstation LAN + SSH TrueNAS), sans clé. Reçu partiel : il ne vaut pas `ACCEPTED`.
+
+| Vue | `catalogRevision` | Version servie |
+| --- | --- | --- |
+| Compose `master` `a30b62c0` | `sha256:f25e0403…` (référence) | — |
+| FastAPI Cloud `/api/ui/services` | identique | 1.76.2 (Cloud ne fournit pas de SHA) |
+| FastAPI TrueNAS `:8091/api/ui/services` | identique | 1.76.2, `build_revision` `61674957` |
+| Site Alban `/api/homelab-catalog-v2` | identique | — |
+
+- Cloud et TrueNAS servent désormais la **même version** (TrueNAS mis à jour de 1.74.3 vers 1.76.2 par `update-fastapi-sample.sh`, EXIT=0).
+- **ACL négatives** : `/api/site/catalog/v2`, `/api/site/health/v2`, `/api/homelab/versions`, `/api/homelab-topology` → 401 sans clé sur Cloud et TrueNAS, 401 avec une clé invalide sur Cloud.
+- **Reste `NOT_RUN`** : reçu OWNER authentifié sur 1.76.2 (jeton du propriétaire), digest d'image des deux FastAPI, comparaison `/api/homelab/versions` image/LTS, rollback.
+
 ## Reçu H17 — révision et ACL, 17/12/2026
 
 Lecture seule depuis la workstation (LAN), sans clé. C'est un reçu partiel : il ne vaut pas `ACCEPTED`.
