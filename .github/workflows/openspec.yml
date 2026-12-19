@@ -1,0 +1,42 @@
+---
+name: OpenSpec validation
+
+on:
+  pull_request:
+    branches: [master]
+    paths:
+      - "openspec/**"
+      - "docs/engineering-roadmap.md"
+      - ".github/workflows/openspec.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: openspec-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Validate OpenSpec contracts (strict)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout without credentials
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Node 24 for pinned OpenSpec CLI
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: "24"
+
+      - name: Install pinned OpenSpec without lifecycle scripts
+        run: npm ci --prefix openspec/tooling --ignore-scripts --no-audit --no-fund
+
+      - name: Validate every OpenSpec change in strict noninteractive mode
+        env:
+          OPENSPEC_TELEMETRY: "0"
+        run: ./openspec/tooling/node_modules/.bin/openspec validate --all --strict --no-interactive

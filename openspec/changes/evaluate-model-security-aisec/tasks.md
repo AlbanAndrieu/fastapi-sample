@@ -1,0 +1,15 @@
+# Tâches — Évaluations de modèles et guardrails — AISEC-01/02/03
+
+## 1. Résidus à réceptionner
+
+- [ ] 1.1 Préparer matrice Promptfoo à six scénarios juridiques fictifs, deux paires de modèles et baseline fixée.
+- [ ] 1.2 Exécuter runs locaux autorisés, puis appels cloud uniquement après décision OWNER et préflight des clés/budgets.
+- [ ] 1.3 Comparer MCP direct et via LiteLLM, juges LLM, limites 429 et règles de skill/support hors périmètre.
+- [ ] 1.4 Recueillir latence, tokens, coûts, score/jugement et traces Langfuse expurgées ; valider avec le runbook AISEC.
+
+## 2. Contrôle et clôture
+
+- [ ] 2.1 Valider `openspec validate evaluate-model-security-aisec --strict` avec le CLI épinglé.
+- [ ] 2.2 Enregistrer les reçus datés au SHA et à l'image exacts ; ne pas archiver tant que le déploiement et l'acceptation restent NOT_RUN.
+
+Les changements de code déjà fusionnés n'ont pas à être réimplémentés.
