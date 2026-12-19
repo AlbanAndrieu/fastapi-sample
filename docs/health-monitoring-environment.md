@@ -63,6 +63,7 @@ as an outage:
 | Deployed SHA | `/v2/version.build_revision` | TrueNAS: set; FastAPI Cloud: `null`, the platform deploys from Git without a stamped revision |
 | Per-service state | `GET /api/site/health/v2` on the **TrueNAS** observer, `X-Diagnostics-Key` (SERVICE, no CIDR) behind a Cloudflare Access service token | `401` without the key |
 | Dependency detail | `/readyz`, `/healthz`, `/api/health-board` | `401`: OWNER key **and** trusted CIDR since #447, so LAN or Workstation only |
+| TrueNAS diagnostics (`diagnose-*`) | `GET /api/audit/snapshot` on the **TrueNAS** observer, direct LAN read (`http://172.17.0.24:8091`, private peer, IP-literal Host, no proxy header) | `200` redacted aggregate written by nabla-compose `collect-fastapi-audit-snapshot.py`; `404` through Cloudflare, Traefik, FastAPI Cloud or when `AUDIT_SNAPSHOT_FILE` is unset; `503` file missing or invalid; `stale: true` after 26 h |
 
 FastAPI Cloud cannot probe the homelab and its anonymous reads are passive: its
 `boardState` is `stale` or `pending` most of the time, by design. Only the

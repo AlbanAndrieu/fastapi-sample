@@ -31,6 +31,7 @@
 
 | Item | Résidu et responsable |
 | --- | --- |
+| **AUD-01 · instantané d'audit TrueNAS (19/12)** | **FastAPI** : `GET /api/audit/snapshot` CODED/TESTED (lecture LAN directe seulement, 404 via tunnel/Traefik/Cloud, projection v1 avec `build_revision`). **Compose** : collecteur `collect-fastapi-audit-snapshot.py`, cron 09:20, montage `ro` `/mnt/cpool/logs/fastapi-audit` CODED/TESTED. Restent après fusion des deux PR : `reconcile-cron-jobs.py --apply`, redéploiement Sample ; preuve `http://172.17.0.24:8091/api/audit/snapshot` → 200 `stale: false`, NOT_RUN. |
 | **RUN-01 · Gatus/TrueNAS** | **Compose** : fournir un `appId` Gatus stable. **FastAPI** : recetter en OWNER/UI `Running=True/False/Unknown` et `unmappedNotRunning` introduits par #557 sur une image réelle. Arrêt volontaire ≠ panne ; réception API reçue le 17/12 sur TrueNAS 1.73.1 (`7b4256bc`) en OWNER `X-Diagnostics-Key` depuis le LAN et via MCP : `immich` `Running=False/AppNotRunning`, `notRunning=9`, `unmappedNotRunning=13`, 4 `Unknown/Deploying`. Rendu UI OWNER `NOT_RUN` (connexion Cloudflare Access/Keycloak du propriétaire). |
 | **F01/F06 · expérience UI** | **FastAPI** : première visite, retour mobile après veille, cache `pending/stale/scheduled`, perte réseau et reprise ; aucun appel OWNER anonyme. [Recette](runbooks/home-operations-transition.md). |
 | **F02/F08 + H14/F07 · performance** | **FastAPI/Compose** : mesures cold/warm/revisit, coût Redis, CPU/RAM/ZFS et métriques Prometheus ; métrique absente ≠ 0 et aucun probe Cloud→LAN. |
