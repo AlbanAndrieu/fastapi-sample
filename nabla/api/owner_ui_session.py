@@ -147,6 +147,16 @@ def _redirect_uri(request: Request) -> str | None:
     return f"https://{host}{_CALLBACK_PATH}" if _HOST.fullmatch(host) else None
 
 
+def _end_session_url(request: Request) -> str | None:
+    """Déconnexion OIDC Keycloak (H16) : retour à la page owner du même hôte, URI déclarée du client."""
+    host = request.headers.get("host", "")
+    if not keycloak_owner_enabled() or not _HOST.fullmatch(host):
+        return None
+    issuer, _clients, _subjects = keycloak_owner_settings()
+    query = urlencode({"client_id": BROWSER_CLIENT_ID, "post_logout_redirect_uri": f"https://{host}/api"})
+    return f"{issuer}/protocol/openid-connect/logout?{query}"
+
+
 def owner_ui_authenticated(request: Request, settings: object) -> bool:
     if getattr(request.state, "cloudflare_ui_owner_verified", False):
         return True
@@ -251,9 +261,14 @@ def register_owner_ui_session_routes(app: FastAPI) -> None:
                 headers=_DENY_HEADERS,
             )
         cloudflare = await cloudflare_ui_owner(request, get_settings())
-        payload = {"authenticated": False}
+        payload: dict[str, object] = {"authenticated": False}
         if cloudflare:
             payload["provider"] = "cloudflare_access"
+        else:
+            # Sans fin de session Keycloak, la reconnexion reprendrait le même compte (H16).
+            end_session = _end_session_url(request)
+            if end_session:
+                payload["end_session"] = end_session
         response = JSONResponse(payload, headers=_DENY_HEADERS)
         response.delete_cookie(
             COOKIE_NAME,
@@ -312,6 +327,10 @@ def register_keycloak_owner_login_routes(app: FastAPI) -> None:
             "code_challenge": challenge,
             "code_challenge_method": "S256",
         }
+        if request.query_params.get("switch") == "1":
+            # « Changer de compte » (H16) : Keycloak redemande le fournisseur ; l'IdP Entra
+            # ajoute prompt=select_account côté Microsoft.
+            params["prompt"] = "login"
         response = RedirectResponse(f"{issuer}/protocol/openid-connect/auth?{urlencode(params)}", status_code=302, headers=_DENY_HEADERS)
         # Lax : le retour depuis Keycloak est une navigation inter-sites de premier niveau.
         response.set_cookie(
@@ -331,6 +350,12 @@ def register_keycloak_owner_login_routes(app: FastAPI) -> None:
         denial = _keycloak_login_denial(request, settings)
         if denial is not None:
             return denial
+        if request.query_params.get("error"):
+            # Refus ou annulation côté Keycloak/IdP (H16) : retour à la page owner pour réessayer,
+            # sans relayer le détail de l'erreur ni ouvrir de session.
+            retry = RedirectResponse("/api?operator=1&ui_full=1&owner_login=retry", status_code=303, headers=_DENY_HEADERS)
+            retry.delete_cookie(KEYCLOAK_LOGIN_COOKIE, secure=True, httponly=True, samesite="lax", path="/")
+            return retry
         secret = _secret(settings)
         values = _login_cookie_values(request.cookies.get(KEYCLOAK_LOGIN_COOKIE), secret)
         code = request.query_params.get("code", "")

@@ -73,6 +73,17 @@ export function installOwnerSessionControls(onAuthenticated) {
     // Lien PKCE Keycloak (facultatif dans le gabarit) : masqué une fois la session ouverte.
     const keycloak = document.getElementById("owner-session-keycloak");
     if (keycloak) keycloak.hidden = authenticated;
+    // H16 : changer de compte (sélecteur Keycloak puis Microsoft) quand la session est fermée.
+    const keycloakSwitch = document.getElementById(
+      "owner-session-keycloak-switch",
+    );
+    if (keycloakSwitch) keycloakSwitch.hidden = authenticated;
+    if (
+      !authenticated &&
+      new URLSearchParams(window.location.search).get("owner_login") === "retry"
+    )
+      state.textContent =
+        "Sign-in was refused or cancelled. Use another account or provider and try again.";
     logout.hidden = !authenticated;
     logout.textContent =
       activeProvider === "cloudflare_access"
@@ -181,16 +192,25 @@ export function installOwnerSessionControls(onAuthenticated) {
   });
   logout.addEventListener("click", async () => {
     const cloudflare = activeProvider === "cloudflare_access";
+    let endSession = "";
     try {
-      await fetch("/api/ui/session/logout", {
+      const response = await fetch("/api/ui/session/logout", {
         method: "POST",
         credentials: "same-origin",
         cache: "no-store",
       });
+      const body = await response.json().catch(() => ({}));
+      // Fin de session Keycloak (H16) : sinon la reconnexion reprend le même compte.
+      if (
+        typeof body?.end_session === "string" &&
+        body.end_session.startsWith("https://")
+      )
+        endSession = body.end_session;
     } finally {
       resetOwnerSessionStatus();
       update(false);
       if (cloudflare) window.location.assign("/cdn-cgi/access/logout");
+      else if (endSession) window.location.assign(endSession);
       else window.location.reload();
     }
   });
