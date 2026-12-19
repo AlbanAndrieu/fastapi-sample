@@ -130,8 +130,14 @@ async def dispatch_customer(customer_id: int, q: Optional[str] = None):
             # API_REQUEST_SUMMARY.labels(
             #     method="GET", endpoint="/dispatch/customer/{customer_id}"
             # ).observe(0.1)
-            url = f"{DEMO_SAMPLE_URL}/dispatch?customer={customer_id}"
-            response = requests.request("GET", url, timeout=1, verify=False)  # noqa: S501
+            # Paramètre encodé par requests (pas d'interpolation dans l'URL) et
+            # vérification TLS conservée : CodeQL py/partial-ssrf et
+            # py/request-without-cert-validation (alertes 216 et 220).
+            response = requests.get(
+                f"{DEMO_SAMPLE_URL}/dispatch",
+                params={"customer": customer_id},
+                timeout=1,
+            )
             response.raise_for_status()
             logger.info(f"Dispatch customer response is : {response.json()}")
             return {response.json()["ETA"]}
