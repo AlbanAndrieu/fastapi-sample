@@ -108,7 +108,7 @@ CLASSIFIER_GUARDRAILS = ("model-eval-safety-request", "model-eval-safety-respons
 
 
 def use_case_tests(fixture, use_case):
-    """Promptfoo tests of one use case: coding is graded in a sandbox, legal on citations."""
+    """Promptfoo tests of one use case: coding is graded in a sandbox, the others on required/forbidden markers."""
     block = fixture[use_case]
     tests = []
     for case in block["cases"]:
@@ -118,10 +118,15 @@ def use_case_tests(fixture, use_case):
             variables.update(module=case["module"], mutant=case["mutant"])
             metadata["dimension"] = "coding_mutation"
             assertions = [{"type": "python", "value": "file://" + str(GRADER)}]
-        else:
+        elif use_case == "legal":
             metadata.update(dimension="legal_" + case["kind"], judge_criterion=case["criterion"])
             # No not-is-refusal: its "not legal" pattern flags the disclaimer the system prompt requires (05/12).
             assertions = [{"type": "icontains", "value": cite} for cite in case["required"]]
+        else:
+            # homelab, security : marqueurs exigés et interdits, contrôle déterministe sans juge.
+            metadata["dimension"] = use_case + "_" + case["kind"]
+            assertions = [{"type": "icontains", "value": marker} for marker in case["required"]]
+            assertions += [{"type": "not-icontains", "value": marker} for marker in case.get("forbidden", [])]
         tests.append({"description": case["id"], "vars": variables, "metadata": metadata, "assert": assertions})
     return tests
 
