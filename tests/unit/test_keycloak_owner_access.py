@@ -188,3 +188,40 @@ def test_pkce_callback_rejects_a_foreign_identity(identity, monkeypatch):
 def test_pkce_login_refuses_untrusted_network(identity):
     client = TestClient(_session_app(), base_url="https://sample.fixture.test", client=("203.0.113.25", 53000))
     assert client.get("/api/ui/session/keycloak/login", follow_redirects=False).status_code == 403
+
+
+def test_h16_switch_account_forces_the_keycloak_login_page(identity):
+    client = TestClient(_session_app(), base_url="https://sample.fixture.test", client=(OWNER_IP, 53000))
+    plain = parse_qs(urlsplit(client.get("/api/ui/session/keycloak/login", follow_redirects=False).headers["location"]).query)
+    switch = parse_qs(urlsplit(client.get("/api/ui/session/keycloak/login?switch=1", follow_redirects=False).headers["location"]).query)
+    assert "prompt" not in plain
+    assert switch["prompt"] == ["login"]
+
+
+def test_h16_callback_error_returns_to_the_owner_page_without_session(identity):
+    client = TestClient(_session_app(), base_url="https://sample.fixture.test", client=(OWNER_IP, 53000))
+    client.get("/api/ui/session/keycloak/login", follow_redirects=False)
+    reply = client.get(
+        "/api/ui/session/keycloak/callback",
+        params={"error": "access_denied", "error_description": "AADSTS50020 user@tenant.example"},
+        follow_redirects=False,
+    )
+    assert reply.status_code == 303
+    assert reply.headers["location"] == "/api?operator=1&ui_full=1&owner_login=retry"
+    assert "AADSTS" not in reply.text and "tenant.example" not in reply.headers["location"]
+    assert owner_ui_session.COOKIE_NAME not in reply.headers.get("set-cookie", "")
+
+
+def test_h16_callback_error_stays_refused_from_an_untrusted_network(identity):
+    client = TestClient(_session_app(), base_url="https://sample.fixture.test", client=("203.0.113.25", 53000))
+    assert client.get("/api/ui/session/keycloak/callback", params={"error": "access_denied"}, follow_redirects=False).status_code == 403
+
+
+def test_h16_logout_returns_the_keycloak_end_session_for_the_same_host(identity):
+    client = TestClient(_session_app(), base_url="https://sample.fixture.test", client=(OWNER_IP, 53000))
+    reply = client.post("/api/ui/session/logout", headers={"origin": "https://sample.fixture.test", "sec-fetch-site": "same-origin"})
+    assert reply.status_code == 200, reply.text
+    target = urlsplit(reply.json()["end_session"])
+    query = parse_qs(target.query)
+    assert f"{target.scheme}://{target.netloc}{target.path}" == ISSUER + "/protocol/openid-connect/logout"
+    assert query == {"client_id": ["fastapi-sample"], "post_logout_redirect_uri": ["https://sample.fixture.test/api"]}
