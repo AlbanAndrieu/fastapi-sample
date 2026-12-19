@@ -1,3 +1,10 @@
+## [1.78.1](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.78.0...1.78.1) (2026-12-19)
+
+
+### Bug Fixes
+
+* **h13:** keep TLS verification and encode params in demo dispatch ([#586](https://github.com/AlbanAndrieu/fastapi-sample/issues/586)) ([3e9eb8a](https://github.com/AlbanAndrieu/fastapi-sample/commit/3e9eb8af7c2a7667de48f941815b65212fa34ac5))
+
 # [1.78.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.77.1...1.78.0) (2026-12-19)
 
 
