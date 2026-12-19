@@ -6,7 +6,7 @@
 
 - FastAPI owns API, DTO, UI, observer, costs and tests. `nabla-compose` owns TrueNAS, Freebox, secrets, DNS/Cloudflare, Gatus/Prometheus targets; Site Alban owns Next.js.
 - Never mutate `master`, bypass a quality/security gate, reveal credentials, expose LAN, change irreversible state or merge without approval. Use explicit `CODED / TESTED / DEPLOYED / ACCEPTED`; `NOT_RUN`, `DENIED`, `STALE` ≠ `DOWN`.
-- Priority: **H05** (F03/F09 evidence and Cloud/TrueNAS provenance) → H17 (F11 Backstage V2). This is the existing local pass order, not the cross-repo portfolio H17-first order; reconcile the H05 preflight receipt before changing it. Active tasks/acceptance belong in [engineering-roadmap](docs/engineering-roadmap.md), except the DECEPTION/AISEC scope migrated below to OpenSpec. Do not copy them into skills or runbooks.
+- Priority: **H17** (catalogue V2) as first cross-repo acceptance gate; **H05** preflight was accepted on 18/12/2026 and only documented residuals remain. The [engineering roadmap](docs/engineering-roadmap.md) owns priorities, dependencies, blockers and acceptance evidence. The [OpenSpec index](openspec/README.md) maps migrated work to actionable `openspec/changes/<id>/tasks.md`; never duplicate detailed tasks in skills or runbooks.
 - When a **known residual** defect is deferred, an agent **must not declare work complete** until its owner, blocker and next acceptance proof are recorded in the roadmap.
 
 ## Execution and token budget

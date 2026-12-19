@@ -1,0 +1,15 @@
+# Tâches — Identité Keycloak et secrets ESO/Talos — H16
+
+## 1. Résidus à réceptionner
+
+- [ ] 1.1 Comparer realm, clients et sujets OWNER entre Cloud et TrueNAS sans exporter des jetons.
+- [ ] 1.2 Tester device grant/PKCE, mauvais issuer, JWKS indisponible et scopes refusés sur API/MCP.
+- [ ] 1.3 Recevoir SecretStore/ESO Talos via Compose : TLS, RBAC, rotation et restauration sur canari.
+- [ ] 1.4 Conserver Cloudflare Access en bordure, rollback et ROPC tant que la recette complète manque.
+
+## 2. Validation et clôture
+
+- [ ] 2.1 Valider ce changement avec `openspec validate verify-keycloak-eso-h16 --strict` (CLI épinglé dans `openspec/tooling`).
+- [ ] 2.2 Enregistrer les statuts `CODED/TESTED/DEPLOYED/ACCEPTED/NOT_RUN` et leurs preuves au SHA exact ; n'archiver qu'après réception datée et décision humaine.
+
+Une tâche OpenSpec représente un reste à faire, pas un redéveloppement d'une PR déjà fusionnée.
