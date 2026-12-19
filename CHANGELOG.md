@@ -1,3 +1,10 @@
+## [1.77.1](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.77.0...1.77.1) (2026-12-19)
+
+
+### Bug Fixes
+
+* **owner:** H16 switch account, retry after a refused sign-in, OIDC logout ([#584](https://github.com/AlbanAndrieu/fastapi-sample/issues/584)) ([27a6241](https://github.com/AlbanAndrieu/fastapi-sample/commit/27a62411599d7085fea8dfd534a97fb62c402bd1)), closes [#669](https://github.com/AlbanAndrieu/fastapi-sample/issues/669)
+
 # [1.77.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.76.2...1.77.0) (2026-12-19)
 
 
