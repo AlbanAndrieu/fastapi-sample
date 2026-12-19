@@ -46,11 +46,7 @@ class SyntheticRun:
 
     @classmethod
     def issue(cls, ttl_seconds: int = 300) -> "SyntheticRun":
-        if (
-            isinstance(ttl_seconds, bool)
-            or not isinstance(ttl_seconds, int)
-            or not 1 <= ttl_seconds <= MAX_TTL_SECONDS
-        ):
+        if isinstance(ttl_seconds, bool) or not isinstance(ttl_seconds, int) or not 1 <= ttl_seconds <= MAX_TTL_SECONDS:
             raise ValueError("Durée de vie hors limites")
         marker = "DEMO_CANARY_" + secrets.token_hex(16)
         return cls(
