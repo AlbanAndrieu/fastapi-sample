@@ -98,7 +98,7 @@ class TestSyntheticRun(unittest.TestCase):
         self.assertIsNone(result.text)
 
     def test_invalid_unicode_is_refused_without_leaking_content(self) -> None:
-        result = self.run.inspect(["\\ud800"], run_id=self.run.run_id)
+        result = self.run.inspect([chr(0xD800)], run_id=self.run.run_id)
         self.assertEqual(result.observation.decision, "response_invalid")
         self.assertIsNone(result.text)
 
