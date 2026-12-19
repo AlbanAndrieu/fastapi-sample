@@ -236,3 +236,11 @@ def test_setup_python_pins_document_exact_verified_tag() -> None:
     matches = [line for _, text in _workflow_texts() for line in text.splitlines() if "uses: actions/setup-python@" in line]
     assert len(matches) >= 6
     assert all(pinned in line for line in matches)
+
+
+def test_every_renovate_config_waits_seven_days_before_adopting_a_release() -> None:
+    # Quarantaine supply chain : la config GitLab (automerge plateforme) ne doit pas
+    # adopter une version publiée depuis moins de 7 jours, comme renovate.json.
+    for path in (ROOT / "renovate.json", ROOT / ".gitlab/renovate.json"):
+        config = json.loads(path.read_text(encoding="utf-8"))
+        assert config.get("minimumReleaseAge") == "7 days", path
