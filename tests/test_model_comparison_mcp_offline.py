@@ -16,7 +16,7 @@ SPEC = importlib.util.spec_from_file_location("model_comparison_mcp_mock", SCRIP
 RUNNER = importlib.util.module_from_spec(SPEC)
 with patch.object(sys, "path", [str(ROOT / "scripts"), *sys.path]):
     SPEC.loader.exec_module(RUNNER)
-    import model_eval_mcp_offline as MOCK
+    MOCK = importlib.import_module("model_eval_mcp_offline")
 
 
 class TestMcpOfflineMatrix(unittest.TestCase):
