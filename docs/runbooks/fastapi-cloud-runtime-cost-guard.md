@@ -35,6 +35,23 @@ la plateforme.
 | Workers idle `psutil` / Redis / heartbeat | Inactifs par défaut | Actifs selon les fonctions |
 | Gauges CPU et RAM du worker sans mesures | NaN (**inconnu**, pas zéro) | Mesures effectives |
 | `/api/runtime/resources` | Lecture à la demande OWNER | Lecture à la demande OWNER |
+| Relais TrueNAS→Cloud `POST /federation/services` | Chaque POST accepté réveille Cloud | **Un créneau par heure** (Europe/Paris), un seul retry à +300 s, plafond glissant 48/jour |
+
+### Relais horaire (décision propriétaire du 20/12, F06/#458)
+
+`WAKE_HOURS` passe de `(8, 12, 18, 21)` à 24 créneaux par jour, soit
+**24 réveils Cloud par jour au lieu de 4** (×6). Cela fait environ 720 POST
+par mois de 30 jours au lieu de 120, et au plus 48 par jour en comptant
+les retries. En heures-réplicas, la consommation vaut environ
+24 × *D* heures par jour, où *D* est le délai de mise en veille
+(scale-to-zero) de la plateforme après un réveil. Ce délai n'est pas
+mesuré ici. Pour rester sous 180 h Nano par mois avec le seul relais, il
+faut *D* ≤ 15 min (720 × 15 min = 180 h). Si *D* ≥ 1 h, le réplica ne se
+met plus en veille et consomme environ 720 h par mois.
+`FRESH_SECONDS` reste à 900 s, car Site Alban rejette une observation
+`truenas-relay` « fresh » d'âge ≥ 900 s. Entre deux créneaux, une preuve
+s'affiche donc STALE après 15 min. Le TTL reste de 45 000 s.
+Réception FinOps (heures-réplicas réelles sur une période) : NOT_RUN.
 
 Le seul retry automatique à froid sur l'accueil Cloud est prévu
 **15 s après la première lecture** ; sans preuve, le statut reste
