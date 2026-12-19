@@ -26,6 +26,8 @@ function makeOwnerSession({
   postStatus = 200,
   postCode = null,
   authenticated = false,
+  logoutBody = {},
+  search = "",
 } = {}) {
   const calls = [];
   const events = [];
@@ -54,6 +56,7 @@ function makeOwnerSession({
   };
   const context = {
     CustomEvent,
+    URLSearchParams,
     document: {
       hidden: false,
       getElementById: element,
@@ -64,14 +67,21 @@ function makeOwnerSession({
     },
     window: {
       location: {
+        search,
         reload() {
           events.push("reload");
+        },
+        assign(url) {
+          events.push(`assign:${url}`);
         },
       },
       addEventListener() {},
     },
     fetch: async (path, options) => {
       calls.push({ path, method: options?.method || "GET" });
+      if (path === "/api/ui/session/logout") {
+        return { ok: true, status: 200, json: async () => logoutBody };
+      }
       if (path === "/api/ui/session" && options?.method === "POST") {
         return {
           ok: postStatus === 200,
@@ -200,3 +210,28 @@ for (const { status, code, expected } of [
     },
   );
 }
+
+test("H16: logout ends the Keycloak session, only through an https URL", async () => {
+  const endSession =
+    "https://keycloak.fixture.test/realms/nabla/protocol/openid-connect/logout?client_id=fastapi-sample";
+  for (const [body, expected] of [
+    [{ end_session: endSession }, `assign:${endSession}`],
+    [{ end_session: "javascript:alert(1)" }, "reload"],
+  ]) {
+    const f = makeOwnerSession({ authenticated: true, logoutBody: body });
+    f.api.installOwnerSessionControls(() => {});
+    await new Promise((resolve) => setImmediate(resolve));
+    await flush();
+    await f.element("owner-session-logout").fire("click");
+    assert.ok(f.events.includes(expected), expected);
+  }
+});
+
+test("H16: a refused sign-in offers another account", async () => {
+  const f = makeOwnerSession({ search: "?operator=1&owner_login=retry" });
+  f.api.installOwnerSessionControls(() => {});
+  await new Promise((resolve) => setImmediate(resolve));
+  await flush();
+  assert.match(f.element("owner-session-state").textContent, /another account/);
+  assert.equal(f.element("owner-session-keycloak-switch").hidden, false);
+});

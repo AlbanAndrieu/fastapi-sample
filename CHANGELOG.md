@@ -1,3 +1,17 @@
+# [1.78.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.77.1...1.78.0) (2026-12-19)
+
+
+### Features
+
+* **model-eval:** GPT-5.4, GPT-6 Astra et suites homelab, sécurité, agentique ([#585](https://github.com/AlbanAndrieu/fastapi-sample/issues/585)) ([524ca12](https://github.com/AlbanAndrieu/fastapi-sample/commit/524ca12ab9dcf1c2f64fbbdb5cd2d06b76fbca51))
+
+## [1.77.1](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.77.0...1.77.1) (2026-12-19)
+
+
+### Bug Fixes
+
+* **owner:** H16 switch account, retry after a refused sign-in, OIDC logout ([#584](https://github.com/AlbanAndrieu/fastapi-sample/issues/584)) ([27a6241](https://github.com/AlbanAndrieu/fastapi-sample/commit/27a62411599d7085fea8dfd534a97fb62c402bd1)), closes [#669](https://github.com/AlbanAndrieu/fastapi-sample/issues/669)
+
 # [1.77.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.76.2...1.77.0) (2026-12-19)
 
 
