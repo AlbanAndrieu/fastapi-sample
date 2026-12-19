@@ -1,3 +1,11 @@
+# [1.79.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.78.1...1.79.0) (2026-12-19)
+
+
+### Features
+
+* **api:** serve the TrueNAS audit snapshot to direct LAN reads only (AUD-01) ([#589](https://github.com/AlbanAndrieu/fastapi-sample/issues/589)) ([782e5ff](https://github.com/AlbanAndrieu/fastapi-sample/commit/782e5ff3bd9bf9b82b10d8da8e7f93dbe65b4342))
+* **site-health:** explain UNKNOWN services and relay hourly (ARCH-01) ([#588](https://github.com/AlbanAndrieu/fastapi-sample/issues/588)) ([5581477](https://github.com/AlbanAndrieu/fastapi-sample/commit/55814777070d71369752d14a10e0cc897367ae3b)), closes [F06/#458](https://github.com/AlbanAndrieu/fastapi-sample/issues/458)
+
 ## [1.78.1](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.78.0...1.78.1) (2026-12-19)
 
 
