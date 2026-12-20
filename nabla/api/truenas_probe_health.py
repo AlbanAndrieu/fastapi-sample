@@ -109,7 +109,7 @@ def truenas_out_of_scope_check() -> dict[str, Any]:
         "reachable": None,
         "skipped": True,
         "observer_scope": "out_of_scope",
-        "reason": "Out of reach of this observer: off-LAN runtime and pfSense/HAProxy WAN :7000 retired. TrueNAS states arrive via the signed Relay (see Homelab probe fan-out).",
+        "reason": "Out of reach of this observer: off-LAN runtime. TrueNAS states arrive via the signed Relay (see Homelab probe fan-out).",
     }
 
 

@@ -218,7 +218,11 @@ test("owner status explicitly distinguishes read-only and OWNER authorization", 
   assert.ok(
     ownerSession.includes("Owner locked. Read-only diagnostics permitted"),
   );
-  assert.ok(ownerSession.includes("Owner session active (20 minutes)"));
+  assert.ok(
+    ownerSession.includes(
+      "Owner session active (renewed while this page refreshes; 20 min idle closes it)",
+    ),
+  );
   assert.ok(
     ownerSession.includes("if (check === sessionCheck && form.hidden)"),
   );

@@ -1,4 +1,5 @@
 import { escapeText } from "./api-health-ui.js";
+import { LAN_OPERATOR_URL, observerLink } from "./api-observer-links.js";
 
 const PATH = "/api/homelab/crowdsec/decisions";
 const TONES = { ok: "ok", empty: "ok", not_observed: "expected" };
@@ -45,6 +46,19 @@ function render(panel, data) {
     (decisions.length
       ? `<table><thead><tr><th>IP / range</th><th>Action</th><th>Scenario</th><th>Remaining</th><th>Origin</th></tr></thead><tbody>${rowsHtml(decisions)}</tbody></table>`
       : "");
+  if (data.state === "not_observed") {
+    // LAPI CrowdSec joignable depuis le LAN seulement : renvoyer vers le runtime TrueNAS.
+    const note = document.createElement("p");
+    note.append(
+      "CrowdSec decisions are read from the LAN-only LAPI. ",
+      observerLink(
+        LAN_OPERATOR_URL,
+        "crowdsec-decisions",
+        "Open them on the TrueNAS (LAN) observer",
+      ),
+    );
+    body.append(note);
+  }
 }
 
 async function load(panel) {

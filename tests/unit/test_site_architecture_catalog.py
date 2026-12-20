@@ -169,3 +169,18 @@ async def test_verified_v2_cache_expires_and_then_fails(monkeypatch) -> None:
         await v2.fetch_site_catalog_v2()
     assert fetch.await_count == 2
     v2.reset_site_catalog_v2_cache()
+
+
+@pytest.mark.parametrize(
+    ("value", "kept"),
+    [("disabled", True), ("retired", True), ("planned", True), ("active", True), ("https://x.int.example", False), ("DISABLED", False), (3, False)],
+)
+def test_projection_keeps_only_enumerated_operational_state(value, kept):
+    raw = raw_fixture()
+    raw["entities"][0]["metadata"]["labels"]["albandrieu.com/operational-state"] = value
+    ordered = sorted(raw["entities"], key=lambda e: e["entityRef"])
+    canonical = json.dumps(ordered, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    raw["catalogRevision"] = "sha256:" + hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+    database = next(e for e in v2.project_site_catalog_v2(raw).entities if e.entityRef == "resource:default/database")
+    labels = database.metadata.labels or {}
+    assert labels.get("albandrieu.com/operational-state") == (value if kept else None)

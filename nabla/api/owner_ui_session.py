@@ -33,6 +33,8 @@ from nabla.keycloak_owner_access import (
 
 COOKIE_NAME = "__Host-nabla-ops"
 SESSION_SECONDS = 1200
+# Renouvellement glissant : 20 min d'inactivité ferment la session, jamais plus de 8 h depuis la connexion.
+MAX_SESSION_SECONDS = 8 * 3600
 _DENY_HEADERS = {
     "Cache-Control": "private, no-store, max-age=0",
     "Pragma": "no-cache",
@@ -60,9 +62,12 @@ def _signature(secret: str, payload: str) -> str:
     ).hexdigest()
 
 
-def create_owner_cookie(secret: str, *, now: int | None = None) -> str:
-    issued = int(time.time()) if now is None else now
-    payload = f"{issued}.{issued + SESSION_SECONDS}.{secrets.token_hex(16)}"
+def create_owner_cookie(secret: str, *, now: int | None = None, issued: int | None = None) -> str:
+    current = int(time.time()) if now is None else now
+    # issued garde l'heure de connexion d'origine pour borner le renouvellement.
+    issued = current if issued is None else issued
+    expiry = min(current + SESSION_SECONDS, issued + MAX_SESSION_SECONDS)
+    payload = f"{issued}.{expiry}.{secrets.token_hex(16)}"
     return payload + "." + _signature(secret, payload)
 
 
@@ -80,7 +85,7 @@ def owner_cookie_valid(token: str | None, settings: object, *, now: int | None =
     except ValueError:
         return False
     current = int(time.time()) if now is None else now
-    if issued > current + 30 or expiry <= current or expiry != issued + SESSION_SECONDS:
+    if issued > current + 30 or expiry <= current or expiry > current + SESSION_SECONDS + 30 or expiry > issued + MAX_SESSION_SECONDS:
         return False
     return hmac.compare_digest(parts[3], _signature(secret, ".".join(parts[:3])))
 
@@ -219,6 +224,25 @@ def _session_login_denial(request: Request, settings: object, secret: str | None
     return None
 
 
+def renewed_owner_cookie(token: str | None, settings: object, *, now: int | None = None) -> str | None:
+    """Cookie réémis à mi-vie pour une session active ; None s'il n'y a rien à renouveler."""
+    current = int(time.time()) if now is None else now
+    secret = _secret(settings)
+    if not secret or not owner_cookie_valid(token, settings, now=current):
+        return None
+    issued, expiry = (int(part) for part in token.split(".")[:2])
+    if expiry - current > SESSION_SECONDS // 2 or expiry >= issued + MAX_SESSION_SECONDS:
+        return None
+    return create_owner_cookie(secret, now=current, issued=issued)
+
+
+def _renew_owner_cookie(request: Request, response: Response, settings: object, *, authenticated: bool) -> None:
+    """Même attributs que la connexion ; la page relit ce statut à chaque rafraîchissement."""
+    renewed = renewed_owner_cookie(request.cookies.get(COOKIE_NAME), settings) if authenticated else None
+    if renewed is not None:
+        response.set_cookie(COOKIE_NAME, renewed, max_age=SESSION_SECONDS, secure=True, httponly=True, samesite="strict", path="/")
+
+
 def register_owner_ui_session_routes(app: FastAPI) -> None:
     """Exchange the owner key for a narrow, expiring HttpOnly browser session."""
 
@@ -231,7 +255,9 @@ def register_owner_ui_session_routes(app: FastAPI) -> None:
             payload["provider"] = "cloudflare_access"
         if public_diagnostics_readonly_enabled():
             payload["readOnlyDiagnostics"] = True
-        return JSONResponse(payload, headers=_DENY_HEADERS)
+        response = JSONResponse(payload, headers=_DENY_HEADERS)
+        _renew_owner_cookie(request, response, settings, authenticated=payload["authenticated"])
+        return response
 
     @app.post("/api/ui/session", include_in_schema=False)
     async def session_login(request: Request) -> JSONResponse:

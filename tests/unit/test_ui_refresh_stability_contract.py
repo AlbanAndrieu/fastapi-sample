@@ -1,5 +1,6 @@
 """Static contracts for stable operator refresh and collapsed technical panels."""
 
+import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -18,7 +19,7 @@ def test_automatic_refresh_does_not_reload_collapsed_technical_drilldowns() -> N
         encoding="utf-8",
     )
     assert "includeTechnical = false" in controller
-    assert "loadHealthBoards({ includeTechnical: technicalDetailsOpen() })" in controller
+    assert re.search(r"loadHealthBoards\(\{\s*includeTechnical: technicalDetailsOpen\(\),?\s*\}\)", controller)
     assert "loadHealthBoards({ includeTechnical: true })" not in controller
     assert "technicalDetailsOpen()" in controller
     assert 'getElementById("runtime-topology")' in controller

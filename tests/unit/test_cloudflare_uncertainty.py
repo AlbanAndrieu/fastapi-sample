@@ -275,3 +275,9 @@ def test_truenas_cloudflare_stage_is_explicitly_out_of_band_for_public_wan() -> 
     assert stage["state"] == "ok"
     assert "not :7000 datapath" in stage["label"]
     assert "cloudflared is not on" in stage["detail"]
+
+
+@pytest.fixture(autouse=True)
+def _legacy_pfsense_edge(monkeypatch):
+    # Ces tests couvrent le chemin pfSense historique ; la Freebox est désormais le défaut.
+    monkeypatch.setenv("NETWORK_EDGE_PROVIDER", "pfsense")

@@ -6,6 +6,7 @@ import {
   sickzRowIcon,
   tunnelHref,
 } from "./api-health-ui.js";
+import { CLOUD_OPERATOR_URL, observerLink } from "./api-observer-links.js";
 import { organizeSickzRows } from "./api-service-groups.js";
 import { renderPfsenseSection } from "./api-sickz-pfsense.js";
 import {
@@ -192,6 +193,15 @@ function render(data) {
       } else {
         hintEl.textContent = "LAN skip from SICKZ_INTERNAL_NETWORK=true.";
       }
+      // Les sondes Sickz extérieures tournent sur FastAPI Cloud.
+      hintEl.append(
+        " ",
+        observerLink(
+          CLOUD_OPERATOR_URL,
+          "sickz-board-title",
+          "Outside-in Sickz probes on FastAPI Cloud",
+        ),
+      );
     } else if (runtime.cloud_paas_detected) {
       hintEl.hidden = false;
       hintEl.textContent =

@@ -582,10 +582,7 @@ async def test_posture_http_requests_get_distinct_correlation_ids(
     assert first == {"version": "26.07"}
     assert second == {"version": "26.07"}
     assert len(seen_headers) == 2
-    assert (
-        seen_headers[0]["Nabla-Probe-Request-ID"]
-        != seen_headers[1]["Nabla-Probe-Request-ID"]
-    )
+    assert seen_headers[0]["Nabla-Probe-Request-ID"] != seen_headers[1]["Nabla-Probe-Request-ID"]
     assert all("X-API-Key" not in headers for headers in seen_headers)
     assert seen_headers[0]["Nabla-Probe-Request-ID"] in caplog.text
     assert seen_headers[1]["Nabla-Probe-Request-ID"] in caplog.text
@@ -626,3 +623,9 @@ async def test_deep_posture_fanout_never_exceeds_configured_concurrency(
     assert peak == pfsense_dns_observer._PFSENSE_MAX_CONCURRENCY == 2
     assert set(result) == set(paths)
     assert active == 0
+
+
+@pytest.fixture(autouse=True)
+def _legacy_pfsense_edge(monkeypatch):
+    # Ces tests couvrent le chemin pfSense historique ; la Freebox est désormais le défaut.
+    monkeypatch.setenv("NETWORK_EDGE_PROVIDER", "pfsense")

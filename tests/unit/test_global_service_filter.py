@@ -47,7 +47,9 @@ def test_global_filter_stays_visible_and_compacts_secondary_help() -> None:
     assert "service-filter-legend-details" in stylesheet
     assert "Legend / how to read" in shell
     assert '.service-filter--global[data-stuck="true"][data-expanded="true"]' in stylesheet
-    assert "max-height: calc(100dvh" in stylesheet
+    # Déplié et collé : hauteur bornée sans piéger le défilement de la page.
+    assert "max-height: 60dvh;" in stylesheet
+    assert "overscroll-behavior: auto;" in stylesheet
     assert "focus-visible" in stylesheet
     assert 'window.addEventListener("scroll", refreshSticky' in shell
     assert "STICKY_HYSTERESIS_PX" in shell

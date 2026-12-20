@@ -7,6 +7,7 @@ import {
   detailText,
   isExpectedSentryDebugFailure,
 } from "./api-health-detail.js";
+import { showFetchError } from "./api-health-fetch-error.js";
 import { includeObservedGarageChecks } from "./api-health-garage.js";
 import {
   escapeText,
@@ -351,35 +352,6 @@ function render(data, platformMetrics = null) {
   organizeHealthRows(data, platformMetrics);
 }
 
-function showFetchError(message) {
-  lastHealthRowsSignature = null;
-  const summaryEl = document.getElementById("health-summary");
-  const summaryText = document.getElementById("health-summary-text");
-  const summaryLed = document.getElementById("health-summary-led");
-  const errEl = document.getElementById("health-fetch-error");
-  document.getElementById("health-checks").innerHTML = "";
-  const groupedEl = document.getElementById("health-services-groups");
-  if (groupedEl) groupedEl.innerHTML = "";
-  const restricted =
-    message.includes("Owner diagnostics require sign-in") ||
-    message.includes("Owner diagnostics session unavailable") ||
-    message.includes("Detailed diagnostics access unavailable") ||
-    message.includes("Detailed diagnostics are unavailable");
-  summaryEl.className = restricted
-    ? "health-summary health-summary--neutral"
-    : "health-summary health-summary--red";
-  summaryLed.className = restricted
-    ? "health-led health-led--gray"
-    : "health-led health-led--red";
-  summaryText.textContent = restricted
-    ? "Detailed probes are unavailable; limited public inventory may still be accessible."
-    : "Could not load /healthz.";
-  // A normal anonymous visitor is not an application failure. The separate
-  // public v2 directory owns the five overview cards until owner sign-in.
-  errEl.hidden = restricted;
-  errEl.textContent = restricted ? "" : message;
-}
-
 export function loadHealth() {
   return fetchHealthBoard()
     .then((snapshot) => {
@@ -394,6 +366,8 @@ export function loadHealth() {
       render(visible, snapshot.platform_metrics);
     })
     .catch((error) => {
-      showFetchError(String(error.message || error));
+      showFetchError(String(error.message || error), () => {
+        lastHealthRowsSignature = null;
+      });
     });
 }

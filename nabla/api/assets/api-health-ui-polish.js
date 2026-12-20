@@ -105,6 +105,21 @@ function enrichLegend() {
       "Blue",
       "Expected by design: the check fails or is not run on purpose from this observer (internal-only route, blocked admin API).",
     ),
+    legendItem(
+      "health-legend--purple",
+      "Purple",
+      "Expected stop: night-window App outside its window, or a service the catalog declares not active.",
+    ),
+    legendItem(
+      "health-legend--teal",
+      "Teal",
+      "Out of reach of this observer (e.g. LAN-only target seen from Cloud); not an outage.",
+    ),
+    legendItem(
+      "health-legend--pink",
+      "Pink",
+      "Explicitly retired infrastructure; historical, not an outage.",
+    ),
     "</div>",
     '<div class="health-legend-section"><b>Health tiers</b>',
     hoverLabel(

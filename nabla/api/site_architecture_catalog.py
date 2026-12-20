@@ -48,6 +48,7 @@ _CRITICALITY_LABELS = (
 )
 _SPEC_SCALARS = ("type", "lifecycle")
 OPERATIONAL_STATE_LABEL = "albandrieu.com/operational-state"
+_OPERATIONAL_STATES = frozenset(("active", "planned", "disabled", "retired"))
 _SPEC_REFS = ("owner", "system", "domain", "subcomponentOf")
 _SPEC_RELATIONS = ("dependsOn", "consumesApis", "providesApis", "children")
 
@@ -214,6 +215,10 @@ def project_site_catalog_v2(raw: object) -> SiteArchitectureCatalogV2:
         if not isinstance(raw_labels, dict):
             raise ValueError("invalid Backstage labels")
         labels = {key: raw_labels[key] for key in _CRITICALITY_LABELS if raw_labels.get(key) in ("critical", "high", "medium", "low")}
+        # État déclaré (énuméré, non sensible) : sans lui, un service planned/disabled/retired
+        # jamais sondé apparaît « unknown » au lieu d'être exclu des vues publiques.
+        if raw_labels.get(OPERATIONAL_STATE_LABEL) in _OPERATIONAL_STATES:
+            labels[OPERATIONAL_STATE_LABEL] = raw_labels[OPERATIONAL_STATE_LABEL]
         clean_metadata = SiteV2Metadata(
             name=name,
             namespace=namespace if namespace != "default" else None,

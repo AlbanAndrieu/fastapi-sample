@@ -181,17 +181,9 @@ RETIRED_WAN_PATH_MODE = "pfsense_retired"
 
 def retired_wan_payload() -> dict[str, Any]:
     """Off-LAN vantage after the pfSense/HAProxy WAN :7000 retirement: no TrueNAS I/O."""
-    reason = "pfSense/HAProxy WAN :7000 retired; TrueNAS is observed from the homelab runtime only"
+    reason = "Off-LAN observer: TrueNAS is observed from the homelab runtime only; its states arrive via the signed Relay"
     skipped = {"reachable": None, "skipped": True, "state": "unknown", "reason": reason}
     stages = [
-        {
-            "id": "pfsense_wan_ingress",
-            "label": "WAN :7000 via pfSense/HAProxy",
-            "state": "expected",
-            "detail": (
-                "Retired on 18/11/2026: the Freebox is the network edge and Traefik replaced HAProxy. No Freebox forward publishes TCP/7000, so this path is unreachable by design."
-            ),
-        },
         {
             "id": "https",
             "label": "TrueNAS UI via Cloudflare Tunnel + Access :443",

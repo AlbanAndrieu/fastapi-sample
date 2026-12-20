@@ -115,7 +115,7 @@ def _internal_network_effective(settings: APIDeploymentSettings) -> bool:
 
 def _skip_detail(settings: APIDeploymentSettings) -> str:
     if bool(settings.sickz_internal_network):
-        return "Sickz probes are disabled (SICKZ_INTERNAL_NETWORK). This instance is treated as running on your home LAN where pfSense may be reachable."
+        return "Sickz probes are disabled (SICKZ_INTERNAL_NETWORK): this instance runs on the home LAN; outside-in Sickz probes run on the FastAPI Cloud observer."
     if (settings.sickz_network_label or "").strip().lower() == "nabla":
         return "Sickz probes are disabled: SICKZ_NETWORK_LABEL is 'nabla', so this instance is treated as on your home LAN."
     return "Sickz probes are disabled."

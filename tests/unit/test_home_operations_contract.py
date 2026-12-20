@@ -84,3 +84,13 @@ def test_owner_resource_comparison_is_not_public_and_uses_existing_telemetry() -
     assert "container_fs_usage_bytes" in telemetry
     assert "Math.random" not in script
     assert 'fetchJSON("/api/v1/query' not in script
+
+
+def test_root_head_carries_the_strix_domain_verification_tag() -> None:
+    app = create_minimal_app()
+    with TestClient(app) as client:
+        response = client.get("/")
+    head = response.text.split("</head>", 1)[0]
+    # Strix vérifie la propriété du domaine par cette balise dans le <head> de la page d'accueil.
+    assert 'name="strix-verification"' in head
+    assert 'content="strix-verify-aa3a5a237dc56236fae8c13bd97b199a"' in head

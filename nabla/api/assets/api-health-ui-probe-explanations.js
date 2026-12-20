@@ -29,7 +29,7 @@ function countText(value, fallback = "?") {
 function internalSamplingDetail() {
   const scope = scopeSummary("internal");
   if (!scope.enabled) {
-    return "LAN/TCP probes are disabled for this runtime. Enable HOMELAB_INTERNAL_PROBES_ENABLED=true only on a trusted homelab/local observer.";
+    return "LAN/TCP probes are disabled for this runtime; this evidence lives on the TrueNAS (LAN) observer: fastapi-sample.albandrieu.com/api?operator=1&ui_full=1&health=down.";
   }
   const sample = `${countText(scope.sampled, "0")}/${countText(scope.eligible)} sampled`;
   const retained = Number.isFinite(scope.cached)
