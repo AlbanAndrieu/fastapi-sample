@@ -159,24 +159,24 @@ def test_health(test_app) -> None:
     assert status["total_requests"] == requests_before + 1
 
 
-def test_tavily_search_returns_503_without_api_key(test_app, monkeypatch) -> None:
+def test_tavily_search_returns_503_without_api_key(test_app, monkeypatch, unit_ops_access) -> None:
     """Tavily route returns 503 when the API key is missing or empty."""
     monkeypatch.setenv("TAVILY_API_KEY", "")
-    response = test_app.post("/v1/tavily/search", json={"query": "hello"})
+    response = test_app.post("/v1/tavily/search", json={"query": "hello"}, headers=unit_ops_access)
     assert response.status_code == 503
 
 
-def test_tavily_search_ok_when_mocked(test_app, monkeypatch) -> None:
+def test_tavily_search_ok_when_mocked(test_app, monkeypatch, unit_ops_access) -> None:
     """Tavily route forwards the body and returns the search payload."""
 
-
-def _fake(query: str, *, search_depth: str = "advanced", max_results: int = 1, monkeypatch) -> dict:
-    return {"query": query, "results": [], "search_depth": search_depth, "max_results": max_results}
+    def _fake(query: str, *, search_depth: str = "advanced", max_results: int = 1) -> dict:
+        return {"query": query, "results": [], "search_depth": search_depth, "max_results": max_results}
 
     monkeypatch.setattr("nabla.api.tavily_route.web_search", _fake)
     response = test_app.post(
         "/v1/tavily/search",
         json={"query": "hello", "search_depth": "basic"},
+        headers=unit_ops_access,
     )
     assert response.status_code == 200
     body = response.json()
@@ -184,14 +184,25 @@ def _fake(query: str, *, search_depth: str = "advanced", max_results: int = 1, m
     assert body["search_depth"] == "basic"
 
 
-def test_searxng_search_returns_503_without_url(test_app, monkeypatch) -> None:
+@pytest.mark.parametrize("path", ["/v1/tavily/search", "/v1/searxng/search"])
+def test_search_providers_refuse_anonymous_callers(test_app, monkeypatch, unit_ops_access, path) -> None:
+    """Strix vuln-0001: an anonymous caller never reaches the paid search provider."""
+    called = []
+    monkeypatch.setattr("nabla.api.tavily_route.web_search", lambda *a, **k: called.append(a) or {})
+    for headers in ({}, {"X-Diagnostics-Key": "wrong"}):
+        response = test_app.post(path, json={"query": "hello"}, headers=headers)
+        assert response.status_code == 401, response.text
+    assert called == []
+
+
+def test_searxng_search_returns_503_without_url(test_app, monkeypatch, unit_ops_access) -> None:
     """SearXNG route returns 503 when SEARXNG_URL is missing (FastAPI Cloud)."""
     monkeypatch.delenv("SEARXNG_URL", raising=False)
-    response = test_app.post("/v1/searxng/search", json={"query": "hello"})
+    response = test_app.post("/v1/searxng/search", json={"query": "hello"}, headers=unit_ops_access)
     assert response.status_code == 503
 
 
-def test_searxng_search_keeps_title_url_and_snippet(test_app, monkeypatch) -> None:
+def test_searxng_search_keeps_title_url_and_snippet(test_app, monkeypatch, unit_ops_access) -> None:
     """SearXNG route trims the raw JSON to the first results' title, URL and snippet."""
     seen: dict = {}
 
@@ -203,7 +214,7 @@ def test_searxng_search_keeps_title_url_and_snippet(test_app, monkeypatch) -> No
     real_client = httpx.Client
     monkeypatch.setenv("SEARXNG_URL", "http://searxng.test:8080/")
     monkeypatch.setattr("nabla.integrations.searxng_search.httpx.Client", lambda **kw: real_client(transport=httpx.MockTransport(_handler), **kw))
-    response = test_app.post("/v1/searxng/search", json={"query": "hello", "max_results": 2})
+    response = test_app.post("/v1/searxng/search", json={"query": "hello", "max_results": 2}, headers=unit_ops_access)
 
     assert response.status_code == 200
     assert seen["url"] == "http://searxng.test:8080/search?q=hello&format=json"
