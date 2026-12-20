@@ -500,3 +500,51 @@ async def test_relayed_inactive_service_is_dropped_from_the_cloud_view(monkeypat
     result = await ui_public_services.get_public_ui_services(None)
     assert {item.name: item.state for item in result.services} == {"postgres": "ok"}
     assert result.boardState == "fresh"
+
+
+def _declared(state: str | None, name: str = "sentry-consumer", title: str = "Sentry Consumer") -> SiteV2Entity:
+    labels = {"albandrieu.com/operational-state": state} if state else None
+    return SiteV2Entity(
+        kind="Component",
+        entityRef=f"component:default/{name}",
+        sourcePath="apps/sentry/catalog-info.yaml",
+        metadata=SiteV2Metadata(name=name, title=title, labels=labels),
+        spec={"type": "service"},
+    )
+
+
+@pytest.mark.parametrize(
+    ("declared", "observed", "kept"),
+    [
+        ("disabled", "unknown", False),  # Attendu hors service et jamais observé : pas un « unknown ».
+        ("planned", "unknown", False),
+        ("retired", "unknown", False),
+        ("disabled", "ok", True),  # Vu en marche : la dérive du catalogue reste visible.
+        ("disabled", "fail", True),  # Une panne observée n'est jamais masquée.
+        ("active", "unknown", True),  # Un service actif sans preuve reste « unknown ».
+        (None, "unknown", True),
+    ],
+)
+def test_unobserved_declared_off_service_is_dropped_only_when_unknown(declared, observed, kept):
+    catalog = SiteArchitectureCatalogV2(catalogRevision="sha256:" + "a" * 64, entities=[_declared(declared)])
+    projected = ui_public_services.PublicUiServices(
+        catalogRevision=catalog.catalogRevision,
+        boardState="fresh",
+        services=[ui_public_services.PublicUiService(name="Sentry Consumer", kind="Component", state=observed)],
+    )
+    result = ui_public_services._drop_unobserved_declared_off(projected, catalog)
+    assert [s.name for s in result.services] == (["Sentry Consumer"] if kept else [])
+
+
+def test_declared_off_filter_ignores_ambiguous_titles():
+    # Deux entités au même titre : impossible de savoir laquelle est hors service.
+    catalog = SiteArchitectureCatalogV2(
+        catalogRevision="sha256:" + "a" * 64,
+        entities=[_declared("disabled", name="a"), _declared("active", name="b")],
+    )
+    projected = ui_public_services.PublicUiServices(
+        catalogRevision=catalog.catalogRevision,
+        boardState="fresh",
+        services=[ui_public_services.PublicUiService(name="Sentry Consumer", kind="Component", state="unknown")],
+    )
+    assert len(ui_public_services._drop_unobserved_declared_off(projected, catalog).services) == 1

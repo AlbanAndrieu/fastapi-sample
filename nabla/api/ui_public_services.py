@@ -22,6 +22,7 @@ from nabla.api.ui_public_directory_redis import (
     write_public_directory_redis,
 )
 from nabla.api.site_architecture_catalog import (
+    OPERATIONAL_STATE_LABEL,
     SiteArchitectureCatalogV2,
     SiteCatalogV2Unavailable,
     fetch_site_catalog_v2,
@@ -99,6 +100,27 @@ def project_public_ui_services(
     )
 
 
+# Label albandrieu.com/operational-state déclarant un service hors service.
+_DECLARED_OFF = frozenset({"planned", "disabled", "retired"})
+
+
+def _drop_unobserved_declared_off(projected: PublicUiServices, catalog: SiteArchitectureCatalogV2) -> PublicUiServices:
+    """Retire un service déclaré hors service que personne n'observe.
+
+    Appliqué en dernier, après board, sondes publiques et relais : un service
+    déclaré disabled mais vu en marche garde son verdict (dérive du catalogue
+    visible), seul l'« unknown » attendu disparaît.
+    """
+    titles = Counter(entity.metadata.title or entity.metadata.name for entity in catalog.entities)
+    off = {
+        title
+        for entity in catalog.entities
+        if titles[title := entity.metadata.title or entity.metadata.name] == 1 and (entity.metadata.labels or {}).get(OPERATIONAL_STATE_LABEL) in _DECLARED_OFF
+    }
+    services = [service for service in projected.services if not (service.state == "unknown" and service.name in off)]
+    return projected if len(services) == len(projected.services) else projected.model_copy(update={"services": services})
+
+
 def _public_board_reader(request: Request):
     """Cloud anonymous reads remain passive unless expressly enabled.
 
@@ -140,7 +162,7 @@ async def _bootstrap_public_service_directory(request: Request) -> PublicUiServi
     except (OSError, ValueError) as exc:
         # Do not fabricate service names when neither source is available.
         raise SiteCatalogV2Unavailable("No verified public labels are available") from exc
-    return project_public_ui_services(catalog, board).model_copy(
+    return _drop_unobserved_declared_off(project_public_ui_services(catalog, board), catalog).model_copy(
         update={"catalogSource": "bootstrap-snapshot"},
     )
 
@@ -263,6 +285,7 @@ async def get_public_ui_services(request: Request) -> PublicUiServices:
         projected = _with_light_states(projected, catalog, history, board_state="stale")
     if cloud:
         projected = await _with_relayed_states(projected, catalog)
+    projected = _drop_unobserved_declared_off(projected, catalog)
     # L2 is opt-in, bounded to 150ms, and stores labels only; fail open to L1.
     await write_public_directory_redis(projected)
     return projected
