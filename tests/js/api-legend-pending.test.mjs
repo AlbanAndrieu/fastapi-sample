@@ -52,3 +52,14 @@ test("a board still computing is neutral, never 'Could not load /healthz'", () =
     /scheduleAutomaticRefresh\(nextRefreshDelay\(await initialLoad\)\)/,
   );
 });
+
+test("an expanded sticky filter never traps the page scroll", () => {
+  const css = asset("api-service-diagnostics.css");
+  const rule = css.match(
+    /\.service-filter--global\[data-stuck="true"\]\[data-expanded="true"\] \{[^}]*\}/,
+  )?.[0];
+  assert.ok(rule);
+  assert.match(rule, /max-height: 60dvh;/);
+  assert.match(rule, /overscroll-behavior: auto;/);
+  assert.doesNotMatch(rule, /contain/);
+});
