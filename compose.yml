@@ -136,7 +136,8 @@ services:
       PFSENSE_SECURITY_PATH_MODE: out_of_band
       PYROSCOPE_SERVER_ADDRESS: http://172.17.0.24:4040
       SICKZ_NETWORK_LABEL: nabla
-      APP_DOMAIN: sample.int.albandrieu.com
+      # Nom public de cette instance (tunnel Cloudflare vers :8091) ; sample.int est retiré.
+      APP_DOMAIN: fastapi-sample.albandrieu.com
       SENTRY_ENABLED: "true"
       SENTRY_ENVIRONMENT: homelab
       SENTRY_AI_INTEGRATIONS_ENABLED: "true"
@@ -176,16 +177,11 @@ services:
 
     labels:
       - "com.albandrieu.nabla.entity-ref=component:default/fastapi-sample"
-      # Internal DNS is synchronized from Traefik routers into Pi-hole.
-      # fastapi-sample.albandrieu.com is a separate Cloudflare Tunnel + Access endpoint
-      # whose origin is the LAN-bound :8091 service; it is not a Traefik router.
-      - "traefik.enable=true"
-      - "traefik.docker.network=traefik_network"
-      - "traefik.http.routers.fastapi-sample.rule=Host(`sample.int.albandrieu.com`)"
-      - "traefik.http.routers.fastapi-sample.entrypoints=websecure"
-      - "traefik.http.routers.fastapi-sample.tls.certresolver=letsencrypt"
-      - "traefik.http.routers.fastapi-sample.service=fastapi-sample"
-      - "traefik.http.services.fastapi-sample.loadbalancer.server.port=8080"
+      # Pas de routeur Traefik : sample.int.albandrieu.com est retiré (décision
+      # propriétaire du 20/12). Le DNS Sync Pi-hole ne publie donc plus ce nom.
+      # fastapi-sample.albandrieu.com reste servi par le tunnel Cloudflare + Access
+      # vers le service LAN :8091.
+      - "traefik.enable=false"
     networks:
       # Dedicated observer network: do not reserve the TrueNAS allowlisted
       # source address inside the shared intranet pool. Docker may legitimately

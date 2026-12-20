@@ -101,7 +101,7 @@ def test_explicit_homelab_runtime_is_production_scope(monkeypatch) -> None:
     assert runtime_environment.homelab_runtime_detected() is True
     assert runtime_environment.fastapi_cloud_runtime_detected("sample.albandrieu.com") is False
     assert runtime_environment.runtime_mode("sample.albandrieu.com") == "homelab"
-    assert runtime_environment.runtime_mode("sample.int.albandrieu.com") == "homelab"
+    assert runtime_environment.runtime_mode("fastapi-sample.albandrieu.com") == "homelab"
     assert runtime_environment.runtime_mode("172.17.0.24") == "homelab"
 
 

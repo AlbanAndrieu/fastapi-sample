@@ -174,7 +174,8 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--vantage", choices=("workstation", "truenas"), required=True)
     parser.add_argument("--resolver", default="172.17.0.1")
-    parser.add_argument("--internal-name", default="sample.int.albandrieu.com")
+    # Aucun nom *.int par défaut : sample.int.albandrieu.com est retiré (20/12).
+    parser.add_argument("--internal-name", default=None)
     parser.add_argument("--public-name", default="fastapi-sample.albandrieu.com")
     parser.add_argument("--expected-internal-ip", default="172.17.0.24")
     parser.add_argument("--timeout", type=float, default=3.0)
@@ -188,23 +189,30 @@ def main(argv: list[str] | None = None) -> int:
     print(f"Observer={args.vantage}; DNS server={args.resolver}; expected internal A={args.expected_internal_ip} (declared)")
     results: dict[str, tuple[list[str] | None, list[str] | None]] = {}
     system_elapsed_ms: dict[str, float] = {}
-    for label, host in (("internal", args.internal_name), ("public", args.public_name)):
-        direct, system, system_elapsed_ms[label] = _compare_resolvers(label, host, args)
-        results[label] = direct, system
-    direct_internal, system_internal = results["internal"]
-    outcome = classify_internal(direct_internal, system_internal, args.expected_internal_ip)
-    if outcome == "matched" and system_elapsed_ms["internal"] > args.slow_system_ms:
-        outcome = "matched_slow"
-    print(f"Internal DNS comparison={outcome}")
-    _print_internal_diagnosis(outcome, direct_internal, system_internal, args.expected_internal_ip)
-    if args.resolver_context and outcome != "matched":
+    names = (("internal", args.internal_name), ("public", args.public_name))
+    for label, host in names:
+        if host:
+            direct, system, system_elapsed_ms[label] = _compare_resolvers(label, host, args)
+            results[label] = direct, system
+    if args.internal_name:
+        direct_internal, system_internal = results["internal"]
+        outcome = classify_internal(direct_internal, system_internal, args.expected_internal_ip)
+        if outcome == "matched" and system_elapsed_ms["internal"] > args.slow_system_ms:
+            outcome = "matched_slow"
+        print(f"Internal DNS comparison={outcome}")
+        _print_internal_diagnosis(outcome, direct_internal, system_internal, args.expected_internal_ip)
+    else:
+        # Pas de nom interne demandé : rien à comparer, ce n'est pas un échec.
+        outcome = "not_requested"
+        print("Internal DNS comparison=not_requested (pass --internal-name to check a *.int record)")
+    if args.resolver_context and outcome not in ("matched", "not_requested"):
         interface = args.interface or ("eno1" if args.vantage == "workstation" else "br0")
         if not all(c.isalnum() or c in "_.:-" for c in interface) or len(interface) > 32:
             parser.error("Invalid interface")
         print(resolver_context(args.vantage, interface, args.resolver))
     print("Public DNS A values can change behind Cloudflare; no fixed public IP is required.")
     print("DNS answers do not prove TCP, TLS, HTTP/API, WebSocket or origin health.")
-    if args.strict and (outcome != "matched" or any(direct is None or not direct or system is None or not system for direct, system in results.values())):
+    if args.strict and (outcome not in ("matched", "not_requested") or any(direct is None or not direct or system is None or not system for direct, system in results.values())):
         return 1
     return 0
 
