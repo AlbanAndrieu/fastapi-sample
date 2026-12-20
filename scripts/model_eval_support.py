@@ -7,6 +7,8 @@ import hashlib
 import json
 import math
 import os
+import shutil
+import subprocess
 import statistics
 import time
 import uuid
@@ -23,6 +25,8 @@ JUDGE = ("qwen", "MODEL_EVAL_JUDGE_KEY")  # official Bonsai; not a candidate
 # Use-case suites (coding, legal): real fastapi-sample code and official legal texts.
 USE_CASES = ROOT / "evals/use-cases-v1.json"
 GRADER = ROOT / "evals/graders/pytest_mutation.py"
+# Version approuvée par le propriétaire le 20/12 ; une autre version installée bloque le banc.
+PROMPTFOO_VERSION = "0.128.0"
 # Benign use-case answers only; it shares the gpt-4.1 candidate key, used after the matrix.
 CLOUD_JUDGE = ("gpt-4.1", "MODEL_EVAL_GPT41_KEY")
 LANGFUSE_BASE = "http://172.17.0.24:3000"
@@ -364,3 +368,16 @@ def export_scores(review, run_id, suite, request=langfuse_request):
         if status not in (200, 201, 207) or payload.get("errors"):
             return False
     return True
+
+
+def promptfoo_binary() -> str | None:
+    """Chemin du promptfoo du PATH s'il est à la version épinglée, sinon None (motif imprimé)."""
+    binary = shutil.which("promptfoo")
+    found = None
+    if binary:
+        result = subprocess.run([binary, "--version"], capture_output=True, text=True, timeout=60, check=False)
+        found = (result.stdout.strip().splitlines() or [""])[-1]
+    if found == PROMPTFOO_VERSION:
+        return binary
+    print(f"BLOCKED: install the pinned Promptfoo {PROMPTFOO_VERSION} locally first (found {found or 'none'})")
+    return None

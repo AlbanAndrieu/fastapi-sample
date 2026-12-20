@@ -4,6 +4,7 @@ import importlib.util
 import io
 import json
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -165,6 +166,29 @@ class HomelabSecurityAgenticContract(unittest.TestCase):
         plan = RUNNER.planned_usage(tuple(p for p in RUNNER.CLOUD if p[0] == "gpt-6-astra"), agentic=True)
         steps = sum(len(c["steps"]) for c in self.fixture["agentic"]["cases"])
         self.assertEqual((plan["candidate_calls"], plan["proposed_paid_key_budget_usd"]), (steps, 1))
+
+
+class PromptfooPinContract(unittest.TestCase):
+    """Le banc ne lance que la version de Promptfoo approuvée (0.128.0, 20/12)."""
+
+    def check(self, path, version):
+        done = subprocess.CompletedProcess([], 0, stdout=version + "\n", stderr="")
+        with (
+            patch.object(SUPPORT.shutil, "which", return_value=path),
+            patch.object(SUPPORT.subprocess, "run", return_value=done),
+            redirect_stdout(io.StringIO()) as out,
+        ):
+            return SUPPORT.promptfoo_binary(), out.getvalue()
+
+    def test_only_the_pinned_version_runs(self):
+        self.assertEqual(SUPPORT.PROMPTFOO_VERSION, "0.128.0")
+        self.assertEqual(self.check("/opt/promptfoo", "0.128.0"), ("/opt/promptfoo", ""))
+        binary, message = self.check("/opt/promptfoo", "0.129.0")
+        self.assertIsNone(binary)
+        self.assertIn("found 0.129.0", message)
+        binary, message = self.check(None, "")
+        self.assertIsNone(binary)
+        self.assertIn("found none", message)
 
 
 if __name__ == "__main__":
