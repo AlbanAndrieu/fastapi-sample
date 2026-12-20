@@ -50,3 +50,7 @@ La [roadmap FastAPI](../docs/engineering-roadmap.md) demeure la source de vérit
 | P2 — RoutePolicy/CI/contrat de topologie | [harden-routepolicy-ci-p2](changes/harden-routepolicy-ci-p2/tasks.md) | FastAPI / Compose |
 
 **Ordre global conservé** : H17 → H05 (résidu d'une porte déjà acceptée) → H13 → H10 → H16 → H04 → H19 → H18 ; H10 conditionne H04/H16, H19 précède H18. P1/P2 sont des lots conditionnels, jamais une autorisation d'activation. IPv6 Freebox/R7000, médias et upgrades non indispensables restent différés dans Compose, sans nouvelle spec active ici.
+
+## DAST agentique — décision du 20/12/2026
+
+DAST-01/04/05 : [tâches OpenSpec](changes/add-agentic-dast-orchestration/tasks.md). Préparation documentaire, runtime NOT_RUN. Extension H13/AISEC, PentAGI conditionné à H10/H04; ordre global inchangé. Ne pas rejouer les acquis ni dupliquer les tâches existantes. Strix prioritaire, ZAP/Nuclei conservés. Référence transverse : [portefeuille Compose](https://github.com/AlbanAndrieu/nabla-compose/blob/docs/agentic-dast-openspec/docs/roadmap-portfolio.md).
