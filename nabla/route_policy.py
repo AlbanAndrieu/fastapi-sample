@@ -80,6 +80,10 @@ _PREFIX_POLICIES: tuple[tuple[str, RoutePolicy], ...] = (
     ("/mcp", MCP),
     # Outbound MCP client operations (tool calls): never REVIEW, which was anonymous before strict mode.
     ("/v1/mcp/ops", MCP),
+    # Strix vuln-0001 : recherche web payante (Tavily) ou relais SearXNG, jamais anonyme.
+    # Les clients MCP envoient déjà X-Diagnostics-Key.
+    ("/v1/tavily", INTERNAL),
+    ("/v1/searxng", INTERNAL),
     ("/metrics", INTERNAL),
 )
 

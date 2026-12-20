@@ -41,7 +41,7 @@ def create_access_token(data: dict, expires_delta=None):
     to_encode = data.copy()
     expire = datetime.utcnow() + (expires_delta or timedelta(minutes=15))
     to_encode.update({"exp": expire})
-    return jwt.encode(to_encode, ACCESS_TOKEN_SECRET_KEY, algorithm=[ACCESS_TOKEN_ALGORITHM])
+    return jwt.encode(to_encode, ACCESS_TOKEN_SECRET_KEY, algorithm=ACCESS_TOKEN_ALGORITHM)
 
 
 def is_authenticated(user, password: str) -> bool:

@@ -38,7 +38,6 @@ class AuthService:
         """
         try:
             user_info = _keycloak().userinfo(token)
-            print(user_info)
             if not user_info:
                 raise HTTPException(
                     status_code=status.HTTP_401_UNAUTHORIZED,
