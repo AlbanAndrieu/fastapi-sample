@@ -781,11 +781,10 @@ The host-side port is `8091`; container port `8080` is internal to the
 mapping. A listener on host `:8080` does **not** conflict with
 `8091:8080`.
 
-The former internal Traefik route `https://sample.int.albandrieu.com` was
-removed in `nabla-compose` (`apps/sample/compose.yml`) and answers 404 since
-(checked 16/12/2026); use `http://172.17.0.24:8091` from the LAN. The ingress
-notes below are kept as history until the `diagnose-homelab-dns.py` defaults
-drop that hostname (see `docs/runbooks/cloud-probe-evidence-coverage.md`).
+The former internal hostname `sample.int.albandrieu.com` is retired (owner
+decision 20/12/2026): no Traefik router, no Pi-hole record, and
+`diagnose-homelab-dns.py` no longer checks it by default. Use
+`http://172.17.0.24:8091` from the LAN.
 
 The protected public route is `https://fastapi-sample.albandrieu.com`.
 
@@ -797,11 +796,7 @@ Keep the LAN and public ingress paths separate:
 LAN workstation
       |
       v
-Pi-hole DNS
-sample.int.albandrieu.com -> 172.17.0.24
-      |
-      v
-Traefik :443
+http://172.17.0.24:8091
       |
       v
 fastapi-sample:8080
@@ -844,7 +839,7 @@ Do not add AutoXpose labels to FastAPI Sample. AutoXpose may keep its persisted
 Nginx Proxy Manager provider for other services, but it is not an owner of
 either Sample hostname:
 
-- `sample.int.albandrieu.com` -> Pi-hole / Traefik;
+- LAN access -> `http://172.17.0.24:8091` (no internal hostname);
 - `fastapi-sample.albandrieu.com` -> Cloudflare Tunnel / Access.
 
 #### TLS / Access acceptance
@@ -985,10 +980,8 @@ HOMELAB_PROMETHEUS_URL=http://172.17.0.24:9090
 The defaults target the TrueNAS runtime at `172.17.0.24` and validate:
 
 1. direct FastAPI health on `http://172.17.0.24:8091/health`;
-2. Pi-hole resolution of `sample.int.albandrieu.com` to `172.17.0.24`;
-3. direct Traefik routing/TLS for the internal hostname;
-4. public Cloudflare DNS and edge TLS;
-5. Cloudflare Access enforcement.
+2. public Cloudflare DNS and edge TLS;
+3. Cloudflare Access enforcement.
 
 Without a Cloudflare Access service token, a redirect/challenge from Access is
 the expected public result. To prove the full Tunnel path through Access, set
