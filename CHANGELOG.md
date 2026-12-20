@@ -1,3 +1,10 @@
+# [1.84.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.83.1...1.84.0) (2026-12-20)
+
+
+### Features
+
+* **versions:** show the TrueNAS-observed image on Cloud via the Relay ([#598](https://github.com/AlbanAndrieu/fastapi-sample/issues/598)) ([3db1473](https://github.com/AlbanAndrieu/fastapi-sample/commit/3db1473d7c5914f761ff86d7976916cee6d009ff))
+
 ## [1.83.1](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.83.0...1.83.1) (2026-12-20)
 
 
