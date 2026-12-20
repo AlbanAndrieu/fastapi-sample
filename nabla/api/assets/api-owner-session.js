@@ -65,10 +65,10 @@ export function installOwnerSessionControls(onAuthenticated) {
     state.textContent = authenticated
       ? activeProvider === "cloudflare_access"
         ? "Owner authorized via Cloudflare Access."
-        : "Owner session active (20 minutes). Detailed diagnostics are available."
+        : "Owner session active (renewed while this page refreshes; 20 min idle closes it). Detailed diagnostics are available."
       : readable
-        ? "Owner locked. Read-only diagnostics permitted; sign in for OWNER access."
-        : "Owner locked. Public service status remains available.";
+        ? "Owner locked. Read-only diagnostics permitted; sign in for OWNER access (Keycloak reopens it without a password while its own session is valid)."
+        : "Owner locked. Public service status remains available; Keycloak sign-in reopens OWNER access without a password while its own session is valid.";
     login.hidden = authenticated;
     // Lien PKCE Keycloak (facultatif dans le gabarit) : masqué une fois la session ouverte.
     const keycloak = document.getElementById("owner-session-keycloak");

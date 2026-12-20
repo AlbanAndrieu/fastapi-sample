@@ -12,7 +12,10 @@ import {
 import { loadHealth } from "./api-health-core.js";
 import { decorateHttpProbeStatuses } from "./api-http-probe-status.js";
 import { installOwnerLastKnown } from "./api-owner-last-known.js";
-import { ownerSessionAvailable } from "./api-owner-session.js";
+import {
+  ownerSessionAvailable,
+  resetOwnerSessionStatus,
+} from "./api-owner-session.js";
 import { decorateProbeTelemetry } from "./api-probe-live.js";
 import { loadRuntimeTopology } from "./api-runtime.js";
 import { installSecurityControlIcons } from "./api-security-control-icons.js";
@@ -177,6 +180,8 @@ function scheduleAutomaticRefresh(
       return;
     }
     automaticRefreshInFlight = true;
+    // Relire /api/ui/session : le serveur y renouvelle le cookie OWNER d'une page active.
+    resetOwnerSessionStatus();
     const snapshot = await loadHealthBoards({ showPending: false });
     automaticRefreshInFlight = false;
     scheduleAutomaticRefresh(nextRefreshDelay(snapshot));

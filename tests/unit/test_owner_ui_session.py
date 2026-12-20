@@ -12,9 +12,11 @@ from nabla import access_control
 from nabla.api import owner_ui_session
 from nabla.api.owner_ui_session import (
     COOKIE_NAME,
+    MAX_SESSION_SECONDS,
     SESSION_SECONDS,
     create_owner_cookie,
     owner_cookie_valid,
+    renewed_owner_cookie,
     register_owner_ui_session_routes,
 )
 
@@ -257,3 +259,49 @@ def test_temporary_readonly_mode_does_not_authenticate_remote_viewer(monkeypatch
     monkeypatch.setenv("HOMELAB_PUBLIC_DIAGNOSTICS_READONLY", "false")
     assert remote.get("/api/ui/session").json() == {"authenticated": False}
     assert remote.get("/api/health-board").status_code == 401
+
+
+def test_active_session_is_renewed_at_half_life_keeping_login_time() -> None:
+    settings = _settings()
+    token = create_owner_cookie("unit-only-secret-do-not-share", now=1000)
+    # Plus de la moitié restante : rien à renouveler.
+    assert renewed_owner_cookie(token, settings, now=1000 + SESSION_SECONDS // 2 - 1) is None
+    renewed = renewed_owner_cookie(token, settings, now=1000 + SESSION_SECONDS - 60)
+    assert renewed is not None
+    issued, expiry = (int(part) for part in renewed.split(".")[:2])
+    assert issued == 1000  # heure de connexion d'origine conservée
+    assert expiry == 1000 + 2 * SESSION_SECONDS - 60
+    assert owner_cookie_valid(renewed, settings, now=1000 + SESSION_SECONDS + 30)
+
+
+def test_renewal_never_exceeds_the_absolute_cap_nor_revives_an_expired_session() -> None:
+    settings = _settings()
+    near_cap = create_owner_cookie("unit-only-secret-do-not-share", now=1000 + MAX_SESSION_SECONDS - 100, issued=1000)
+    assert near_cap.split(".")[1] == str(1000 + MAX_SESSION_SECONDS)
+    # Plafond atteint : la session se termine, aucun nouveau cookie.
+    assert renewed_owner_cookie(near_cap, settings, now=1000 + MAX_SESSION_SECONDS - 10) is None
+    assert not owner_cookie_valid(near_cap, settings, now=1000 + MAX_SESSION_SECONDS)
+    # Session expirée (20 min sans activité) : pas de renouvellement.
+    idle = create_owner_cookie("unit-only-secret-do-not-share", now=1000)
+    assert renewed_owner_cookie(idle, settings, now=1000 + SESSION_SECONDS) is None
+    assert renewed_owner_cookie(None, settings, now=1000) is None
+
+
+def test_a_signed_cookie_with_a_too_long_lifetime_is_rejected() -> None:
+    settings = _settings()
+    payload = f"1000.{1000 + 2 * SESSION_SECONDS}.{'a' * 32}"
+    forged = payload + "." + owner_ui_session._signature("unit-only-secret-do-not-share", payload)
+    # Même signé, une expiration au-delà de la fenêtre glissante est refusée.
+    assert not owner_cookie_valid(forged, settings, now=1001)
+
+
+def test_session_status_renews_the_cookie_of_an_active_page(monkeypatch) -> None:
+    client = _client(monkeypatch, "82.66.4.247")
+    assert _login(client).status_code == 200
+    start = int(owner_ui_session.time.time())
+    monkeypatch.setattr(owner_ui_session.time, "time", lambda: start + SESSION_SECONDS - 60)
+    response = client.get("/api/ui/session")
+    assert response.json()["authenticated"] is True
+    cookie = response.headers.get("set-cookie", "")
+    assert cookie.startswith(f"{owner_ui_session.COOKIE_NAME}=")
+    assert "HttpOnly" in cookie and "SameSite=strict" in cookie and "Secure" in cookie
