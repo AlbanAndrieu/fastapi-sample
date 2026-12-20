@@ -228,6 +228,38 @@ async def read_observations(revision: str) -> tuple[dict[str, tuple[str, int]], 
     return {row["id"]: (row["state"], int(elapsed + row["age"])) for row in verified["services"] if elapsed + row["age"] < TTL}, elapsed
 
 
+async def operator_relay_view(revision: str | None) -> dict[str, Any]:
+    """Provenance OWNER des verdicts relayés : état et âge d'origine, jamais recalculés.
+
+    Une preuve de FRESH_SECONDS ou plus est « stale » : l'UI ne la montre jamais verte.
+    """
+    if not _enabled() or revision is None:
+        return {"enabled": _enabled(), "fresh_seconds": FRESH_SECONDS, "services": []}
+    rows, elapsed = await read_observations(revision)
+    return {
+        "enabled": True,
+        "fresh_seconds": FRESH_SECONDS,
+        "batch_age_seconds": int(elapsed) if rows else None,
+        "services": [{"id": ident, "state": state, "age_seconds": age, "stale": age >= FRESH_SECONDS} for ident, (state, age) in sorted(rows.items())],
+    }
+
+
+async def operator_relay_payload() -> dict[str, Any]:
+    """Clé ``relay`` des sondes OWNER, sur Cloud seulement (le runtime homelab sonde lui-même).
+
+    Liée à la révision du catalogue vérifié ; catalogue absent = aucune donnée.
+    """
+    if not fastapi_cloud_runtime_detected():
+        return {}
+    from nabla.api.catalog_routes import fetch_catalog_v2_source
+
+    try:
+        revision = (await fetch_catalog_v2_source()).get("catalogRevision")
+    except Exception:  # Catalogue indisponible : Relay non lisible, jamais un faux vert.
+        revision = None
+    return {"relay": await operator_relay_view(revision if isinstance(revision, str) else None)}
+
+
 async def read_states(revision: str) -> tuple[dict[str, str], float]:
     """Compatibility projection for the anonymous FastAPI service overview."""
     rows, elapsed = await read_observations(revision)

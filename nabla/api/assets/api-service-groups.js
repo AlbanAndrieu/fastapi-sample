@@ -143,6 +143,7 @@ function resolvedEnvironments(node) {
 function rowSeverity(row) {
   const semantic = row.dataset.semanticStatus || "";
   if (semantic === "retired") return 5;
+  if (semantic === "out-of-reach") return 4;
   if (semantic === "down") return 0;
   if (semantic === "at-risk" || semantic === "degraded") return 1;
   if (semantic === "unknown") return 3;
@@ -169,6 +170,8 @@ function postureAtRisk(check) {
 
 export function rowStatus(row, check = {}) {
   if (isRetiredCheck(row?.dataset?.serviceKey, check)) return "Retired";
+  // Non observable d'ici par conception (ex. Cloud sans voie LAN) : jamais « Down ».
+  if (check?.observer_scope === "out_of_scope") return "Out of reach";
   if (normalize(check?.effective_state || check?.state) === "scheduled")
     return "Scheduled";
   // Planned or disabled App that does not answer: grey, never an outage.

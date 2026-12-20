@@ -15,3 +15,10 @@ export function isRetiredCheck(key, check) {
     )
   );
 }
+
+// Hors portée de cet observateur (ex. Cloud sans voie LAN) : sarcelle, ni panne ni succès.
+// Retiré : rose, historique. Sinon "" et le classement normal s'applique.
+export function scopeClass(key, check) {
+  if (isRetiredCheck(key, check)) return "pink";
+  return check?.observer_scope === "out_of_scope" ? "teal" : "";
+}

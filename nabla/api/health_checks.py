@@ -37,7 +37,7 @@ from nabla.api.integration_health import (
     probe_unleash_client_features,
 )
 from nabla.api.tavily_health import probe_tavily_search
-from nabla.api.truenas_probe_health import homelab_healthz_probe_rows
+from nabla.api.truenas_probe_health import homelab_healthz_probe_rows, truenas_out_of_observer_scope, truenas_out_of_scope_check
 from nabla.api.probe_budget import ProbeBudget
 from nabla.config_settings import REDIS_URL, get_settings
 
@@ -369,6 +369,8 @@ async def build_healthz_payload(
     )
     checks = _dependency_checks(dependency_results)
     _merge_homelab_checks(checks, rows, list(homelab_results))
+    if truenas_out_of_observer_scope():
+        checks["albandrieu_truenas"] = truenas_out_of_scope_check()
     if catalog_timed_out:
         checks["homelab_catalog"] = _deadline_probe_result("homelab_catalog")
     checks = {name: _normalize_probe_result_errors(check) for name, check in checks.items()}

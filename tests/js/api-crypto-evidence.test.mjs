@@ -140,10 +140,11 @@ test("scan and DefectDojo links point only to reviewed public repositories", () 
     // Jamais d'adresse LAN ni d'hôte privé synthétisé dans un asset public.
     assert.match(
       href,
-      /^https:\/\/github\.com\/AlbanAndrieu\/(nabla-compose|fastapi-sample)\//,
+      /^https:\/\/(github\.com\/AlbanAndrieu\/(nabla-compose|fastapi-sample)\/|defectdojo\.int\.albandrieu\.com\/$)/,
     );
+    assert.doesNotMatch(href, /\d+\.\d+\.\d+\.\d+/);
   }
   assert.ok(REPORT_LINKS.some(([label]) => label.startsWith("TLS scan")));
   assert.ok(REPORT_LINKS.some(([label]) => label.startsWith("SSH audit")));
-  assert.ok(REPORT_LINKS.some(([label]) => label.startsWith("DefectDojo")));
+  assert.ok(REPORT_LINKS.some(([label]) => label.startsWith("DefectDojo UI")));
 });

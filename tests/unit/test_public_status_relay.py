@@ -132,6 +132,35 @@ async def test_read_states_is_revision_bound_and_expiring(monkeypatch):
     relay._received = None
 
 
+@pytest.mark.asyncio
+async def test_operator_view_keeps_failures_and_flags_stale_evidence(monkeypatch):
+    """Une panne relayée reste « fail » ; une preuve âgée est « stale », jamais requalifiée."""
+    monkeypatch.setenv("TRUENAS_SERVICE_STATUS_RELAY_ENABLED", "true")
+    monkeypatch.setattr(relay, "_redis", _no_redis)
+    relay._received = relay.build_payload(
+        REVISION,
+        [
+            {"id": "reactive-resume", "state": "fail", "age": 2},
+            {"id": "gatus", "state": "ok", "age": relay.FRESH_SECONDS + 60},
+        ],
+        now=datetime.now(timezone.utc),
+    )
+    try:
+        view = await relay.operator_relay_view(REVISION)
+        rows = {row["id"]: row for row in view["services"]}
+        assert view["enabled"] is True
+        assert rows["reactive-resume"]["state"] == "fail"
+        assert rows["reactive-resume"]["stale"] is False
+        assert rows["gatus"]["state"] == "ok"
+        assert rows["gatus"]["stale"] is True
+        # Révision inconnue ou consommateur désactivé : aucune donnée, jamais un faux vert.
+        assert (await relay.operator_relay_view(None))["services"] == []
+        monkeypatch.setenv("TRUENAS_SERVICE_STATUS_RELAY_ENABLED", "false")
+        assert (await relay.operator_relay_view(REVISION)) == {"enabled": False, "fresh_seconds": relay.FRESH_SECONDS, "services": []}
+    finally:
+        relay._received = None
+
+
 class _FailingRedis:
     """Redis qui échoue avec un message qui ne doit jamais être journalisé."""
 
@@ -376,3 +405,10 @@ def test_inactive_rows_are_off_until_cloud_accepts_them(monkeypatch):
     assert relay._send_inactive() is False
     monkeypatch.setenv("TRUENAS_SERVICE_STATUS_RELAY_SEND_INACTIVE", "true")
     assert relay._send_inactive() is True
+
+
+@pytest.mark.asyncio
+async def test_relay_payload_is_cloud_only(monkeypatch):
+    """Le runtime homelab sonde lui-même : aucune clé ``relay`` hors Cloud."""
+    monkeypatch.setattr(relay, "fastapi_cloud_runtime_detected", lambda _host=None: False)
+    assert await relay.operator_relay_payload() == {}

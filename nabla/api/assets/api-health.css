@@ -374,6 +374,15 @@
 .health-meta-badge--status-retired {
   color: #f9a8d4;
 }
+/* Hors portée de cet observateur : sarcelle, ni rouge (panne) ni bleu (HTTP non 2xx). */
+.health-led--teal {
+  background: #2dd4bf;
+  color: #2dd4bf;
+}
+.health-row-icon--teal {
+  color: #5eead4;
+  border-color: rgba(45, 212, 191, 0.48);
+}
 .health-row-primary--pink .health-row-name .sickz-target-link:hover {
   color: #fbcfe8;
 }

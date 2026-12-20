@@ -45,7 +45,7 @@
 
 - **RoutePolicy / ASGI / JWT / MCP** : signatures, issuer/audience, JWKS, WebSocket/A2A et refus avant politique stricte ; aucune ouverture OWNER pour améliorer l'UI.
 - **Refactoring** uniquement après profilage ou régression reproductible ; jamais par nombre de lignes seul. **Atlas L3** : reste mypy dans la gate, `tests/integration` en CI avec Postgres/Redis éphémères (preuve : PASSED, pas SKIPPED) et test de contrat `/api/public-topology` partagé avec nabla-compose.
-- **Page opérateur · lien UI DefectDojo** : NOT_RUN, le catalogue V2 n'expose DefectDojo qu'en LAN sans nom d'hôte ; aucun lien vers un backend privé n'est synthétisé. Propriétaire : nabla-compose (déclarer un hostname interne) → preuve : lien rendu dans le panneau 🔐 TLS / SSH depuis ce hostname. Le scan SSH LAN n'a pas de run publié (lien vers le script seulement).
+- **Page opérateur · liens TLS/SSH** : l'UI DefectDojo est liée par son nom interne Traefik (`defectdojo.int.albandrieu.com`), absent de l'exposition du catalogue V2 (propriétaire nabla-compose : le déclarer). Le scan SSH LAN n'a pas de run publié (lien vers le script seulement).
 - **H03/H09** (secret/TLS) seulement comme prérequis conditionnel de la porte active.
 - **IPv6 Freebox/R7000**, média/VPN et upgrades non indispensables restent différés dans le [portefeuille Compose](https://github.com/AlbanAndrieu/nabla-compose/blob/master/docs/roadmap-portfolio.md).
 

@@ -159,42 +159,8 @@ def _register_homelab_catalog_routes(app: FastAPI) -> None:
         return await fetch_truenas_runtime()
 
 
-def _register_homelab_health_routes(app: FastAPI) -> None:
-    """Register homelab status, health, probe and runtime-topology routes."""
-
-    @app.get(
-        "/api/homelab/status",
-        tags=["Homelab", "TrueNAS"],
-        summary="Declared versus observed homelab status",
-    )
-    async def get_homelab_status() -> dict[str, Any]:
-        """Reconcile declarations/runtime and expose provider credential presence only."""
-        from nabla.api.homelab_runtime import build_homelab_status_payload
-        from nabla.api.provider_credentials import infrastructure_provider_credentials
-
-        payload = await build_homelab_status_payload()
-        payload["providerCredentials"] = infrastructure_provider_credentials()
-        return payload
-
-    @app.get(
-        "/api/homelab/versions",
-        tags=["Homelab", "TrueNAS"],
-        summary="Private catalog image/LTS/Renovate version evidence",
-        include_in_schema=False,
-    )
-    async def get_homelab_versions(response: Response) -> dict[str, Any]:
-        """Diagnostic-only version read model; no anonymous or LAN fanout."""
-        from nabla.api.service_version_drift import build_service_version_report
-
-        response.headers.update(_PRIVATE_NO_STORE_HEADERS)
-        try:
-            return await build_service_version_report()
-        except SiteCatalogV2Unavailable:
-            raise HTTPException(
-                status_code=503,
-                detail="Authoritative Backstage v2 unavailable",
-                headers=_PRIVATE_NO_STORE_HEADERS,
-            ) from None
+def _register_owner_evidence_routes(app: FastAPI) -> None:
+    """Register OWNER-only private evidence projections (crypto, CTEM, SAST)."""
 
     @app.get("/api/homelab/crypto-evidence", include_in_schema=False)
     async def get_crypto_evidence(request: Request) -> JSONResponse:
@@ -255,6 +221,44 @@ def _register_homelab_health_routes(app: FastAPI) -> None:
 
         return JSONResponse(read_sast_evidence(), headers=_PRIVATE_NO_STORE_HEADERS)
 
+
+def _register_homelab_health_routes(app: FastAPI) -> None:
+    """Register homelab status, health, probe and runtime-topology routes."""
+
+    @app.get(
+        "/api/homelab/status",
+        tags=["Homelab", "TrueNAS"],
+        summary="Declared versus observed homelab status",
+    )
+    async def get_homelab_status() -> dict[str, Any]:
+        """Reconcile declarations/runtime and expose provider credential presence only."""
+        from nabla.api.homelab_runtime import build_homelab_status_payload
+        from nabla.api.provider_credentials import infrastructure_provider_credentials
+
+        payload = await build_homelab_status_payload()
+        payload["providerCredentials"] = infrastructure_provider_credentials()
+        return payload
+
+    @app.get(
+        "/api/homelab/versions",
+        tags=["Homelab", "TrueNAS"],
+        summary="Private catalog image/LTS/Renovate version evidence",
+        include_in_schema=False,
+    )
+    async def get_homelab_versions(response: Response) -> dict[str, Any]:
+        """Diagnostic-only version read model; no anonymous or LAN fanout."""
+        from nabla.api.service_version_drift import build_service_version_report
+
+        response.headers.update(_PRIVATE_NO_STORE_HEADERS)
+        try:
+            return await build_service_version_report()
+        except SiteCatalogV2Unavailable:
+            raise HTTPException(
+                status_code=503,
+                detail="Authoritative Backstage v2 unavailable",
+                headers=_PRIVATE_NO_STORE_HEADERS,
+            ) from None
+
     @app.get(
         "/api/homelab/health",
         tags=["Homelab", "Health"],
@@ -274,10 +278,13 @@ def _register_homelab_health_routes(app: FastAPI) -> None:
     async def get_homelab_probes(response: Response) -> dict[str, Any]:
         """Expose bounded raw probes without waiting for aggregate reconciliation."""
         from nabla.api.homelab_health import build_homelab_health_payload
+        from nabla.api.public_status_relay import operator_relay_payload
 
         response.headers.update(_NO_STORE_HEADERS)
         payload = dict(await build_homelab_health_payload())
         payload["probe_runtime"] = probe_runtime_metadata(payload)
+        # Cloud n'a pas de voie LAN : l'état homelab n'y arrive que par le Relay signé.
+        payload.update(await operator_relay_payload())
         return payload
 
     @app.get(
@@ -486,5 +493,6 @@ def register_health_routes(app: FastAPI) -> None:
     """Register health, homelab and observability diagnostic routes."""
     _register_homelab_catalog_routes(app)
     _register_homelab_health_routes(app)
+    _register_owner_evidence_routes(app)
     _register_probe_routes(app)
     _register_health_board_routes(app)

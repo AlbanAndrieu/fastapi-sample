@@ -15,6 +15,7 @@ const DASHBOARD_ID = "truenas-probe-dashboard";
 
 let lastPayload = null;
 let lastConnectionMatrix = null;
+let lastRelay = null;
 let lastConnectionMeta = { state: "unknown", ageSeconds: null };
 let browserWarmupObservedAt = null;
 let browserWarmupCompletedInSeconds = null;
@@ -77,6 +78,39 @@ function probeRows(data) {
       ? unobserved("LAN", data?.probe_summary?.internal)
       : []),
   ];
+}
+
+// Verdicts signés relayés par TrueNAS (Cloud) : provenance « via Relay », hors couverture.
+export function relayRows(relay) {
+  const services = Array.isArray(relay?.services) ? relay.services : [];
+  return services
+    .filter((item) => typeof item?.id === "string")
+    .map((item) => {
+      const age = finiteNumber(item.age_seconds, Number.NaN);
+      return {
+        id: item.id,
+        name: item.id,
+        probe_scope: "Relay",
+        probe_source: "relay",
+        state: ["ok", "warn", "fail", "scheduled"].includes(item.state)
+          ? item.state
+          : "unknown",
+        // Âge absent ou preuve périmée : affichée stale, jamais verte.
+        probe_stale: item.stale !== false || !Number.isFinite(age),
+        probe_age_seconds: Number.isFinite(age) ? age : null,
+        ...(item.state === "inactive" ? { not_deployed: true } : {}),
+      };
+    });
+}
+
+function relayNote(relay) {
+  if (!relay) return "";
+  if (relay.enabled !== true) return "Relay consumer disabled on this runtime";
+  const rows = relayRows(relay);
+  if (!rows.length) return "No valid relayed batch for this catalogue revision";
+  const stale = rows.filter((row) => row.probe_stale).length;
+  const batch = finiteNumber(relay.batch_age_seconds, Number.NaN);
+  return `${rows.length} services via Relay · ${stale} stale${Number.isFinite(batch) ? ` · batch ≈${humanSeconds(batch)} old` : ""}`;
 }
 
 function scopeMetrics(summary, enabled = true) {
@@ -236,9 +270,10 @@ function progressBar(model) {
   );
 }
 
-function scopeCard(label, icon, scope) {
+function scopeCard(label, icon, scope, note = "") {
+  const extra = note ? `<small>${escapeText(note)}</small>` : "";
   if (!scope.enabled) {
-    return `<div class="probe-scope-card"><span>${icon} ${escapeText(label)}</span><strong>disabled</strong><small>Excluded from coverage denominator</small></div>`;
+    return `<div class="probe-scope-card"><span>${icon} ${escapeText(label)}</span><strong>disabled</strong><small>Excluded from coverage denominator</small>${extra}</div>`;
   }
   const phaseText = phaseSummaryText(
     scope.phaseTiming,
@@ -252,6 +287,7 @@ function scopeCard(label, icon, scope) {
     `<strong>${scope.coverage.toFixed(1)}%</strong>` +
     `<small>${scope.known}/${scope.eligible} observed · ${scope.fresh} latest · ${scope.cached} retained</small>` +
     (phaseText ? `<small>${escapeText(phaseText)}</small>` : "") +
+    extra +
     "</div>"
   );
 }
@@ -370,6 +406,8 @@ function errorCategory(row) {
   if (state === "deadline" || row?.timed_out === true) return "DEADLINE";
   if (row?.probe_source === "unobserved") return "NO_EVIDENCE";
   if (row?.probe_stale === true) return "STALE";
+  // Un verdict relayé n'a pas de cause d'échec transmise : n'en inventer aucune.
+  if (row?.probe_source === "relay") return "";
   if (row?.cloudflare_service_token_rejected === true) return "AUTH_FAILED";
   // F14: a 5xx past Access must not hide behind the copied anonymous Access signal.
   if (row?.origin_reached === true && row?.http_status >= 500)
@@ -479,6 +517,9 @@ function sanitizedDiagnostics(data, model) {
 }
 
 function targetHtml(row) {
+  if (row?.probe_source === "relay") {
+    return "<code>signed TrueNAS verdict · no target probed from here</code>";
+  }
   if (row?.probe_scope === "LAN") {
     const target =
       row?.host && row?.port != null
@@ -551,7 +592,13 @@ function probeRow(row) {
   const category = errorCategory(row);
   const changed = stateChangeLabel(row);
   const sourceLabel =
-    source === "origin" ? "latest" : source === "memory" ? "retained" : source;
+    source === "origin"
+      ? "latest"
+      : source === "memory"
+        ? "retained"
+        : source === "relay"
+          ? "via Relay"
+          : source;
   return (
     `<div class="probe-dashboard-row probe-dashboard-row--${kind}">` +
     '<div class="probe-dashboard-row-main">' +
@@ -703,6 +750,7 @@ function ensureDashboard() {
           <option value="all">All scopes</option>
           <option value="public">Public</option>
           <option value="LAN">LAN</option>
+          <option value="Relay">via Relay</option>
         </select>
         <select id="probe-dashboard-state" aria-label="Probe state">
           <option value="all">All states</option>
@@ -731,6 +779,7 @@ function ensureDashboard() {
     <div class="probe-dashboard-legend">
       <span>● healthy</span><span>▲ warning</span><span>■ failed</span><span class="probe-legend--expected" title="Catalogue V2 planned or disabled: a failed probe is expected, not an outage">◆ expected · not active</span><span>◌ stale</span><span>· not observed</span>
     </div>
+    <div id="probe-dashboard-relay"></div>
     <div id="probe-dashboard-latest"></div>
     <div id="probe-dashboard-previous"></div>
     <div id="probe-dashboard-unobserved"></div>
@@ -859,6 +908,7 @@ function renderDashboard(data) {
     lastConnectionMatrix = data.connection_matrix;
     lastConnectionMeta = { state: "fresh", ageSeconds: 0 };
   }
+  if (data?.relay) lastRelay = data.relay;
   const model = progressModel(data);
   if (data !== lastPayload) captureStateChanges(model.rows);
   lastPayload = data;
@@ -903,7 +953,7 @@ function renderDashboard(data) {
   warmup.textContent = warmupText(data, model);
   scopes.innerHTML =
     scopeCard("public HTTPS", "🌐", model.publicScope) +
-    scopeCard("LAN/TCP", "🏠", model.internalScope);
+    scopeCard("LAN/TCP", "🏠", model.internalScope, relayNote(lastRelay));
   if (connections)
     connections.innerHTML = connectionMatrixHtml(lastConnectionMatrix);
 
@@ -914,6 +964,16 @@ function renderDashboard(data) {
   const previousRows = visibleRows.filter(
     (row) => row?.probe_source === "memory",
   );
+  const relay = document.getElementById("probe-dashboard-relay");
+  if (relay) {
+    relay.innerHTML = lastRelay
+      ? groupHtml(
+          "Relayed by TrueNAS · via Relay",
+          `Signed TrueNAS verdicts, not probes from this observer · ${relayNote(lastRelay)} · fresh under ${humanSeconds(finiteNumber(lastRelay.fresh_seconds, 900))}, older evidence is stale and never green.`,
+          relayRows(lastRelay).filter(matchesOperatorFilter),
+        )
+      : "";
+  }
   latest.innerHTML = groupHtml(
     "Latest rotating wave",
     "Rows sampled by the most recent bounded window; deadlines are attempts without current evidence.",

@@ -2,7 +2,7 @@
 
 import pytest
 
-from nabla.api import homelab_health
+from nabla.api import homelab_health, truenas_probe_health
 
 
 def test_truenas_internal_target_uses_explicit_lan_configuration(
@@ -137,3 +137,25 @@ def test_wan_tls_keeps_overall_state_degraded_when_http_fails() -> None:
         )
         == "fail"
     )
+
+
+@pytest.mark.asyncio
+async def test_off_lan_observer_does_not_probe_truenas_after_pfsense_retirement(monkeypatch) -> None:
+    """Cloud sans voie LAN : TrueNAS HTTPS est hors portée, ni panne ni succès."""
+    monkeypatch.setenv("FASTAPI_RUNTIME_MODE", "cloud")
+    monkeypatch.setenv("NETWORK_EDGE_PROVIDER", "freebox")
+    assert truenas_probe_health.truenas_out_of_observer_scope() is True
+    assert await truenas_probe_health.homelab_healthz_probe_rows() == []
+    check = truenas_probe_health.truenas_out_of_scope_check()
+    assert check["observer_scope"] == "out_of_scope"
+    assert check["reachable"] is None
+
+
+@pytest.mark.asyncio
+async def test_homelab_observer_still_probes_truenas(monkeypatch) -> None:
+    """Le runtime homelab garde sa sonde : une vraie panne y reste une panne."""
+    monkeypatch.setenv("FASTAPI_RUNTIME_MODE", "homelab")
+    monkeypatch.setenv("NETWORK_EDGE_PROVIDER", "freebox")
+    assert truenas_probe_health.truenas_out_of_observer_scope() is False
+    rows = await truenas_probe_health.homelab_healthz_probe_rows()
+    assert [row[0] for row in rows] == ["albandrieu_truenas"]
