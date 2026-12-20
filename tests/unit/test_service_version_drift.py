@@ -17,6 +17,7 @@ from nabla.api.service_version_drift import (
     _lts_upgrade_action,
     _renovate_candidates,
     _renovate_login,
+    observed_images,
     project_version_report,
 )
 
@@ -342,3 +343,44 @@ def test_projection_reports_eol_separately_from_lts_policy() -> None:
     assert row["runtimeSupportState"] == "eol"
     assert row["catalogSupportState"] == "eol"
     assert report["summary"]["runtimeEol"] == 1
+
+
+def unreachable() -> TrueNASRuntimeSnapshot:
+    """Cloud : TrueNAS injoignable depuis le WAN."""
+    return TrueNASRuntimeSnapshot(observed_at="2026-12-20T20:00:00Z", configured=True, reachable=False)
+
+
+def _relayed_row(declared: str, relayed: dict[str, tuple[str, int]] | None, runtime_snapshot: TrueNASRuntimeSnapshot | None = None) -> dict:
+    return project_version_report(
+        catalog(declared, "loki"),
+        runtime_snapshot or unreachable(),
+        renovate_prs=[],
+        renovate_complete=False,
+        lts={"loki": {"version": "3.7.11", "available": True}},
+        relayed=relayed,
+        relay_fresh_seconds=900,
+    )["services"][0]
+
+
+def test_cloud_uses_the_signed_relay_as_observed_version() -> None:
+    row = _relayed_row("grafana/loki:3.7.11", {"resource:default/loki": ("grafana/loki:3.7.11", 120)})
+    assert (row["catalogVersionState"], row["ltsState"]) == ("match", "current")
+    assert (row["observedSource"], row["observedAgeSeconds"]) == ("relay", 120)
+    # Déclarée ≠ observée : la colonne catalogue reste celle du catalogue.
+    drift = _relayed_row("grafana/loki:3.7.11", {"resource:default/loki": ("grafana/loki:3.6.0", 120)})
+    assert (drift["declaredImage"], drift["observedImage"], drift["catalogVersionState"]) == ("grafana/loki:3.7.11", "grafana/loki:3.6.0", "drift")
+
+
+def test_stale_or_missing_relayed_version_is_never_a_pass() -> None:
+    stale = _relayed_row("grafana/loki:3.7.11", {"resource:default/loki": ("grafana/loki:3.7.11", 900)})
+    assert (stale["catalogVersionState"], stale["ltsState"], stale["runtimeSupportState"]) == ("stale", "stale", "stale")
+    missing = _relayed_row("grafana/loki:3.7.11", {})
+    assert (missing["catalogVersionState"], missing["observedSource"], missing["observedImage"]) == ("unknown", None, None)
+
+
+def test_direct_runtime_wins_over_relay_and_feeds_the_producer() -> None:
+    row = _relayed_row("grafana/loki:3.7.11", {"resource:default/loki": ("grafana/loki:3.6.0", 1)}, runtime())
+    assert (row["catalogVersionState"], row["observedSource"]) == ("match", "truenas")
+    assert observed_images(catalog("grafana/loki:3.7.11"), runtime()) == {"resource:default/loki": "grafana/loki:3.7.11"}
+    assert observed_images(catalog("grafana/loki:3.7.11"), runtime(stale=True)) == {}
+    assert observed_images(catalog("grafana/loki:3.7.11"), runtime("grafana/loki:latest")) == {}

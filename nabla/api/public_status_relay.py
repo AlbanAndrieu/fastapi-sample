@@ -34,7 +34,9 @@ PATH = "/federation/services"
 HEADER = "x-nabla-federation-signature"
 _DOMAIN = b"nabla:public-service-status:v1\x00"
 _REDIS_KEY = "nabla:public-status:v1:latest"
-MAX_BODY = 32768
+# 64 Kio : lignes détaillées et images observées. Un Cloud plus ancien plafonne à
+# 32 Kio, mais il refuse de toute façon les détails (TRUENAS_SERVICE_STATUS_RELAY_SEND_DETAIL).
+MAX_BODY = 65536
 # FastAPI Cloud Hobby counts awake replica-hours (180 h Nano) and always
 # scales to zero; every accepted POST wakes Cloud. TrueNAS sends only at the
 # owner's wake slots (one retry each); the rolling daily cap is a safety net.
@@ -82,6 +84,45 @@ _DETAIL: dict[str, Callable[[object], bool]] = {
     "exposure": _member(frozenset({"public", "internal"})),
 }
 _ROW_KEYS = frozenset({"id", "state", "age"})
+_PAYLOAD_KEYS = frozenset({"v", "catalogRevision", "observed_at", "expires_at", "nonce", "services"})
+# Images observées par TrueNAS (clé optionnelle "images") : référence d'entité
+# complète, image publique « repo:tag » et/ou « @sha256 », âge de l'observation.
+_ENTITY_REF = re.compile(r"^(?:component|resource|api):[a-z0-9-]{1,63}/[a-z0-9]+(?:-[a-z0-9]+)*$")
+_IMAGE_REF = re.compile(r"^[a-z0-9][a-z0-9._/-]{0,199}(?::[A-Za-z0-9._-]{1,128})?(?:@sha256:[a-f0-9]{64})?$")
+# Registres publics seulement : un registre privé (IP, nom LAN, port) ne traverse jamais.
+_PUBLIC_REGISTRIES = frozenset(
+    {"docker.io", "ghcr.io", "quay.io", "lscr.io", "gcr.io", "registry.k8s.io", "mcr.microsoft.com", "public.ecr.aws", "codeberg.org", "registry.gitlab.com"},
+)
+
+
+def relay_image_ok(value: object) -> bool:
+    """Image publique et épinglée (tag ou digest) ; sans registre privé, identifiant ni variable."""
+    if not isinstance(value, str) or len(value) > 300 or not _IMAGE_REF.fullmatch(value):
+        return False
+    # L'expression régulière interdit « : » dans le dépôt : un registre « hôte:port » est déjà refusé.
+    repository, colon, _tag = value.split("@", 1)[0].partition(":")
+    pinned = bool(colon) or "@" in value
+    first, sep, _rest = repository.partition("/")
+    explicit_registry = bool(sep) and ("." in first or first == "localhost")
+    return pinned and (not explicit_registry or first in _PUBLIC_REGISTRIES)
+
+
+def _valid_images(images: object) -> bool:
+    if not isinstance(images, list) or len(images) > MAX_ROWS:
+        return False
+    refs: set[str] = set()
+    for item in images:
+        if not isinstance(item, dict) or set(item) != {"ref", "image", "age"}:
+            return False
+        ref = item["ref"]
+        if not isinstance(ref, str) or len(ref) > 200 or not _ENTITY_REF.fullmatch(ref) or ref in refs:
+            return False
+        if not relay_image_ok(item["image"]) or type(item["age"]) is not int or not 0 <= item["age"] < TTL:
+            return False
+        refs.add(ref)
+    return True
+
+
 _VIEW_ATTEMPTS = 4
 _VIEW_RETRY_SECONDS = 30.0  # The health board refreshes in the background.
 _received: dict[str, Any] | None = None
@@ -149,7 +190,7 @@ def _parse(value: object) -> datetime | None:
         return None
 
 
-def build_payload(revision: str, rows: list[dict[str, Any]], *, now: datetime) -> dict[str, Any]:
+def build_payload(revision: str, rows: list[dict[str, Any]], *, now: datetime, images: list[dict[str, Any]] | None = None) -> dict[str, Any]:
     return {
         "v": 1,
         "catalogRevision": revision,
@@ -157,11 +198,15 @@ def build_payload(revision: str, rows: list[dict[str, Any]], *, now: datetime) -
         "expires_at": _iso(now + timedelta(seconds=TTL)),
         "nonce": secrets.token_hex(16),
         "services": rows[:MAX_ROWS],
+        # Clé absente sans image : le lot reste identique au schéma historique.
+        **({"images": images[:MAX_ROWS]} if images else {}),
     }
 
 
 def validate(payload: object, *, now: datetime) -> dict[str, Any] | None:
-    if not isinstance(payload, dict) or set(payload) != {"v", "catalogRevision", "observed_at", "expires_at", "nonce", "services"}:
+    if not isinstance(payload, dict) or not _PAYLOAD_KEYS <= set(payload) <= _PAYLOAD_KEYS | {"images"}:
+        return None
+    if "images" in payload and not _valid_images(payload["images"]):
         return None
     if type(payload["v"]) is not int or payload["v"] != 1 or not isinstance(payload["catalogRevision"], str) or not _REVISION.fullmatch(payload["catalogRevision"]):
         return None
@@ -236,8 +281,8 @@ async def _save(data: dict[str, Any]) -> bool:
     return True
 
 
-async def _read_rows(revision: str) -> tuple[list[dict[str, Any]], float]:
-    """Revision-bound signed rows, ``age`` advanced from their originating sample."""
+async def _read_verified(revision: object) -> tuple[dict[str, Any] | None, float]:
+    """Dernier lot signé valide pour cette révision, et son âge depuis observed_at."""
     data = None
     redis = await _redis()
     if redis is not None:
@@ -249,15 +294,34 @@ async def _read_rows(revision: str) -> tuple[list[dict[str, Any]], float]:
                 data = json.loads(raw)
         except Exception as exc:
             _log_storage_failure("read", exc)
-            return [], 0.0
+            return None, 0.0
     else:
         data = _received
     verified = validate(data, now=datetime.now(timezone.utc))
     if verified is None or verified["catalogRevision"] != revision:
-        return [], 0.0
+        return None, 0.0
     # Age from the originating sample is not reset on relay/retrieval.
-    elapsed = max(0, (datetime.now(timezone.utc) - _parse(verified["observed_at"])).total_seconds())
+    return verified, max(0, (datetime.now(timezone.utc) - _parse(verified["observed_at"])).total_seconds())
+
+
+async def _read_rows(revision: str) -> tuple[list[dict[str, Any]], float]:
+    """Revision-bound signed rows, ``age`` advanced from their originating sample."""
+    verified, elapsed = await _read_verified(revision)
+    if verified is None:
+        return [], 0.0
     return [{**row, "age": int(elapsed + row["age"])} for row in verified["services"] if elapsed + row["age"] < TTL], elapsed
+
+
+async def relayed_images(revision: object) -> dict[str, tuple[str, int]]:
+    """Cloud seulement : {entityRef: (image observée par TrueNAS, âge d'origine)}.
+
+    Aucune image sans consommateur activé, hors Cloud ou pour une autre révision.
+    """
+    if not _enabled() or not fastapi_cloud_runtime_detected() or not isinstance(revision, str):
+        return {}
+    verified, elapsed = await _read_verified(revision)
+    images = verified.get("images", []) if verified else []
+    return {item["ref"]: (item["image"], int(elapsed + item["age"])) for item in images if elapsed + item["age"] < TTL}
 
 
 async def read_observations(revision: str) -> tuple[dict[str, tuple[str, int]], float]:
@@ -419,13 +483,34 @@ def with_details(rows: list[dict[str, Any]], catalog: Any, board: object) -> lis
     return [{**row, **row_detail(by_id.get(row_ids.get(ref_by_name.get(row["id"], ""), "")))} for row in rows]
 
 
-def _encode(revision: str, rows: list[dict[str, Any]]) -> bytes:
-    """Signed body; details are dropped before any row when the body would exceed MAX_BODY."""
-    raw = json.dumps(build_payload(revision, rows, now=datetime.now(timezone.utc)), separators=(",", ":"), sort_keys=True).encode()
+def _encode(revision: str, rows: list[dict[str, Any]], images: list[dict[str, Any]] | None = None) -> bytes:
+    """Signed body; details and images are dropped before any row when the body would exceed MAX_BODY."""
+    raw = json.dumps(build_payload(revision, rows, now=datetime.now(timezone.utc), images=images), separators=(",", ":"), sort_keys=True).encode()
     if len(raw) <= MAX_BODY:
         return raw
     bare = [{key: row[key] for key in _ROW_KEYS} for row in rows]
     return json.dumps(build_payload(revision, bare, now=datetime.now(timezone.utc)), separators=(",", ":"), sort_keys=True).encode()
+
+
+async def observed_image_rows(revision: str) -> list[dict[str, Any]]:
+    """Producteur : images du runtime TrueNAS frais, liées à la révision relayée.
+
+    Toute erreur ou incohérence donne une liste vide : les états relayés partent quand même.
+    """
+    from nabla.api.homelab_runtime import fetch_truenas_runtime
+    from nabla.api.service_version_drift import observed_images
+    from nabla.api.site_architecture_catalog import fetch_catalog_v2_source
+
+    try:
+        source, runtime = await asyncio.wait_for(asyncio.gather(fetch_catalog_v2_source(), fetch_truenas_runtime()), timeout=20.0)
+        observed = datetime.fromisoformat(runtime.observed_at.replace("Z", "+00:00"))
+    except Exception:  # Images facultatives : jamais un échec du créneau.
+        return []
+    age = math.ceil((datetime.now(timezone.utc) - observed).total_seconds()) if observed.tzinfo else -1
+    if source.get("catalogRevision") != revision or not 0 <= age < TTL:
+        return []
+    rows = [{"ref": ref, "image": image, "age": age} for ref, image in observed_images(source, runtime).items() if _ENTITY_REF.fullmatch(ref) and relay_image_ok(image)]
+    return sorted(rows, key=lambda row: row["ref"])[:MAX_ROWS]
 
 
 def send_due(now: float) -> bool:
@@ -459,7 +544,13 @@ def inactive_rows(catalog: Any, board: object, age: int) -> list[dict[str, Any]]
     )
 
 
-async def send(rows: list[dict[str, Any]], revision: str, *, transport: httpx.AsyncBaseTransport | None = None) -> str:
+async def send(
+    rows: list[dict[str, Any]],
+    revision: str,
+    *,
+    images: list[dict[str, Any]] | None = None,
+    transport: httpx.AsyncBaseTransport | None = None,
+) -> str:
     """Sign and POST already public rows; this request is what wakes Cloud."""
     if not enabled_producer():
         return "disabled"
@@ -471,7 +562,7 @@ async def send(rows: list[dict[str, Any]], revision: str, *, transport: httpx.As
     if not send_due(now):
         return "budget"
     _sent_at.append(now)
-    raw = _encode(revision, rows)
+    raw = _encode(revision, rows, images)
     if len(raw) > MAX_BODY:
         return "over_budget"
     headers = {"Content-Type": "application/json", HEADER: sign(raw, _secret())}
@@ -541,8 +632,10 @@ async def wake_once(app: Any) -> str:
             continue
         rows.append({**row, "age": age})
     active_rows = len(rows)
+    images: list[dict[str, Any]] = []
     if _send_detail():
         rows = with_details(rows, catalog, board)
+        images = await observed_image_rows(catalog.catalogRevision)
     if _send_inactive():
         relayed = {row["id"] for row in rows}
         rows.extend(row for row in inactive_rows(catalog, board, board_age) if row["id"] not in relayed)
@@ -561,7 +654,7 @@ async def wake_once(app: Any) -> str:
         filtered_expired=exclusions["expired"],
         truncated=max(0, len(rows) - MAX_ROWS),
     )
-    return await send(rows[:MAX_ROWS], catalog.catalogRevision)
+    return await send(rows[:MAX_ROWS], catalog.catalogRevision, images=images)
 
 
 def next_wake(now: datetime) -> datetime:

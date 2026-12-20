@@ -74,6 +74,18 @@ function renderCounters(panel, data) {
   panel.querySelector("[data-version-filter]")?.before(grid);
 }
 
+// Provenance de la version observée : lecture TrueNAS directe ou lot signé du Relay (Cloud).
+// L'âge est celui de l'observation d'origine, jamais remis à zéro.
+export function observedProvenance(item) {
+  if (item?.observedSource !== "relay") return "";
+  const age =
+    item.observedAgeSeconds == null
+      ? Number.NaN
+      : Number(item.observedAgeSeconds);
+  if (!Number.isFinite(age) || age < 0) return "via Relay · age unknown";
+  return `via Relay · ${age < 120 ? `${Math.round(age)} s` : `${Math.round(age / 60)} min`}`;
+}
+
 function imageCell(row, value) {
   const item = document.createElement("td");
   const parts = imageParts(value);
@@ -164,7 +176,14 @@ function renderTable(panel, report, scope) {
     const row = document.createElement("tr");
     cell(row, item.name);
     imageCell(row, item.declaredImage);
-    imageCell(row, item.observedImage);
+    const observedCell = imageCell(row, item.observedImage);
+    const provenance = observedProvenance(item);
+    if (provenance) {
+      const note = document.createElement("small");
+      note.className = "service-version-digest";
+      note.textContent = ` ${provenance}`;
+      observedCell.appendChild(note);
+    }
     badgeCell(row, item.catalogVersionState);
     const lts = item.ltsVersion
       ? `${item.ltsState} · ${item.ltsVersion}`
@@ -220,7 +239,7 @@ function ensurePanel() {
   title.dataset.versionSummary = "true";
   const explainer = document.createElement("p");
   explainer.textContent =
-    "OWNER only. An unknown or stale version is not a pass. LTS is shown only when the catalog declares a reviewed lifecycle product; Renovate requires a matching image patch; no pending PR is not proof of no available updates.";
+    "OWNER only. An unknown or stale version is not a pass. LTS is shown only when the catalog declares a reviewed lifecycle product; Renovate requires a matching image patch; no pending PR is not proof of no available updates. Off-LAN (Cloud), the observed version comes only from the signed TrueNAS Relay: older than 15 min = stale, never a pass.";
   const filter = document.createElement("select");
   filter.setAttribute("aria-label", "Version evidence filter");
   filter.dataset.versionFilter = "true";
