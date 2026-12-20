@@ -52,3 +52,7 @@
 ## Responsabilités et clôture
 
 FastAPI maintient API, DTO, UI, comparateur et `RoutePolicy`. Compose maintient TrueNAS, Gatus, certificats, sources et déploiement ; Site Alban consomme V2. Une porte n'est fermée que sur **CODED + TESTED + DEPLOYED + ACCEPTED** (preuves au SHA et au point de vue réel). Toute anomalie nouvelle doit avoir propriétaire, blocage et recette dans la porte existante, sans recopier une liste historique.
+
+## DAST agentique — décision du 20/12/2026
+
+DAST-01/04/05 : [tâches OpenSpec](../openspec/changes/add-agentic-dast-orchestration/tasks.md). Préparation documentaire, runtime NOT_RUN. Extension H13/AISEC, PentAGI conditionné à H10/H04; ordre global inchangé. Ne pas rejouer les acquis ni dupliquer les tâches existantes. Strix prioritaire, ZAP/Nuclei conservés. Référence transverse : [portefeuille Compose](https://github.com/AlbanAndrieu/nabla-compose/blob/docs/agentic-dast-openspec/docs/roadmap-portfolio.md).
