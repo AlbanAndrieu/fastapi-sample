@@ -52,6 +52,14 @@ Ordre de déploiement : un Cloud plus ancien rejette toute clé en plus de `id/s
 2. Ensuite seulement, mettre `TRUENAS_SERVICE_STATUS_RELAY_SEND_DETAIL=true` côté TrueNAS (nabla-compose), puis redémarrer l'app.
 3. Réception : sur `/api?operator=1&ui_full=1` côté Cloud, les lignes « via Relay » du fan-out affichent HTTP, la latence et le détail direct/LAN/conteneur.
 
+Avec la même option, le lot porte aussi la clé optionnelle `images`. Chaque entrée contient `ref` (entityRef complet), `image` et `age` : l'image du conteneur observée par TrueNAS, lue sur un runtime frais et pour la même révision du catalogue.
+
+- **Images acceptées** : publiques et épinglées (tag ou `@sha256`). Un registre privé (IP, nom LAN, `hôte:port`), `localhost`, une variable ou une image non épinglée est refusé.
+- **Plafond** : `MAX_BODY` passe à 64 Kio. Au-delà, les images et les détails sont retirés avant les lignes.
+- **Usage sur Cloud** : la section 📦 Versions s'en sert comme version observée, marquée « via Relay » avec son âge.
+- **Garde-fous** : une image relayée de 15 min ou plus est `stale`, jamais un pass. La version déclarée vient toujours du catalogue V2 : déclarée ≠ observée.
+- **Réception** : le compteur « unverified » de la section 📦 Versions baisse sur Cloud.
+
 **Préflight d'ancienneté côté producteur** : le relais n'accepte plus un
 `age_seconds` absent, booléen, négatif, non numérique ou non fini
 comme un instantané âgé de zéro seconde. Une valeur fractionnaire est

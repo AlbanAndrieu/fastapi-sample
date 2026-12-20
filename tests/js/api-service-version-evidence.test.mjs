@@ -13,8 +13,8 @@ const source = readFileSync(
   ),
   "utf8",
 );
-const { imageParts, versionCounters } = runInNewContext(
-  `${source.replace(/^export /gm, "")}\n({ imageParts, versionCounters })`,
+const { imageParts, versionCounters, observedProvenance } = runInNewContext(
+  `${source.replace(/^export /gm, "")}\n({ imageParts, versionCounters, observedProvenance })`,
 );
 
 test("Compose default is resolved and the digest is shortened", () => {
@@ -67,4 +67,26 @@ test("counters keep missing evidence unknown and color by severity", () => {
 test("Renovate PR links stay scoped to nabla-compose and show the number", () => {
   assert.ok(source.includes("PR #${number}"));
   assert.ok(source.includes("AlbanAndrieu\\/nabla-compose\\/pull"));
+});
+
+test("observed version provenance names the Relay and its age", () => {
+  assert.equal(
+    observedProvenance({ observedSource: "relay", observedAgeSeconds: 600 }),
+    "via Relay · 10 min",
+  );
+  assert.equal(
+    observedProvenance({ observedSource: "relay", observedAgeSeconds: 45 }),
+    "via Relay · 45 s",
+  );
+  // Âge absent : jamais présenté comme frais.
+  assert.equal(
+    observedProvenance({ observedSource: "relay" }),
+    "via Relay · age unknown",
+  );
+  assert.equal(
+    observedProvenance({ observedSource: "relay", observedAgeSeconds: null }),
+    "via Relay · age unknown",
+  );
+  assert.equal(observedProvenance({ observedSource: "truenas" }), "");
+  assert.equal(observedProvenance(null), "");
 });

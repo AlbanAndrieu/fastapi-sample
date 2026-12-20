@@ -481,7 +481,8 @@ def test_with_details_joins_board_rows_by_entity_ref():
     ]
 
 
-def test_encode_drops_details_before_exceeding_the_body_cap():
+def test_encode_drops_details_before_exceeding_the_body_cap(monkeypatch):
+    monkeypatch.setattr(relay, "MAX_BODY", 32768)  # plafond historique : 300 lignes détaillées le dépassent
     rows = [{"id": f"service-{index}", "state": "fail", "age": relay.TTL - 1, **DETAIL} for index in range(relay.MAX_ROWS)]
     raw = relay._encode(REVISION, rows)
     body = json.loads(raw)
@@ -519,3 +520,81 @@ async def test_operator_view_details_never_turn_stale_or_failed_evidence_green(m
         assert states == {"reactive-resume": ("fail", 2), "gatus": ("ok", relay.FRESH_SECONDS + 60)}
     finally:
         relay._received = None
+
+
+DIGEST = "sha256:" + "c" * 64
+
+
+@pytest.mark.parametrize(
+    ("image", "accepted"),
+    [
+        ("grafana/loki:3.7.11", True),
+        ("ghcr.io/owner/app:1.2@" + DIGEST, True),
+        ("redis@" + DIGEST, True),
+        ("docker.io/library/redis:7", True),
+        ("grafana/loki", False),  # non épinglée
+        ("10.0.0.1/app:1", False),  # registre privé par IP
+        ("registry.lan/app:1", False),  # registre privé par nom
+        ("10.0.0.1:5000/app:1", False),  # hôte:port
+        ("localhost/app:1", False),
+        ("user:secret@host/app:1", False),
+        ("app:${TAG}", False),
+        ("x" * 301, False),
+        (None, False),
+    ],
+)
+def test_relayed_images_are_public_and_pinned(image, accepted):
+    assert relay.relay_image_ok(image) is accepted
+
+
+def test_schema_accepts_optional_images_and_rejects_leaky_ones():
+    rows = [{"id": "gatus", "state": "ok", "age": 1}]
+    image = {"ref": "resource:default/loki", "image": "grafana/loki:3.7.11", "age": 30}
+    data = relay.build_payload(REVISION, rows, now=NOW, images=[image])
+    assert relay.validate(data, now=NOW) == data
+    # Sans image, la clé est absente : schéma historique inchangé.
+    assert "images" not in relay.build_payload(REVISION, rows, now=NOW, images=[])
+    for bad in (
+        {**image, "image": "registry.lan/loki:3"},
+        {**image, "ref": "loki"},
+        {**image, "ref": "resource:default/Loki"},
+        {**image, "age": relay.TTL},
+        {**image, "age": True},
+        {**image, "host": "truenas.lan"},
+        {"ref": image["ref"], "image": image["image"]},
+    ):
+        assert relay.validate({**data, "images": [bad]}, now=NOW) is None
+    assert relay.validate({**data, "images": [image, image]}, now=NOW) is None
+    assert relay.validate({**data, "images": "grafana/loki:3"}, now=NOW) is None
+    assert relay.validate({**data, "extra": []}, now=NOW) is None
+
+
+@pytest.mark.asyncio
+async def test_relayed_images_are_cloud_only_revision_bound_and_aged(monkeypatch):
+    monkeypatch.setenv("TRUENAS_SERVICE_STATUS_RELAY_ENABLED", "true")
+    monkeypatch.setattr(relay, "_redis", _no_redis)
+    monkeypatch.setattr(relay, "fastapi_cloud_runtime_detected", lambda _host=None: True)
+    relay._received = relay.build_payload(
+        REVISION,
+        [{"id": "gatus", "state": "ok", "age": 1}],
+        now=datetime.now(timezone.utc) - timedelta(seconds=10),
+        images=[{"ref": "resource:default/loki", "image": "grafana/loki:3.7.11", "age": 30}],
+    )
+    try:
+        images = await relay.relayed_images(REVISION)
+        assert images["resource:default/loki"][0] == "grafana/loki:3.7.11"
+        assert 40 <= images["resource:default/loki"][1] <= 45  # âge d'origine + délai depuis observed_at
+        assert await relay.relayed_images("sha256:" + "d" * 64) == {}
+        assert await relay.relayed_images(None) == {}
+        monkeypatch.setattr(relay, "fastapi_cloud_runtime_detected", lambda _host=None: False)
+        assert await relay.relayed_images(REVISION) == {}
+    finally:
+        relay._received = None
+
+
+def test_encode_drops_images_before_rows():
+    rows = [{"id": f"service-{index}", "state": "ok", "age": 1, **DETAIL} for index in range(relay.MAX_ROWS)]
+    images = [{"ref": f"component:default/service-{index}", "image": f"ghcr.io/owner/service-{index}:1.0.0@{DIGEST}", "age": 1} for index in range(relay.MAX_ROWS)]
+    body = json.loads(relay._encode(REVISION, rows, images))
+    assert "images" not in body
+    assert len(body["services"]) == relay.MAX_ROWS
