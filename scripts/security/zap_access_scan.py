@@ -15,8 +15,12 @@ from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_ope
 
 try:
     from scan_attribution import http_scan_headers, verify_http_response, zap_replacer_properties
+    from zap_minimize import dump as dump_minimized
+    from zap_minimize import minimize
 except ModuleNotFoundError:  # imported with importlib by offline tests
     from scripts.security.scan_attribution import http_scan_headers, verify_http_response, zap_replacer_properties
+    from scripts.security.zap_minimize import dump as dump_minimized
+    from scripts.security.zap_minimize import minimize
 
 ROOT = Path(__file__).resolve().parents[2]
 ORIGIN = "https://fastapi-sample.albandrieu.com"
@@ -188,7 +192,10 @@ def scan(target: str, values: tuple[str, str]) -> int:
             raw = work / "report.json"
             if raw.stat().st_size > 20_000_000:
                 raise ValueError("report exceeds budget")
-            result["alerts"] = alert_summary(json.loads(raw.read_text(encoding="utf-8")))
+            payload = json.loads(raw.read_text(encoding="utf-8"))
+            result["alerts"] = alert_summary(payload)
+            # Partie DefectDojo : seuls les IDs de règles HIGH par origine (profil partagé nabla-compose).
+            dump_minimized(minimize(payload), report_dir / f"{target}.min.json")
             result["reportState"] = "sanitized"
         except subprocess.TimeoutExpired:
             result["reportState"] = "timeout"

@@ -1,6 +1,7 @@
 """Authentication and report-redaction contracts (no network or Docker)."""
 
 import importlib.util
+import json
 from pathlib import Path
 import re
 from urllib.error import HTTPError
@@ -122,6 +123,25 @@ def test_openapi_scan_is_bounded_by_zap_before_the_runner_timeout(monkeypatch, t
     assert f"scanner.maxScanDurationInMins={MODULE.ACTIVE_SCAN_MINUTES}" in zap_options
     assert MODULE.ACTIVE_SCAN_MINUTES * 60 < MODULE.SCAN_TIMEOUT_SECONDS
     assert "report=timeout" in capsys.readouterr().out
+
+
+def test_root_scan_writes_minimized_defectdojo_part(monkeypatch, tmp_path) -> None:
+    (tmp_path / ".zap").mkdir()
+    (tmp_path / ".zap" / "web-rules.tsv").write_text("", encoding="utf-8")
+    monkeypatch.setattr(MODULE, "ROOT", tmp_path)
+    alert = {"pluginid": "40012", "riskcode": "3", "confidence": "2", "instances": [{"uri": "https://fastapi-sample.albandrieu.com/?q=x", "evidence": "leak"}]}
+
+    def fake_run(command, **kwargs):
+        if command[:2] == ["docker", "run"]:
+            work = Path(command[command.index("-v") + 1].split(":", 1)[0])
+            (work / "report.json").write_text(json.dumps({"site": [{"@name": "https://fastapi-sample.albandrieu.com", "alerts": [alert]}]}), encoding="utf-8")
+        return MODULE.subprocess.CompletedProcess(command, 0)
+
+    monkeypatch.setattr(MODULE.subprocess, "run", fake_run)
+    assert MODULE.scan("root", ("test-id", "test-secret")) == 0
+    part = (tmp_path / "reports" / "dast" / "root.min.json").read_text(encoding="utf-8")
+    assert json.loads(part) == {"site": [{"@name": "https://fastapi-sample.albandrieu.com", "alerts": [{"pluginid": "40012", "riskcode": "3", "alert": "ZAP passive rule 40012"}]}]}
+    assert "uri" not in part and "leak" not in part
 
 
 def test_true_nas_zap_attributes_only_same_host(monkeypatch) -> None:
