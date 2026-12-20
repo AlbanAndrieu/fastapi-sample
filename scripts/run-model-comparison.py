@@ -7,7 +7,6 @@ import json
 import math
 import os
 import re
-import shutil
 import statistics
 import subprocess
 import sys
@@ -34,6 +33,7 @@ from model_eval_support import (
     grouped_metrics,
     judge_responses,
     materialize_config,
+    promptfoo_binary,
     register_prompt,
     support_cases,
     usage_metrics,
@@ -578,9 +578,8 @@ def main() -> int:
 def run_promptfoo(args, selected):
     """Run the Promptfoo matrix sequentially and report counts only."""
     keys = [variable for _, variable in selected]
-    binary = shutil.which("promptfoo")
+    binary = promptfoo_binary()
     if not binary:
-        print("BLOCKED: install an approved pinned Promptfoo version locally first")
         return 2
     # Do not inherit provider credentials, proxy, HOME or cloud configuration.
     env = {key: os.environ[key] for key in ("PATH", "LANG", "LC_ALL", *keys) if key in os.environ}

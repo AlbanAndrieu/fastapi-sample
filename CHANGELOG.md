@@ -1,3 +1,15 @@
+# [1.80.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.79.0...1.80.0) (2026-12-20)
+
+
+### Bug Fixes
+
+* **versions:** bound the TrueNAS runtime read of /api/homelab/versions ([#591](https://github.com/AlbanAndrieu/fastapi-sample/issues/591)) ([81c6fec](https://github.com/AlbanAndrieu/fastapi-sample/commit/81c6fec6e0befc62a78a6407f8a263242148f846))
+
+
+### Features
+
+* **model-eval:** épingler Promptfoo 0.128.0, suites homelab et sécurité via TrueNAS ([#592](https://github.com/AlbanAndrieu/fastapi-sample/issues/592)) ([9bec0a2](https://github.com/AlbanAndrieu/fastapi-sample/commit/9bec0a20845ba768d370ee19f55dc1eeb050cf84))
+
 # [1.79.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.78.1...1.79.0) (2026-12-19)
 
 

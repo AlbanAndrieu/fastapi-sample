@@ -19,12 +19,16 @@ import httpx
 from nabla.api.homelab_runtime import fetch_truenas_runtime, match_runtime_binding
 from nabla.api.homelab_runtime_models import TrueNASRuntimeSnapshot
 from nabla.api.homelab_declared import RuntimeBinding
+from nabla.api.platform_health_diagnostics import utc_now
 from nabla.api.site_architecture_catalog import fetch_catalog_v2_source
 from nabla.api.service_lifecycle import lifecycle_evidence, lts_policy_state, support_state
 
 _GITHUB = "https://api.github.com/repos/AlbanAndrieu/nabla-compose"
 _EOL = "https://endoflife.date/api/v1/products"
 _CACHE_TTL = 900
+# Cloud (WAN) ne joint pas TrueNAS : 3 tentatives d'environ 10 s chacune (19/12, ~32 s)
+# dépassaient le délai des clients. Le rapport répond alors sans runtime, marqué injoignable.
+_RUNTIME_WAIT_SECONDS = 8.0
 _MAX_RENOVATE_PRS = 20
 _PRODUCT = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}$")
 _IMAGE = re.compile(
@@ -548,11 +552,24 @@ def project_version_report(
     }
 
 
+async def _bounded_truenas_runtime() -> TrueNASRuntimeSnapshot:
+    """Lecture runtime bornée ; la lecture en cours continue et remplit le cache partagé."""
+    try:
+        return await asyncio.wait_for(fetch_truenas_runtime(), timeout=_RUNTIME_WAIT_SECONDS)
+    except TimeoutError:
+        return TrueNASRuntimeSnapshot(
+            observed_at=utc_now(),
+            configured=True,
+            reachable=False,
+            error=f"TrueNAS runtime read exceeded {_RUNTIME_WAIT_SECONDS:g}s",
+        )
+
+
 async def build_service_version_report() -> dict[str, Any]:
     """No unauthenticated route may invoke this private multi-provider reader."""
     catalog, runtime = await asyncio.gather(
         fetch_catalog_v2_source(),
-        fetch_truenas_runtime(),
+        _bounded_truenas_runtime(),
     )
     products = {
         str((entity.get("x-nabla") or {}).get("releasePolicy", {}).get("ltsProduct"))
