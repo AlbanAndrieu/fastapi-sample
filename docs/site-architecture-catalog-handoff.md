@@ -126,6 +126,20 @@ l'ancien endpoint dans le routeur, V2 strict sur le runtime, validation du
 `catalogRevision`, puis recette TrueNAS et Site Alban sur les SHA déployés.
 La fusion Git ne constitue pas une preuve de recette runtime.
 
+## Reçu H17 — OWNER authentifié, 19/12/2026 23:37Z
+
+Jeton OWNER du propriétaire (device grant Keycloak `fastapi-sample-cli`, gardé en mémoire), workstation LAN. Reçu partiel : il ne vaut pas `ACCEPTED`.
+
+| Vue | Version | `/api/homelab/versions` OWNER | `/api/homelab-topology` OWNER |
+| --- | --- | --- | --- |
+| FastAPI Cloud | 1.78.1 (`deployment_id` `ffe15415…`) | délai dépassé (> 30 s) | 200, `sha256:31df75db…` |
+| FastAPI TrueNAS `:8091` | 1.78.0, `build_revision` `6507e1b2` | 200, `sha256:31df75db…` | 200, `sha256:31df75db…` |
+
+- Même `catalogRevision` sur les vues OWNER qui répondent.
+- `/api/site/catalog/v2` et `/api/site/health/v2` restent en 401 avec le jeton OWNER : ces routes attendent la clé Site, pas un jeton OWNER.
+- **Cause du délai Cloud** (journaux Cloud) : le rapport attendait la lecture TrueNAS `app.query`, injoignable depuis le WAN (3 × ~10 s, `phase=connect stage=connection_reset`). Corrigé par #591 (attente bornée à 8 s, runtime marqué injoignable), servi par Cloud depuis 1.80.0.
+- **Reste `NOT_RUN`** : nouveau reçu OWNER de `/api/homelab/versions` sur Cloud ≥ 1.80.0 (réponse < 10 s), digests d'image, rollback.
+
 ## Reçu H17 — même version FastAPI, 19/12/2026 00:12Z
 
 Lecture seule (workstation LAN + SSH TrueNAS), sans clé. Reçu partiel : il ne vaut pas `ACCEPTED`.
