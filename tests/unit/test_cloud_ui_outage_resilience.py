@@ -1,5 +1,6 @@
 """Cloud landing should remain usable while LAN diagnostics are degraded."""
 
+import re
 from pathlib import Path
 
 ASSETS = Path(__file__).resolve().parents[2] / "nabla/api/assets"
@@ -38,7 +39,8 @@ def test_health_board_cannot_keep_browser_pending_for_one_minute():
     assert "withRequestDeadline(async (signal)" in board
     assert "}, 6000)" in board
     assert "Math.min(2" in board
-    assert "health snapshot refresh timed out" in board
+    # Borné : après un seul nouvel essai, l'état « en calcul » est rendu à l'appelant.
+    assert 'error.code = "board_pending"' in board
 
 
 def test_readonly_public_directory_stays_visible_until_detailed_snapshot_arrives():
@@ -55,7 +57,7 @@ def test_optional_lan_data_is_lazy_and_tickers_do_not_rewrite_all_rows_each_seco
     controller = read("api-health-controller.js")
     ticker = read("api-probe-live.js")
     http = read("api-http-probe-status.js")
-    assert "loadHealthBoards({ includeTechnical: technicalDetailsOpen() })" in controller
+    assert re.search(r"loadHealthBoards\(\{\s*includeTechnical: technicalDetailsOpen\(\),?\s*\}\)", controller)
     assert "HEALTH_BOARD_ERROR_BACKOFF_MS = 60000" in controller
     assert "const AGE_TICK_MS = 10000;" in ticker
     assert "lastSnapshot && !document.hidden" in ticker

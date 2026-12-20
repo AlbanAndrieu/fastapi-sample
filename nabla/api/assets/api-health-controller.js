@@ -142,7 +142,27 @@ function loadHealthBoards({
       announceRefreshComplete(snapshot, { forceRefresh, includeTechnical });
       return snapshot;
     })
-    .catch(() => null);
+    .catch((error) =>
+      // Réplica neuf : relire à la cadence « refreshing » (15 s Cloud), pas
+      // après le délai d'erreur (180 s Cloud) qui laissait le panneau vide.
+      error?.code === "board_pending"
+        ? { state: "pending", refreshing: true }
+        : null,
+    );
+}
+
+function nextRefreshDelay(snapshot) {
+  if (snapshot == null)
+    return CLOUD_COST_MODE
+      ? CLOUD_HEALTH_BOARD_ERROR_BACKOFF_MS
+      : HEALTH_BOARD_ERROR_BACKOFF_MS;
+  if (snapshot.refreshing === true)
+    return CLOUD_COST_MODE
+      ? CLOUD_HEALTH_BOARD_REFRESHING_POLL_MS
+      : HEALTH_BOARD_REFRESHING_POLL_MS;
+  return CLOUD_COST_MODE
+    ? CLOUD_HEALTH_BOARD_IDLE_POLL_MS
+    : HEALTH_BOARD_IDLE_POLL_MS;
 }
 
 function scheduleAutomaticRefresh(
@@ -159,19 +179,7 @@ function scheduleAutomaticRefresh(
     automaticRefreshInFlight = true;
     const snapshot = await loadHealthBoards({ showPending: false });
     automaticRefreshInFlight = false;
-    scheduleAutomaticRefresh(
-      snapshot == null
-        ? CLOUD_COST_MODE
-          ? CLOUD_HEALTH_BOARD_ERROR_BACKOFF_MS
-          : HEALTH_BOARD_ERROR_BACKOFF_MS
-        : snapshot.refreshing === true
-          ? CLOUD_COST_MODE
-            ? CLOUD_HEALTH_BOARD_REFRESHING_POLL_MS
-            : HEALTH_BOARD_REFRESHING_POLL_MS
-          : CLOUD_COST_MODE
-            ? CLOUD_HEALTH_BOARD_IDLE_POLL_MS
-            : HEALTH_BOARD_IDLE_POLL_MS,
-    );
+    scheduleAutomaticRefresh(nextRefreshDelay(snapshot));
   }, delayMs);
 }
 
@@ -187,7 +195,7 @@ function installTechnicalDetailRefresh() {
   });
 }
 
-async function installAutomaticRefresh() {
+async function installAutomaticRefresh(initialLoad) {
   // Explicit OWNER diagnostics still refresh, at a reduced Cloud cadence.
   // A public read-only visitor must not keep a scale-to-zero replica awake.
   if (CLOUD_COST_MODE) {
@@ -197,7 +205,7 @@ async function installAutomaticRefresh() {
       return;
     }
   }
-  scheduleAutomaticRefresh();
+  scheduleAutomaticRefresh(nextRefreshDelay(await initialLoad));
   document.addEventListener("visibilitychange", () => {
     if (document.hidden || automaticRefreshInFlight) return;
     scheduleAutomaticRefresh(0);
@@ -230,9 +238,11 @@ export function installHealthBoardController() {
   installTechnicalDetailRefresh();
   // Technical LAN drill-downs are lazy: the Cloud landing page must not
   // eagerly fetch TrueNAS runtime/topology while the drawer is closed.
-  loadHealthBoards({ includeTechnical: technicalDetailsOpen() });
+  const initialLoad = loadHealthBoards({
+    includeTechnical: technicalDetailsOpen(),
+  });
   // History is fetched once, only after OWNER verification. It is never
   // persisted in browser storage or mistaken for a current probe.
   void installOwnerLastKnown();
-  void installAutomaticRefresh();
+  void installAutomaticRefresh(initialLoad);
 }

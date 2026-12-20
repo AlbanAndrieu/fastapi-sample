@@ -371,8 +371,9 @@ def test_owner_ui_session_assets_and_locked_dashboard_state() -> None:
     assert "if (!(await diagnosticsReadAvailable()))" in board
     assert "Detailed diagnostics are unavailable." in board
     assert 'error.code = "owner_session_required";' in board
-    assert 'message.includes("Detailed diagnostics are unavailable")' in core
-    assert "limited public inventory may still be accessible" in core
+    fetch_error = (_ASSET_DIR / "api-health-fetch-error.js").read_text(encoding="utf-8")
+    assert "Detailed diagnostics (access unavailable|are unavailable)" in fetch_error
+    assert "limited public inventory may still be accessible" in fetch_error
     assert "Owner only" not in core
 
 

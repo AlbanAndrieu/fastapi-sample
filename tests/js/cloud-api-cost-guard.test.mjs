@@ -16,7 +16,7 @@ test("public Cloud API dashboard does not auto-poll diagnostics", () => {
     controller,
     /if \(!\(await ownerSessionAvailable\(\)\)\) return/,
   );
-  assert.match(controller, /void installAutomaticRefresh\(\)/);
+  assert.match(controller, /void installAutomaticRefresh\(initialLoad\)/);
 });
 
 test("the two display surfaces identify costly Cloud vs TrueNAS behavior", () => {
