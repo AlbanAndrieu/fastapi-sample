@@ -1,3 +1,10 @@
+## [1.84.2](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.84.1...1.84.2) (2026-12-20)
+
+
+### Bug Fixes
+
+* **security:** require the diagnostics key on Tavily and SearXNG search (Strix vuln-0001) ([#602](https://github.com/AlbanAndrieu/fastapi-sample/issues/602)) ([58849ca](https://github.com/AlbanAndrieu/fastapi-sample/commit/58849ca86d021e26dc02a1f0c1141dba3d84109c))
+
 ## [1.84.1](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.84.0...1.84.1) (2026-12-20)
 
 
