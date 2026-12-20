@@ -1,9 +1,9 @@
-import { withRequestDeadline } from "./api-request-deadline.js";
 import {
   diagnosticsReadAvailable,
   ownerSessionAvailable,
   resetOwnerSessionStatus,
 } from "./api-owner-session.js";
+import { withRequestDeadline } from "./api-request-deadline.js";
 
 let healthBoardRequest = null;
 let forceNextRefresh = false;
@@ -42,10 +42,15 @@ async function fetchUntilReady(attemptsRemaining = 1) {
     return response.json();
   }, 6000);
   if (snapshot.state !== "pending") return snapshot;
-  if (attemptsRemaining <= 0)
-    throw new Error("health snapshot refresh timed out");
+  if (attemptsRemaining <= 0) {
+    const error = new Error("Health board still computing on this replica.");
+    error.code = "board_pending";
+    throw error;
+  }
   // Never accept unbounded retry_after_seconds supplied by the server.
-  await delay(Math.min(2, Math.max(1, Number(snapshot.retry_after_seconds) || 2)) * 1000);
+  await delay(
+    Math.min(2, Math.max(1, Number(snapshot.retry_after_seconds) || 2)) * 1000,
+  );
   return fetchUntilReady(attemptsRemaining - 1);
 }
 

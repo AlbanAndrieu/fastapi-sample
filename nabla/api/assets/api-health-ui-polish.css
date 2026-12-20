@@ -100,6 +100,19 @@
   background: #38bdf8;
 }
 
+/* Mêmes teintes que les LED .health-led--purple/teal/pink. */
+.health-legend--purple i {
+  background: #a78bfa;
+}
+
+.health-legend--teal i {
+  background: #2dd4bf;
+}
+
+.health-legend--pink i {
+  background: #f472b6;
+}
+
 .health-tier-inline {
   display: inline-flex;
   width: fit-content;

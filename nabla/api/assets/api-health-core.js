@@ -365,19 +365,26 @@ function showFetchError(message) {
     message.includes("Owner diagnostics session unavailable") ||
     message.includes("Detailed diagnostics access unavailable") ||
     message.includes("Detailed diagnostics are unavailable");
-  summaryEl.className = restricted
-    ? "health-summary health-summary--neutral"
-    : "health-summary health-summary--red";
+  // Réplica neuf : le premier calcul du board n'est pas fini, ce n'est pas une panne.
+  const pending = message.includes("Health board still computing");
+  summaryEl.className =
+    restricted || pending
+      ? "health-summary health-summary--neutral"
+      : "health-summary health-summary--red";
   summaryLed.className = restricted
     ? "health-led health-led--gray"
-    : "health-led health-led--red";
+    : pending
+      ? "health-led health-led--blue health-led--pending"
+      : "health-led health-led--red";
   summaryText.textContent = restricted
     ? "Detailed probes are unavailable; limited public inventory may still be accessible."
-    : "Could not load /healthz.";
+    : pending
+      ? "Health board is still being computed on this replica; it will refresh automatically."
+      : "Could not load /healthz.";
   // A normal anonymous visitor is not an application failure. The separate
   // public v2 directory owns the five overview cards until owner sign-in.
-  errEl.hidden = restricted;
-  errEl.textContent = restricted ? "" : message;
+  errEl.hidden = restricted || pending;
+  errEl.textContent = restricted || pending ? "" : message;
 }
 
 export function loadHealth() {
