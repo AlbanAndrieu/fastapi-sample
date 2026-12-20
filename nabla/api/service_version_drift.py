@@ -12,6 +12,7 @@ import re
 import time
 from collections import Counter
 from datetime import datetime, timedelta, timezone
+from collections.abc import Awaitable, Callable
 from typing import Any
 
 import httpx
@@ -424,32 +425,14 @@ async def _fetch_sources(products: set[str]) -> dict[str, Any]:
         return value
 
 
-def project_version_report(
-    catalog: dict[str, Any],
-    runtime: TrueNASRuntimeSnapshot,
-    *,
-    renovate_prs: list[dict[str, Any]] | None,
-    renovate_complete: bool,
-    lts: dict[str, dict[str, Any] | None],
-    renovate_scan_state: str = "unknown",
-) -> dict[str, Any]:
-    """Deterministic, fail-closed join on complete entityRef and runtime binding."""
-    prs_by_file, complete = _renovate_candidates(
-        renovate_prs,
-        complete=renovate_complete,
-    )
-    complete = complete and renovate_scan_state == "success"
-    services: list[dict[str, Any]] = []
+def _bound_entities(catalog: dict[str, Any]) -> list[tuple[dict[str, Any], str, dict[str, Any], RuntimeBinding]]:
+    """Catalog entities with a valid TrueNAS app binding: (entity, ref, binding data, binding)."""
+    bound = []
     for entity in catalog.get("entities", []):
-        if not isinstance(entity, dict) or entity.get("kind") not in {
-            "Component",
-            "Resource",
-            "API",
-        }:
+        if not isinstance(entity, dict) or entity.get("kind") not in {"Component", "Resource", "API"}:
             continue
         ref = entity.get("entityRef")
-        extension = entity.get("x-nabla") or {}
-        binding_data = extension.get("runtime") or {}
+        binding_data = (entity.get("x-nabla") or {}).get("runtime") or {}
         if not isinstance(ref, str) or not isinstance(binding_data, dict) or binding_data.get("provider") != "truenas-app":
             continue
         try:
@@ -458,25 +441,97 @@ def project_version_report(
             )
         except ValueError:
             continue
-        matches = [(app, container) for app in runtime.apps for ok, container in [match_runtime_binding(app, binding)] if ok] if runtime.reachable else []
-        ambiguous = len(matches) > 1
-        app, container = matches[0] if len(matches) == 1 else (None, None)
+        bound.append((entity, ref, binding_data, binding))
+    return bound
+
+
+def _runtime_match(runtime: TrueNASRuntimeSnapshot, binding: RuntimeBinding) -> tuple[Any, Any, bool]:
+    """(app, container, ambiguous) : une seule app correspondante, sinon rien."""
+    matches = [(app, container) for app in runtime.apps for ok, container in [match_runtime_binding(app, binding)] if ok] if runtime.reachable else []
+    app, container = matches[0] if len(matches) == 1 else (None, None)
+    return app, container, len(matches) > 1
+
+
+def observed_images(catalog: dict[str, Any], runtime: TrueNASRuntimeSnapshot) -> dict[str, str]:
+    """Image observée par entityRef sur un runtime joignable et frais ; producteur du Relay."""
+    if not runtime.reachable or runtime.stale:
+        return {}
+    images = {}
+    for _entity, ref, _data, binding in _bound_entities(catalog):
+        _app, container, ambiguous = _runtime_match(runtime, binding)
+        if container is not None and not ambiguous and _image(container.image):
+            images[ref] = container.image
+    return images
+
+
+def _observation(
+    runtime: TrueNASRuntimeSnapshot,
+    binding: RuntimeBinding,
+    ref: str,
+    relayed: dict[str, tuple[str, int]] | None,
+    relay_fresh_seconds: int,
+) -> dict[str, Any]:
+    """Version observée : runtime TrueNAS direct, sinon Relay signé (Cloud), jamais inventée.
+
+    Une image relayée de ``relay_fresh_seconds`` ou plus est « stale », jamais un pass.
+    """
+    app, container, ambiguous = _runtime_match(runtime, binding)
+    if not runtime.reachable and relayed and ref in relayed:
+        image, age = relayed[ref]
+        return {"app": None, "present": True, "ambiguous": False, "observed": image, "stale": age >= relay_fresh_seconds, "source": "relay", "age": age}
+    return {
+        "app": app,
+        "present": app is not None,
+        "ambiguous": ambiguous,
+        "observed": container.image if container is not None else None,
+        "stale": runtime.stale,
+        "source": "truenas" if container is not None else None,
+        "age": None,
+    }
+
+
+def project_version_report(
+    catalog: dict[str, Any],
+    runtime: TrueNASRuntimeSnapshot,
+    *,
+    renovate_prs: list[dict[str, Any]] | None,
+    renovate_complete: bool,
+    lts: dict[str, dict[str, Any] | None],
+    renovate_scan_state: str = "unknown",
+    relayed: dict[str, tuple[str, int]] | None = None,
+    relay_fresh_seconds: int = 900,
+) -> dict[str, Any]:
+    """Deterministic, fail-closed join on complete entityRef and runtime binding.
+
+    ``relayed`` (Cloud) : {entityRef: (image, âge)} signés par TrueNAS, utilisés
+    seulement quand le runtime n'est pas joignable d'ici. Déclarée ≠ observée.
+    """
+    prs_by_file, complete = _renovate_candidates(
+        renovate_prs,
+        complete=renovate_complete,
+    )
+    complete = complete and renovate_scan_state == "success"
+    services: list[dict[str, Any]] = []
+    for entity, ref, binding_data, binding in _bound_entities(catalog):
+        extension = entity.get("x-nabla") or {}
+        seen = _observation(runtime, binding, ref, relayed, relay_fresh_seconds)
+        app, ambiguous, stale = seen["app"], seen["ambiguous"], seen["stale"]
         declared = binding_data.get("image")
-        observed = container.image if container is not None else None
+        observed = seen["observed"]
         source = binding_data.get("source")
         path = source.split("#", 1)[0] if isinstance(source, str) else ""
         policy = extension.get("releasePolicy") or {}
         product = policy.get("ltsProduct") if isinstance(policy, dict) else None
         if not isinstance(product, str) or not _PRODUCT.fullmatch(product):
             product = None
-        state = "unknown" if ambiguous or app is None or not runtime.reachable else _catalog_comparison(declared, observed, runtime.stale)
+        state = "unknown" if ambiguous or not seen["present"] else _catalog_comparison(declared, observed, stale)
         lts_result = (
             "unknown"
-            if ambiguous or app is None
+            if ambiguous or not seen["present"]
             else _lts_comparison(
                 observed,
                 lts.get(product) if product else None,
-                runtime.stale,
+                stale,
             )
         )
         lifecycle = lts.get(product) if product else None
@@ -484,7 +539,7 @@ def project_version_report(
         same_repository = bool(desired_image and observed_image and desired_image[0] == observed_image[0])
         today = datetime.now(timezone.utc).date()
         catalog_support = support_state(desired_image[1] if desired_image else "", lifecycle, today=today)
-        runtime_support = support_state(observed_image[1] if observed_image and same_repository else "", lifecycle, today=today, stale=runtime.stale)
+        runtime_support = support_state(observed_image[1] if observed_image and same_repository else "", lifecycle, today=today, stale=stale)
         catalog_lts = _lts_comparison(declared, lifecycle, False)
         upgrade_action = _lts_upgrade_action(declared, observed, catalog_lts, lts_result)
         candidates = prs_by_file.get(path, [])
@@ -507,6 +562,9 @@ def project_version_report(
                 "appState": app.state if app is not None else None,
                 "declaredImage": (declared if isinstance(declared, str) and _image(declared) else None),
                 "observedImage": observed if _image(observed) else None,
+                # Provenance de la version observée : "truenas" (lecture directe) ou "relay" (signé).
+                "observedSource": seen["source"] if _image(observed) else None,
+                "observedAgeSeconds": seen["age"],
                 "catalogVersionState": state,
                 "ltsVersion": ((lts[product] or {}).get("version") if product and product in lts else None),
                 "ltsState": lts_result,
@@ -547,6 +605,7 @@ def project_version_report(
             "ltsUnknown": lts_counts["unknown"] + lts_counts["stale"],
             "renovatePending": renovate_counts["pending"],
             "renovateUnknown": renovate_counts["unknown"],
+            "observedViaRelay": sum(item["observedSource"] == "relay" for item in services),
         },
         "services": sorted(services, key=lambda row: row["entityRef"]),
     }
@@ -565,8 +624,15 @@ async def _bounded_truenas_runtime() -> TrueNASRuntimeSnapshot:
         )
 
 
-async def build_service_version_report() -> dict[str, Any]:
-    """No unauthenticated route may invoke this private multi-provider reader."""
+async def build_service_version_report(
+    relay_reader: Callable[[Any], Awaitable[dict[str, tuple[str, int]]]] | None = None,
+    relay_fresh_seconds: int = 900,
+) -> dict[str, Any]:
+    """No unauthenticated route may invoke this private multi-provider reader.
+
+    ``relay_reader`` est injecté par la route : le Relay importe déjà ce module
+    (producteur des images), l'importer ici créerait un cycle.
+    """
     catalog, runtime = await asyncio.gather(
         fetch_catalog_v2_source(),
         _bounded_truenas_runtime(),
@@ -578,6 +644,8 @@ async def build_service_version_report() -> dict[str, Any]:
     }
     products = {p for p in products if _PRODUCT.fullmatch(p)}
     sources = await _fetch_sources(products)
+    # Cloud ne joint pas TrueNAS : seule la version signée par le Relay peut y être observée.
+    relayed = await relay_reader(catalog.get("catalogRevision")) if relay_reader and not runtime.reachable else {}
     return project_version_report(
         catalog,
         runtime,
@@ -585,4 +653,6 @@ async def build_service_version_report() -> dict[str, Any]:
         renovate_complete=sources["complete"],
         renovate_scan_state=sources["scan_state"],
         lts=sources["lts"],
+        relayed=relayed,
+        relay_fresh_seconds=relay_fresh_seconds,
     )
