@@ -257,6 +257,12 @@ def register_routes(app: FastAPI, *, database: bool = True) -> None:
             headers={
                 "Cache-Control": "no-store, max-age=0",
                 "Pragma": "no-cache",
+                "X-Content-Type-Options": "nosniff",
+                "Referrer-Policy": "no-referrer",
+                # Anti-clickjacking seul : l'UI riche charge des scripts qu'une CSP
+                # complète devra d'abord inventorier.
+                "Content-Security-Policy": "frame-ancestors 'none'",
+                "X-Frame-Options": "DENY",
             },
         )
 
