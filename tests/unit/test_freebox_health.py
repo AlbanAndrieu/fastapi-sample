@@ -93,9 +93,7 @@ async def test_truenas_off_lan_probe_is_retired_without_io(monkeypatch: pytest.M
     result = await probe.probe_truenas(asyncio.Semaphore(1), internal_enabled=True, http_probe=no_io, internal_probe=no_io)
 
     assert result["path_mode"] == result["diagnostics"]["path_mode"] == "pfsense_retired"
-    assert [(s["id"], s["state"]) for s in result["diagnostics"]["stages"]] == [
-        ("pfsense_wan_ingress", "expected"),
-        ("https", "expected"),
-    ]
+    # Plus aucune étape pfSense historique : seul le chemin Cloudflare Access reste décrit.
+    assert [(s["id"], s["state"]) for s in result["diagnostics"]["stages"]] == [("https", "expected")]
     component = truenas_component({"truenas": result})
     assert (component["skipped"], component["reachable"], component["state"]) == (True, None, "unknown")

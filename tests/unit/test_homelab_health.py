@@ -281,3 +281,9 @@ def test_lan_runtime_leaves_the_pinned_truenas_host_to_its_dedicated_probe(monke
 
     monkeypatch.setattr(homelab_health, "truenas_host_port", invalid)
     assert [item.service_id for item in homelab_health.public_probe_candidates([truenas, gatus], lan_vantage=True)] == ["truenas", "gatus"]
+
+
+@pytest.fixture(autouse=True)
+def _legacy_pfsense_edge(monkeypatch):
+    # Ces tests couvrent le chemin pfSense historique ; la Freebox est désormais le défaut.
+    monkeypatch.setenv("NETWORK_EDGE_PROVIDER", "pfsense")

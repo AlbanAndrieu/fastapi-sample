@@ -447,3 +447,9 @@ async def test_pfsense_cache_keeps_auth_rejection_current(monkeypatch) -> None:
     assert result["state"] == "warn"
     assert result["stale"] is False
     await platform_health.reset_pfsense_api_cache()
+
+
+@pytest.fixture(autouse=True)
+def _legacy_pfsense_edge(monkeypatch):
+    # Ces tests couvrent le chemin pfSense historique ; la Freebox est désormais le défaut.
+    monkeypatch.setenv("NETWORK_EDGE_PROVIDER", "pfsense")

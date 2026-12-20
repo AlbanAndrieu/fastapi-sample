@@ -335,3 +335,9 @@ async def test_truenas_http_and_transport_probes_start_in_parallel(monkeypatch) 
     assert result["appliance_state"] == "ok"
     assert result["public_ingress_state"] == "ok"
     assert result["diagnostics"]["wan_tls_reachable"] is True
+
+
+@pytest.fixture(autouse=True)
+def _legacy_pfsense_edge(monkeypatch):
+    # Ces tests couvrent le chemin pfSense historique ; la Freebox est désormais le défaut.
+    monkeypatch.setenv("NETWORK_EDGE_PROVIDER", "pfsense")

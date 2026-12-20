@@ -207,3 +207,9 @@ def test_stale_unbound_failure_is_degraded_not_confirmed_unhealthy() -> None:
         "unbound": component,
     }
     assert component_health.component_status(components) == "degraded"
+
+
+@pytest.fixture(autouse=True)
+def _legacy_pfsense_edge(monkeypatch):
+    # Ces tests couvrent le chemin pfSense historique ; la Freebox est désormais le défaut.
+    monkeypatch.setenv("NETWORK_EDGE_PROVIDER", "pfsense")

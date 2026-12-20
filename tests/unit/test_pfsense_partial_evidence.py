@@ -125,3 +125,9 @@ async def test_failed_service_inventory_is_unknown_not_not_observed(
     assert filters["pfblockerng"]["state"] == "unknown"
     assert filters["crowdsec"]["state"] == "unknown"
     assert "did not succeed" in filters["pfblockerng"]["detail"]
+
+
+@pytest.fixture(autouse=True)
+def _legacy_pfsense_edge(monkeypatch):
+    # Ces tests couvrent le chemin pfSense historique ; la Freebox est désormais le défaut.
+    monkeypatch.setenv("NETWORK_EDGE_PROVIDER", "pfsense")

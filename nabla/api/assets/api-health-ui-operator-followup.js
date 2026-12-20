@@ -1,4 +1,5 @@
 import { fetchHealthBoard } from "./api-health-board.js";
+import { LAN_OPERATOR_URL, observerLink } from "./api-observer-links.js";
 
 const CLOUDFLARE_ICON =
   "https://cdn.jsdelivr.net/gh/selfhst/icons@main/svg/cloudflare.svg";
@@ -484,6 +485,16 @@ function ensureRuntimeNotices() {
   for (const message of messages) {
     const note = document.createElement("p");
     note.textContent = message;
+    if (message.startsWith("HOMELAB_INTERNAL_PROBES_ENABLED=false")) {
+      note.append(
+        " ",
+        observerLink(
+          LAN_OPERATOR_URL,
+          "truenas-probe-dashboard",
+          "LAN/TCP evidence on the TrueNAS observer",
+        ),
+      );
+    }
     notices.appendChild(note);
   }
   notices.hidden = messages.length === 0;
