@@ -47,6 +47,16 @@ def test_api_landing_page(test_app) -> None:
     assert "text/html" in response.headers["content-type"]
 
 
+def test_api_landing_page_blocks_framing_and_sniffing(test_app) -> None:
+    """L'UI opérateur refuse l'inclusion en cadre (clickjacking) et le MIME sniffing."""
+    headers = test_app.get("/api").headers
+
+    assert headers["X-Content-Type-Options"] == "nosniff"
+    assert headers["X-Frame-Options"] == "DENY"
+    assert headers["Content-Security-Policy"] == "frame-ancestors 'none'"
+    assert headers["Referrer-Policy"] == "no-referrer"
+
+
 def test_ping_v1(test_app) -> None:
     """It runs and gives correct response from ping."""
 
