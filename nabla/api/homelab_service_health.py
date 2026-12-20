@@ -58,12 +58,12 @@ def mark_scheduled_off_window(
     return rows
 
 
-_NOT_DEPLOYED = frozenset({"planned", "disabled"})
+NOT_DEPLOYED_LIFECYCLES = frozenset({"planned", "disabled"})
 
 
 def mark_not_deployed(rows: list[dict[str, Any]], services: Iterable[CatalogRoute]) -> list[dict[str, Any]]:
     """F14 (16/11): a planned or disabled App that does not answer is not deployed, never an outage."""
-    lifecycle = {service.service_id: service.lifecycle for service in services if service.lifecycle in _NOT_DEPLOYED}
+    lifecycle = {service.service_id: service.lifecycle for service in services if service.lifecycle in NOT_DEPLOYED_LIFECYCLES}
     for row in rows:
         state = lifecycle.get(row.get("id"))
         if state is None:

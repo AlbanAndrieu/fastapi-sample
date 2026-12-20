@@ -106,7 +106,14 @@ function scopeMetrics(summary, enabled = true) {
 }
 
 function classifyKnownRows(rows) {
-  const counts = { ok: 0, warn: 0, fail: 0, stale: 0, deadline: 0 };
+  const counts = {
+    ok: 0,
+    warn: 0,
+    fail: 0,
+    expected: 0,
+    stale: 0,
+    deadline: 0,
+  };
   for (const row of rows) {
     if (row?.probe_source === "deadline") {
       counts.deadline += 1;
@@ -117,6 +124,11 @@ function classifyKnownRows(rows) {
     }
     if (row?.probe_stale === true) {
       counts.stale += 1;
+      continue;
+    }
+    // Catalogue planned/disabled : échec attendu, jamais compté comme panne.
+    if (row?.not_deployed === true) {
+      counts.expected += 1;
       continue;
     }
     const state = row?.state;
@@ -207,6 +219,12 @@ function progressBar(model) {
     progressSegment(counts.ok, eligible, "ok", `${counts.ok} healthy`) +
     progressSegment(counts.warn, eligible, "warn", `${counts.warn} warning`) +
     progressSegment(counts.fail, eligible, "fail", `${counts.fail} failed`) +
+    progressSegment(
+      counts.expected,
+      eligible,
+      "expected",
+      `${counts.expected} expected (catalogue planned/disabled)`,
+    ) +
     progressSegment(counts.stale, eligible, "stale", `${counts.stale} stale`) +
     progressSegment(
       unknown,
@@ -308,6 +326,8 @@ function stateLabel(row) {
     return "deadline";
   }
   if (row?.probe_stale === true) return "stale";
+  // Échec attendu : le catalogue V2 déclare la ressource planned/disabled.
+  if (row?.not_deployed === true) return "expected";
   return row?.state || "unknown";
 }
 
@@ -315,6 +335,7 @@ function stateClass(row) {
   const state = stateLabel(row);
   if (state === "ok") return "ok";
   if (state === "fail") return "fail";
+  if (state === "expected") return "expected";
   if (state === "warn" || state === "deadline" || state === "stale") {
     return "warn";
   }
@@ -405,7 +426,11 @@ function matchesOperatorFilter(row) {
   const state = stateLabel(row);
   if (operatorFilter.scope !== "all" && scope !== operatorFilter.scope)
     return false;
-  if (operatorFilter.state === "problems" && state === "ok") return false;
+  if (
+    operatorFilter.state === "problems" &&
+    (state === "ok" || state === "expected")
+  )
+    return false;
   if (operatorFilter.state === "unknown" && state === "not_executed")
     return true;
   if (
@@ -683,6 +708,7 @@ function ensureDashboard() {
           <option value="all">All states</option>
           <option value="problems">Problems only</option>
           <option value="fail">Failed</option>
+          <option value="expected">Expected · not active in catalogue</option>
           <option value="warn">Warning</option>
           <option value="deadline">Deadline</option>
           <option value="stale">Stale</option>
@@ -703,7 +729,7 @@ function ensureDashboard() {
     <div class="probe-dashboard-scopes" id="probe-dashboard-scopes"></div>
     <div id="probe-dashboard-connections"></div>
     <div class="probe-dashboard-legend">
-      <span>● healthy</span><span>▲ warning</span><span>■ failed</span><span>◌ stale</span><span>· not observed</span>
+      <span>● healthy</span><span>▲ warning</span><span>■ failed</span><span class="probe-legend--expected" title="Catalogue V2 planned or disabled: a failed probe is expected, not an outage">◆ expected · not active</span><span>◌ stale</span><span>· not observed</span>
     </div>
     <div id="probe-dashboard-latest"></div>
     <div id="probe-dashboard-previous"></div>
@@ -837,7 +863,7 @@ function renderDashboard(data) {
   if (data !== lastPayload) captureStateChanges(model.rows);
   lastPayload = data;
   renderActivity(
-    `${model.coverage.toFixed(1)}% rolling probe evidence · ${model.catalogObservable}/${model.catalogCount} catalog services with targets · ${model.catalogUnconfigured} unconfigured · ${model.unsampledPublic + model.unsampledInternal} slots rotating · ${model.counts.fail} failed · ${model.counts.warn} warning`,
+    `${model.coverage.toFixed(1)}% rolling probe evidence · ${model.catalogObservable}/${model.catalogCount} catalog services with targets · ${model.catalogUnconfigured} unconfigured · ${model.unsampledPublic + model.unsampledInternal} slots rotating · ${model.counts.fail} failed · ${model.counts.expected} expected · ${model.counts.warn} warning`,
   );
   if (!root.open) {
     clarifyRuntimeTimeout(data);
@@ -867,7 +893,7 @@ function renderDashboard(data) {
   }
 
   coverage.textContent = `${model.coverage.toFixed(1)}% evidence coverage · ${model.known}/${model.eligible} eligible probe slots`;
-  health.textContent = `${model.healthyCoverage.toFixed(1)}% healthy coverage · ${model.healthy} healthy · ${model.counts.warn} warning · ${model.counts.fail} failed · ${model.counts.stale} stale · ${model.counts.deadline} latest deadlines`;
+  health.textContent = `${model.healthyCoverage.toFixed(1)}% healthy coverage · ${model.healthy} healthy · ${model.counts.warn} warning · ${model.counts.fail} failed · ${model.counts.expected} expected (not active) · ${model.counts.stale} stale · ${model.counts.deadline} latest deadlines`;
   if (catalog) {
     const unobserved = Math.max(0, model.eligible - model.known);
     const outsideWave = model.unsampledPublic + model.unsampledInternal;

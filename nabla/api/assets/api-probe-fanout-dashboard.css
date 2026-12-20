@@ -149,6 +149,10 @@
 .probe-coverage-segment--fail {
   background: rgba(255, 80, 80, 0.78);
 }
+/* Échec attendu (catalogue planned/disabled) : violet, ni rouge ni bleu. */
+.probe-coverage-segment--expected {
+  background: rgba(190, 130, 255, 0.7);
+}
 .probe-coverage-segment--stale {
   background: rgba(160, 160, 160, 0.7);
 }
@@ -233,6 +237,9 @@
 .probe-dashboard-row--fail {
   border-color: rgba(255, 80, 80, 0.45);
 }
+.probe-dashboard-row--expected {
+  border-color: rgba(190, 130, 255, 0.4);
+}
 .probe-dashboard-row--unknown {
   border-style: dashed;
 }
@@ -275,6 +282,11 @@
 .probe-state-badge--fail {
   color: #ff9999;
   border-color: rgba(255, 80, 80, 0.45);
+}
+.probe-state-badge--expected,
+.probe-legend--expected {
+  color: #d4b3ff;
+  border-color: rgba(190, 130, 255, 0.45);
 }
 
 .probe-dashboard-target,

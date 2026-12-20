@@ -7,6 +7,107 @@ const UPGRADE_REVIEW = new Set([
   "branch_review",
 ]);
 
+// Défaut Compose « ${VAR:-défaut} », résolu comme _DEFAULT_TAG côté backend.
+const COMPOSE_DEFAULT = /\$\{[A-Z_][A-Z_0-9]*:-([a-zA-Z0-9._/:@-]+)\}/g;
+const RENOVATE_PR =
+  /^https:\/\/github\.com\/AlbanAndrieu\/nabla-compose\/pull\/([0-9]+)$/;
+
+// Référence d'image lisible : tag affiché, digest tronqué, référence complète en title.
+export function imageParts(value) {
+  if (typeof value !== "string" || !value.trim()) return null;
+  const full = value.trim().replace(COMPOSE_DEFAULT, "$1");
+  const [name, digest = ""] = full.split("@", 2);
+  const slash = name.lastIndexOf("/");
+  const colon = name.lastIndexOf(":");
+  const tagged = colon > slash;
+  return {
+    full,
+    repo: tagged ? name.slice(0, colon) : name,
+    tag: tagged ? name.slice(colon + 1) : "",
+    digest: digest.replace(/^sha256:/, "").slice(0, 12),
+  };
+}
+
+// Compteurs lisibles ; une valeur absente reste « — » / unknown, jamais 0 vert.
+export function versionCounters(data) {
+  const totals = data?.summary || {};
+  const counter = (label, value, bad) => {
+    const known = Number.isSafeInteger(value);
+    return {
+      label,
+      value: known ? value : "—",
+      severity: !known ? "unknown" : value > 0 ? bad : "ok",
+    };
+  };
+  const scan = data?.renovateScanState ?? "unknown";
+  return [
+    counter("Catalog drift", totals.catalogDrift, "warn"),
+    counter("LTS behind", totals.ltsBehind, "warn"),
+    counter("LTS upgrades to review", totals.ltsMissingUpgrades, "warn"),
+    counter("Runtime EOL", totals.runtimeEol, "fail"),
+    counter("Renovate PRs", totals.renovatePending, "warn"),
+    {
+      label: "Renovate scan",
+      value: scan,
+      severity: scan === "success" ? "ok" : "unknown",
+    },
+    counter("Renovate unverified", totals.renovateUnknown, "unknown"),
+    counter("Catalog unverified", totals.catalogUnknown, "unknown"),
+  ];
+}
+
+function renderCounters(panel, data) {
+  panel.querySelector("[data-version-counters]")?.remove();
+  const grid = document.createElement("div");
+  grid.dataset.versionCounters = "true";
+  grid.className = "service-version-counters";
+  for (const item of versionCounters(data)) {
+    const tile = document.createElement("div");
+    tile.className = `service-version-counter service-version-counter--${item.severity}`;
+    const value = document.createElement("strong");
+    value.textContent = String(item.value);
+    const label = document.createElement("span");
+    label.textContent = item.label;
+    tile.append(value, label);
+    grid.appendChild(tile);
+  }
+  panel.querySelector("[data-version-filter]")?.before(grid);
+}
+
+function imageCell(row, value) {
+  const item = document.createElement("td");
+  const parts = imageParts(value);
+  if (!parts) {
+    item.textContent = "—";
+  } else {
+    item.title = parts.full;
+    const tag = document.createElement("code");
+    tag.textContent = parts.tag || parts.repo.split("/").pop();
+    item.appendChild(tag);
+    if (parts.digest) {
+      const digest = document.createElement("small");
+      digest.className = "service-version-digest";
+      digest.textContent = ` @${parts.digest}…`;
+      item.appendChild(digest);
+    }
+  }
+  row.appendChild(item);
+  return item;
+}
+
+function badgeCell(row, state) {
+  const item = document.createElement("td");
+  const badge = document.createElement("span");
+  const value = state ?? "unknown";
+  const kind =
+    value === "match" ? "ok" : VISIBLE.has(value) ? "warn" : "unknown";
+  badge.className = `service-version-badge service-version-badge--${kind}`;
+  badge.textContent = value;
+  item.appendChild(badge);
+  row.appendChild(item);
+  return item;
+}
+
 function cell(row, value) {
   const item = document.createElement("td");
   item.textContent = value == null ? "—" : String(value);
@@ -62,9 +163,9 @@ function renderTable(panel, report, scope) {
   for (const item of selected.slice(0, 250)) {
     const row = document.createElement("tr");
     cell(row, item.name);
-    cell(row, item.declaredImage);
-    cell(row, item.observedImage);
-    cell(row, item.catalogVersionState);
+    imageCell(row, item.declaredImage);
+    imageCell(row, item.observedImage);
+    badgeCell(row, item.catalogVersionState);
     const lts = item.ltsVersion
       ? `${item.ltsState} · ${item.ltsVersion}`
       : item.ltsState;
@@ -81,15 +182,11 @@ function renderTable(panel, report, scope) {
     const last = cell(row, item.renovateState);
     const links = Array.isArray(item.renovatePrs) ? item.renovatePrs : [];
     for (const url of links) {
-      if (
-        !/^https:\/\/github\.com\/AlbanAndrieu\/nabla-compose\/pull\/[0-9]+$/.test(
-          url,
-        )
-      )
-        continue;
+      const number = RENOVATE_PR.exec(url)?.[1];
+      if (!number) continue;
       const link = document.createElement("a");
       link.href = url;
-      link.textContent = " PR";
+      link.textContent = ` PR #${number}`;
       link.target = "_blank";
       link.rel = "noopener noreferrer";
       last.appendChild(link);
@@ -168,24 +265,10 @@ export function installServiceVersionOverview() {
         throw new Error("unrecognized version evidence");
       }
       const totals = data.summary || {};
+      // Résumé court ; le détail passe dans la grille de compteurs.
       panel.querySelector("[data-version-summary]").textContent =
-        "📦 Versions · " +
-        (totals.catalogDrift || 0) +
-        " catalog drift · " +
-        (totals.ltsBehind || 0) +
-        " LTS behind · " +
-        (totals.ltsMissingUpgrades ?? "—") +
-        " LTS upgrades to review · " +
-        (totals.runtimeEol ?? "—") +
-        " runtime EOL · " +
-        (totals.renovatePending || 0) +
-        " Renovate PR · scan " +
-        (data.renovateScanState ?? "unknown") +
-        " · " +
-        (totals.renovateUnknown ?? "—") +
-        " Renovate unverified · " +
-        (totals.catalogUnknown || 0) +
-        " unverified";
+        `📦 Versions · ${totals.catalogDrift ?? "—"} drift · ${totals.renovatePending ?? "—"} Renovate PR · ${totals.catalogUnknown ?? "—"} unverified`;
+      renderCounters(panel, data);
       const filter = panel.querySelector("[data-version-filter]");
       const redraw = () => renderTable(panel, data, filter.value);
       filter.onchange = redraw;

@@ -8,6 +8,31 @@ const KNOWN_SCANNERS = new Set([
   "pqcscan-tls",
   "cbomkit-theia",
 ]);
+// Liens statiques vers les sources existantes du scan et des rapports DefectDojo.
+// L'UI DefectDojo n'a qu'une exposition LAN sans nom d'hôte au catalogue : aucun lien
+// n'est synthétisé vers un backend privé (NOT_RUN tant qu'un hostname n'est pas déclaré).
+export const REPORT_LINKS = [
+  [
+    "TLS scan · External attack surface (testssl, nabla-compose)",
+    "https://github.com/AlbanAndrieu/nabla-compose/actions/workflows/external-attack-surface.yml",
+  ],
+  [
+    "SSH audit · LAN script (run from the workstation)",
+    "https://github.com/AlbanAndrieu/nabla-compose/blob/master/scripts/security/run-lan-ssh-audit.py",
+  ],
+  [
+    "DefectDojo feed · Compose Trivy handoff",
+    "https://github.com/AlbanAndrieu/nabla-compose/actions/workflows/defectdojo-compose-handoff.yml",
+  ],
+  [
+    "DefectDojo feed · FastAPI daily Trivy SCA",
+    "https://github.com/AlbanAndrieu/fastapi-sample/actions/workflows/docker-build.yml",
+  ],
+  [
+    "DefectDojo feed · FastAPI ZAP report",
+    "https://github.com/AlbanAndrieu/fastapi-sample/actions/workflows/security-zap.yml",
+  ],
+];
 const COUNTER_KEYS = [
   "REVIEW_LEGACY_PROTOCOL",
   "NO_LEGACY_PROTOCOL_INDICATED",
@@ -120,6 +145,21 @@ function render(panel, data) {
   title.textContent = `🔐 TLS / SSH / post-quantum · ${evidence.status}`;
   body.replaceChildren();
   item(body, evidence.summary, "p");
+  // Les liens restent visibles même sans rapport : ils mènent au scan, pas à une preuve.
+  const links = item(body, "", "ul");
+  links.dataset.cryptoReportLinks = "true";
+  for (const [label, href] of REPORT_LINKS) {
+    const anchor = document.createElement("a");
+    anchor.href = href;
+    anchor.textContent = label;
+    anchor.target = "_blank";
+    anchor.rel = "noopener noreferrer";
+    item(links, "").appendChild(anchor);
+  }
+  item(
+    links,
+    "DefectDojo UI · NOT_RUN: LAN-only, no hostname declared in the catalogue",
+  );
   if (evidence.status !== "REPORT_AVAILABLE") return;
   item(body, `Observed UTC: ${evidence.observedAt || "unverified"}`, "p");
   item(body, "Scanner coverage (NOT_RUN, stale or incomplete ≠ healthy):", "p");
