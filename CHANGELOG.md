@@ -1,3 +1,10 @@
+# [1.81.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.80.0...1.81.0) (2026-12-20)
+
+
+### Features
+
+* **operator-ui:** readable version counters and expected probe failures ([#595](https://github.com/AlbanAndrieu/fastapi-sample/issues/595)) ([97cf8fa](https://github.com/AlbanAndrieu/fastapi-sample/commit/97cf8faeeaf036a242e24c8e074b0e3af72c3ebf)), closes [nabla-compose#700](https://github.com/nabla-compose/issues/700)
+
 # [1.80.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.79.0...1.80.0) (2026-12-20)
 
 
