@@ -1,3 +1,10 @@
+# [1.82.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.81.0...1.82.0) (2026-12-20)
+
+
+### Features
+
+* **operator-ui:** out-of-reach observer state and Relay provenance on Cloud ([#596](https://github.com/AlbanAndrieu/fastapi-sample/issues/596)) ([5118d9c](https://github.com/AlbanAndrieu/fastapi-sample/commit/5118d9c3a0c771902e64bb623aad92c84abad37b))
+
 # [1.81.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.80.0...1.81.0) (2026-12-20)
 
 
