@@ -25,8 +25,8 @@ const coordinator = readFileSync(
   ),
   "utf8",
 );
-const { summarizeCryptoEvidence } = runInNewContext(
-  `${source.replace(/^export /gm, "")}\n({ summarizeCryptoEvidence })`,
+const { summarizeCryptoEvidence, REPORT_LINKS } = runInNewContext(
+  `${source.replace(/^export /gm, "")}\n({ summarizeCryptoEvidence, REPORT_LINKS })`,
 );
 
 test("H13 crypto panel is installed only with an authenticated OWNER", () => {
@@ -131,4 +131,19 @@ test("unknown source fields and unsafe counters cannot surface in the UI", () =>
     summarizeCryptoEvidence({ ...valid, compliance_verified: true }).status,
     "UNVERIFIED",
   );
+});
+
+test("scan and DefectDojo links point only to reviewed public repositories", () => {
+  assert.ok(REPORT_LINKS.length >= 3);
+  for (const [label, href] of REPORT_LINKS) {
+    assert.ok(label.length > 0);
+    // Jamais d'adresse LAN ni d'hôte privé synthétisé dans un asset public.
+    assert.match(
+      href,
+      /^https:\/\/github\.com\/AlbanAndrieu\/(nabla-compose|fastapi-sample)\//,
+    );
+  }
+  assert.ok(REPORT_LINKS.some(([label]) => label.startsWith("TLS scan")));
+  assert.ok(REPORT_LINKS.some(([label]) => label.startsWith("SSH audit")));
+  assert.ok(REPORT_LINKS.some(([label]) => label.startsWith("DefectDojo")));
 });

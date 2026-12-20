@@ -17,6 +17,7 @@ from nabla.api.catalog_routes import CatalogRoute, fetch_catalog_routes
 from nabla.api.homelab_truenas_probe import probe_truenas
 from nabla.api.health_probe_utils import cancel_unfinished_tasks
 from nabla.api.homelab_health_cache import copy_homelab_health_payload
+from nabla.api.homelab_service_health import NOT_DEPLOYED_LIFECYCLES
 from nabla.api.homelab_probe_evidence import (
     evidence_summary,
     merge_probe_evidence,
@@ -260,6 +261,10 @@ def _finalize_scope(
         if enabled
         else []
     )
+    # Même règle que mark_not_deployed (nabla-compose#700) : planned/disabled en échec = attendu.
+    # Déclaré ≠ observé : l'état observé de la sonde reste intact, seul le classement s'ajoute.
+    lifecycles = {service.service_id: service.lifecycle for service in candidates if service.lifecycle in NOT_DEPLOYED_LIFECYCLES}
+    merged = [{**row, "lifecycle": lifecycles[row["id"]], "not_deployed": row.get("state") != "ok"} if row.get("id") in lifecycles else row for row in merged]
     summary["evidence"] = evidence_summary(merged, eligible_count=len(candidates))
     summary["priority_source"] = _priority_source(candidates)
     summary["rotated_priority_ids"] = _rotated_priority_ids(candidates, limit=limit) if enabled else []

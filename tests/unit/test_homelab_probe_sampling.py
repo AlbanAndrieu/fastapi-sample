@@ -392,6 +392,39 @@ def test_scope_summary_identifies_missing_evidence_without_lan_endpoints() -> No
         homelab_probe_evidence.reset_probe_evidence()
 
 
+def test_failed_probe_of_planned_or_disabled_service_is_expected_but_active_failure_is_not() -> None:
+    """nabla-compose#700 : un échec planned/disabled est attendu ; la panne d'un service actif reste une panne."""
+    disabled = _service("langfuse-web", 26000).model_copy(update={"lifecycle": "disabled"})
+    planned = _service("localai-gpu", 26001).model_copy(update={"lifecycle": "planned"})
+    active = _service("reactive-resume", 26002).model_copy(update={"lifecycle": "active"})
+    homelab_probe_evidence.reset_probe_evidence()
+    try:
+        merged = homelab_health._finalize_scope(
+            "internal",
+            [
+                {"id": disabled.service_id, "state": "fail", "reachable": False},
+                {"id": planned.service_id, "state": "ok", "reachable": True},
+                {"id": active.service_id, "state": "fail", "reachable": False},
+            ],
+            {},
+            candidates=[disabled, planned, active],
+            limit=12,
+            enabled=True,
+            checked_at="2026-12-20T09:00:00Z",
+        )
+        rows = {row["id"]: row for row in merged}
+        # L'état observé n'est jamais réécrit ; seul le classement déclaré s'ajoute.
+        assert rows["langfuse-web"]["state"] == "fail"
+        assert rows["langfuse-web"]["lifecycle"] == "disabled"
+        assert rows["langfuse-web"]["not_deployed"] is True
+        assert rows["localai-gpu"]["not_deployed"] is False
+        assert rows["reactive-resume"]["state"] == "fail"
+        assert "lifecycle" not in rows["reactive-resume"]
+        assert "not_deployed" not in rows["reactive-resume"]
+    finally:
+        homelab_probe_evidence.reset_probe_evidence()
+
+
 def test_unobserved_public_slots_preserve_declared_url_without_private_backend() -> None:
     """Missing measurements must not erase the configured public target."""
     route = v2_service("public-example", "https://public-example.albandrieu.com", public=True)

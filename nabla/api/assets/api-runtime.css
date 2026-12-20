@@ -101,7 +101,10 @@
 
 .runtime-instance-row {
   display: grid;
-  grid-template-columns: minmax(130px, 0.8fr) minmax(120px, 0.7fr) minmax(180px, 1fr);
+  grid-template-columns: minmax(130px, 0.8fr) minmax(120px, 0.7fr) minmax(
+      180px,
+      1fr
+    );
   gap: 0.6rem;
   align-items: center;
   padding: 0.45rem 0.55rem;
@@ -149,8 +152,13 @@
   gap: 0.5rem;
   flex-wrap: wrap;
 }
-.runtime-cloud-budget-heading h4 { margin: 0; font-size: 0.92rem; }
-.runtime-cloud-budget-heading a { font-size: 0.75rem; }
+.runtime-cloud-budget-heading h4 {
+  margin: 0;
+  font-size: 0.92rem;
+}
+.runtime-cloud-budget-heading a {
+  font-size: 0.75rem;
+}
 .runtime-cloud-budget-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
@@ -164,15 +172,107 @@
   border-radius: 0.45rem;
 }
 .runtime-cloud-budget-grid span,
-.runtime-cloud-budget-grid small { display: block; font-size: 0.7rem; color: #94a3b8; }
-.runtime-cloud-budget-grid strong { display: block; overflow-wrap: anywhere; margin: 0.2rem 0; }
-.runtime-cloud-process { margin-top: 0.8rem; }
-.runtime-cloud-process strong { display: block; margin: 0.25rem 0; font-variant-numeric: tabular-nums; }
-.runtime-cloud-process[data-severity="warning"] #runtime-cloud-process-status { color: #fcd34d; }
-.runtime-cloud-process[data-severity="danger"] #runtime-cloud-process-status { color: #fca5a5; }
+.runtime-cloud-budget-grid small {
+  display: block;
+  font-size: 0.7rem;
+  color: #94a3b8;
+}
+.runtime-cloud-budget-grid strong {
+  display: block;
+  overflow-wrap: anywhere;
+  margin: 0.2rem 0;
+}
+.runtime-cloud-process {
+  margin-top: 0.8rem;
+}
+.runtime-cloud-process strong {
+  display: block;
+  margin: 0.25rem 0;
+  font-variant-numeric: tabular-nums;
+}
+.runtime-cloud-process[data-severity="warning"] #runtime-cloud-process-status {
+  color: #fcd34d;
+}
+.runtime-cloud-process[data-severity="danger"] #runtime-cloud-process-status {
+  color: #fca5a5;
+}
 #runtime-cloud-process-refresh {
   margin-top: 0.4rem;
   min-height: 2.5rem;
   max-width: 100%;
   cursor: pointer;
+}
+
+/* Section 📦 Versions : compteurs colorés par gravité et images raccourcies. */
+.service-version-counters {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+  gap: 0.4rem;
+  margin: 0.5rem 0;
+}
+
+.service-version-counter {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid #3a3a3a;
+  border-radius: 0.4rem;
+  font-size: 0.7rem;
+  color: #a8a8a8;
+}
+
+.service-version-counter strong {
+  font-size: 1.05rem;
+  color: #d8d8d8;
+}
+
+.service-version-counter--ok,
+.service-version-badge--ok {
+  border-color: rgba(0, 255, 136, 0.35);
+}
+.service-version-counter--ok strong,
+.service-version-badge--ok {
+  color: #7dffc4;
+}
+.service-version-counter--warn,
+.service-version-badge--warn {
+  border-color: rgba(255, 200, 50, 0.45);
+}
+.service-version-counter--warn strong,
+.service-version-badge--warn {
+  color: #ffd966;
+}
+.service-version-counter--fail {
+  border-color: rgba(255, 80, 80, 0.5);
+}
+.service-version-counter--fail strong {
+  color: #ff9999;
+}
+.service-version-counter--unknown,
+.service-version-badge--unknown {
+  border-style: dashed;
+}
+
+.service-version-badge {
+  display: inline-block;
+  padding: 0.05rem 0.4rem;
+  border: 1px solid #3a3a3a;
+  border-radius: 999px;
+  font-weight: 600;
+}
+
+.service-version-digest {
+  color: #8a8a8a;
+}
+
+.service-versions-table-scroll {
+  overflow-x: auto;
+}
+
+.service-versions-table td,
+.service-versions-table th {
+  padding: 0.2rem 0.4rem;
+  text-align: left;
+  vertical-align: top;
 }
