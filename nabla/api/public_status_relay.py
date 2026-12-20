@@ -1,7 +1,8 @@
 # ruff: noqa: PLC0415, PLW0603 -- imports stay lazy to avoid cycles; relay state is process-local.
 """Signed, bounded service-state relay from TrueNAS to FastAPI Cloud.
 
-Only a minimised, timestamped set of states crosses the trust boundary.
+Only a minimised, timestamped set of states crosses the trust boundary,
+plus optional bounded enum/integer details (never free text, host, URL or port).
 No caller-supplied targets or authenticated LAN data are returned to clients.
 """
 
@@ -18,7 +19,7 @@ import os
 import re
 import secrets
 import time
-from typing import Any
+from typing import Any, Callable
 from zoneinfo import ZoneInfo
 
 from fastapi import FastAPI, Request
@@ -26,7 +27,7 @@ from fastapi.responses import JSONResponse
 import httpx
 
 from nabla.api.runtime_environment import fastapi_cloud_runtime_detected, homelab_runtime_detected
-from nabla.api.site_health_visibility import inactive_entity_refs
+from nabla.api.site_health_visibility import entity_row_ids, inactive_entity_refs
 from nabla.config_settings import get_settings
 
 PATH = "/federation/services"
@@ -58,6 +59,29 @@ _SIGNATURE = re.compile(r"^sha256=[0-9a-f]{64}$")
 # "inactive": déclaré mais pas déployé sur TrueNAS (planned, disabled, retired).
 # Seul TrueNAS l'observe ; Cloud retire alors le service de sa vue publique.
 _STATES = frozenset({"ok", "warn", "fail", "scheduled", "unknown", "inactive"})
+# Détails optionnels d'une ligne (v1 rétrocompatible) : énumérations et entiers
+# bornés uniquement. Aucun texte libre ne traverse la frontière : pas d'IP,
+# d'URL, de port, de nom d'hôte ni de message d'erreur brut.
+_PROBE_STATES = frozenset({"ok", "warn", "fail", "unknown", "scheduled"})
+_RUNTIME_STATES = frozenset({"RUNNING", "HEALTHY", "UNHEALTHY", "STARTING", "DEPLOYING", "STOPPED", "EXITED", "FAILED", "CRASHED"})
+
+
+def _member(allowed: frozenset[str]) -> Callable[[object], bool]:
+    return lambda value: isinstance(value, str) and value in allowed
+
+
+_DETAIL: dict[str, Callable[[object], bool]] = {
+    "http": lambda value: type(value) is int and 100 <= value <= 599,
+    "ms": lambda value: type(value) is int and 0 <= value <= 120000,
+    "tls": lambda value: type(value) is bool,
+    "direct": _member(_PROBE_STATES),
+    "lan": _member(_PROBE_STATES),
+    "runtime": _member(_RUNTIME_STATES),
+    "lifecycle": _member(frozenset({"planned", "disabled"})),
+    "schedule": _member(frozenset({"night"})),
+    "exposure": _member(frozenset({"public", "internal"})),
+}
+_ROW_KEYS = frozenset({"id", "state", "age"})
 _VIEW_ATTEMPTS = 4
 _VIEW_RETRY_SECONDS = 30.0  # The health board refreshes in the background.
 _received: dict[str, Any] | None = None
@@ -84,6 +108,14 @@ _RESPONSE_HEADERS = {"Cache-Control": "private, no-store"}
 
 def _enabled() -> bool:
     return os.getenv("TRUENAS_SERVICE_STATUS_RELAY_ENABLED", "").strip().lower() == "true"
+
+
+def _send_detail() -> bool:
+    """Off by default: a Cloud older than this release rejects any extra row key.
+
+    Turn it on in TrueNAS only once Cloud accepts the optional detail keys.
+    """
+    return os.getenv("TRUENAS_SERVICE_STATUS_RELAY_SEND_DETAIL", "").strip().lower() == "true"
 
 
 def _send_inactive() -> bool:
@@ -148,7 +180,7 @@ def _valid_rows(services: object) -> bool:
         return False
     ids: set[str] = set()
     for row in services:
-        if not isinstance(row, dict) or set(row) != {"id", "state", "age"}:
+        if not isinstance(row, dict) or not _ROW_KEYS <= set(row) or not all(key in _ROW_KEYS or (key in _DETAIL and _DETAIL[key](row[key])) for key in row):
             return False
         ident = row["id"]
         if not isinstance(ident, str) or len(ident) > 128 or not _REF.fullmatch(ident) or ident in ids:
@@ -204,8 +236,8 @@ async def _save(data: dict[str, Any]) -> bool:
     return True
 
 
-async def read_observations(revision: str) -> tuple[dict[str, tuple[str, int]], float]:
-    """Revision-bound signed verdicts with their original per-row evidence age."""
+async def _read_rows(revision: str) -> tuple[list[dict[str, Any]], float]:
+    """Revision-bound signed rows, ``age`` advanced from their originating sample."""
     data = None
     redis = await _redis()
     if redis is not None:
@@ -217,15 +249,21 @@ async def read_observations(revision: str) -> tuple[dict[str, tuple[str, int]], 
                 data = json.loads(raw)
         except Exception as exc:
             _log_storage_failure("read", exc)
-            return {}, 0.0
+            return [], 0.0
     else:
         data = _received
     verified = validate(data, now=datetime.now(timezone.utc))
     if verified is None or verified["catalogRevision"] != revision:
-        return {}, 0.0
+        return [], 0.0
     # Age from the originating sample is not reset on relay/retrieval.
     elapsed = max(0, (datetime.now(timezone.utc) - _parse(verified["observed_at"])).total_seconds())
-    return {row["id"]: (row["state"], int(elapsed + row["age"])) for row in verified["services"] if elapsed + row["age"] < TTL}, elapsed
+    return [{**row, "age": int(elapsed + row["age"])} for row in verified["services"] if elapsed + row["age"] < TTL], elapsed
+
+
+async def read_observations(revision: str) -> tuple[dict[str, tuple[str, int]], float]:
+    """Revision-bound signed verdicts with their original per-row evidence age."""
+    rows, elapsed = await _read_rows(revision)
+    return {row["id"]: (row["state"], row["age"]) for row in rows}, elapsed
 
 
 async def operator_relay_view(revision: str | None) -> dict[str, Any]:
@@ -235,12 +273,16 @@ async def operator_relay_view(revision: str | None) -> dict[str, Any]:
     """
     if not _enabled() or revision is None:
         return {"enabled": _enabled(), "fresh_seconds": FRESH_SECONDS, "services": []}
-    rows, elapsed = await read_observations(revision)
+    rows, elapsed = await _read_rows(revision)
     return {
         "enabled": True,
         "fresh_seconds": FRESH_SECONDS,
         "batch_age_seconds": int(elapsed) if rows else None,
-        "services": [{"id": ident, "state": state, "age_seconds": age, "stale": age >= FRESH_SECONDS} for ident, (state, age) in sorted(rows.items())],
+        # Les détails ne changent jamais l'état ni la fraîcheur : ils l'expliquent.
+        "services": [
+            {"id": row["id"], "state": row["state"], "age_seconds": row["age"], "stale": row["age"] >= FRESH_SECONDS, **{key: row[key] for key in _DETAIL if key in row}}
+            for row in sorted(rows, key=lambda row: row["id"])
+        ],
     }
 
 
@@ -346,6 +388,46 @@ def public_view_rows(view: dict[str, Any], catalog: Any) -> list[dict[str, Any]]
     return sorted(rows.values(), key=lambda row: row["id"])[:MAX_ROWS]
 
 
+def row_detail(source: object) -> dict[str, Any]:
+    """Project one TrueNAS board row onto the detail allowlist; anything else is dropped."""
+    if not isinstance(source, dict):
+        return {}
+    latency = source.get("latency_ms")
+    runtime = source.get("runtime_primary_container_state") or source.get("runtime_state")
+    raw = {
+        "http": source.get("http_status"),
+        "ms": round(latency) if isinstance(latency, (int, float)) and not isinstance(latency, bool) and math.isfinite(latency) else None,
+        "tls": source.get("tls_trusted"),
+        "direct": source.get("direct_state"),
+        "lan": source.get("internal_state"),
+        "runtime": runtime.upper() if isinstance(runtime, str) else None,
+        "lifecycle": source.get("lifecycle"),
+        "schedule": source.get("schedule"),
+        "exposure": source.get("exposure_intent"),
+    }
+    return {key: value for key, value in raw.items() if value is not None and _DETAIL[key](value)}
+
+
+def with_details(rows: list[dict[str, Any]], catalog: Any, board: object) -> list[dict[str, Any]]:
+    """Attach each relayed entity's board-row details, joined like the v2 projection."""
+    entities = [entity for entity in catalog.entities if entity.kind in ("API", "Component", "Resource")]
+    homelab = board.get("homelab") if isinstance(board, dict) else None
+    board_rows = homelab.get("services") if isinstance(homelab, dict) else None
+    by_id = {row["id"]: row for row in board_rows if isinstance(row, dict) and isinstance(row.get("id"), str)} if isinstance(board_rows, list) else {}
+    row_ids = entity_row_ids(entities, board)
+    ref_by_name = {entity.metadata.name: entity.entityRef for entity in entities}
+    return [{**row, **row_detail(by_id.get(row_ids.get(ref_by_name.get(row["id"], ""), "")))} for row in rows]
+
+
+def _encode(revision: str, rows: list[dict[str, Any]]) -> bytes:
+    """Signed body; details are dropped before any row when the body would exceed MAX_BODY."""
+    raw = json.dumps(build_payload(revision, rows, now=datetime.now(timezone.utc)), separators=(",", ":"), sort_keys=True).encode()
+    if len(raw) <= MAX_BODY:
+        return raw
+    bare = [{key: row[key] for key in _ROW_KEYS} for row in rows]
+    return json.dumps(build_payload(revision, bare, now=datetime.now(timezone.utc)), separators=(",", ":"), sort_keys=True).encode()
+
+
 def send_due(now: float) -> bool:
     """Spaced by _MIN_GAP and capped per rolling day, whatever triggers the send."""
     while _sent_at and now - _sent_at[0] >= 86400:
@@ -389,8 +471,7 @@ async def send(rows: list[dict[str, Any]], revision: str, *, transport: httpx.As
     if not send_due(now):
         return "budget"
     _sent_at.append(now)
-    data = build_payload(revision, rows, now=datetime.now(timezone.utc))
-    raw = json.dumps(data, separators=(",", ":"), sort_keys=True).encode()
+    raw = _encode(revision, rows)
     if len(raw) > MAX_BODY:
         return "over_budget"
     headers = {"Content-Type": "application/json", HEADER: sign(raw, _secret())}
@@ -460,6 +541,8 @@ async def wake_once(app: Any) -> str:
             continue
         rows.append({**row, "age": age})
     active_rows = len(rows)
+    if _send_detail():
+        rows = with_details(rows, catalog, board)
     if _send_inactive():
         relayed = {row["id"] for row in rows}
         rows.extend(row for row in inactive_rows(catalog, board, board_age) if row["id"] not in relayed)

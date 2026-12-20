@@ -412,3 +412,110 @@ async def test_relay_payload_is_cloud_only(monkeypatch):
     """Le runtime homelab sonde lui-même : aucune clé ``relay`` hors Cloud."""
     monkeypatch.setattr(relay, "fastapi_cloud_runtime_detected", lambda _host=None: False)
     assert await relay.operator_relay_payload() == {}
+
+
+DETAIL = {"http": 503, "ms": 120, "tls": True, "direct": "fail", "lan": "ok", "runtime": "RUNNING", "lifecycle": "planned", "schedule": "night", "exposure": "public"}
+
+
+def test_schema_accepts_bounded_details_and_legacy_rows():
+    """Ancien producteur → nouveau Cloud : les lignes à trois clés restent valides."""
+    legacy = relay.build_payload(REVISION, [{"id": "gatus", "state": "ok", "age": 1}], now=NOW)
+    detailed = relay.build_payload(REVISION, [{"id": "gatus", "state": "fail", "age": 1, **DETAIL}], now=NOW)
+    assert relay.validate(legacy, now=NOW) == legacy
+    assert relay.validate(detailed, now=NOW) == detailed
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        {"url": "https://gatus.int.example"},
+        {"host": "truenas.local"},
+        {"port": 443},
+        {"error": "connect to 192.168.1.10:443 refused"},
+        {"runtime": "10.0.0.1"},
+        {"direct": "green"},
+        {"http": 700},
+        {"http": True},
+        {"ms": 1.5},
+        {"ms": -1},
+        {"tls": "yes"},
+        {"lifecycle": "production"},
+    ],
+)
+def test_schema_rejects_sensitive_or_unbounded_details(extra):
+    """Un champ hors liste ou hors borne rejette tout le lot : aucun texte libre ne passe."""
+    data = relay.build_payload(REVISION, [{"id": "gatus", "state": "ok", "age": 1, **extra}], now=NOW)
+    assert relay.validate(data, now=NOW) is None
+    # Une ligne sans les trois clés de base reste refusée, même avec des détails valides.
+    assert relay.validate({**data, "services": [{"id": "gatus", **DETAIL}]}, now=NOW) is None
+
+
+def test_row_detail_keeps_only_enums_and_bounded_integers():
+    board_row = {
+        "id": "gatus",
+        "url": "https://gatus.example",
+        "internal_endpoint_url": "http://192.168.1.10:8080",
+        "error": "ConnectError: 192.168.1.10:8080",
+        "reason": "free text",
+        "http_status": 0,  # aucune réponse HTTP : rien à relayer
+        "latency_ms": 12.4,
+        "tls_trusted": None,
+        "direct_state": "fail",
+        "internal_state": "ok",
+        "runtime_state": "running",
+        "lifecycle": "disabled",
+        "exposure_intent": "internal",
+    }
+    assert relay.row_detail(board_row) == {"ms": 12, "direct": "fail", "lan": "ok", "runtime": "RUNNING", "lifecycle": "disabled", "exposure": "internal"}
+    assert relay.row_detail({"latency_ms": float("nan"), "runtime_state": "10.0.0.1", "schedule": "always"}) == {}
+    assert relay.row_detail(None) == {}
+
+
+def test_with_details_joins_board_rows_by_entity_ref():
+    catalog = SimpleNamespace(entities=[_lifecycle_entity("honeypot", "production"), _lifecycle_entity("gatus", "production")])
+    board = {"homelab": {"services": [{"id": "honeypot-public", "entity_ref": "component:default/honeypot", "http_status": 200, "direct_state": "ok"}]}}
+    rows = [{"id": "honeypot", "state": "ok", "age": 3}, {"id": "gatus", "state": "warn", "age": 4}]
+    assert relay.with_details(rows, catalog, board) == [
+        {"id": "honeypot", "state": "ok", "age": 3, "http": 200, "direct": "ok"},
+        {"id": "gatus", "state": "warn", "age": 4},
+    ]
+
+
+def test_encode_drops_details_before_exceeding_the_body_cap():
+    rows = [{"id": f"service-{index}", "state": "fail", "age": relay.TTL - 1, **DETAIL} for index in range(relay.MAX_ROWS)]
+    raw = relay._encode(REVISION, rows)
+    body = json.loads(raw)
+    assert len(raw) <= relay.MAX_BODY
+    assert all(set(row) == {"id", "state", "age"} for row in body["services"])
+    assert relay.validate(body, now=datetime.now(timezone.utc)) is not None
+
+
+def test_details_are_off_until_cloud_accepts_them(monkeypatch):
+    """Nouveau producteur → ancien Cloud : sans l'option, le lot reste au schéma à trois clés."""
+    monkeypatch.delenv("TRUENAS_SERVICE_STATUS_RELAY_SEND_DETAIL", raising=False)
+    assert relay._send_detail() is False
+    monkeypatch.setenv("TRUENAS_SERVICE_STATUS_RELAY_SEND_DETAIL", "true")
+    assert relay._send_detail() is True
+
+
+@pytest.mark.asyncio
+async def test_operator_view_details_never_turn_stale_or_failed_evidence_green(monkeypatch):
+    monkeypatch.setenv("TRUENAS_SERVICE_STATUS_RELAY_ENABLED", "true")
+    monkeypatch.setattr(relay, "_redis", _no_redis)
+    relay._received = relay.build_payload(
+        REVISION,
+        [
+            {"id": "reactive-resume", "state": "fail", "age": 2, "http": 502, "runtime": "RUNNING"},
+            {"id": "gatus", "state": "ok", "age": relay.FRESH_SECONDS + 60, "http": 200, "direct": "ok"},
+        ],
+        now=datetime.now(timezone.utc),
+    )
+    try:
+        rows = {row["id"]: row for row in (await relay.operator_relay_view(REVISION))["services"]}
+        assert rows["reactive-resume"] == {"id": "reactive-resume", "state": "fail", "age_seconds": 2, "stale": False, "http": 502, "runtime": "RUNNING"}
+        assert (rows["gatus"]["state"], rows["gatus"]["stale"], rows["gatus"]["http"]) == ("ok", True, 200)
+        # Les consommateurs historiques ne voient que l'état et l'âge.
+        states, _elapsed = await relay.read_observations(REVISION)
+        assert states == {"reactive-resume": ("fail", 2), "gatus": ("ok", relay.FRESH_SECONDS + 60)}
+    finally:
+        relay._received = None
