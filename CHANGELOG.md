@@ -1,3 +1,10 @@
+# [1.83.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.82.0...1.83.0) (2026-12-20)
+
+
+### Features
+
+* **relay:** carry bounded probe details from TrueNAS to Cloud ([#597](https://github.com/AlbanAndrieu/fastapi-sample/issues/597)) ([eb6f37e](https://github.com/AlbanAndrieu/fastapi-sample/commit/eb6f37e0947525c2762399888aa90a1e2140f843))
+
 # [1.82.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.81.0...1.82.0) (2026-12-20)
 
 
