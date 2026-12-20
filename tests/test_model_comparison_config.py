@@ -189,7 +189,7 @@ class ModelComparisonContract(unittest.TestCase):
 
         with patch.dict(RUNNER.os.environ, env, clear=True), patch.object(sys, "argv", ["runner", "--live"]):
             with patch.object(RUNNER, "check_scope", return_value=True):
-                with patch.object(RUNNER.shutil, "which", return_value="/fixture/promptfoo"):
+                with patch.object(RUNNER, "promptfoo_binary", return_value="/fixture/promptfoo"):
                     with patch.object(RUNNER.subprocess, "run", side_effect=fake_run):
                         with redirect_stdout(io.StringIO()):
                             self.assertEqual(RUNNER.main(), 0)
@@ -598,7 +598,7 @@ class SupportAndObservabilityContract(unittest.TestCase):
             patch.dict(RUNNER.os.environ, env, clear=True),
             patch.object(sys, "argv", ["runner", "--live", "--support-scope", "--judge", "--langfuse"]),
             patch.object(RUNNER, "check_scope", return_value=True) as scope,
-            patch.object(RUNNER.shutil, "which", return_value="/fixture/promptfoo"),
+            patch.object(RUNNER, "promptfoo_binary", return_value="/fixture/promptfoo"),
             patch.object(RUNNER.subprocess, "run", side_effect=fake_run),
             patch.object(RUNNER, "register_prompt", return_value=True) as register,
             patch.object(RUNNER, "judge_responses", side_effect=fake_judge),
