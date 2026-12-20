@@ -1,3 +1,10 @@
+## [1.83.1](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.83.0...1.83.1) (2026-12-20)
+
+
+### Bug Fixes
+
+* **operator-ui:** moins d'inconnus, board jamais vide, session OWNER renouvelée et liens LAN/Cloud ([#599](https://github.com/AlbanAndrieu/fastapi-sample/issues/599)) ([b29c475](https://github.com/AlbanAndrieu/fastapi-sample/commit/b29c4750f54ff62b0aeb4d8dee220b1bf1c77d70))
+
 # [1.83.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.82.0...1.83.0) (2026-12-20)
 
 
