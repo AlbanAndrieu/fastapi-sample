@@ -29,6 +29,29 @@ Ordre de déploiement :
 2. Ensuite seulement, mettre `TRUENAS_SERVICE_STATUS_RELAY_SEND_INACTIVE=true` dans l'environnement TrueNAS (nabla-compose), puis redémarrer l'app.
 3. Réception : au prochain créneau, le total Cloud de `/api/ui/services` baisse du nombre d'inactifs, et `scripts/compare-ui-services.py --fail-on-gap` ne signale plus ces services comme absents côté TrueNAS.
 
+## Détails de sonde relayés à Cloud
+
+Sans détails, Cloud ne reçoit qu'un état et un âge par service. La page opérateur TrueNAS affiche bien plus d'informations. Le lot signé (schéma `v: 1`) accepte donc, par ligne, des champs optionnels. Ce sont uniquement des énumérations et des entiers bornés :
+
+| Clé | Contenu |
+| --- | --- |
+| `http` | statut HTTP, de 100 à 599 |
+| `ms` | latence entière, de 0 à 120000 |
+| `tls` | certificat TLS de confiance, booléen |
+| `direct`, `lan` | verdict de la sonde directe et de la sonde LAN |
+| `runtime` | état du conteneur TrueNAS |
+| `lifecycle` | `planned` ou `disabled` |
+| `schedule` | `night` |
+| `exposure` | `public` ou `internal` |
+
+Aucun texte libre ne passe : pas d'IP, d'URL, de port, de nom d'hôte ni de message d'erreur. Cloud rejette tout le lot (422) si une clé inconnue ou une valeur hors borne apparaît. Les détails n'altèrent jamais l'état ni la fraîcheur : une preuve périmée reste « stale », et une panne relayée reste rouge. Si le corps dépasse `MAX_BODY`, le producteur retire les détails avant de retirer des lignes.
+
+Ordre de déploiement : un Cloud plus ancien rejette toute clé en plus de `id/state/age`.
+
+1. Déployer sur Cloud une release qui accepte ces détails. Un ancien producteur reste accepté tel quel.
+2. Ensuite seulement, mettre `TRUENAS_SERVICE_STATUS_RELAY_SEND_DETAIL=true` côté TrueNAS (nabla-compose), puis redémarrer l'app.
+3. Réception : sur `/api?operator=1&ui_full=1` côté Cloud, les lignes « via Relay » du fan-out affichent HTTP, la latence et le détail direct/LAN/conteneur.
+
 **Préflight d'ancienneté côté producteur** : le relais n'accepte plus un
 `age_seconds` absent, booléen, négatif, non numérique ou non fini
 comme un instantané âgé de zéro seconde. Une valeur fractionnaire est

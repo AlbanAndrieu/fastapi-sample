@@ -97,6 +97,60 @@ test("stale or ageless Relay evidence never turns green", () => {
   assert.equal(classifyKnownRows(rows).ok, 0);
 });
 
+test("signed Relay details explain the verdict without changing it", () => {
+  const rows = relayRows({
+    enabled: true,
+    services: [
+      // Détails « sains » sur une preuve périmée : jamais verte.
+      {
+        id: "old",
+        state: "ok",
+        age_seconds: 4000,
+        stale: true,
+        http: 200,
+        direct: "ok",
+      },
+      // Vraie panne avec un conteneur qui tourne : reste rouge.
+      {
+        id: "down",
+        state: "fail",
+        age_seconds: 60,
+        stale: false,
+        http: 502,
+        ms: 87,
+        runtime: "RUNNING",
+        lan: "ok",
+        tls: false,
+      },
+      {
+        id: "planned",
+        state: "fail",
+        age_seconds: 60,
+        stale: false,
+        lifecycle: "planned",
+      },
+      {
+        id: "planned-up",
+        state: "ok",
+        age_seconds: 60,
+        stale: false,
+        lifecycle: "planned",
+      },
+    ],
+  });
+  const byId = Object.fromEntries(rows.map((row) => [row.id, row]));
+  assert.equal(stateClass(byId.old), "warn");
+  assert.equal(stateClass(byId.down), "fail");
+  assert.equal(byId.down.http_status, 502);
+  assert.equal(byId.down.latency_ms, 87);
+  assert.equal(
+    byId.down.relay_detail,
+    "LAN ok · container RUNNING · TLS untrusted",
+  );
+  assert.equal(stateClass(byId.planned), "expected");
+  assert.equal(stateClass(byId["planned-up"]), "ok");
+});
+
 test("Relay provenance is labelled in the fan-out and the LAN/TCP card", () => {
   assert.ok(source.includes('"via Relay"'));
   assert.ok(source.includes("relayNote(lastRelay)"));

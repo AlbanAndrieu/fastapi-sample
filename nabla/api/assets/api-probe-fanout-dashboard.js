@@ -81,24 +81,46 @@ function probeRows(data) {
 }
 
 // Verdicts signés relayés par TrueNAS (Cloud) : provenance « via Relay », hors couverture.
+// Détails signés optionnels (énumérations et entiers bornés côté serveur).
+// Ils expliquent l'état relayé, sans jamais le modifier.
+function relayDetail(item) {
+  const parts = [];
+  if (item.direct) parts.push(`direct ${item.direct}`);
+  if (item.lan) parts.push(`LAN ${item.lan}`);
+  if (item.runtime) parts.push(`container ${item.runtime}`);
+  if (typeof item.tls === "boolean")
+    parts.push(item.tls ? "TLS trusted" : "TLS untrusted");
+  if (item.exposure) parts.push(`${item.exposure} exposure`);
+  if (item.schedule === "night") parts.push("night window");
+  return parts.join(" · ");
+}
+
 export function relayRows(relay) {
   const services = Array.isArray(relay?.services) ? relay.services : [];
   return services
     .filter((item) => typeof item?.id === "string")
     .map((item) => {
       const age = finiteNumber(item.age_seconds, Number.NaN);
+      const state = ["ok", "warn", "fail", "scheduled"].includes(item.state)
+        ? item.state
+        : "unknown";
       return {
         id: item.id,
         name: item.id,
         probe_scope: "Relay",
         probe_source: "relay",
-        state: ["ok", "warn", "fail", "scheduled"].includes(item.state)
-          ? item.state
-          : "unknown",
+        state,
         // Âge absent ou preuve périmée : affichée stale, jamais verte.
         probe_stale: item.stale !== false || !Number.isFinite(age),
         probe_age_seconds: Number.isFinite(age) ? age : null,
-        ...(item.state === "inactive" ? { not_deployed: true } : {}),
+        ...(Number.isInteger(item.http) ? { http_status: item.http } : {}),
+        ...(Number.isInteger(item.ms) ? { latency_ms: item.ms } : {}),
+        ...(relayDetail(item) ? { relay_detail: relayDetail(item) } : {}),
+        ...(item.lifecycle ? { lifecycle: item.lifecycle } : {}),
+        // Même règle que le lot 1 : planned/disabled hors « ok » = attendu.
+        ...(item.state === "inactive" || (item.lifecycle && state !== "ok")
+          ? { not_deployed: true }
+          : {}),
       };
     });
 }
@@ -571,6 +593,7 @@ function rowDetail(row) {
   if (row?.http_status) parts.push(`HTTP ${row.http_status}`);
   if (row?.latency_ms != null) parts.push(`${row.latency_ms} ms`);
   if (row?.error_kind) parts.push(row.error_kind);
+  if (row?.relay_detail) parts.push(row.relay_detail);
   if (row?.public_probe_verification) {
     parts.push(`origin verification: ${row.public_probe_verification}`);
   }
