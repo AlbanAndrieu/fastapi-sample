@@ -13,7 +13,11 @@ def test_version_endpoint_is_owner_only_and_not_public() -> None:
     assert policy.credential is Credential.DIAGNOSTICS_KEY
     routes = (ROOT / "nabla/api/health_routes.py").read_text(encoding="utf-8")
     assert '"/api/homelab/versions"' in routes
-    assert "build_service_version_report()" in routes
+    assert "build_service_version_report(" in routes
+    assert "relay_reader=public_status_relay.relayed_images" in routes
+    # Le Relay importe le rapport de versions (producteur) : l'inverse recréerait un cycle d'import.
+    drift = (ROOT / "nabla/api/service_version_drift.py").read_text(encoding="utf-8")
+    assert "public_status_relay" not in drift
     assert "response.headers.update(_PRIVATE_NO_STORE_HEADERS)" in routes
     public = (ROOT / "nabla/api/ui_public_services.py").read_text(encoding="utf-8")
     assert "versionDrift" not in public

@@ -12,6 +12,7 @@ import re
 import time
 from collections import Counter
 from datetime import datetime, timedelta, timezone
+from collections.abc import Awaitable, Callable
 from typing import Any
 
 import httpx
@@ -20,7 +21,6 @@ from nabla.api.homelab_runtime import fetch_truenas_runtime, match_runtime_bindi
 from nabla.api.homelab_runtime_models import TrueNASRuntimeSnapshot
 from nabla.api.homelab_declared import RuntimeBinding
 from nabla.api.platform_health_diagnostics import utc_now
-from nabla.api.public_status_relay import FRESH_SECONDS, relayed_images
 from nabla.api.site_architecture_catalog import fetch_catalog_v2_source
 from nabla.api.service_lifecycle import lifecycle_evidence, lts_policy_state, support_state
 
@@ -624,8 +624,15 @@ async def _bounded_truenas_runtime() -> TrueNASRuntimeSnapshot:
         )
 
 
-async def build_service_version_report() -> dict[str, Any]:
-    """No unauthenticated route may invoke this private multi-provider reader."""
+async def build_service_version_report(
+    relay_reader: Callable[[Any], Awaitable[dict[str, tuple[str, int]]]] | None = None,
+    relay_fresh_seconds: int = 900,
+) -> dict[str, Any]:
+    """No unauthenticated route may invoke this private multi-provider reader.
+
+    ``relay_reader`` est injecté par la route : le Relay importe déjà ce module
+    (producteur des images), l'importer ici créerait un cycle.
+    """
     catalog, runtime = await asyncio.gather(
         fetch_catalog_v2_source(),
         _bounded_truenas_runtime(),
@@ -638,7 +645,7 @@ async def build_service_version_report() -> dict[str, Any]:
     products = {p for p in products if _PRODUCT.fullmatch(p)}
     sources = await _fetch_sources(products)
     # Cloud ne joint pas TrueNAS : seule la version signée par le Relay peut y être observée.
-    relayed = await relayed_images(catalog.get("catalogRevision")) if not runtime.reachable else {}
+    relayed = await relay_reader(catalog.get("catalogRevision")) if relay_reader and not runtime.reachable else {}
     return project_version_report(
         catalog,
         runtime,
@@ -647,5 +654,5 @@ async def build_service_version_report() -> dict[str, Any]:
         renovate_scan_state=sources["scan_state"],
         lts=sources["lts"],
         relayed=relayed,
-        relay_fresh_seconds=FRESH_SECONDS,
+        relay_fresh_seconds=relay_fresh_seconds,
     )

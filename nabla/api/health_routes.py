@@ -247,11 +247,15 @@ def _register_homelab_health_routes(app: FastAPI) -> None:
     )
     async def get_homelab_versions(response: Response) -> dict[str, Any]:
         """Diagnostic-only version read model; no anonymous or LAN fanout."""
+        from nabla.api import public_status_relay
         from nabla.api.service_version_drift import build_service_version_report
 
         response.headers.update(_PRIVATE_NO_STORE_HEADERS)
         try:
-            return await build_service_version_report()
+            return await build_service_version_report(
+                relay_reader=public_status_relay.relayed_images,
+                relay_fresh_seconds=public_status_relay.FRESH_SECONDS,
+            )
         except SiteCatalogV2Unavailable:
             raise HTTPException(
                 status_code=503,
