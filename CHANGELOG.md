@@ -1,3 +1,10 @@
+## [1.84.1](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.84.0...1.84.1) (2026-12-20)
+
+
+### Bug Fixes
+
+* **security:** send anti-framing and nosniff headers on the /api operator UI ([#601](https://github.com/AlbanAndrieu/fastapi-sample/issues/601)) ([b62628f](https://github.com/AlbanAndrieu/fastapi-sample/commit/b62628fbaf2b3a889e5691977eecaec071fb9aad))
+
 # [1.84.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.83.1...1.84.0) (2026-12-20)
 
 
