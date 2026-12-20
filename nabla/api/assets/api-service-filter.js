@@ -6,6 +6,7 @@ const STATUS_OPTIONS = [
   ["down", "Down"],
   ["unknown", "Unknown"],
   ["retired", "Retired"],
+  ["out-of-reach", "Out of reach"],
   ["issues", "Issues only"],
 ];
 
@@ -168,7 +169,7 @@ function appendLegend(host) {
   }
   const help = document.createElement("small");
   help.textContent =
-    "green = operational · amber = warning · red = failed · gray = unknown / not confirmed · pink = retired (historical, not a failure)";
+    "green = operational · amber = warning · red = failed · gray = unknown / not confirmed · pink = retired (historical, not a failure) · teal = out of reach of this observer";
   legend.appendChild(help);
   host.appendChild(legend);
 }
@@ -279,7 +280,11 @@ function statusMatches(row) {
   if (filters.status === "all") return true;
   const status = normalizedStatus(row);
   if (filters.status === "issues")
-    return status !== "operational" && status !== "retired";
+    return (
+      status !== "operational" &&
+      status !== "retired" &&
+      status !== "out-of-reach"
+    );
   return status === filters.status;
 }
 

@@ -15,7 +15,7 @@ import {
   rowIcon,
   tunnelHref,
 } from "./api-health-ui.js";
-import { isRetiredCheck } from "./api-retired-check.js";
+import { isRetiredCheck, scopeClass } from "./api-retired-check.js";
 import { organizeHealthRows } from "./api-service-groups.js";
 import { expectedAnonymousAuth } from "./api-service-http-auth.js";
 
@@ -86,7 +86,7 @@ function postureAtRisk(check) {
 }
 
 function classify(key, check) {
-  if (isRetiredCheck(key, check)) return "pink";
+  if (scopeClass(key, check)) return scopeClass(key, check);
   if (key === "cloudflare") {
     if (check.skipped === true) return "gray";
     if (check.api_reachable === true && check.status_confirmed === true) {

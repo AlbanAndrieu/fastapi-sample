@@ -21,7 +21,7 @@ function appendPlatformLegend() {
   const semantics = document.createElement("small");
   semantics.className = "service-probe-legend-model";
   semantics.textContent =
-    "Cards = canonical operational state · Flow = path/dependency context · green = confirmed healthy · amber = real attention/degradation · red = failed or proven block · gray = unavailable/unconfirmed or API-dependent control disabled · pink = explicitly retired, not an outage.";
+    "Cards = canonical operational state · Flow = path/dependency context · green = confirmed healthy · amber = real attention/degradation · red = failed or proven block · gray = unavailable/unconfirmed or API-dependent control disabled · pink = explicitly retired, not an outage · teal = out of reach of this observer (not an outage).";
   legend.appendChild(semantics);
 }
 

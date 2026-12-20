@@ -9,9 +9,13 @@ const KNOWN_SCANNERS = new Set([
   "cbomkit-theia",
 ]);
 // Liens statiques vers les sources existantes du scan et des rapports DefectDojo.
-// L'UI DefectDojo n'a qu'une exposition LAN sans nom d'hôte au catalogue : aucun lien
-// n'est synthétisé vers un backend privé (NOT_RUN tant qu'un hostname n'est pas déclaré).
+// UI DefectDojo : nom interne déclaré par la route Traefik de nabla-compose
+// (apps/defectdojo/compose.yml), joignable depuis le LAN seulement ; jamais d'IP.
 export const REPORT_LINKS = [
+  [
+    "DefectDojo UI · findings (LAN only)",
+    "https://defectdojo.int.albandrieu.com/",
+  ],
   [
     "TLS scan · External attack surface (testssl, nabla-compose)",
     "https://github.com/AlbanAndrieu/nabla-compose/actions/workflows/external-attack-surface.yml",
@@ -156,10 +160,7 @@ function render(panel, data) {
     anchor.rel = "noopener noreferrer";
     item(links, "").appendChild(anchor);
   }
-  item(
-    links,
-    "DefectDojo UI · NOT_RUN: LAN-only, no hostname declared in the catalogue",
-  );
+
   if (evidence.status !== "REPORT_AVAILABLE") return;
   item(body, `Observed UTC: ${evidence.observedAt || "unverified"}`, "p");
   item(body, "Scanner coverage (NOT_RUN, stale or incomplete ≠ healthy):", "p");

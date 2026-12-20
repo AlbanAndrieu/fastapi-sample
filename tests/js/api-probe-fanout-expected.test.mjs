@@ -62,3 +62,42 @@ test("legend and filter name the expected state", () => {
   assert.ok(source.includes("◆ expected · not active"));
   assert.ok(source.includes('<option value="expected">'));
 });
+
+const { relayRows } = runInNewContext(
+  `${source.replace(/^import[\s\S]*?;\n/gm, "").replace(/^export /gm, "")}\n({ relayRows })`,
+);
+
+test("a real outage seen by the Relay stays red with its provenance", () => {
+  const [row] = relayRows({
+    enabled: true,
+    services: [
+      { id: "reactive-resume", state: "fail", age_seconds: 120, stale: false },
+    ],
+  });
+  assert.equal(row.probe_source, "relay");
+  assert.equal(stateClass(row), "fail");
+});
+
+test("stale or ageless Relay evidence never turns green", () => {
+  const rows = relayRows({
+    enabled: true,
+    services: [
+      { id: "old", state: "ok", age_seconds: 4000, stale: true },
+      { id: "ageless", state: "ok" },
+      { id: "fresh", state: "ok", age_seconds: 60, stale: false },
+      { id: "off", state: "inactive", age_seconds: 60, stale: false },
+    ],
+  });
+  const byId = Object.fromEntries(rows.map((row) => [row.id, stateClass(row)]));
+  assert.equal(byId.old, "warn");
+  assert.equal(byId.ageless, "warn");
+  assert.equal(byId.fresh, "ok");
+  assert.equal(byId.off, "expected");
+  // Les verdicts relayés ne gonflent jamais la couverture de cet observateur.
+  assert.equal(classifyKnownRows(rows).ok, 0);
+});
+
+test("Relay provenance is labelled in the fan-out and the LAN/TCP card", () => {
+  assert.ok(source.includes('"via Relay"'));
+  assert.ok(source.includes("relayNote(lastRelay)"));
+});

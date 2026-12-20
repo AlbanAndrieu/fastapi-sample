@@ -5,6 +5,8 @@ from __future__ import annotations
 import os
 from typing import Any, Literal
 
+from nabla.api.edge_provider import pfsense_retired
+from nabla.api.runtime_environment import homelab_runtime_detected
 from nabla.integrations.truenas_client import truenas_url
 
 HealthState = Literal["ok", "warn", "fail"]
@@ -95,6 +97,22 @@ def truenas_public_ingress_state(
     return "warn"
 
 
+def truenas_out_of_observer_scope() -> bool:
+    """Hors LAN après le retrait de pfSense/HAProxy :7000 : aucune voie vers TrueNAS (règle de probe_truenas)."""
+    return not homelab_runtime_detected() and pfsense_retired()
+
+
+def truenas_out_of_scope_check() -> dict[str, Any]:
+    """Contrôle non exécuté par conception : ni panne ni succès, l'état vient du Relay signé."""
+    return {
+        "name": "TrueNAS HTTPS",
+        "reachable": None,
+        "skipped": True,
+        "observer_scope": "out_of_scope",
+        "reason": "Out of reach of this observer: off-LAN runtime and pfSense/HAProxy WAN :7000 retired. TrueNAS states arrive via the signed Relay (see Homelab probe fan-out).",
+    }
+
+
 async def homelab_healthz_probe_rows() -> list[tuple[str, str, str, str | None]]:
     """Return only the primary TrueNAS HTTPS check for legacy global health.
 
@@ -103,4 +121,6 @@ async def homelab_healthz_probe_rows() -> list[tuple[str, str, str, str | None]]
     here made those services compete with core dependencies for one 8-second
     aggregate budget and produced false ``deadline`` failures.
     """
+    if truenas_out_of_observer_scope():
+        return []
     return [("albandrieu_truenas", truenas_url().rstrip("/") + "/", "TrueNAS HTTPS", None)]
