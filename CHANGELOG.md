@@ -1,3 +1,10 @@
+# [1.86.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.85.0...1.86.0) (2026-12-21)
+
+
+### Features
+
+* **catalog:** accept the kubernetes runtime provider for Talos workloads ([#606](https://github.com/AlbanAndrieu/fastapi-sample/issues/606)) ([d3803d8](https://github.com/AlbanAndrieu/fastapi-sample/commit/d3803d8431a2cb753f4fb60eb5c253b85e76b5f3))
+
 # [1.85.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.84.2...1.85.0) (2026-12-21)
 
 
