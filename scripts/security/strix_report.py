@@ -129,7 +129,7 @@ def export_findings(record: bytes, sarif: bytes, *, run_sha256: str, sarif_sha25
                 "verified": False,
                 "static_finding": False,
                 "dynamic_finding": True,
-            }
+            },
         )
     if not 0 < len(findings) <= 1000:
         raise ValueError("no actionable findings or finding limit exceeded")
