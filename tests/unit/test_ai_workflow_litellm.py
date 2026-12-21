@@ -25,7 +25,7 @@ def clear_workflow_llm_cache() -> None:
     wf._build_workflow_agent.cache_clear()
 
 
-def test_post_run_returns_llm_result(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_post_run_returns_llm_result(monkeypatch: pytest.MonkeyPatch, unit_ops_access: dict[str, str]) -> None:
     def fake_safe_invoke(message: str, skills: tuple[str, ...] = ()) -> AIMessage:
         assert skills == ()
         assert "LangGraph" in message
@@ -33,21 +33,21 @@ def test_post_run_returns_llm_result(monkeypatch: pytest.MonkeyPatch) -> None:
 
     monkeypatch.setattr(wf, "safe_invoke_llm", fake_safe_invoke)
     client = TestClient(app)
-    res = client.post("/run", json={"user_input": "What is LangGraph?"})
+    res = client.post("/run", json={"user_input": "What is LangGraph?"}, headers=unit_ops_access)
     assert res.status_code == 200
     body = res.json()
     assert "result" in body
     assert "orchestration" in body["result"]["content"]
 
 
-def test_post_run_returns_llm_result_person_question(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_post_run_returns_llm_result_person_question(monkeypatch: pytest.MonkeyPatch, unit_ops_access: dict[str, str]) -> None:
     def fake_safe_invoke(message: str, skills: tuple[str, ...] = ()) -> AIMessage:
         assert "Alban Andrieu" in message
         return AIMessage(content="Alban Andrieu is a software engineer focused on cloud orchestration.")
 
     monkeypatch.setattr(wf, "safe_invoke_llm", fake_safe_invoke)
     client = TestClient(app)
-    res = client.post("/run", json={"user_input": "Who is Alban Andrieu"})
+    res = client.post("/run", json={"user_input": "Who is Alban Andrieu"}, headers=unit_ops_access)
     assert res.status_code == 200
     body = res.json()
     assert "result" in body

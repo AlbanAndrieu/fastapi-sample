@@ -32,7 +32,7 @@ def test_shipped_skills_have_matching_frontmatter() -> None:
         assert 0 < len(front["description"]) <= 1024
 
 
-def test_run_forwards_only_reviewed_skill_names(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_run_forwards_only_reviewed_skill_names(monkeypatch: pytest.MonkeyPatch, unit_ops_access: dict[str, str]) -> None:
     seen: list[tuple[str, ...]] = []
 
     def fake_safe_invoke(message: str, skills: tuple[str, ...] = ()) -> str:
@@ -41,15 +41,15 @@ def test_run_forwards_only_reviewed_skill_names(monkeypatch: pytest.MonkeyPatch)
 
     monkeypatch.setattr(wf, "safe_invoke_llm", fake_safe_invoke)
     client = TestClient(app)
-    res = client.post("/run", json={"user_input": "Tell me about bababou", "skills": ["bababou-lawyer", "bababou-lawyer"]})
+    res = client.post("/run", json={"user_input": "Tell me about bababou", "skills": ["bababou-lawyer", "bababou-lawyer"]}, headers=unit_ops_access)
     assert res.status_code == 200
     assert seen == [("bababou-lawyer",)]
 
 
 @pytest.mark.parametrize("skills", [["unknown-skill"], ["../../etc/passwd"], ["Profile-Research"], ["a", "b", "c", "d"]])
-def test_run_rejects_unreviewed_skills(monkeypatch: pytest.MonkeyPatch, skills: list[str]) -> None:
+def test_run_rejects_unreviewed_skills(monkeypatch: pytest.MonkeyPatch, unit_ops_access: dict[str, str], skills: list[str]) -> None:
     monkeypatch.setattr(wf, "safe_invoke_llm", lambda *_args, **_kwargs: pytest.fail("LLM must not run"))
-    res = TestClient(app).post("/run", json={"user_input": "hello", "skills": skills})
+    res = TestClient(app).post("/run", json={"user_input": "hello", "skills": skills}, headers=unit_ops_access)
     assert res.status_code == 422
 
 
@@ -84,7 +84,7 @@ def test_skills_pick_their_litellm_group_only_behind_litellm(monkeypatch: pytest
     assert wf.skill_model(("rss-triage", "profile-research")) == "gpt-4.1-mini"
     assert wf.skill_model(("bababou-lawyer", "profile-research")) is None  # disagreeing skills keep the default
     assert wf.skill_model(()) is None
-    assert not any("uncensored" in m or "abliterated" in m for m in wf.SKILL_MODELS.values())  # /run is public
+    assert not any("uncensored" in m or "abliterated" in m for m in wf.SKILL_MODELS.values())  # /run is a diagnostics-key route, keep public-safe models anyway
     settings.litellm_url = ""
     assert wf.skill_model(("bababou-lawyer",)) is None  # Azure/OpenAI do not know LiteLLM groups
     built = []

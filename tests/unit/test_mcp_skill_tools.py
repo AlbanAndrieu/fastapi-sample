@@ -22,10 +22,10 @@ async def test_mcp_lists_skill_tools_and_searxng_not_brave_or_google() -> None:
     ("path", "context_fn", "skill"),
     [("/v2/profile/search", "search_alban_profile_context", "profile-research"), ("/v2/bababou/search", "search_bababou_context", "bababou-lawyer")],
 )
-def test_search_tools_put_their_skill_before_the_context(monkeypatch: pytest.MonkeyPatch, path: str, context_fn: str, skill: str) -> None:
+def test_search_tools_put_their_skill_before_the_context(monkeypatch: pytest.MonkeyPatch, unit_ops_access: dict[str, str], path: str, context_fn: str, skill: str) -> None:
     monkeypatch.setattr(v2, context_fn, lambda question: f"CONTEXT for {question}")
 
-    res = TestClient(app).get(path, params={"user_question": "who?"})
+    res = TestClient(app).get(path, params={"user_question": "who?"}, headers=unit_ops_access)
 
     assert res.status_code == 200
     head, context = res.json().split("\n\n---\n\n", 1)
@@ -34,36 +34,47 @@ def test_search_tools_put_their_skill_before_the_context(monkeypatch: pytest.Mon
     assert context == "CONTEXT for who?"
 
 
-def test_bababou_tool_answers_as_a_family_law_attorney(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_bababou_tool_answers_as_a_family_law_attorney(monkeypatch: pytest.MonkeyPatch, unit_ops_access: dict[str, str]) -> None:
     monkeypatch.setattr(v2, "search_bababou_context", lambda question: "")
 
-    text = TestClient(app).get("/v2/bababou/search", params={"user_question": "Bababou"}).json()
+    text = TestClient(app).get("/v2/bababou/search", params={"user_question": "Bababou"}, headers=unit_ops_access).json()
 
     assert "attorney" in text
     assert "Hague" in text
     assert "Never invent case law" in text
 
 
-def test_rss_triage_is_truenas_only(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_rss_triage_is_truenas_only(monkeypatch: pytest.MonkeyPatch, unit_ops_access: dict[str, str]) -> None:
     monkeypatch.setattr("nabla.api.runtime_environment.homelab_runtime_detected", lambda: False)
 
-    res = TestClient(app).get("/v2/rss/triage")
+    res = TestClient(app).get("/v2/rss/triage", headers=unit_ops_access)
 
     assert res.status_code == 503
     assert res.json()["detail"] == "RSS triage is TrueNAS-only"
 
 
-def test_rss_triage_returns_skill_technologies_and_articles(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_rss_triage_returns_skill_technologies_and_articles(monkeypatch: pytest.MonkeyPatch, unit_ops_access: dict[str, str]) -> None:
     async def fake_inputs() -> tuple[str, list[str], list[dict[str, str]]]:
         return "sha256:" + "0" * 64, ["redis", "traefik"], [{"id": "a" * 64, "title": "Redis 8.8 CVE", "summary": "s"}]
 
     monkeypatch.setattr("nabla.integrations.rss_relevance_live.triage_inputs", fake_inputs)
 
-    body = TestClient(app).get("/v2/rss/triage").json()
+    body = TestClient(app).get("/v2/rss/triage", headers=unit_ops_access).json()
 
     assert body["instructions"].startswith("# RSS triage for the homelab")
     assert body["technologies"] == ["redis", "traefik"]
     assert body["articles"][0]["title"] == "Redis 8.8 CVE"
+
+
+@pytest.mark.parametrize("path", ["/v2/profile/search?user_question=x", "/v2/bababou/search?user_question=x", "/v2/rss/triage"])
+def test_mcp_skill_tools_refuse_anonymous_callers(monkeypatch: pytest.MonkeyPatch, unit_ops_access: dict[str, str], path: str) -> None:
+    """Strix suite vuln-0001 : sans clé diagnostics, aucun outil MCP n'est atteint."""
+    called = []
+    monkeypatch.setattr(v2, "search_alban_profile_context", lambda q: called.append(q) or "")
+    monkeypatch.setattr(v2, "search_bababou_context", lambda q: called.append(q) or "")
+    for headers in ({}, {"X-Diagnostics-Key": "wrong"}):
+        assert TestClient(app).get(path, headers=headers).status_code == 401
+    assert called == []
 
 
 def test_resume_text_keeps_visible_items_and_drops_contact_details() -> None:

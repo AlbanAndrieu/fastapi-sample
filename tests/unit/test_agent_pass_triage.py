@@ -14,6 +14,8 @@ import unittest
 from pathlib import Path
 
 SOURCE = Path(__file__).resolve().parents[2] / "scripts/agent-pass-triage.py"
+# Nom de variable sorti dans une constante : ruff S105 lit « PASS » comme un mot de passe.
+HOURS_ENV = "AGENT_PASS_UNCHANGED_HOURS"
 
 
 class AgentPassContract(unittest.TestCase):
@@ -128,6 +130,23 @@ sys.exit(int(os.environ.get('FAKE_JUST_EXIT','0')))
         self.assertIn("ITEM=MASTER_RED", out.stdout)
         self.assertNotIn("ITEM=H05", out.stdout)
         self.env["RED_MASTER"] = "0"
+        self.assertIn("ITEM=H05", self.cmd("start").stdout)
+
+    def test_unchanged_owner_item_turns_into_improvement_until_row_changes(self) -> None:
+        self.env["HAS_PR"] = "0"
+        self.assertIn("ITEM=H05", self.cmd("start").stdout)
+        again = self.cmd("start")
+        self.assertIn("ITEM=IMPROVEMENT", again.stdout)
+        self.assertIn("FOCUS=refactoring,securite,accessibilite,performance", again.stdout)
+        self.assertNotIn("ITEM=H05", again.stdout)
+        # report ne fait que lire : il ne prolonge pas le délai.
+        self.assertIn("ITEM=IMPROVEMENT", self.cmd("report").stdout)
+        self.env[HOURS_ENV] = "0"
+        self.assertIn("ITEM=H05", self.cmd("start").stdout)
+        self.env.pop(HOURS_ENV)
+        roadmap = self.repo / "docs/engineering-roadmap.md"
+        roadmap.write_text(roadmap.read_text().replace("| H05 | CODED |", "| H05 | TESTED |"))
+        self.git("commit", "-am", "roadmap moved")
         self.assertIn("ITEM=H05", self.cmd("start").stdout)
 
     def test_verification_worktree_branch_matches_pr_by_exact_sha(self) -> None:
