@@ -1,3 +1,11 @@
+# [1.85.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.84.2...1.85.0) (2026-12-21)
+
+
+### Features
+
+* **security:** validate private Strix SARIF evidence ([#603](https://github.com/AlbanAndrieu/fastapi-sample/issues/603)) ([45a59ab](https://github.com/AlbanAndrieu/fastapi-sample/commit/45a59abb48b06ac7dd7746b7943766ff1e3b1242))
+* **sickz:** send the Vercel WAF bypass header from the H17 catalog probe ([#604](https://github.com/AlbanAndrieu/fastapi-sample/issues/604)) ([9b5c169](https://github.com/AlbanAndrieu/fastapi-sample/commit/9b5c169ef37c7a59691ca6d3f047c0a4b7c27a45))
+
 ## [1.84.2](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.84.1...1.84.2) (2026-12-20)
 
 
