@@ -1,3 +1,10 @@
+## [1.86.2](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.86.1...1.86.2) (2026-12-21)
+
+
+### Bug Fixes
+
+* **topology:** ask for an owner session when the topology read is refused ([#608](https://github.com/AlbanAndrieu/fastapi-sample/issues/608)) ([4094b30](https://github.com/AlbanAndrieu/fastapi-sample/commit/4094b30e506725ff0efb24fb3893906bef8f26cc)), closes [#356](https://github.com/AlbanAndrieu/fastapi-sample/issues/356)
+
 ## [1.86.1](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.86.0...1.86.1) (2026-12-21)
 
 
