@@ -1,11 +1,12 @@
 """Native Strix SARIF evidence contract (synthetic fixtures only)."""
 
+import hashlib
 import json
 from pathlib import Path
 
 import pytest
 
-from scripts.security.strix_report import read_summary, summarize
+from scripts.security.strix_report import export_findings, read_summary, summarize, write_reviewed_export
 
 
 def evidence():
@@ -79,3 +80,69 @@ def test_empty_findings_are_not_an_acceptance():
     summary = summarize(*encoded(record, report))
     assert not any(summary["findings"].values())
     assert summary["state"] == "needs_review"
+
+def reviewed_evidence():
+    record, report = evidence()
+    result = report["runs"][0]["results"][0]
+    result["ruleId"] = "CWE-79"
+    result["partialFingerprints"] = {"primaryLocationLineHash": "a" * 64}
+    return record, report
+
+
+def export(record, report):
+    raw_record, raw_sarif = encoded(record, report)
+    return export_findings(
+        raw_record, raw_sarif, run_sha256=hashlib.sha256(raw_record).hexdigest(),
+        sarif_sha256=hashlib.sha256(raw_sarif).hexdigest(),
+    )
+
+
+def test_reviewed_export_is_minimal_and_dynamic():
+    record, report = reviewed_evidence()
+    first = export(record, report)
+    row = first["findings"][0]
+    assert len(first["findings"]) == 1
+    assert row["static_finding"] is False
+    assert row["dynamic_finding"] is True
+    assert row["verified"] is False
+    assert row["severity"] == "Critical"
+    assert row["unique_id_from_tool"] == "strix-" + "a" * 64
+    report["runs"][0]["results"][0]["message"] = {"text": "later private description"}
+    assert export(record, report) == first
+    assert "sensitive" not in json.dumps(first)
+
+
+@pytest.mark.parametrize("change", ["duplicate", "missing", "empty", "wrong_hash", "incomplete"])
+def test_export_rejects_unreviewable_reports(change):
+    record, report = reviewed_evidence()
+    rows = report["runs"][0]["results"]
+    if change == "duplicate":
+        rows.append(rows[0])
+    elif change == "missing":
+        rows[0].pop("partialFingerprints")
+    elif change == "empty":
+        rows.pop(0)
+    elif change == "incomplete":
+        record["status"] = "failed"
+    if change == "wrong_hash":
+        with pytest.raises(ValueError, match="digest mismatch"):
+            export_findings(*encoded(record, report), run_sha256="wrong", sarif_sha256="wrong")
+    else:
+        with pytest.raises(ValueError):
+            export(record, report)
+
+
+def test_export_exclusive_private_file(tmp_path):
+    tmp_path.chmod(0o700)
+    record, sarif = encoded(*reviewed_evidence())
+    for name, content in (("run.json", record), ("findings.sarif", sarif)):
+        target = tmp_path / name
+        target.write_bytes(content)
+        target.chmod(0o600)
+    kwargs = {"run_sha256": hashlib.sha256(record).hexdigest(), "sarif_sha256": hashlib.sha256(sarif).hexdigest()}
+    digest = write_reviewed_export(tmp_path, **kwargs)
+    output = tmp_path / "defectdojo-strix.json"
+    assert output.stat().st_mode & 0o777 == 0o600
+    assert hashlib.sha256(output.read_bytes()).hexdigest() == digest
+    with pytest.raises(FileExistsError):
+        write_reviewed_export(tmp_path, **kwargs)

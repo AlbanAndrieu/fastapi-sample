@@ -6,6 +6,8 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
+import re
 from pathlib import Path
 import sys
 
@@ -98,6 +100,59 @@ def summarize(record: bytes, sarif: bytes) -> dict:
     }
 
 
+def export_findings(record: bytes, sarif: bytes, *, run_sha256: str, sarif_sha256: str) -> dict:
+    """Derive minimal, unverified DAST findings from independently reviewed evidence."""
+    summary = summarize(record, sarif)
+    if summary["run_record_sha256"] != run_sha256 or summary["sarif_sha256"] != sarif_sha256:
+        raise ValueError("reviewed evidence digest mismatch")
+    findings = []
+    seen = set()
+    for result in _strix_run(sarif)["results"]:
+        if result.get("kind", "fail") != "fail":
+            continue
+        fingerprints = result.get("partialFingerprints")
+        fingerprint = fingerprints.get("primaryLocationLineHash") if isinstance(fingerprints, dict) else None
+        if not isinstance(fingerprint, str) or not re.fullmatch(r"[a-f0-9]{64}", fingerprint) or fingerprint in seen:
+            raise ValueError("missing, invalid or duplicate finding fingerprint")
+        seen.add(fingerprint)
+        rule = result.get("ruleId")
+        if not isinstance(rule, str) or not re.fullmatch(r"CWE-[1-9][0-9]{0,5}|CVE-[0-9]{4}-[0-9]{4,10}", rule):
+            rule = "UNCLASSIFIED"
+        identity = f"strix-{fingerprint}"
+        findings.append({
+            "title": f"Strix DAST {rule} ({identity})",
+            "description": "Unverified Strix finding; review the private native SARIF before remediation.",
+            "severity": _result_severity(result).title(),
+            "unique_id_from_tool": identity,
+            "active": True,
+            "verified": False,
+            "static_finding": False,
+            "dynamic_finding": True,
+        })
+    if not 0 < len(findings) <= 1000:
+        raise ValueError("no actionable findings or finding limit exceeded")
+    return {
+        "name": "Nabla FastAPI Strix DAST",
+        "type": "Strix DAST",
+        "findings": sorted(findings, key=lambda row: row["unique_id_from_tool"]),
+    }
+
+
+def write_reviewed_export(folder: Path, *, run_sha256: str, sarif_sha256: str) -> str:
+    """Write a new private export only; return its digest, never the findings."""
+    private_dir(folder)
+    if folder.resolve() != folder:
+        raise ValueError("run directory must be absolute and canonical")
+    record = private_file(folder / "run.json", max_size=MAX_REPORT_BYTES)
+    sarif = private_file(folder / "findings.sarif", max_size=MAX_REPORT_BYTES)
+    report = export_findings(record, sarif, run_sha256=run_sha256, sarif_sha256=sarif_sha256)
+    content = (json.dumps(report, sort_keys=True) + "\n").encode()
+    fd = os.open(folder / "defectdojo-strix.json", os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(fd, "wb") as stream:
+        stream.write(content)
+    return hashlib.sha256(content).hexdigest()
+
+
 def read_summary(folder: Path) -> dict:
     private_dir(folder)
     record = private_file(folder / "run.json", max_size=MAX_REPORT_BYTES)
@@ -108,8 +163,17 @@ def read_summary(folder: Path) -> dict:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--run-dir", type=Path, required=True)
+    parser.add_argument("--export-reviewed", action="store_true")
+    parser.add_argument("--approved-run-sha256")
+    parser.add_argument("--approved-sarif-sha256")
     args = parser.parse_args()
     try:
+        if args.export_reviewed:
+            digest = write_reviewed_export(
+                args.run_dir, run_sha256=args.approved_run_sha256 or "", sarif_sha256=args.approved_sarif_sha256 or ""
+            )
+            print(json.dumps({"export_sha256": digest, "state": "needs_import_review"}, sort_keys=True))
+            return 0
         summary = read_summary(args.run_dir)
     except (OSError, ValueError, TypeError):
         # Do not log paths, native report fields, JSON contents or PoCs.
