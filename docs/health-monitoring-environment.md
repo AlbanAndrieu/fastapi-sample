@@ -71,6 +71,21 @@ TrueNAS observer refreshes the board. A `stale` board keeps each row while its
 own probe clock (`probe_age_seconds` + board age) is below
 `probe_stale_after_seconds`; rows without that evidence are UNKNOWN.
 
+## Site catalog probe key (H17)
+
+The `site_catalog_anonymous` check calls the Site catalog route from FastAPI
+Cloud. Vercel's bot challenge (429, `x-vercel-mitigated: challenge`) hides the
+application answer, so the verdict stays `unverified`. Set:
+
+```text
+SITE_CATALOG_PROBE_KEY=<value of the Vercel WAF exception header x-nabla-catalog-probe>
+```
+
+The probe then sends `x-nabla-catalog-probe`, which only lifts the challenge
+(nabla-compose `terraform/vercel-waf`); the route must still answer 401/403
+(`denied`). The value is never returned: the result only reports
+`challenge_bypass_header: true|false`.
+
 ## Diagnostics access key
 
 To protect service inventory, topology and detailed health endpoints, configure:
