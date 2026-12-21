@@ -84,6 +84,12 @@ _PREFIX_POLICIES: tuple[tuple[str, RoutePolicy], ...] = (
     # Les clients MCP envoient déjà X-Diagnostics-Key.
     ("/v1/tavily", INTERNAL),
     ("/v1/searxng", INTERNAL),
+    # Outils MCP (profil, Bababou, tri RSS) : consomment des tokens LLM côté client, jamais anonymes.
+    ("/v2/profile/search", INTERNAL),
+    ("/v2/bababou/search", INTERNAL),
+    ("/v2/rss/triage", INTERNAL),
+    # Workflow LangGraph : appels LLM côté serveur (tokens LiteLLM).
+    ("/run", INTERNAL),
     ("/metrics", INTERNAL),
 )
 
