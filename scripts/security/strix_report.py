@@ -43,12 +43,27 @@ def summarize(record: bytes, sarif: bytes) -> dict:
     if not isinstance(driver, dict) or driver.get("name") != "Strix":
         raise ValueError("expected Strix native SARIF")
     invocations = run.get("invocations")
-    if not isinstance(invocations, list) or not invocations or any(
-        not isinstance(invocation, dict) or invocation.get("executionSuccessful") is not True
-        for invocation in invocations
+    if (
+        not isinstance(invocations, list)
+        or not invocations
+        or any(not isinstance(invocation, dict) or invocation.get("executionSuccessful") is not True for invocation in invocations)
     ):
         raise ValueError("missing or incomplete Strix coverage")
-    results = run.get("results")
+    counts, coverage = _count_results(run.get("results"))
+    return {
+        "schema_version": 1,
+        "project": "fastapi-sample",
+        "scanner": "strix",
+        "state": "needs_review",
+        "sarif_sha256": hashlib.sha256(sarif).hexdigest(),
+        "run_record_sha256": hashlib.sha256(record).hexdigest(),
+        "findings": counts,
+        "coverage": coverage,
+    }
+
+
+def _count_results(results: object) -> tuple[dict[str, int], dict[str, int]]:
+    """Séparer les vulnérabilités de la couverture sans exposer leur contenu."""
     if not isinstance(results, list):
         raise ValueError("missing Strix results")
     counts = dict.fromkeys(SEVERITIES, 0)
@@ -70,16 +85,7 @@ def summarize(record: bytes, sarif: bytes) -> dict:
         if severity not in SEVERITIES:
             raise ValueError("unknown Strix severity")
         counts[severity] += 1
-    return {
-        "schema_version": 1,
-        "project": "fastapi-sample",
-        "scanner": "strix",
-        "state": "needs_review",
-        "sarif_sha256": hashlib.sha256(sarif).hexdigest(),
-        "run_record_sha256": hashlib.sha256(record).hexdigest(),
-        "findings": counts,
-        "coverage": coverage,
-    }
+    return counts, coverage
 
 
 def read_summary(folder: Path) -> dict:
