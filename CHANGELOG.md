@@ -1,3 +1,10 @@
+# [1.87.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.86.2...1.87.0) (2026-12-21)
+
+
+### Features
+
+* **security:** export reviewed Strix DAST findings ([#609](https://github.com/AlbanAndrieu/fastapi-sample/issues/609)) ([c5f90f0](https://github.com/AlbanAndrieu/fastapi-sample/commit/c5f90f08986ce40f419312299649e8b9dd648164))
+
 ## [1.86.2](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.86.1...1.86.2) (2026-12-21)
 
 
