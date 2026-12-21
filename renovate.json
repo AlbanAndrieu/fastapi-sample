@@ -93,6 +93,12 @@
       "matchPackageNames": ["/^cryptography.*/"],
       "groupName": "cryptography",
       "automerge": false
+    },
+    {
+      "description": "@eslint/eslintrc needs the ajv 6 API: keep the ajv ^6 overrides (ajv 8 broke npm ci on master, #607)",
+      "matchPackageNames": ["ajv"],
+      "matchCurrentValue": "/^\\^6\\./",
+      "enabled": false
     }
   ],
   "lockFileMaintenance": {
