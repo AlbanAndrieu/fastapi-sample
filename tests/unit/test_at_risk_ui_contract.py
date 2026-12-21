@@ -49,6 +49,7 @@ def test_sickz_policy_failure_is_at_risk_not_a_service_outage() -> None:
     assert "service availability is evaluated separately" in sickz
     assert '["warn", "fail"].includes(check.policy_status)' in row_state
 
+
 def test_truenas_drilldown_exposes_transport_contract_and_timeout_budgets() -> None:
     details = (ASSETS / "api-service-probe-details.js").read_text(encoding="utf-8")
 
@@ -67,5 +68,8 @@ def test_topology_unavailable_ui_names_public_endpoint() -> None:
     ui = (ASSETS / "api-topology.js").read_text(encoding="utf-8")
 
     assert 'endpoint: "/api/public-topology"' in data
-    assert "Topology unavailable" in ui
-    assert "topology.endpoint" in ui
+    # Le message vit dans le module de données ; un refus 401/403 renvoie vers la session OWNER.
+    assert "Topology unavailable" in data
+    assert "topology.endpoint" in data
+    assert "owner session" in data
+    assert "topologyUnavailableMessage(topology)" in ui

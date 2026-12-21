@@ -1,5 +1,8 @@
 import { analyzeTopology } from "./api-service-classification.js";
-import { fetchTopology } from "./api-topology-data.js";
+import {
+  fetchTopology,
+  topologyUnavailableMessage,
+} from "./api-topology-data.js";
 import {
   DEFAULT_TOPOLOGY_PRESET,
   hydrateTopologyControlsFromUrl,
@@ -773,7 +776,7 @@ async function start() {
   if (!topology.nodes?.length) {
     if (error) {
       error.hidden = false;
-      error.textContent = `Topology unavailable${topology.endpoint ? ` from ${topology.endpoint}` : ""}${topology.error ? `: ${topology.error}` : "."}`;
+      error.textContent = topologyUnavailableMessage(topology);
     }
     if (status)
       status.textContent = `No declared topology could be loaded · source=${topology.source || "unknown"}.`;
