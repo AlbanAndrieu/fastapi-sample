@@ -32,7 +32,7 @@ class RuntimeBinding(BaseModel):
 
     model_config = ConfigDict(extra="forbid", frozen=True, populate_by_name=True)
 
-    provider: Literal["truenas-app", "logical", "external", "host"]
+    provider: Literal["truenas-app", "kubernetes", "logical", "external", "host"]
     app_id: str | None = Field(
         default=None,
         validation_alias=AliasChoices("appId", "app_id"),
@@ -44,12 +44,17 @@ class RuntimeBinding(BaseModel):
         serialization_alias="containerService",
     )
     networks: list[str] | None = Field(default=None, min_length=1)
+    # Kubernetes workloads (Talos cluster) are never observed by TrueNAS app.query.
+    namespace: str | None = Field(default=None, min_length=1)
+    workload: str | None = Field(default=None, min_length=1)
 
     @model_validator(mode="after")
     def require_runtime_identity(self) -> RuntimeBinding:
         """Keep runtime identity and generated network membership deterministic."""
         if self.provider == "truenas-app" and not (self.app_id or self.container_service):
             raise ValueError("truenas-app runtime requires appId or containerService")
+        if self.provider == "kubernetes" and not (self.namespace and self.workload):
+            raise ValueError("kubernetes runtime requires namespace and workload")
         if self.networks is not None and len(self.networks) != len(set(self.networks)):
             raise ValueError("runtime.networks must not contain duplicates")
         return self
