@@ -170,7 +170,7 @@ def main() -> int:
     try:
         if args.export_reviewed:
             digest = write_reviewed_export(
-                args.run_dir, run_sha256=args.approved_run_sha256 or "", sarif_sha256=args.approved_sarif_sha256 or ""
+                args.run_dir, run_sha256=args.approved_run_sha256 or "", sarif_sha256=args.approved_sarif_sha256 or "",
             )
             print(json.dumps({"export_sha256": digest, "state": "needs_import_review"}, sort_keys=True))
             return 0
