@@ -81,6 +81,7 @@ def test_empty_findings_are_not_an_acceptance():
     assert not any(summary["findings"].values())
     assert summary["state"] == "needs_review"
 
+
 def reviewed_evidence():
     record, report = evidence()
     result = report["runs"][0]["results"][0]
@@ -92,7 +93,9 @@ def reviewed_evidence():
 def export(record, report):
     raw_record, raw_sarif = encoded(record, report)
     return export_findings(
-        raw_record, raw_sarif, run_sha256=hashlib.sha256(raw_record).hexdigest(),
+        raw_record,
+        raw_sarif,
+        run_sha256=hashlib.sha256(raw_record).hexdigest(),
         sarif_sha256=hashlib.sha256(raw_sarif).hexdigest(),
     )
 

@@ -119,16 +119,18 @@ def export_findings(record: bytes, sarif: bytes, *, run_sha256: str, sarif_sha25
         if not isinstance(rule, str) or not re.fullmatch(r"CWE-[1-9][0-9]{0,5}|CVE-[0-9]{4}-[0-9]{4,10}", rule):
             rule = "UNCLASSIFIED"
         identity = f"strix-{fingerprint}"
-        findings.append({
-            "title": f"Strix DAST {rule} ({identity})",
-            "description": "Unverified Strix finding; review the private native SARIF before remediation.",
-            "severity": _result_severity(result).title(),
-            "unique_id_from_tool": identity,
-            "active": True,
-            "verified": False,
-            "static_finding": False,
-            "dynamic_finding": True,
-        })
+        findings.append(
+            {
+                "title": f"Strix DAST {rule} ({identity})",
+                "description": "Unverified Strix finding; review the private native SARIF before remediation.",
+                "severity": _result_severity(result).title(),
+                "unique_id_from_tool": identity,
+                "active": True,
+                "verified": False,
+                "static_finding": False,
+                "dynamic_finding": True,
+            }
+        )
     if not 0 < len(findings) <= 1000:
         raise ValueError("no actionable findings or finding limit exceeded")
     return {
@@ -170,7 +172,9 @@ def main() -> int:
     try:
         if args.export_reviewed:
             digest = write_reviewed_export(
-                args.run_dir, run_sha256=args.approved_run_sha256 or "", sarif_sha256=args.approved_sarif_sha256 or "",
+                args.run_dir,
+                run_sha256=args.approved_run_sha256 or "",
+                sarif_sha256=args.approved_sarif_sha256 or "",
             )
             print(json.dumps({"export_sha256": digest, "state": "needs_import_review"}, sort_keys=True))
             return 0
