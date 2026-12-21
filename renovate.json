@@ -85,6 +85,13 @@
       "automerge": false
     },
     {
+      "description": "eslint 9 and @eslint/eslintrc use the ajv 6 API: never bump their nested ajv overrides to ajv 8 (#607 broke npm ci on master)",
+      "matchManagers": ["npm"],
+      "matchDepNames": ["ajv"],
+      "matchCurrentValue": "/^\\^6\\./",
+      "enabled": false
+    },
+    {
       "matchPackageNames": ["/^jira.*/"],
       "groupName": "jira",
       "automerge": false
