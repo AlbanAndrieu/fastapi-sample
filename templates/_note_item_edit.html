@@ -5,12 +5,19 @@
       class="dash-input max-w-none"
       type="text"
       name="title"
+      aria-label="Note title"
       value="{{ note.title }}"
       minlength="3"
       maxlength="50"
       required
     />
-    <textarea class="dash-input max-w-none min-h-[6rem]" name="description" maxlength="50" required>
+    <textarea
+      class="dash-input max-w-none min-h-[6rem]"
+      name="description"
+      aria-label="Note description"
+      maxlength="50"
+      required
+    >
 {{ note.description }}</textarea>
     <button class="dash-btn w-fit" type="submit">Save</button>
   </form>
