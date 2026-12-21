@@ -17,3 +17,10 @@ Consolidation H13 : ligne active mise à jour, acquis auth/500 et Tavily conserv
 | H10 — profils TrueNAS | RUNTIME | 5 tests et 24 sous-tests PASS ; accès hôte/OWNER absent, recette TrueNAS NOT_RUN. Responsable propriétaire Compose. | [docs/recettes/h10-profils.md](../recettes/h10-profils.md) |
 | H16 — ESO/Talos et Keycloak OIDC | RUNTIME | 25 tests locaux PASS ; H10 non reçu, accès Keycloak/ESO absent. Responsable propriétaire Compose/FastAPI. | [docs/recettes/h16-identite.md](../recettes/h16-identite.md) |
 | H04 — Deception Lab | RUNTIME | Garde de profil prouvée par les 5 tests H10 ; H10/H16 et confinement non reçus, simulation NOT_RUN. Responsable propriétaire Compose/OWNER. | [docs/recettes/h04-isolation.md](../recettes/h04-isolation.md) |
+
+## Publication bloquée
+
+- L2 exécutée : `bash scripts/agent-quality-gate.sh --fix` échoue avant les hooks, initialisation du dépôt GitLab `pre-commit-update` refusée par le proxy (403). Aucun contrôle contourné.
+- L3 exécutée : `bash scripts/agent-publish.sh` échoue à l'initialisation des hooks GitHub (`Could not resolve host: github.com` dans l'environnement isolé). Les contrôles de base, diff destructif et modes exécutables passent ; L3 n'est pas validée. Le moteur continue d'afficher L3 NOT_RUN car son check rapide ne l'exécute pas : ce n'est pas un PASS.
+- Le moteur refuse la publication en raison de la PR concurrente #606 sur `docs/engineering-roadmap.md` (ligne H16). Ne pas supprimer la consolidation requise ni publier hors garde. Responsable : mainteneur du dépôt pour coordonner #603/#606 ; coder reprend après résolution du chevauchement et disponibilité autorisée des hooks. Trace durable : PR #603 et sauvegarde produite par le moteur.
+- H19 n'est pas repris dans cette passe : borne du moteur atteinte. Responsable coder à la prochaine passe, selon `docs/engineering-roadmap.md:25`, sans rejouer l'installation HAOS.
