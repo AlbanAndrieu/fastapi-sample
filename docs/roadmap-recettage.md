@@ -4,4 +4,5 @@ Les tests locaux ne valent ni déploiement ni acceptation. Cette file référenc
 
 | Item | Fiche | État et déclencheur | Responsable |
 | --- | --- | --- | --- |
+| H17 / F11 | [Catalogue V2 inter-dépôts](recettes/h17-v2.md) | NOT_RUN : identité OWNER/SERVICE et preuves du déploiement commun absentes ; reprendre depuis la Workstation authentifiée. | Propriétaire, mainteneurs Compose/Site |
 | H13 / DAST-01/04/05 | [Résumé privé Strix](recettes/h13-strix.md) | NOT_RUN : artefacts privés et réception DAST-02/03 absents de la devbox ; exécuter après réception du worker et du modèle. Trace : PR #603, H13 de la roadmap. | Propriétaire FastAPI / Workstation |

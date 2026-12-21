@@ -12,4 +12,5 @@ Consolidation H13 : ligne active mise à jour, acquis auth/500 et Tavily conserv
 
 | Item | Classe | Blocage | Fiche de recette ou question |
 | --- | --- | --- | --- |
+| H17 · F11 — réception V2 inter-dépôts (priorité gl | RUNTIME | 18 tests de contrat locaux PASS ; réception commune NOT_RUN faute d'identité OWNER/SERVICE et d'accès de déploiement sur la devbox. Responsable propriétaire et mainteneurs Compose/Site. | [docs/recettes/h17-v2.md](../recettes/h17-v2.md) |
 | H13 / DAST-01/04/05 | RUNTIME | NOT_RUN : pas d'artefacts privés ni de réception worker/modèle sur la devbox. Propriétaire FastAPI après réception DAST-02/03. | [docs/recettes/h13-strix.md](../recettes/h13-strix.md) ; trace PR #603 et roadmap H13. |
