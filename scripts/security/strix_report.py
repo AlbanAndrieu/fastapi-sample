@@ -20,8 +20,8 @@ SEVERITIES = ("critical", "high", "medium", "low", "info")
 COVERAGE_KINDS = ("pass", "notApplicable", "open")
 
 
-def summarize(record: bytes, sarif: bytes) -> dict:
-    """Reject incomplete evidence; only emit counts and hashes, never raw findings."""
+def _require_completed_run(record: bytes) -> None:
+    """Refuse un run Strix inachevé avant de lire le SARIF."""
     run_record = json.loads(record)
     if (
         not isinstance(run_record, dict)
@@ -31,6 +31,10 @@ def summarize(record: bytes, sarif: bytes) -> dict:
         or run_record["scan_results"].get("scan_completed") is not True
     ):
         raise ValueError("Strix run is not complete")
+
+
+def _strix_run(sarif: bytes) -> dict:
+    """Retourne l'unique run Strix natif dont toutes les invocations ont abouti."""
     document = json.loads(sarif)
     if not isinstance(document, dict) or document.get("version") != "2.1.0":
         raise ValueError("expected native SARIF 2.1.0")
@@ -43,12 +47,31 @@ def summarize(record: bytes, sarif: bytes) -> dict:
     if not isinstance(driver, dict) or driver.get("name") != "Strix":
         raise ValueError("expected Strix native SARIF")
     invocations = run.get("invocations")
-    if not isinstance(invocations, list) or not invocations or any(
-        not isinstance(invocation, dict) or invocation.get("executionSuccessful") is not True
-        for invocation in invocations
+    if (
+        not isinstance(invocations, list)
+        or not invocations
+        or any(not isinstance(invocation, dict) or invocation.get("executionSuccessful") is not True for invocation in invocations)
     ):
         raise ValueError("missing or incomplete Strix coverage")
-    results = run.get("results")
+    return run
+
+
+def _result_severity(result: dict) -> str:
+    """Sévérité normalisée d'un résultat « fail » ; refuse toute valeur inconnue."""
+    properties = result.get("properties")
+    strix = properties.get("strix") if isinstance(properties, dict) else None
+    severity = strix.get("severity") if isinstance(strix, dict) else None
+    if severity == "informational":
+        severity = "info"
+    if severity not in SEVERITIES:
+        raise ValueError("unknown Strix severity")
+    return severity
+
+
+def summarize(record: bytes, sarif: bytes) -> dict:
+    """Reject incomplete evidence; only emit counts and hashes, never raw findings."""
+    _require_completed_run(record)
+    results = _strix_run(sarif).get("results")
     if not isinstance(results, list):
         raise ValueError("missing Strix results")
     counts = dict.fromkeys(SEVERITIES, 0)
@@ -59,17 +82,10 @@ def summarize(record: bytes, sarif: bytes) -> dict:
         kind = result.get("kind", "fail")
         if kind in COVERAGE_KINDS:
             coverage[kind] += 1
-            continue
-        if kind != "fail":
+        elif kind == "fail":
+            counts[_result_severity(result)] += 1
+        else:
             raise ValueError("unknown Strix result kind")
-        properties = result.get("properties")
-        strix = properties.get("strix") if isinstance(properties, dict) else None
-        severity = strix.get("severity") if isinstance(strix, dict) else None
-        if severity == "informational":
-            severity = "info"
-        if severity not in SEVERITIES:
-            raise ValueError("unknown Strix severity")
-        counts[severity] += 1
     return {
         "schema_version": 1,
         "project": "fastapi-sample",
