@@ -2,7 +2,7 @@
   "name": "@AlbanAndrieu/fastapi-sample",
   "description": "FastAPI sample",
   "private": false,
-  "version": "1.86.2",
+  "version": "1.87.0",
   "author": "Alban Andrieu <alban.andrieu@free.fr> (http://albanandrieu.com)",
   "main": "scripts.js",
   "type": "module",
@@ -127,10 +127,10 @@
     "css-what": "^8.1.0",
     "@tootallnate/once": "^3.0.1",
     "@eslint/eslintrc": {
-      "ajv": "^6.12.6"
+      "ajv": "^8.20.0"
     },
     "eslint": {
-      "ajv": "^6.12.6"
+      "ajv": "^8.20.0"
     },
     "ajv": "^8.18.0",
     "brace-expansion": "^5.0.5",

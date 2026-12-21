@@ -491,3 +491,12 @@ def test_shell_lint_does_not_depend_on_agent_debug_environment() -> None:
     assert hook["entry"] == "shellcheck"
     assert hook["language"] == "system"
     assert all("detailyang/pre-commit-shell" not in repo["repo"] for repo in config["repos"])
+
+
+def test_local_gates_never_rewrite_the_uv_lockfile() -> None:
+    # Option b retenue le 21/12/2026 : un index hérité de la workstation (miroir
+    # d'entreprise) ne doit jamais faire réécrire uv.lock par une gate locale.
+    for script in ("scripts/agent-quality-gate.sh", "scripts/agent-publish.sh"):
+        text = (ROOT / script).read_text(encoding="utf-8")
+        head = text.split("\n", 8)
+        assert 'export UV_FROZEN="${UV_FROZEN:-1}"' in "\n".join(head), script

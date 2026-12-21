@@ -29,3 +29,18 @@ FastAPI SHALL préparer un résumé de réception hors ligne du run Strix termin
 
 - **WHEN** le run n'est pas terminé, le format est incorrect ou la preuve de complétude manque
 - **THEN** le résumé est refusé et aucun import ni fermeture de finding n'a lieu.
+
+### Requirement: Export DAST privé et minimal
+
+Le collecteur SHALL conserver le SARIF natif comme preuve privée, et produire uniquement après revue un export Generic Findings Import non vérifié, dynamique, sans texte ou emplacement d'origine.
+
+#### Scenario: Empreintes revues et run complet
+
+- **WHEN** les deux SHA-256 approuvés correspondent aux preuves privées complètes, avec des identités de findings valides et distinctes
+- **THEN** l'export contient uniquement les champs du contrat DAST minimal et une empreinte de transfert
+- **AND** aucun fichier existant n'est écrasé
+
+#### Scenario: Preuve invalide ou vide
+
+- **WHEN** une empreinte est différente, un run est incomplet, un finding est sans identité ou en doublon, ou aucun finding n'est éligible
+- **THEN** aucun export importable n'est créé et aucune fermeture de finding n'est autorisée
