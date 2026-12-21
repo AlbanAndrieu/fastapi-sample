@@ -15,3 +15,7 @@ Contrat FastAPI commun; infrastructure Compose; worker workstation; projection p
 ## Risks / Trade-offs
 
 Coût, faux positifs, capacité GPU et disponibilité des modèles à mesurer. Aucun résultat supposé.
+
+## Contrat Strix (21/12/2026)
+
+Le CLI Strix OSS 1.8.1 produit nativement `findings.sarif` (SARIF 2.1.0) et `run.json`. Le modèle principal est l'alias LiteLLM privé `pentest` fourni par nabla-compose, mappé à gpt-5.6 Workstation (disponibilité à confirmer). Le worker reste hors FastAPI ; jamais de lancement de scan ou accès Docker depuis une route HTTP ou MCP. Ne pas changer le pilote AISEC `uncensored`. Le script local `scripts/security/strix_report.py` accepte seulement des fichiers privés et des runs terminés avec preuve de complétude SARIF. Le résumé expurgé expose uniquement compteurs et empreintes de deux artefacts. Aucune publication ou import automatique, aucune clôture sur résultat vide ou incomplet. Vérification du scope, du modèle et de la réception indépendante avant tout import. Conserver ZAP/Nuclei.
