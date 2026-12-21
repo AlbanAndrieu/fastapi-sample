@@ -66,7 +66,7 @@ class HomelabTopologyRuntime(BaseModel):
 
     model_config = ConfigDict(extra="forbid", frozen=True, populate_by_name=True)
 
-    provider: Literal["truenas-app", "truenas-vm", "logical", "external", "host"]
+    provider: Literal["truenas-app", "truenas-vm", "kubernetes", "logical", "external", "host"]
     app_id: str | None = Field(
         default=None,
         min_length=1,
@@ -81,6 +81,9 @@ class HomelabTopologyRuntime(BaseModel):
     )
     networks: list[str] | None = Field(default=None, min_length=1)
     instances: list[str] | None = Field(default=None, min_length=1)
+    # Kubernetes workloads (Talos cluster) are never observed by TrueNAS app.query.
+    namespace: str | None = Field(default=None, min_length=1)
+    workload: str | None = Field(default=None, min_length=1)
 
     @model_validator(mode="after")
     def require_unique_networks(self) -> HomelabTopologyRuntime:
