@@ -155,6 +155,12 @@ class _Settings(DatabaseSettings):
         BeforeValidator(_unset_empty_env),
         Field(default=None, validation_alias=AliasChoices("PRODUCTION_SMOKE_ACCESS_KEY")),
     ]
+    # H17 : en-tête de contournement du challenge Vercel sur le catalogue Site (pas un accès applicatif).
+    site_catalog_probe_key: Annotated[
+        Optional[SecretStr],
+        BeforeValidator(_unset_empty_env),
+        Field(default=None, validation_alias=AliasChoices("SITE_CATALOG_PROBE_KEY")),
+    ]
     metrics_scrape_key: Annotated[
         Optional[SecretStr],
         BeforeValidator(_unset_empty_env),
