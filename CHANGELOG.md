@@ -1,3 +1,17 @@
+# [1.88.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.87.0...1.88.0) (2026-12-21)
+
+
+### Bug Fixes
+
+* **deps:** restore the ajv 6 overrides eslint needs ([#613](https://github.com/AlbanAndrieu/fastapi-sample/issues/613)) ([24b19f7](https://github.com/AlbanAndrieu/fastapi-sample/commit/24b19f7ca33b3e232d60cf57e06e6a97c2781ea0)), closes [#607](https://github.com/AlbanAndrieu/fastapi-sample/issues/607)
+* **quality:** keep local gates from rewriting uv.lock ([#610](https://github.com/AlbanAndrieu/fastapi-sample/issues/610)) ([dd50840](https://github.com/AlbanAndrieu/fastapi-sample/commit/dd50840e252d38f1bbaf66cd009be370dfddc64f))
+* **security:** require the diagnostics key on MCP skill tools and /run ([#611](https://github.com/AlbanAndrieu/fastapi-sample/issues/611)) ([38cd118](https://github.com/AlbanAndrieu/fastapi-sample/commit/38cd1182d61806acd51632dd552588c146aeb92f)), closes [#602](https://github.com/AlbanAndrieu/fastapi-sample/issues/602)
+
+
+### Features
+
+* **agent:** switch to improvement mode when the roadmap item is unchanged ([#612](https://github.com/AlbanAndrieu/fastapi-sample/issues/612)) ([01edf4f](https://github.com/AlbanAndrieu/fastapi-sample/commit/01edf4fac6bfb2460882127ac6ab66c957495948))
+
 # [1.87.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.86.2...1.87.0) (2026-12-21)
 
 
