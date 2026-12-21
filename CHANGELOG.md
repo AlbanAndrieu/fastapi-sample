@@ -1,3 +1,10 @@
+## [1.86.1](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.86.0...1.86.1) (2026-12-21)
+
+
+### Bug Fixes
+
+* **ui:** a11y labels, pfSense tooltip escaping and dead click listeners ([#605](https://github.com/AlbanAndrieu/fastapi-sample/issues/605)) ([50c3d11](https://github.com/AlbanAndrieu/fastapi-sample/commit/50c3d11399023afd7008b79bd22912bd7291282f))
+
 # [1.86.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.85.0...1.86.0) (2026-12-21)
 
 
