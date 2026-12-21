@@ -7,7 +7,8 @@
 - [ ] Valider les contrats hors ligne et les tests négatifs.
 
 - [x] Vérifier le format Strix natif et créer le résumé privé de réception avec tests négatifs.
-- [ ] Recevoir le worker isolé DAST-02 et l'alias pentest/gpt-5.6 DAST-03, vérifier scope et modèle réels. Valider le réimport SARIF privé DefectDojo (idempotence, aucun effacement sur run incomplet) avant branchement UI.
+- [x] Coder un export DAST minimal privé à partir du SARIF natif revu (double SHA-256, identité stable, refus des rapports incomplets/vides/doublons).
+- [ ] Recevoir le worker isolé DAST-02 et l'alias pentest/gpt-5.6 DAST-03, vérifier scope et modèle réels. Valider le réimport privé DefectDojo (Generic Findings Import dérivé du SARIF natif) (idempotence, aucun effacement sur run incomplet) avant branchement UI.
 
 ## 2. Réception
 
