@@ -180,13 +180,5 @@ export function installHealthUiConsistencyFollowup() {
   observeDrawer();
   document.addEventListener("health-board-refreshed", refresh);
   document.addEventListener("service-filter-changed", schedule);
-  document.addEventListener("click", (event) => {
-    if (
-      event.target instanceof Element &&
-      event.target.closest(".service-detail-trigger")
-    ) {
-      window.setTimeout(schedule, 0);
-    }
-  });
   refresh();
 }
