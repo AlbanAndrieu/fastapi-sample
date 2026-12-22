@@ -6,9 +6,9 @@ from pathlib import Path
 from typing import Literal, Union, Optional
 
 
-def _ssh_keygen(command: str, **kwargs) -> subprocess.CompletedProcess:
-    """Run ssh-keygen command and return the result."""
-    return subprocess.run(f"ssh-keygen {command}", shell=True, check=True, **kwargs)
+def _ssh_keygen(*args: str, **kwargs) -> subprocess.CompletedProcess:
+    """Lance ssh-keygen sans shell : le commentaire saisi ne peut pas injecter de commande."""
+    return subprocess.run(["ssh-keygen", *args], check=True, **kwargs)
 
 
 def generate_personal_ssh_keys(directory: str | Path, key_name: str, comment: Optional[str]) -> bool:
@@ -27,8 +27,7 @@ def generate_personal_ssh_keys(directory: str | Path, key_name: str, comment: Op
         public_key_path = directory / f"{key_name}.pub"
 
         # Generate SSH key pair
-        cmd = f"-t ed25519 -f {private_key_path} -C '{comment or ''}' -N ''"
-        _ssh_keygen(cmd)
+        _ssh_keygen("-t", "ed25519", "-f", str(private_key_path), "-C", comment or "", "-N", "")
 
         # Confirm files exist
         if not private_key_path.exists() or not public_key_path.exists():
