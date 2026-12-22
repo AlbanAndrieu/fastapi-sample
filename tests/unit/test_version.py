@@ -1,6 +1,9 @@
 """Tests for version resolution and the public endpoint."""
 
+from types import SimpleNamespace
+
 from fastapi.testclient import TestClient
+from pydantic import SecretStr
 
 from nabla import __version__
 from nabla.main import app
@@ -30,7 +33,8 @@ def test_invalid_release_version_uses_generated_fallback(monkeypatch):
     assert resolve_release_version() == __version__
 
 
-def test_version_endpoint_exposes_api_release_and_mcp_metadata():
+def test_version_endpoint_exposes_api_release_and_mcp_metadata(monkeypatch):
+    monkeypatch.setattr("nabla.api.v2.get_settings", lambda: SimpleNamespace(mcp_ops_key=SecretStr("k")))
     response = TestClient(app).get("/v2/version")
 
     assert response.status_code == 200
@@ -40,6 +44,7 @@ def test_version_endpoint_exposes_api_release_and_mcp_metadata():
     assert payload["release_version"] == __version__
     assert "build_revision" in payload
     assert payload["service"] == "fastapi-sample"
+    assert payload["mcp"]["available"] is True
     assert payload["mcp"]["transport"] == "streamable-http"
     assert payload["mcp"]["endpoint"] == "/mcp"
     assert payload["mcp"]["openapi_endpoint"] == "/openapi.json"
@@ -52,3 +57,14 @@ def test_version_endpoint_exposes_the_fastapi_cloud_deployment_id(monkeypatch):
     assert TestClient(app).get("/v2/version").json()["deployment_id"] is None
     monkeypatch.setenv("FASTAPICLOUD_DEPLOYMENT_ID", "deploy-example")
     assert TestClient(app).get("/v2/version").json()["deployment_id"] == "deploy-example"
+
+
+def test_version_endpoint_does_not_advertise_mcp_without_ops_key(monkeypatch):
+    monkeypatch.setattr("nabla.api.v2.get_settings", lambda: SimpleNamespace(mcp_ops_key=None))
+
+    payload = TestClient(app).get("/v2/version").json()
+
+    assert payload["mcp"]["available"] is False
+    assert payload["mcp"]["endpoint"] is None
+    assert payload["mcp"]["transport"] is None
+    assert payload["mcp"]["openapi_endpoint"] == "/openapi.json"
