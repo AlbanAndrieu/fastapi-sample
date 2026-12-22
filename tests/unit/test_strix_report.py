@@ -74,6 +74,36 @@ def test_private_files_only(tmp_path: Path):
         read_summary(tmp_path)
 
 
+@pytest.mark.parametrize(
+    ("results", "error"),
+    [
+        (None, "missing Strix results"),
+        ([None], "invalid Strix result"),
+        ([{"kind": "unexpected"}], "unknown Strix result kind"),
+        ([{"properties": {"strix": {"severity": "unexpected"}}}], "unknown Strix severity"),
+        ([{"properties": []}], "unknown Strix severity"),
+    ],
+)
+def test_malformed_results_rejected(results, error):
+    record, report = evidence()
+    report["runs"][0]["results"] = results
+    with pytest.raises(ValueError, match=error):
+        summarize(*encoded(record, report))
+
+
+def test_informational_and_not_applicable_are_counted_separately():
+    record, report = evidence()
+    report["runs"][0]["results"] = [
+        {"properties": {"strix": {"severity": "informational"}}},
+        {"kind": "notApplicable"},
+    ]
+    summary = summarize(*encoded(record, report))
+    assert summary["findings"]["info"] == 1
+    assert sum(summary["findings"].values()) == 1
+    assert summary["coverage"]["notApplicable"] == 1
+    assert summary["state"] == "needs_review"
+
+
 def test_empty_findings_are_not_an_acceptance():
     record, report = evidence()
     report["runs"][0]["results"] = []
