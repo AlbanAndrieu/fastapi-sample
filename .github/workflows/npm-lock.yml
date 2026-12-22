@@ -1,0 +1,42 @@
+---
+name: npm lock sync
+
+# Renovate #607 a changé les overrides de package.json sans le lock : `npm ci`
+# n'a échoué qu'après la fusion, dans Semantic Release. Ce job attrape la
+# désynchronisation avant la fusion (environ 30 s), hors Draft comme toute la CI de PR.
+on:
+  pull_request:
+    branches: [master]
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - "package.json"
+      - "package-lock.json"
+      - ".npmrc"
+      - ".github/workflows/npm-lock.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: npm-lock-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  lock-sync:
+    name: npm ci --dry-run
+    if: github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout without credentials
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Node 24 (mise.toml)
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: "24"
+
+      - name: Check package-lock.json matches package.json
+        run: npm ci --dry-run --ignore-scripts --no-audit --no-fund
