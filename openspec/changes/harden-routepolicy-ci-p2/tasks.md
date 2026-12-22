@@ -9,6 +9,7 @@
 - [ ] 1.2 Joindre les reçus CI mypy et Postgres/Redis PASSED au SHA de la PR (intégrations sautées en Draft).
 - [ ] 1.2c Relever dans `pyproject.toml` les planchers `mcp>=2` et `unleashclient>=7` exigés par le code, avec `uv.lock` ; `UNLEASH_REQUEST_RETRIES` est sans effet depuis le SDK 7 (3 tentatives fixes).
 - [ ] 1.2d Recetter sur l'image déployée un appel MCP sortant (HTTP et stdio) et la lecture d'un flag Unleash.
+- [ ] 1.2e `/test/users/{id}` (développement seul) : accepter un UUID et limiter la lecture au compte de l'appelant, avec test de refus, ou retirer la route.
 - [ ] 1.3 Valider la parité /api/public-topology avec contrat Compose sur une révision V2 identique.
 - [ ] 1.4 Profiler avant tout refactoring ; joindre mesures réelles et maintenir rollback des changements.
 
