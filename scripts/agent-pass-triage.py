@@ -42,7 +42,8 @@ SOURCES = {
 # propriétaire ; pendant ce délai, la passe fait de l'amélioration au lieu de la reproposer.
 UNCHANGED_HOURS_ENV = "AGENT_PASS_UNCHANGED_HOURS"
 IMPROVEMENT_FOCUS = "refactoring,securite,accessibilite,performance"
-WAIT_LIMIT = 110.0  # Tool yieldMs=120000; return before its 120-second ceiling.
+DEFAULT_WAIT = "110"  # Tool yieldMs=120000; return before its 120-second ceiling.
+WAIT_LIMIT = 1800.0  # A background call may wait for the whole gate (AGENT_PASS_WAIT).
 MAX_LOG_LINES = 30
 
 
@@ -468,7 +469,7 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("inventory")
     ch = sub.add_parser("check")
     ch.add_argument("--gate", choices=tuple(REPOSITORY_GATES["fastapi-sample"]), required=True)
-    ch.add_argument("--wait", type=float, default=WAIT_LIMIT)
+    ch.add_argument("--wait", type=float, default=os.environ.get("AGENT_PASS_WAIT", DEFAULT_WAIT))
     rep = sub.add_parser("report")
     rep.add_argument("--allow-silence", action="store_true")
     w = sub.add_parser("_worker")
@@ -485,7 +486,7 @@ def main(argv: list[str] | None = None) -> int:
             return start()
         if args.action == "check":
             if not 0 <= args.wait <= WAIT_LIMIT:
-                raise ValueError("--wait must be 0..110")
+                raise ValueError(f"--wait must be 0..{WAIT_LIMIT:.0f}")
             return check(args.gate, args.wait)
         return report(args.allow_silence)
     except (ValueError, OSError, subprocess.TimeoutExpired) as exc:

@@ -30,6 +30,15 @@ AGENT_EXECUTION_MODE=offline bash scripts/agent-diagnostics.sh --static
 
 The `--runtime` route delegates to `scripts/truenas-runtime-evidence.sh --quick`, which retains its existing default full-check behavior and adds a bounded short-polling mode. `--metrics-lan` and `--metrics-both` reuse the existing Prometheus projection validator; they **do not** force sondes or log secrets. `--plan` prints the selected command without executing it. CI and Codex indicators block live workstation modes, even if the environment accidentally requests them. Quick observations cannot replace full, authenticated runtime acceptance.
 
+## Waiting for a gate without polling
+
+`check` returns `EN_COURS` after `AGENT_PASS_WAIT` seconds (default 110, maximum
+1800; `--wait` overrides it). When the tool supports background commands with an
+end notification (Claude Code `run_in_background`), run the emitted `check`
+command once with `AGENT_PASS_WAIT=1800` instead of repeating it: every repeat
+rereads the whole conversation context. Keep the default for tools limited to
+120 seconds.
+
 ## SSH access triage
 
 Run this access check only with explicit authorization and a known LAN
