@@ -246,14 +246,17 @@ def test_fastapi_cloud_cli_lock_is_current() -> None:
     assert 'name = "fastapi-cloud-cli"\nversion = "0.26.0"' not in lock
 
 
-def test_minimal_runtime_includes_direct_orjson_dependency() -> None:
-    """Demo models are imported on startup even without optional dependency groups."""
+def test_runtime_does_not_depend_on_orjson() -> None:
+    """orjson 3.13.0 porte des CVE sans correctif (CVE-2026-120506, -111182, -111186) : le runtime s'en passe."""
     project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     locked = tomllib.loads((ROOT / "uv.lock").read_text(encoding="utf-8"))
-    assert "orjson>=3.11.8" in project["project"]["dependencies"]
+    assert not any(dep.startswith("orjson") for dep in project["project"]["dependencies"])
+    for group in ("base", "api", "db"):
+        assert not any(str(dep).startswith("orjson") for dep in project["dependency-groups"][group])
     app = next(item for item in locked["package"] if item["name"] == "fastapi-sample")
-    assert {"name": "orjson"} in app["dependencies"]
-    assert {"name": "orjson", "specifier": ">=3.11.8"} in app["metadata"]["requires-dist"]
+    assert {"name": "orjson"} not in app["dependencies"]
+    imports = [p for p in (ROOT / "nabla").rglob("*.py") if "import orjson" in p.read_text(encoding="utf-8")]
+    assert imports == []
 
 
 def test_cloud_debug_is_guarded_by_application_not_deploy_workflow() -> None:
