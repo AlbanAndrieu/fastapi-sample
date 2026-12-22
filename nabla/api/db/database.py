@@ -1,7 +1,8 @@
+import json
+from datetime import datetime, timezone
 from functools import lru_cache
 from typing import AsyncIterator, Final
 
-import orjson
 import psycopg_pool
 from databases import Database
 from sqlalchemy import Engine, create_engine
@@ -30,11 +31,18 @@ logger.info(
 logger.debug("Postgres driver=%s", _settings.postgres_driver)
 
 
-def orjson_serializer(obj):
-    """
-    Note that `orjson.dumps()` return byte array, while sqlalchemy expects string, thus `decode()` call.
-    """
-    return orjson.dumps(obj, option=orjson.OPT_SERIALIZE_NUMPY | orjson.OPT_NAIVE_UTC).decode()
+def _json_default(obj):
+    """Types qu'orjson sérialisait nativement : datetime naïf lu comme UTC, tableaux et scalaires NumPy."""
+    if isinstance(obj, datetime):
+        return (obj if obj.tzinfo else obj.replace(tzinfo=timezone.utc)).isoformat()
+    if hasattr(obj, "tolist"):
+        return obj.tolist()
+    raise TypeError(f"Type {type(obj).__name__} is not JSON serializable")
+
+
+def json_serializer(obj) -> str:
+    """Sérialiseur JSON de SQLAlchemy en bibliothèque standard : orjson a des CVE sans correctif amont (12/2026)."""
+    return json.dumps(obj, default=_json_default)
 
 
 # Create a psycopg_pool connection pool
@@ -58,8 +66,8 @@ def get_engine() -> Engine:
     connect_args = get_sqlalchemy_psycopg_connect_args(connection_query)
     return create_engine(
         url=MIGRATION_DB_URL,
-        json_serializer=orjson_serializer,
-        json_deserializer=orjson.loads,
+        json_serializer=json_serializer,
+        json_deserializer=json.loads,
         connect_args=connect_args,
     )
 
@@ -92,8 +100,8 @@ def get_async_engine() -> AsyncEngine:
     connection_query = _settings.postgres_migration_query or _settings.postgres_query
     return create_async_engine(
         url=MIGRATION_DB_URL,
-        json_serializer=orjson_serializer,
-        json_deserializer=orjson.loads,
+        json_serializer=json_serializer,
+        json_deserializer=json.loads,
         connect_args=get_sqlalchemy_psycopg_connect_args(connection_query),
     )
 
