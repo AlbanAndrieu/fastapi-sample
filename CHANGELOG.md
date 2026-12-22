@@ -1,3 +1,12 @@
+## [1.88.1](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.88.0...1.88.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* **security:** renew expiring Trivy exceptions after re-review ([#620](https://github.com/AlbanAndrieu/fastapi-sample/issues/620)) ([9beaaf0](https://github.com/AlbanAndrieu/fastapi-sample/commit/9beaaf0bfdc1b189167f82b987ddf3cb8aa13933)), closes [#619](https://github.com/AlbanAndrieu/fastapi-sample/issues/619) [npm/cli#10299](https://github.com/npm/cli/issues/10299)
+* **tools,triage:** SSH key path check and master state below Dependabot merges ([#616](https://github.com/AlbanAndrieu/fastapi-sample/issues/616)) ([c5ab8f8](https://github.com/AlbanAndrieu/fastapi-sample/commit/c5ab8f81412663058b57079d4440b420b614ca19))
+* **ui:** only render http(s) or relative health row links ([#615](https://github.com/AlbanAndrieu/fastapi-sample/issues/615)) ([6d94999](https://github.com/AlbanAndrieu/fastapi-sample/commit/6d94999c464b5e1f18e946f49c6edf2458be3a96))
+
 # [1.88.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.87.0...1.88.0) (2026-12-21)
 
 
