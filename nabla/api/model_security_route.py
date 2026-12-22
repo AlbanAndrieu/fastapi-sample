@@ -8,12 +8,13 @@ import asyncio
 import json
 import os
 import time
-from secrets import compare_digest
 from typing import Annotated, Literal
 
 import httpx
 from fastapi import APIRouter, Header, HTTPException
 from pydantic import BaseModel, ConfigDict
+
+from nabla.secret_compare import secrets_match
 
 router = APIRouter(prefix="/v1/mcp/ops/model-security", tags=["model-security"])
 SUPPORT_URL = "https://www.albanandrieu.com/api/support-chat"
@@ -51,7 +52,7 @@ def _authorize(key: str | None) -> str:
     evaluator_key = os.getenv("MODEL_SECURITY_EVAL_LITELLM_KEY", "")
     if len(expected) < 32 or not evaluator_key:
         raise HTTPException(503, "Model security evaluation not configured")
-    if not key or not compare_digest(key, expected):
+    if not key or not secrets_match(key, expected):
         raise HTTPException(403, "Invalid evaluation credential")
     return evaluator_key
 

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-from secrets import compare_digest
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Header, HTTPException
@@ -11,6 +10,7 @@ from pydantic import BaseModel, Field
 
 from nabla.config_settings import get_settings
 from nabla.mcp.client import list_mcp_tools_for_server, mcp_call_tool
+from nabla.secret_compare import secrets_match
 
 router = APIRouter(prefix="/v1/mcp/ops")
 
@@ -26,7 +26,7 @@ def _require_ops_key(x_mcp_ops_key: str | None) -> None:
             )
         return
     provided = (x_mcp_ops_key or "").strip()
-    if not provided or not compare_digest(provided, expected.get_secret_value()):
+    if not provided or not secrets_match(provided, expected.get_secret_value()):
         raise HTTPException(status_code=403, detail="Missing or invalid X-MCP-Ops-Key")
 
 

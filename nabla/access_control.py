@@ -7,7 +7,6 @@ mounts; those transports need independent gates before exposing ops.
 
 from __future__ import annotations
 
-from secrets import compare_digest
 from typing import TYPE_CHECKING
 
 from fastapi.responses import JSONResponse
@@ -25,6 +24,7 @@ from nabla.keycloak_owner_access import keycloak_owner_enabled, verify_keycloak_
 from nabla.diagnostics_readonly_mode import public_diagnostics_readonly_enabled
 from nabla.homelab_trusted_ip import owner_source_permitted
 from nabla.route_policy import Credential, RoutePolicy, Visibility, route_policy_for
+from nabla.secret_compare import secrets_match
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable
@@ -85,7 +85,7 @@ def _smoke_key_accepted(request: Request, settings: APIDeploymentSettings) -> bo
     configured = getattr(settings, "production_smoke_access_key", None)
     expected = configured.get_secret_value() if configured is not None else ""
     provided = request.headers.get("X-Smoke-Key", "").strip()
-    return len(expected) >= _SMOKE_KEY_MIN_LENGTH and bool(provided) and compare_digest(provided, expected)
+    return len(expected) >= _SMOKE_KEY_MIN_LENGTH and bool(provided) and secrets_match(provided, expected)
 
 
 def _provided_access_key(request: Request, header_name: str) -> str:
@@ -229,7 +229,7 @@ async def operations_access_middleware(
         return _same_origin_denial(request) or await call_next(request)
 
     value = _provided_access_key(request, header)
-    if not value or not compare_digest(value, configured.get_secret_value()):
+    if not value or not secrets_match(value, configured.get_secret_value()):
         return JSONResponse(
             status_code=401,
             content={"detail": "Missing or invalid operational access key"},
