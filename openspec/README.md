@@ -48,6 +48,7 @@ La [roadmap FastAPI](../docs/engineering-roadmap.md) demeure la source de vérit
 | AISEC-01/02/03 — Benchmark | [evaluate-model-security-aisec](changes/evaluate-model-security-aisec/tasks.md) ; [canaris MCP existants](changes/add-mcp-deception-controls/tasks.md) | FastAPI / Compose |
 | F15/F17/F18, PT-01 — Factory, intégrations | [verify-integrations-agent-parity-p1](changes/verify-integrations-agent-parity-p1/tasks.md) | FastAPI / OpenClaw |
 | P2 — RoutePolicy/CI/contrat de topologie | [harden-routepolicy-ci-p2](changes/harden-routepolicy-ci-p2/tasks.md) | FastAPI / Compose |
+| WEBMCP-01 — Outils WebMCP publics (P2) | [add-webmcp-public-tools](changes/add-webmcp-public-tools/tasks.md) | FastAPI |
 
 **Ordre global conservé** : H17 → H05 (résidu d'une porte déjà acceptée) → H13 → H10 → H16 → H04 → H19 → H18 ; H10 conditionne H04/H16, H19 précède H18. P1/P2 sont des lots conditionnels, jamais une autorisation d'activation. IPv6 Freebox/R7000, médias et upgrades non indispensables restent différés dans Compose, sans nouvelle spec active ici.
 
