@@ -1,3 +1,10 @@
+## [1.89.1](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.89.0...1.89.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* **security:** drop orjson from the runtime after unfixed CVEs ([#621](https://github.com/AlbanAndrieu/fastapi-sample/issues/621)) ([c8ffdca](https://github.com/AlbanAndrieu/fastapi-sample/commit/c8ffdcab2e6f3fd83d3be071f8e68220eca81e08))
+
 # [1.89.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.88.1...1.89.0) (2026-12-22)
 
 
