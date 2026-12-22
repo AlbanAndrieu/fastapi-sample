@@ -30,6 +30,7 @@ from nabla.keycloak_owner_access import (
     keycloak_owner_settings,
     verify_keycloak_owner_token,
 )
+from nabla.secret_compare import secrets_match
 
 COOKIE_NAME = "__Host-nabla-ops"
 SESSION_SECONDS = 1200
@@ -57,7 +58,7 @@ def _secret(settings: object) -> str | None:
 def _signature(secret: str, payload: str) -> str:
     return hmac.new(
         secret.encode("utf-8"),
-        ("nabla:owner-ui-session:v1:" + payload).encode("ascii"),
+        ("nabla:owner-ui-session:v1:" + payload).encode("utf-8"),
         sha256,
     ).hexdigest()
 
@@ -215,7 +216,7 @@ def _session_login_denial(request: Request, settings: object, secret: str | None
             headers=_DENY_HEADERS,
         )
     supplied = request.headers.get("X-Diagnostics-Key", "")
-    if not supplied or not hmac.compare_digest(supplied, secret):
+    if not supplied or not secrets_match(supplied, secret):
         return JSONResponse(
             {"detail": "Unauthorized"},
             status_code=401,
@@ -385,7 +386,7 @@ def register_keycloak_owner_login_routes(app: FastAPI) -> None:
         secret = _secret(settings)
         values = _login_cookie_values(request.cookies.get(KEYCLOAK_LOGIN_COOKIE), secret)
         code = request.query_params.get("code", "")
-        if values is None or not code or len(code) > 4096 or not hmac.compare_digest(request.query_params.get("state", ""), values[0]):
+        if values is None or not code or len(code) > 4096 or not secrets_match(request.query_params.get("state", ""), values[0]):
             return JSONResponse({"detail": "Unauthorized"}, status_code=401, headers=_DENY_HEADERS)
         issuer, _clients, _subjects = keycloak_owner_settings()
         try:

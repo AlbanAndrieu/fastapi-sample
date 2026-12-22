@@ -2,8 +2,10 @@
 
 ## 1. Résidus à réceptionner
 
-- [ ] 1.1 Ajouter puis recetter tests négatifs JWT/ASGI/MCP/WebSocket/A2A : signatures, issuer/audience, JWKS et refus.
-- [ ] 1.2 Exécuter mypy et tests/integration sur Postgres/Redis éphémères avec reçu PASSED et non SKIPPED.
+- [x] 1.1a Couvrir hors ligne les refus JWT/ASGI/MCP/WebSocket/A2A : signature, issuer/audience, algorithme (`none`, HS256 avec clé publique, RS512), JWKS indisponible, identifiants non ASCII (500 corrigé en 401/403).
+- [ ] 1.1 Recetter ces refus sur l'image déployée (Cloud puis TrueNAS), au SHA exact.
+- [x] 1.2a Exécuter `tests/integration` sur Postgres 16 et Redis éphémères locaux : 18 PASSED, 0 SKIPPED (22/12/2026). La CI reste la référence Postgres 17.
+- [ ] 1.2 Rendre mypy vert puis requis dans la gate ; joindre les reçus CI Postgres/Redis PASSED au SHA de la PR.
 - [ ] 1.3 Valider la parité /api/public-topology avec contrat Compose sur une révision V2 identique.
 - [ ] 1.4 Profiler avant tout refactoring ; joindre mesures réelles et maintenir rollback des changements.
 
