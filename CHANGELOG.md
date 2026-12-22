@@ -1,3 +1,15 @@
+# [1.90.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.89.3...1.90.0) (2026-12-22)
+
+
+### Bug Fixes
+
+* **security:** classify every served HTTP route, no anonymous REVIEW left ([#626](https://github.com/AlbanAndrieu/fastapi-sample/issues/626)) ([909ff71](https://github.com/AlbanAndrieu/fastapi-sample/commit/909ff7144c077c9c184f8593e30894a8bfec1dcd))
+
+
+### Features
+
+* **ui:** register public read-only WebMCP tools when the browser exposes them ([#628](https://github.com/AlbanAndrieu/fastapi-sample/issues/628)) ([c26b864](https://github.com/AlbanAndrieu/fastapi-sample/commit/c26b864ce6469ae10ed5169300ad24eb9ae354a2))
+
 ## [1.89.3](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.89.2...1.89.3) (2026-12-22)
 
 
