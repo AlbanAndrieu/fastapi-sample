@@ -359,7 +359,6 @@ colorama = ">=0.4.6"
 dvc-s3 = ">=3.2.2"
 filelock = ">=3.24.2,<4"
 httpx = {version = ">=0.23.3"}
-git-url-parse = ">=1.2.2"
 gitpython = ">=3.1.29"
 markdown-it-py = ">=4.0.0"
 mdformat = ">=1.0.0"
