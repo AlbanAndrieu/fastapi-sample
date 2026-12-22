@@ -1,3 +1,10 @@
+## [1.89.3](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.89.2...1.89.3) (2026-12-22)
+
+
+### Bug Fixes
+
+* **security:** run ssh-keygen without a shell in the cookiecutter hook ([#631](https://github.com/AlbanAndrieu/fastapi-sample/issues/631)) ([e130b7e](https://github.com/AlbanAndrieu/fastapi-sample/commit/e130b7ec80efb3fecd46f1d35af237e1f9755818))
+
 ## [1.89.2](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.89.1...1.89.2) (2026-12-22)
 
 
