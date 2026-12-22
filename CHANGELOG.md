@@ -1,3 +1,10 @@
+## [1.89.2](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.89.1...1.89.2) (2026-12-22)
+
+
+### Bug Fixes
+
+* **deps:** close fixable Dependabot alerts (virtualenv, npm transitive, git-url-parse) ([#624](https://github.com/AlbanAndrieu/fastapi-sample/issues/624)) ([b22a4cb](https://github.com/AlbanAndrieu/fastapi-sample/commit/b22a4cb9c3f8aa04ff60d5767070854c91e930e7))
+
 ## [1.89.1](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.89.0...1.89.1) (2026-12-22)
 
 
