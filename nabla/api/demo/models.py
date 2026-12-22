@@ -5,7 +5,6 @@ from collections import deque
 from datetime import datetime, timedelta
 from typing import Any, Deque, Dict, List
 
-import orjson
 import polars as pl
 from pydantic import BaseModel
 
@@ -73,12 +72,8 @@ class SensorReading(Base):
 
     def toJSON(self):
         logger.debug(f"SensorReading toJSON: {self}")
-        return orjson.dumps(self, option=orjson.OPT_SORT_KEYS).decode()
-        # return json.dumps(
-        #     self,
-        #     default=serialize_dates,
-        #     sort_keys=True,
-        #     indent=4)
+        # Bibliothèque standard : orjson retiré (CVE-2026-120506 et suivantes, sans correctif).
+        return json.dumps(self, default=serialize_dates, sort_keys=True)
 
 
 # Sensor event model with pydantic validation
@@ -195,7 +190,7 @@ class SensorData:
 
         # TODO push list of readings to redis
         # redis.lpush(REDIS_CHANNEL, db_reading.to_json())
-        # redis.lpush(REDIS_CHANNEL + ".task_queue_lpush", orjson.dumps(data, option=orjson.OPT_SORT_KEYS))
+        # redis.lpush(REDIS_CHANNEL + ".task_queue_lpush", json.dumps(data, sort_keys=True))
 
         # res = await set_cache("temperature", db_reading.temperature)
         # print(res)

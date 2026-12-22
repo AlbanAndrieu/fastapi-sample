@@ -1,7 +1,8 @@
+import json
+from datetime import date, datetime
 from functools import lru_cache
 from typing import AsyncIterator, Final
 
-import orjson
 import psycopg_pool
 from databases import Database
 from sqlalchemy import Engine, create_engine
@@ -30,11 +31,21 @@ logger.info(
 logger.debug("Postgres driver=%s", _settings.postgres_driver)
 
 
-def orjson_serializer(obj):
-    """
-    Note that `orjson.dumps()` return byte array, while sqlalchemy expects string, thus `decode()` call.
-    """
-    return orjson.dumps(obj, option=orjson.OPT_SERIALIZE_NUMPY | orjson.OPT_NAIVE_UTC).decode()
+def _json_default(value):
+    """Types non natifs de json : dates (UTC si naïves) et tableaux numpy."""
+    if isinstance(value, datetime):
+        text = value.isoformat()
+        return text if value.tzinfo is not None else f"{text}+00:00"
+    if isinstance(value, date):
+        return value.isoformat()
+    if hasattr(value, "tolist"):
+        return value.tolist()
+    raise TypeError(f"Type {type(value).__name__} non sérialisable en JSON")
+
+
+def json_column_serializer(obj) -> str:
+    """Sérialiseur des colonnes JSON SQLAlchemy, sans orjson (CVE sans correctif amont)."""
+    return json.dumps(obj, default=_json_default, separators=(",", ":"))
 
 
 # Create a psycopg_pool connection pool
@@ -58,8 +69,8 @@ def get_engine() -> Engine:
     connect_args = get_sqlalchemy_psycopg_connect_args(connection_query)
     return create_engine(
         url=MIGRATION_DB_URL,
-        json_serializer=orjson_serializer,
-        json_deserializer=orjson.loads,
+        json_serializer=json_column_serializer,
+        json_deserializer=json.loads,
         connect_args=connect_args,
     )
 
@@ -92,8 +103,8 @@ def get_async_engine() -> AsyncEngine:
     connection_query = _settings.postgres_migration_query or _settings.postgres_query
     return create_async_engine(
         url=MIGRATION_DB_URL,
-        json_serializer=orjson_serializer,
-        json_deserializer=orjson.loads,
+        json_serializer=json_column_serializer,
+        json_deserializer=json.loads,
         connect_args=get_sqlalchemy_psycopg_connect_args(connection_query),
     )
 

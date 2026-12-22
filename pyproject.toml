@@ -43,7 +43,6 @@ dependencies = [
     "opentelemetry-instrumentation-fastapi>=0.49b1",
     "opentelemetry-instrumentation-logging>=0.49b1",
     "opentelemetry-sdk>=1.33.1",
-    "orjson>=3.11.8",
     "pwdlib[argon2,bcrypt]>=0.3.0",
     "plotly>=6.0.0",
     "polars>=1.31.0",
@@ -242,7 +241,6 @@ open_telemetry = [
 ]
 db = [
     "alembic>=1.16.5",
-    "orjson>=3.11.8",
     "ovh>=1.2.0",
     "psycopg[binary, pool]>=3.2.10",
 ]
