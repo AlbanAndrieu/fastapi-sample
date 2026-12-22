@@ -227,6 +227,26 @@ os.execvp(sys.argv[3], sys.argv[3:])
         self.env["RED_MASTER"] = "1"
         self.assertIn("MASTER=RED", self.cmd("report").stdout)
 
+    def test_master_reads_remediation_run_below_dependabot_merge(self) -> None:
+        # Une fusion Dependabot ne déclenche pas de run master : sans repli, MASTER restait UNKNOWN.
+        self.git("switch", "master")
+        self.git("commit", "--allow-empty", "--author", "dependabot[bot] <bot@example.invalid>", "-m", "build(deps): bump x")
+        self.git("push", "origin", "master")
+        self.git("switch", "feat/agent-pass")
+        self.env["FAKE_MASTER_REV"] = "origin/master^"
+        self.assertIn("MASTER=GREEN", self.cmd("report").stdout)
+        self.env["RED_MASTER"] = "1"
+        self.assertIn("MASTER=RED", self.cmd("report").stdout)
+
+    def test_human_master_commit_without_run_is_not_skipped(self) -> None:
+        # Un commit humain sans run ne doit pas hériter du vert du commit précédent.
+        self.git("switch", "master")
+        self.git("commit", "--allow-empty", "-m", "fix: human change")
+        self.git("push", "origin", "master")
+        self.git("switch", "feat/agent-pass")
+        self.env["FAKE_MASTER_REV"] = "origin/master^"
+        self.assertIn("MASTER=UNKNOWN", self.cmd("report").stdout)
+
     def test_master_uses_latest_run_not_a_superseded_one(self) -> None:
         # Une relance annule le run précédent du même SHA : seul le plus récent compte.
         self.env["OLDER_MASTER_RUN"] = "cancelled"
