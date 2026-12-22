@@ -379,13 +379,5 @@ export function installHealthUiResponsiveFollowup() {
   observeTrueNasError();
   document.addEventListener("health-board-refreshed", scheduleBoardSync);
   document.addEventListener("service-filter-changed", scheduleBoardSync);
-  document.addEventListener("click", (event) => {
-    if (
-      event.target instanceof Element &&
-      event.target.closest(".service-detail-trigger")
-    ) {
-      window.setTimeout(scheduleDrawerSync, 0);
-    }
-  });
   scheduleBoardSync();
 }

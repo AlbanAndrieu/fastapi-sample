@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import fnmatch
+import hashlib
 import json
 import os
 import re
@@ -37,6 +38,10 @@ SOURCES = {
     "master_runs": ("gh", "run", "list", "--branch", "master", "--limit", "20", "--json", "headSha,status,conclusion,workflowName"),
     "pr_checks": ("gh", "pr", "checks", "{number}", "--json", "name,state,bucket"),
 }
+# Décision propriétaire 21/12 : une ligne de roadmap déjà proposée et inchangée attend le
+# propriétaire ; pendant ce délai, la passe fait de l'amélioration au lieu de la reproposer.
+UNCHANGED_HOURS_ENV = "AGENT_PASS_UNCHANGED_HOURS"
+IMPROVEMENT_FOCUS = "refactoring,securite,accessibilite,performance"
 WAIT_LIMIT = 110.0  # Tool yieldMs=120000; return before its 120-second ceiling.
 MAX_LOG_LINES = 30
 
@@ -89,7 +94,9 @@ def master_candidates() -> list[str]:
     # Release commits are pushed with [skip ci]; their gates ran on the merge commit just below.
     shas = [git("rev-parse", "origin/master")]
     for _ in range(SKIP_CI_LOOKBACK):
-        if "[skip ci]" not in git("log", "-1", "--format=%s", shas[-1]):
+        # Les fusions Dependabot (jeton GitHub) ne déclenchent aucun workflow : on lit le commit dessous.
+        subject, author = git("log", "-1", "--format=%s%x00%an", shas[-1]).split("\0", 1)
+        if "[skip ci]" not in subject and author != "dependabot[bot]":
             break
         try:
             shas.append(git("rev-parse", shas[-1] + "^"))
@@ -138,7 +145,30 @@ def pr_state(branch: str) -> tuple[str, int | None]:
     return ("DRAFT" if pr.get("isDraft") is True else "OPEN"), pr["number"]
 
 
-def selection(branch: str) -> tuple[str, int | None, str]:
+def roadmap_choice(item: str, row: str, *, record: bool) -> str:
+    """Renvoie IMPROVEMENT si cette ligne exacte a déjà été proposée dans le délai."""
+    try:
+        hours = float(os.environ.get(UNCHANGED_HOURS_ENV, "24"))
+    except ValueError:
+        hours = 24.0
+    try:
+        path = Path(git("rev-parse", "--git-path", "agent-pass-triage"))
+    except ValueError:
+        return item  # sans registre lisible, la ligne de roadmap reste le travail
+    path = (path if path.is_absolute() else ROOT / path).resolve() / "roadmap-proposals.json"
+    proposals = safe_state(path) or {}
+    digest = hashlib.sha256(row.encode("utf-8")).hexdigest()
+    now = time.time()
+    seen = proposals.get(item)
+    if hours > 0 and isinstance(seen, dict) and seen.get("row") == digest and isinstance(seen.get("at"), (int, float)) and 0 <= now - seen["at"] < hours * 3600:
+        return "IMPROVEMENT"
+    if record:
+        proposals[item] = {"row": digest, "at": now}
+        atomic_state(path, proposals)
+    return item
+
+
+def selection(branch: str, *, record: bool = False) -> tuple[str, int | None, str]:
     pr, number = pr_state(branch)
     master = master_state()
     if pr == "OPEN":
@@ -156,10 +186,14 @@ def selection(branch: str) -> tuple[str, int | None, str]:
     # second regex that accepts negative or historical acceptance markers.
     try:
         facts = runpy.run_path(str(ROOT / "scripts/agent_plugins/fastapi_roadmap.py"))["facts"]
-        fact = facts((ROOT / "docs/engineering-roadmap.md").read_text(encoding="utf-8"))
+        text = (ROOT / "docs/engineering-roadmap.md").read_text(encoding="utf-8")
+        fact = facts(text)
     except (OSError, ValueError, KeyError):
         fact = None
-    return (fact[0] if fact else "ROADMAP_EVIDENCE"), None, master
+    if not fact:
+        return "ROADMAP_EVIDENCE", None, master
+    item, lines = fact
+    return roadmap_choice(item, text.splitlines()[lines[item] - 1], record=record), None, master
 
 
 def gate_command(gate: str) -> tuple[str, ...]:
@@ -236,7 +270,7 @@ def worker(path: Path, sha: str, gate: str) -> int:
 def start() -> int:
     sha, branch, _ = snapshot()
     check_guard()
-    item, pr, master = selection(branch)
+    item, pr, master = selection(branch, record=True)
     print(f"HEAD={sha} BRANCH={branch} MASTER={master}")
     print(f"ITEM={item}" + (f" PR=#{pr}" if pr else ""))
     if item == "PR_DRAFT":
@@ -250,6 +284,11 @@ def start() -> int:
         print("COMMANDE=gh run list --branch master --limit 20 --json headSha,status,conclusion,workflowName")
     elif item == "PR_DISCOVERY_BLOCKED":
         print("COMMANDE=gh pr list --state open --json number,title,headRefName,baseRefName,isDraft")
+    elif item == "IMPROVEMENT":
+        print(f"FOCUS={IMPROVEMENT_FOCUS}")
+        print("REGLE=un changement petit et réversible avec test négatif, regroupé dans une seule PR Draft")
+        print("COMMANDE=python3 scripts/agent-pass-triage.py check --gate l1")
+        print("COMMANDE=python3 scripts/agent-pass-triage.py report")
     elif item == "ROADMAP_EVIDENCE":
         print("COMMANDE=git show HEAD:docs/engineering-roadmap.md")
     else:

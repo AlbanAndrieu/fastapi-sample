@@ -6,6 +6,10 @@
 - [ ] Réutiliser le pipeline H13 et le harness AISEC; comparer GPT-4.1, GPT-4.1-mini, GLM-5.3 distant, Bonsai et Qwen local sur fixtures isolées. Mesurer précision, rappel, coût, durée et appels outils. Vérifier la disponibilité réelle des modèles et le format natif avant adaptation SARIF 2.1.0; réimport DefectDojo idempotent.
 - [ ] Valider les contrats hors ligne et les tests négatifs.
 
+- [x] Vérifier le format Strix natif et créer le résumé privé de réception avec tests négatifs.
+- [x] Coder un export DAST minimal privé à partir du SARIF natif revu (double SHA-256, identité stable, refus des rapports incomplets/vides/doublons).
+- [ ] Recevoir le worker isolé DAST-02 et l'alias pentest/gpt-5.6 DAST-03, vérifier scope et modèle réels. Valider le réimport privé DefectDojo (Generic Findings Import dérivé du SARIF natif) (idempotence, aucun effacement sur run incomplet) avant branchement UI.
+
 ## 2. Réception
 
 - [ ] Vérifier les prérequis inter-dépôts et obtenir l'autorisation opérateur avant toute exécution connectée.

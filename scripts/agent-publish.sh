@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
+# Les gates ne doivent jamais réécrire uv.lock : un index hérité de l'environnement
+# (miroir d'entreprise) re-résoudrait sinon le lock vers des URL internes. Surchargeable.
+export UV_FROZEN="${UV_FROZEN:-1}"
 
 ROOT="$(git rev-parse --show-toplevel)"
 cd "${ROOT}"

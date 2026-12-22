@@ -1,11 +1,18 @@
-import { escapeText, lockHtml, sickzRowIcon, tunnelHref } from "./api-health-ui.js";
+import {
+  escapeText,
+  lockHtml,
+  sickzRowIcon,
+  tunnelHref,
+} from "./api-health-ui.js";
 
 function findPfsenseEntry(checks) {
   for (const key of Object.keys(checks || {})) {
     const check = checks[key];
     if (!check) continue;
-    if (check.display_label === "PfSense" || check.name === "PfSense") return { key, check };
-    if (check.pfsense_tcp_ports && typeof check.pfsense_tcp_ports === "object") return { key, check };
+    if (check.display_label === "PfSense" || check.name === "PfSense")
+      return { key, check };
+    if (check.pfsense_tcp_ports && typeof check.pfsense_tcp_ports === "object")
+      return { key, check };
   }
   return null;
 }
@@ -60,7 +67,7 @@ function sectionHtml(check, classifySick, detailSickText) {
           : "";
       return (
         `<span class="sickz-pfsense-port ${portChipClass(reachable, policy)}" ` +
-        `title="TCP ${port}${serviceLabel}: ${label}${expectedLabel}">` +
+        `title="${escapeText(`TCP ${port}${serviceLabel}: ${label}${expectedLabel}`)}">` +
         `<span class="sickz-pfsense-port-num">${port}</span>` +
         `<span class="sickz-pfsense-port-st">${escapeText(label)}</span></span>`
       );
@@ -70,7 +77,8 @@ function sectionHtml(check, classifySick, detailSickText) {
   let meta =
     "Known TCP services use protocol-aware checks; unknown ports are not trusted on cloud/PaaS from a TCP handshake alone. " +
     '<code class="sickz-pfsense-host">home.albandrieu.com</code> is the external probe host.';
-  if (check.pfsense_tcp_ports_skipped === true) meta += " TCP probes were not run (LAN skip).";
+  if (check.pfsense_tcp_ports_skipped === true)
+    meta += " TCP probes were not run (LAN skip).";
 
   const rowName =
     check.name != null && String(check.name).trim()
@@ -111,7 +119,8 @@ export function renderPfsenseSection(checks, classifySick, detailSickText) {
   }
   wrap.hidden = false;
   wrap.dataset.serviceFilterTarget = "";
-  wrap.dataset.searchText = `pfsense firewall critical core platform public port exposure security policy ${detailSickText(entry.check)}`.toLowerCase();
+  wrap.dataset.searchText =
+    `pfsense firewall critical core platform public port exposure security policy ${detailSickText(entry.check)}`.toLowerCase();
   wrap.innerHTML = sectionHtml(entry.check, classifySick, detailSickText);
   return entry.key;
 }

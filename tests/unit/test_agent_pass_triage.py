@@ -14,6 +14,8 @@ import unittest
 from pathlib import Path
 
 SOURCE = Path(__file__).resolve().parents[2] / "scripts/agent-pass-triage.py"
+# Nom de variable sorti dans une constante : ruff S105 lit « PASS » comme un mot de passe.
+HOURS_ENV = "AGENT_PASS_UNCHANGED_HOURS"
 
 
 class AgentPassContract(unittest.TestCase):
@@ -130,6 +132,23 @@ sys.exit(int(os.environ.get('FAKE_JUST_EXIT','0')))
         self.env["RED_MASTER"] = "0"
         self.assertIn("ITEM=H05", self.cmd("start").stdout)
 
+    def test_unchanged_owner_item_turns_into_improvement_until_row_changes(self) -> None:
+        self.env["HAS_PR"] = "0"
+        self.assertIn("ITEM=H05", self.cmd("start").stdout)
+        again = self.cmd("start")
+        self.assertIn("ITEM=IMPROVEMENT", again.stdout)
+        self.assertIn("FOCUS=refactoring,securite,accessibilite,performance", again.stdout)
+        self.assertNotIn("ITEM=H05", again.stdout)
+        # report ne fait que lire : il ne prolonge pas le délai.
+        self.assertIn("ITEM=IMPROVEMENT", self.cmd("report").stdout)
+        self.env[HOURS_ENV] = "0"
+        self.assertIn("ITEM=H05", self.cmd("start").stdout)
+        self.env.pop(HOURS_ENV)
+        roadmap = self.repo / "docs/engineering-roadmap.md"
+        roadmap.write_text(roadmap.read_text().replace("| H05 | CODED |", "| H05 | TESTED |"))
+        self.git("commit", "-am", "roadmap moved")
+        self.assertIn("ITEM=H05", self.cmd("start").stdout)
+
     def test_verification_worktree_branch_matches_pr_by_exact_sha(self) -> None:
         self.git("switch", "-c", "verify/agent-pass-495")
         result = self.cmd("start")
@@ -207,6 +226,26 @@ os.execvp(sys.argv[3], sys.argv[3:])
         self.assertIn("MASTER=GREEN", self.cmd("report").stdout)
         self.env["RED_MASTER"] = "1"
         self.assertIn("MASTER=RED", self.cmd("report").stdout)
+
+    def test_master_reads_remediation_run_below_dependabot_merge(self) -> None:
+        # Une fusion Dependabot ne déclenche pas de run master : sans repli, MASTER restait UNKNOWN.
+        self.git("switch", "master")
+        self.git("commit", "--allow-empty", "--author", "dependabot[bot] <bot@example.invalid>", "-m", "build(deps): bump x")
+        self.git("push", "origin", "master")
+        self.git("switch", "feat/agent-pass")
+        self.env["FAKE_MASTER_REV"] = "origin/master^"
+        self.assertIn("MASTER=GREEN", self.cmd("report").stdout)
+        self.env["RED_MASTER"] = "1"
+        self.assertIn("MASTER=RED", self.cmd("report").stdout)
+
+    def test_human_master_commit_without_run_is_not_skipped(self) -> None:
+        # Un commit humain sans run ne doit pas hériter du vert du commit précédent.
+        self.git("switch", "master")
+        self.git("commit", "--allow-empty", "-m", "fix: human change")
+        self.git("push", "origin", "master")
+        self.git("switch", "feat/agent-pass")
+        self.env["FAKE_MASTER_REV"] = "origin/master^"
+        self.assertIn("MASTER=UNKNOWN", self.cmd("report").stdout)
 
     def test_master_uses_latest_run_not_a_superseded_one(self) -> None:
         # Une relance annule le run précédent du même SHA : seul le plus récent compte.

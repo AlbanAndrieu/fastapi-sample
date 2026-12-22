@@ -1,3 +1,62 @@
+## [1.88.1](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.88.0...1.88.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* **security:** renew expiring Trivy exceptions after re-review ([#620](https://github.com/AlbanAndrieu/fastapi-sample/issues/620)) ([9beaaf0](https://github.com/AlbanAndrieu/fastapi-sample/commit/9beaaf0bfdc1b189167f82b987ddf3cb8aa13933)), closes [#619](https://github.com/AlbanAndrieu/fastapi-sample/issues/619) [npm/cli#10299](https://github.com/npm/cli/issues/10299)
+* **tools,triage:** SSH key path check and master state below Dependabot merges ([#616](https://github.com/AlbanAndrieu/fastapi-sample/issues/616)) ([c5ab8f8](https://github.com/AlbanAndrieu/fastapi-sample/commit/c5ab8f81412663058b57079d4440b420b614ca19))
+* **ui:** only render http(s) or relative health row links ([#615](https://github.com/AlbanAndrieu/fastapi-sample/issues/615)) ([6d94999](https://github.com/AlbanAndrieu/fastapi-sample/commit/6d94999c464b5e1f18e946f49c6edf2458be3a96))
+
+# [1.88.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.87.0...1.88.0) (2026-12-21)
+
+
+### Bug Fixes
+
+* **deps:** restore the ajv 6 overrides eslint needs ([#613](https://github.com/AlbanAndrieu/fastapi-sample/issues/613)) ([24b19f7](https://github.com/AlbanAndrieu/fastapi-sample/commit/24b19f7ca33b3e232d60cf57e06e6a97c2781ea0)), closes [#607](https://github.com/AlbanAndrieu/fastapi-sample/issues/607)
+* **quality:** keep local gates from rewriting uv.lock ([#610](https://github.com/AlbanAndrieu/fastapi-sample/issues/610)) ([dd50840](https://github.com/AlbanAndrieu/fastapi-sample/commit/dd50840e252d38f1bbaf66cd009be370dfddc64f))
+* **security:** require the diagnostics key on MCP skill tools and /run ([#611](https://github.com/AlbanAndrieu/fastapi-sample/issues/611)) ([38cd118](https://github.com/AlbanAndrieu/fastapi-sample/commit/38cd1182d61806acd51632dd552588c146aeb92f)), closes [#602](https://github.com/AlbanAndrieu/fastapi-sample/issues/602)
+
+
+### Features
+
+* **agent:** switch to improvement mode when the roadmap item is unchanged ([#612](https://github.com/AlbanAndrieu/fastapi-sample/issues/612)) ([01edf4f](https://github.com/AlbanAndrieu/fastapi-sample/commit/01edf4fac6bfb2460882127ac6ab66c957495948))
+
+# [1.87.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.86.2...1.87.0) (2026-12-21)
+
+
+### Features
+
+* **security:** export reviewed Strix DAST findings ([#609](https://github.com/AlbanAndrieu/fastapi-sample/issues/609)) ([c5f90f0](https://github.com/AlbanAndrieu/fastapi-sample/commit/c5f90f08986ce40f419312299649e8b9dd648164))
+
+## [1.86.2](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.86.1...1.86.2) (2026-12-21)
+
+
+### Bug Fixes
+
+* **topology:** ask for an owner session when the topology read is refused ([#608](https://github.com/AlbanAndrieu/fastapi-sample/issues/608)) ([4094b30](https://github.com/AlbanAndrieu/fastapi-sample/commit/4094b30e506725ff0efb24fb3893906bef8f26cc)), closes [#356](https://github.com/AlbanAndrieu/fastapi-sample/issues/356)
+
+## [1.86.1](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.86.0...1.86.1) (2026-12-21)
+
+
+### Bug Fixes
+
+* **ui:** a11y labels, pfSense tooltip escaping and dead click listeners ([#605](https://github.com/AlbanAndrieu/fastapi-sample/issues/605)) ([50c3d11](https://github.com/AlbanAndrieu/fastapi-sample/commit/50c3d11399023afd7008b79bd22912bd7291282f))
+
+# [1.86.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.85.0...1.86.0) (2026-12-21)
+
+
+### Features
+
+* **catalog:** accept the kubernetes runtime provider for Talos workloads ([#606](https://github.com/AlbanAndrieu/fastapi-sample/issues/606)) ([d3803d8](https://github.com/AlbanAndrieu/fastapi-sample/commit/d3803d8431a2cb753f4fb60eb5c253b85e76b5f3))
+
+# [1.85.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.84.2...1.85.0) (2026-12-21)
+
+
+### Features
+
+* **security:** validate private Strix SARIF evidence ([#603](https://github.com/AlbanAndrieu/fastapi-sample/issues/603)) ([45a59ab](https://github.com/AlbanAndrieu/fastapi-sample/commit/45a59abb48b06ac7dd7746b7943766ff1e3b1242))
+* **sickz:** send the Vercel WAF bypass header from the H17 catalog probe ([#604](https://github.com/AlbanAndrieu/fastapi-sample/issues/604)) ([9b5c169](https://github.com/AlbanAndrieu/fastapi-sample/commit/9b5c169ef37c7a59691ca6d3f047c0a4b7c27a45))
+
 ## [1.84.2](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.84.1...1.84.2) (2026-12-20)
 
 

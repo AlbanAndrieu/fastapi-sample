@@ -314,13 +314,5 @@ export function installHealthUiProbeGrid() {
   observe();
   document.addEventListener("health-board-refreshed", schedule);
   document.addEventListener("service-filter-changed", schedule);
-  document.addEventListener("click", (event) => {
-    if (
-      event.target instanceof Element &&
-      event.target.closest(".service-detail-trigger")
-    ) {
-      window.setTimeout(schedule, 0);
-    }
-  });
   schedule();
 }
