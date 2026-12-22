@@ -18,6 +18,9 @@ Les agents suivent `AGENTS.md` et les skills déjà revus. Ne pas exécuter
 `archive` tant que les tâches et la preuve de réception du changement ne
 sont pas terminées. Une spec dans `changes/` est une cible, non l'état
 déployé. Les specs acceptées rejoignent `specs/` lors de l'archivage revu.
+Les specs de base de `specs/` décrivent un comportement déjà fusionné et
+couvert par les tests qu'elles citent : `TESTED`, jamais `DEPLOYED` ni
+`ACCEPTED` ; un test d'intégration sauté n'en est pas une preuve.
 
 Les roadmaps restent les index des priorités, identifiants historiques,
 responsabilités, blocages et reçus. Pour tous les lots migrés,
