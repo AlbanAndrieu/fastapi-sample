@@ -175,7 +175,8 @@ export function tunnelHref(check) {
     (check.href && String(check.href).trim()) ||
     (check.url && String(check.url).trim()) ||
     "";
-  return url.trim();
+  // Le payload alimente un href cliquable : seul http(s) ou un chemin relatif est accepté.
+  return /^(https?:\/\/|\/)/i.test(url) ? url : "";
 }
 
 export function httpStatusIsSuccess2xx(code) {
