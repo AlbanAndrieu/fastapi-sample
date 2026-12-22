@@ -4,9 +4,7 @@ import random
 from unittest.mock import AsyncMock
 
 import pytest
-from fastapi.testclient import TestClient
 
-from server_app import app
 from tests.unit.conftest import requires_env
 
 demo = importlib.import_module("nabla.api.demo.demo")
@@ -15,10 +13,7 @@ redis_module = importlib.import_module("nabla.api.demo.socket.redis")
 # from async_asgi_testclient import TestClient
 
 
-@pytest.fixture(scope="module")
-def test_app():
-    client = TestClient(app)
-    yield client  # testing happens here
+# test_app : fixture partagée de conftest (clés opérationnelles de test).
 
 
 @pytest.fixture(scope="session")

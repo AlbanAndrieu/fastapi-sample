@@ -19,10 +19,7 @@ def _dev_env(monkeypatch):
 # from unittest.mock import patch
 
 
-@pytest.fixture(scope="module")
-def test_app():
-    client = TestClient(app)
-    yield client  # testing happens here
+# test_app : fixture partagée de conftest (clés opérationnelles de test).
 
 
 def test_pong_v1(test_app) -> None:
@@ -185,12 +182,14 @@ def test_tavily_search_ok_when_mocked(test_app, monkeypatch, unit_ops_access) ->
 
 
 @pytest.mark.parametrize("path", ["/v1/tavily/search", "/v1/searxng/search"])
-def test_search_providers_refuse_anonymous_callers(test_app, monkeypatch, unit_ops_access, path) -> None:
+def test_search_providers_refuse_anonymous_callers(monkeypatch, unit_ops_access, path) -> None:
     """Strix vuln-0001: an anonymous caller never reaches the paid search provider."""
     called = []
     monkeypatch.setattr("nabla.api.tavily_route.web_search", lambda *a, **k: called.append(a) or {})
+    # Client nu : la fixture partagée test_app envoie la clé par défaut.
+    anonymous = TestClient(app)
     for headers in ({}, {"X-Diagnostics-Key": "wrong"}):
-        response = test_app.post(path, json={"query": "hello"}, headers=headers)
+        response = anonymous.post(path, json={"query": "hello"}, headers=headers)
         assert response.status_code == 401, response.text
     assert called == []
 

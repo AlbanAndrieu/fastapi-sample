@@ -14,8 +14,9 @@ sensor = importlib.import_module("nabla.api.demo.sensor")
 
 
 @pytest.fixture
-def client():
-    return TestClient(app, raise_server_exceptions=False)
+def client(unit_ops_access):
+    # /events est une démo DIAGNOSTIC : clé diagnostics requise.
+    return TestClient(app, raise_server_exceptions=False, headers=unit_ops_access)
 
 
 def test_post_event_publishes_the_event_on_the_event_channel(client, monkeypatch):
