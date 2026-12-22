@@ -20,7 +20,6 @@ helm = "latest"
 terraform = "latest"
 argocd = "latest"
 trivy = "latest"
-poetry = "latest"
 sops = "latest"
 # Same uv as CI (setup-uv in python.yml); mise's pypi backend (e.g. a global
 # azure-cli) also runs this uv and requires >= 0.12.10.
