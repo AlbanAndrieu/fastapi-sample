@@ -94,7 +94,9 @@ def master_candidates() -> list[str]:
     # Release commits are pushed with [skip ci]; their gates ran on the merge commit just below.
     shas = [git("rev-parse", "origin/master")]
     for _ in range(SKIP_CI_LOOKBACK):
-        if "[skip ci]" not in git("log", "-1", "--format=%s", shas[-1]):
+        # Les fusions Dependabot (jeton GitHub) ne déclenchent aucun workflow : on lit le commit dessous.
+        subject, author = git("log", "-1", "--format=%s%x00%an", shas[-1]).split("\0", 1)
+        if "[skip ci]" not in subject and author != "dependabot[bot]":
             break
         try:
             shas.append(git("rev-parse", shas[-1] + "^"))
