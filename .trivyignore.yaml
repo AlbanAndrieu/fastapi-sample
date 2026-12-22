@@ -5,23 +5,26 @@
 # Re-reviewed 2026-12-02: official npm CLI still bundles glob 13.0.6 and
 # minimatch 10.2.5. No compatible vendor-published replacement yet.
 # Re-reviewed 2026-12-11: latest npm 12.2.3 tarball still bundles the same
-# versions and npm/cli#10299 is open. Renewed to 2026-12-22; do not renew without
-# rechecking npm CLI's published tarball, package-lock.json and Trivy results.
+# versions and npm/cli#10299 is open. Renewed to 2026-12-22.
+# Re-reviewed 2026-12-22: the scan failed on expiry; npm 12.2.3 is still the
+# latest tarball, it bundles glob 13.0.6 / minimatch 10.2.5, npm/cli#10299 is
+# open. Renewed to 2027-01-22; do not renew without rechecking npm CLI's
+# published tarball, package-lock.json and Trivy results.
 vulnerabilities:
   - id: CVE-2026-118773
     paths:
       - package-lock.json
     purls:
       - pkg:npm/glob@13.0.6
-    expired_at: 2026-12-22
-    statement: npm CLI dev-only bundled glob 13.0.6; upstream npm/cli#10299 unresolved on 2026-12-11; non-bundled instances must be patched
+    expired_at: 2027-01-22
+    statement: npm CLI dev-only bundled glob 13.0.6; upstream npm/cli#10299 unresolved on 2026-12-22; non-bundled instances must be patched
   - id: CVE-2026-118764
     paths:
       - package-lock.json
     purls:
       - pkg:npm/minimatch@10.2.5
-    expired_at: 2026-12-22
-    statement: npm CLI dev-only bundled minimatch 10.2.5; upstream npm/cli#10299 unresolved on 2026-12-11; non-bundled instances must be patched
+    expired_at: 2027-01-22
+    statement: npm CLI dev-only bundled minimatch 10.2.5; upstream npm/cli#10299 unresolved on 2026-12-22; non-bundled instances must be patched
 
 misconfigurations:
   # This project publishes its own image to GitLab Container Registry. Trivy's
@@ -66,7 +69,9 @@ secrets:
   # Trivy v0.71.2's gcp-service-account regex matches the *literal*
   # documented JSON execution-identity type service_account in Anthropic SDK 2.8.0,
   # not a Google service-account key. Exact vendor files only.
-  # Review again before 2026-12-22 or when the SDK/Trivy version changes.
+  # Re-reviewed 2026-12-22 with Anthropic SDK 2.20.0: Trivy still flags exactly
+  # these seven files and none of them holds key material.
+  # Review again before 2027-01-22 or when the SDK/Trivy version changes.
   - id: gcp-service-account
     paths:
       - "**/site-packages/anthropic/resources/beta/agents/agents.py"
@@ -76,14 +81,14 @@ secrets:
       - "**/site-packages/anthropic/types/beta/beta_managed_agents_agent.py"
       - "**/site-packages/anthropic/types/beta/beta_managed_agents_session_agent.py"
       - "**/site-packages/anthropic/types/beta/beta_managed_agents_session_thread_agent.py"
-    expired_at: 2026-12-22
-    statement: Anthropic SDK 2.8.0 generated docstrings contain the public service_account type discriminator; Trivy v0.71.2 gcp-service-account regex flags it without credentials
+    expired_at: 2027-01-22
+    statement: Anthropic SDK 2.20.0 (first seen in 2.8.0) generated docstrings contain the public service_account type discriminator; Trivy v0.71.2 gcp-service-account regex flags it without credentials
   # FastAPI Users 15.0.5 embeds an expired example JWT (2019-10-19)
   # in BearerTransport's OpenAPI example; the .pyc concatenates string chunks.
   - id: jwt-token
     paths:
       - "**/site-packages/fastapi_users/authentication/transport/__pycache__/bearer.cpython-313.pyc"
-    expired_at: 2026-12-22
+    expired_at: 2027-01-22
     statement: fastapi-users 15.0.5 public OpenAPI sample JWT expires 2019-10-19; only the compiled sample constant is ignored
 
 licenses:

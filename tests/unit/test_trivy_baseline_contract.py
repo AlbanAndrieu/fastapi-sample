@@ -2,6 +2,7 @@
 
 from pathlib import Path
 import json
+from datetime import date
 import re
 import shlex
 
@@ -47,6 +48,10 @@ def test_local_trivy_script_reproduces_megalinter_scope() -> None:
     assert "exit 0" not in source
 
 
+# Revue des exceptions Trivy au plus tard à cette date (renouvellement court, revu par le propriétaire).
+REVIEW_HORIZON = date(2027, 1, 22)
+
+
 def test_trivyignore_has_no_unscoped_vulnerability_suppression() -> None:
     ignore = yaml.safe_load(
         (ROOT / ".trivyignore.yaml").read_text(encoding="utf-8"),
@@ -84,7 +89,8 @@ def test_private_image_secret_ignores_are_explicit_vendor_examples_only() -> Non
     }
     for row in rows:
         assert set(row["paths"]) == allowed[row["id"]]
-        assert str(row["expired_at"]) == "2026-12-22"
+        # Trivy cesse d'ignorer une exception dès sa date d'expiration : la date doit être future.
+        assert date.today() < date.fromisoformat(str(row["expired_at"])) <= REVIEW_HORIZON
         assert row["statement"]
         assert all(not path.endswith("/**") for path in row["paths"])
 
