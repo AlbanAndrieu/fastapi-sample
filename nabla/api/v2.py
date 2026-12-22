@@ -5,6 +5,7 @@ from fastapi import APIRouter, HTTPException, Request
 from starlette.responses import JSONResponse
 
 from nabla.api.users.bababou import search_bababou_context
+from nabla.config_settings import get_settings
 from nabla.api.users.me import search_alban_profile_context
 from nabla.deepagents.skill_files import skill_instructions
 from nabla.version import API_VERSION, BUILD_REVISION, RELEASE_VERSION
@@ -15,6 +16,9 @@ router = APIRouter(prefix="/v2")
 @router.get("/version", operation_id="get_mcp_info")
 def api_version(request: Request) -> dict[str, object]:
     """Return application version and MCP integration metadata for tool clients such as OpenWebUI."""
+    # Décision du propriétaire (22/12) : sans MCP_OPS_KEY (FastAPI Cloud), /mcp répond 503,
+    # donc le point d'entrée n'est pas annoncé ; le MCP reste réservé au LAN.
+    mcp_available = get_settings().mcp_ops_key is not None
     return {
         "version": request.app.version,
         "api_version": API_VERSION,
@@ -24,8 +28,9 @@ def api_version(request: Request) -> dict[str, object]:
         "deployment_id": os.getenv("FASTAPICLOUD_DEPLOYMENT_ID", "").strip() or None,
         "service": "fastapi-sample",
         "mcp": {
-            "transport": "streamable-http",
-            "endpoint": "/mcp",
+            "available": mcp_available,
+            "transport": "streamable-http" if mcp_available else None,
+            "endpoint": "/mcp" if mcp_available else None,
             "openapi_endpoint": "/openapi.json",
             "api_ui": "/api",
         },

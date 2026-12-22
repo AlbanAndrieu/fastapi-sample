@@ -244,3 +244,23 @@ def test_every_renovate_config_waits_seven_days_before_adopting_a_release() -> N
     for path in (ROOT / "renovate.json", ROOT / ".gitlab/renovate.json"):
         config = json.loads(path.read_text(encoding="utf-8"))
         assert config.get("minimumReleaseAge") == "7 days", path
+
+
+def test_dependabot_auto_merge_uses_the_app_token_not_github_token() -> None:
+    # Une fusion par GITHUB_TOKEN ne déclenche aucun workflow push (master sans CI ni release).
+    workflow = yaml.safe_load((WORKFLOWS / "dependabot-auto-merge.yml").read_text(encoding="utf-8"))
+    steps = workflow["jobs"]["auto-merge"]["steps"]
+    merge = next(step for step in steps if "gh pr merge" in step.get("run", ""))
+
+    assert "steps.app_token.outputs.token" in merge["env"]["GH_TOKEN"]
+    assert any("create-github-app-token" in step.get("uses", "") for step in steps)
+    assert "github.token" not in json.dumps(workflow)
+
+
+def test_npm_lock_sync_runs_on_package_changes_before_merge() -> None:
+    workflow = yaml.safe_load((WORKFLOWS / "npm-lock.yml").read_text(encoding="utf-8"))
+    trigger = workflow[True]["pull_request"]  # PyYAML lit la clé `on` comme True.
+    runs = [step.get("run", "") for step in workflow["jobs"]["lock-sync"]["steps"]]
+
+    assert {"package.json", "package-lock.json"} <= set(trigger["paths"])
+    assert any(run.startswith("npm ci --dry-run") for run in runs)

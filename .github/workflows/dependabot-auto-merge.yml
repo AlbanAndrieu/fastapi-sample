@@ -3,8 +3,9 @@ name: Dependabot auto-merge
 
 # Patch and minor Dependabot updates merge by themselves once the ruleset's
 # required checks pass; majors still need a manual "Enable auto-merge".
-# shortcut: a merge made with GITHUB_TOKEN triggers no workflow, so the release
-# of these commits waits for the next push to master (semantic-release keeps them).
+# The merge uses the release GitHub App token, not GITHUB_TOKEN: a GITHUB_TOKEN
+# merge triggers no push workflow, so master had no CI and no release (#617, #619).
+# Dependabot runs only see Dependabot secrets: RELEASE_APP_PRIVATE_KEY is set there.
 on:
   pull_request:
     types: [opened, reopened, synchronize, ready_for_review]
@@ -29,9 +30,19 @@ jobs:
         id: metadata
         uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
 
-      - name: Enable auto-merge for patch and minor updates
+      - name: Create release App token
+        id: app_token
         if: steps.metadata.outputs.update-type == 'version-update:semver-patch' || steps.metadata.outputs.update-type == 'version-update:semver-minor'
+        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3.2.0
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      - name: Enable auto-merge for patch and minor updates
+        if: steps.app_token.outcome == 'success'
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ steps.app_token.outputs.token }}
           PR_URL: ${{ github.event.pull_request.html_url }}
         run: gh pr merge --auto --squash "$PR_URL"
