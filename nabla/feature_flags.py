@@ -9,9 +9,11 @@ import warnings
 from functools import lru_cache
 from typing import Any
 
+import requests
 import urllib3
 from statsig_python_core import Statsig, StatsigOptions
-from UnleashClient import UnleashClient
+from UnleashClient import RequestsTransport, UnleashClient
+from UnleashClient.config import IdentityOptions, MetricsOptions, PollingOptions
 
 from nabla.settings.feature_flags import StatsigSettings, UnleashSettings
 
@@ -65,6 +67,20 @@ def unleash_is_configured() -> bool:
     return get_unleash_settings().configured
 
 
+class _VerifiedSession(requests.Session):
+    """Apply the configured TLS policy even when REQUESTS_CA_BUNDLE is set.
+
+    ``Session.verify`` alone loses to the environment; a per-request value wins.
+    """
+
+    def __init__(self, verify: bool | str) -> None:
+        super().__init__()
+        self._configured_verify = verify
+
+    def merge_environment_settings(self, url: Any, proxies: Any, stream: Any, verify: Any, cert: Any) -> Any:
+        return super().merge_environment_settings(url, proxies, stream, self._configured_verify if verify is None else verify, cert)
+
+
 @lru_cache(maxsize=1)
 def get_unleash_client() -> UnleashClient:
     """Create and initialize the Unleash client on first use only."""
@@ -77,13 +93,17 @@ def get_unleash_client() -> UnleashClient:
     client = UnleashClient(
         url=settings.api_url,
         app_name=settings.unleash_app_name,
-        instance_id=settings.instance_id,
-        refresh_interval=settings.unleash_refresh_interval,
-        metrics_interval=settings.unleash_metrics_interval,
-        request_timeout=settings.unleash_request_timeout,
-        request_retries=settings.unleash_request_retries,
-        custom_options=unleash_requests_kwargs(settings),
-        disable_metrics=settings.unleash_disable_metrics,
+        identity=IdentityOptions(instance_id=settings.instance_id),
+        mode=PollingOptions(interval=settings.unleash_refresh_interval),
+        metrics=MetricsOptions(
+            interval=settings.unleash_metrics_interval,
+            disabled=settings.unleash_disable_metrics,
+        ),
+        # SDK 7 owns the retry count (3); UNLEASH_REQUEST_RETRIES has no equivalent.
+        transport=RequestsTransport(
+            _VerifiedSession(unleash_requests_kwargs(settings)["verify"]),
+            timeout=settings.unleash_request_timeout,
+        ),
     )
     client.initialize_client()
     return client

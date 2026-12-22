@@ -302,14 +302,13 @@ def _register_homelab_health_routes(app: FastAPI) -> None:
         from nabla.app_features import features_from_state
 
         features = features_from_state(request.app.state)
+        redis_client: Any = None
         if features.redis:
-            from nabla.api.demo.socket.redis import redis
-        else:
-            redis = None
+            from nabla.api.demo.socket.redis import redis as redis_client  # type: ignore[no-redef]
 
         response.headers.update(_NO_STORE_HEADERS)
         return await build_runtime_topology_snapshot(
-            redis,
+            redis_client,
             hostname=request.url.hostname,
             features=features,
         )
@@ -341,15 +340,16 @@ def _register_probe_routes(app: FastAPI) -> None:
         from nabla.app_features import features_from_state
 
         features = features_from_state(request.app.state)
-        engine = redis = None
+        db_engine: Any = None
+        redis_client: Any = None
         if features.database:
-            from nabla.api.db.database import engine
+            from nabla.api.db.database import engine as db_engine
         if features.redis:
-            from nabla.api.demo.socket.redis import redis
+            from nabla.api.demo.socket.redis import redis as redis_client
 
         payload, ready = await build_readiness_payload(
-            redis_client=redis,
-            engine=engine,
+            redis_client=redis_client,
+            engine=db_engine,
             version=app.version,
             features=features,
         )

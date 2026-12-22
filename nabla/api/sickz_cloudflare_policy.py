@@ -20,7 +20,7 @@ DOWN_TUNNEL_STATES = frozenset({"DOWN", "FAILED", "INACTIVE"})
 def tunnels_by_hostname(
     observations: Iterable[CloudflareTunnelObservation],
 ) -> dict[str, dict[str, str | None]]:
-    out: dict[str, dict[str, str | None]] = {}
+    out: dict[str, dict[str, Any]] = {}
     for tunnel in observations:
         for ingress in tunnel.ingress:
             out[ingress.hostname.lower().rstrip(".")] = {

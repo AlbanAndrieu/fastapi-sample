@@ -34,7 +34,7 @@ def resolve_release_version() -> str:
 def resolve_build_revision() -> str:
     """Return the image build SHA; FastAPI Cloud is correlated by deployment_id instead."""
     # An empty BUILD_REVISION baked by an unstamped image build must not hide GIT_SHA.
-    return (os.getenv("BUILD_REVISION") or os.getenv("GIT_SHA", "")).strip()
+    return (os.getenv("BUILD_REVISION") or os.getenv("GIT_SHA") or "").strip()
 
 
 API_VERSION = os.getenv("API_VERSION", os.getenv("APP_PREFIX_VERSION", "v0"))

@@ -1,3 +1,5 @@
+from fastapi.background import BackgroundTasks
+
 from nabla.utils.email import EmailSchema, send_in_background
 from nabla.utils.logger import logger
 
@@ -22,7 +24,7 @@ async def send_email(prompt):
 
     email = EmailSchema(email=prompt["to"])
 
-    send_in_background(email)
+    await send_in_background(BackgroundTasks(), email)
     # await router.post("/email", email=EmailSchema(email=prompt['to']))
 
 

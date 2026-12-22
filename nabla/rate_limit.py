@@ -21,7 +21,7 @@ limiter = Limiter(
 
 async def rate_limit_exceeded_handler(
     _request: Request,
-    _exc: RateLimitExceeded,
+    _exc: Exception,
 ) -> JSONResponse:
     """Return the stable public response used for explicit route limits."""
     return JSONResponse(

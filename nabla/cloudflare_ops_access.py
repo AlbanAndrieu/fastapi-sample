@@ -113,4 +113,4 @@ async def verify_owner_token(token: str) -> str:
 
 def assertion_from_headers(headers: Any) -> str:
     """Do not fall back to user-controlled email, cookies or URL parameters."""
-    return headers.get("cf-access-jwt-assertion", "").strip()
+    return str(headers.get("cf-access-jwt-assertion", "")).strip()

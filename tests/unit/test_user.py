@@ -38,14 +38,14 @@ def test_user_current(test_app) -> None:
 def test_users(test_app) -> None:
     """It runs and gives correct response for users."""
 
-    expected_status: int = 422
+    expected_status: int = 401
 
-    # with pytest.raises(AssertionError):
+    # Was 422: the user dependency was read as a ``current_user`` query parameter.
     response = test_app.get("/test/users/0")
 
     # then
     assert response.status_code == expected_status
-    assert response.json() == {"detail": [{"type": "missing", "loc": ["query", "current_user"], "msg": "Field required", "input": None}]}
+    assert response.json() == {"detail": "Unauthorized"}
 
 
 def test_user_me(test_app) -> None:

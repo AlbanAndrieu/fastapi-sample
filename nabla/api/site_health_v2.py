@@ -7,7 +7,7 @@ from collections.abc import Mapping
 import math
 import os
 import re
-from typing import Any, Literal
+from typing import Any, Literal, cast
 
 from fastapi import Request
 from pydantic import BaseModel, ConfigDict, Field, SerializerFunctionWrapHandler, model_serializer, model_validator
@@ -54,7 +54,7 @@ class SiteHealthServiceV2(_HealthEntryV2):
 
     @model_serializer(mode="wrap")
     def _omit_empty_reason(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
-        data = handler(self)
+        data: dict[str, Any] = handler(self)
         if data.get("reason") is None:
             data.pop("reason", None)
         return data
@@ -294,7 +294,7 @@ def with_cloud_observations(
                 observations.append(
                     SiteHealthObservationV2(
                         entityRef=entry.entityRef,
-                        state=state,
+                        state=cast("Any", state),
                         source="truenas-relay",
                         freshness="fresh" if fresh else "stale",
                         ageSeconds=age,
@@ -312,7 +312,7 @@ def with_cloud_observations(
             observations.append(
                 SiteHealthObservationV2(
                     entityRef=entry.entityRef,
-                    state=public_state,
+                    state=cast("Any", public_state),
                     source="public-http",
                     freshness="fresh" if entry.entityRef in http_fresh else "stale",
                     ageSeconds=(http_ages or {}).get(entry.entityRef),

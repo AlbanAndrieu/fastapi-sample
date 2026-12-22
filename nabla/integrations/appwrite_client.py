@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from functools import lru_cache
-from typing import Any
+from typing import Any, cast
 
 from nabla.config_settings import get_settings
 
@@ -47,4 +47,4 @@ def appwrite_health() -> dict[str, Any]:
     if client is None:
         msg = "APPWRITE_ENDPOINT, APPWRITE_PROJECT_ID, and APPWRITE_API_KEY must be configured."
         raise RuntimeError(msg)
-    return Health(client).get()
+    return cast("dict[str, Any]", Health(client).get())

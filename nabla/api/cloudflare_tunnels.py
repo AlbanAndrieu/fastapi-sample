@@ -6,7 +6,7 @@ import importlib
 import os
 import time
 from dataclasses import dataclass
-from typing import Any, Protocol
+from typing import Any, Protocol, cast
 from urllib.parse import urlsplit
 
 from pydantic import BaseModel, ConfigDict
@@ -120,7 +120,7 @@ def _load_cloudflare_client() -> _CloudflareClientFactory:
         raise RuntimeError(
             "Cloudflare observation requires the official 'cloudflare' Python SDK",
         ) from exc
-    return module.Cloudflare
+    return cast("_CloudflareClientFactory", module.Cloudflare)
 
 
 def _value(obj: object, name: str, default: Any = None) -> Any:

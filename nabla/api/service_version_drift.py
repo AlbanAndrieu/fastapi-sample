@@ -13,7 +13,7 @@ import time
 from collections import Counter
 from datetime import datetime, timedelta, timezone
 from collections.abc import Awaitable, Callable
-from typing import Any
+from typing import Any, cast
 
 import httpx
 
@@ -23,6 +23,7 @@ from nabla.api.homelab_declared import RuntimeBinding
 from nabla.api.platform_health_diagnostics import utc_now
 from nabla.api.site_architecture_catalog import fetch_catalog_v2_source
 from nabla.api.service_lifecycle import lifecycle_evidence, lts_policy_state, support_state
+from nabla.json_shapes import as_dict
 
 _GITHUB = "https://api.github.com/repos/AlbanAndrieu/nabla-compose"
 _EOL = "https://endoflife.date/api/v1/products"
@@ -78,7 +79,8 @@ def _version(tag: str) -> tuple[int, int, int] | None:
     match = _VERSION.fullmatch(tag)
     if match is None:
         return None
-    return tuple(int(part or 0) for part in match.groups())
+    major, minor, patch = (int(part or 0) for part in match.groups())
+    return major, minor, patch
 
 
 def _catalog_comparison(declared: object, observed: object, stale: bool) -> str:
@@ -139,7 +141,7 @@ def _latest_lts(payload: object) -> dict[str, Any] | None:
         latest = item.get("latest")
         name = latest.get("name") if isinstance(latest, dict) else None
         parsed = _version(name) if isinstance(name, str) else None
-        if parsed is None:
+        if parsed is None or not isinstance(name, str):
             return None
         eligible.append((parsed, name))
     if eligible:
@@ -341,8 +343,9 @@ def _renovate_steps_state(steps: object) -> str:
 
 
 def _renovate_jobs_state(payload: object) -> str:
-    jobs = payload.get("jobs") if isinstance(payload, dict) else None
-    if not isinstance(jobs, list) or payload.get("total_count") != len(jobs) or len(jobs) >= 100:
+    data = as_dict(payload)
+    jobs = data.get("jobs")
+    if not isinstance(jobs, list) or data.get("total_count") != len(jobs) or len(jobs) >= 100:
         return "unknown"
     matches = [job for job in jobs if isinstance(job, dict) and job.get("name") == "renovate"]
     if len(matches) != 1:
@@ -544,7 +547,7 @@ def project_version_report(
         upgrade_action = _lts_upgrade_action(declared, observed, catalog_lts, lts_result)
         candidates = prs_by_file.get(path, [])
         repo = (_image(declared) or _image(observed) or ("", "", ""))[0]
-        exact = [pr for pr in candidates if repo and repo in pr["imageRepos"]]
+        exact = [pr for pr in candidates if repo and repo in cast("set[str]", pr["imageRepos"])]
         possible = [pr for pr in candidates if not pr["patchKnown"] or not repo]
         declared_repo = (_image(declared) or ("", "", ""))[0]
         compose_source = re.fullmatch(r"apps/[a-z0-9_-]+/compose\.ya?ml", path)

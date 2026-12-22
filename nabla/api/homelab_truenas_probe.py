@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+from collections.abc import Coroutine
 import asyncio
 from dataclasses import dataclass
-from typing import Any, Awaitable, Callable
+from typing import Any, Callable
 
 import httpx
 
@@ -71,7 +72,7 @@ async def probe_truenas_public_https(
     *,
     configured_url: str,
     verify_ssl: bool,
-    http_probe: Callable[..., Awaitable[dict[str, Any]]],
+    http_probe: Callable[..., Coroutine[Any, Any, dict[str, Any]]],
 ) -> dict[str, Any]:
     timeout = httpx.Timeout(PROBE_TIMEOUT_SEC)
     # Shared contexts avoid reloading the CA bundle on the event loop each refresh.
@@ -111,7 +112,7 @@ async def _bounded_network_diagnostics(target: _TrueNASTarget) -> dict[str, Any]
 
 def _internal_probe_task(
     semaphore: asyncio.Semaphore,
-    internal_probe: Callable[..., Awaitable[dict[str, Any]]],
+    internal_probe: Callable[..., Coroutine[Any, Any, dict[str, Any]]],
 ) -> asyncio.Task[dict[str, Any]]:
     internal_host, internal_port = truenas_probe_health.truenas_internal_target()
     return asyncio.create_task(
@@ -215,8 +216,8 @@ async def probe_truenas(
     semaphore: asyncio.Semaphore,
     *,
     internal_enabled: bool,
-    http_probe: Callable[..., Awaitable[dict[str, Any]]],
-    internal_probe: Callable[..., Awaitable[dict[str, Any]]],
+    http_probe: Callable[..., Coroutine[Any, Any, dict[str, Any]]],
+    internal_probe: Callable[..., Coroutine[Any, Any, dict[str, Any]]],
 ) -> dict[str, Any]:
     """Probe TrueNAS with its own TLS policy while overlapping independent stages."""
     if not homelab_runtime_detected() and pfsense_retired():

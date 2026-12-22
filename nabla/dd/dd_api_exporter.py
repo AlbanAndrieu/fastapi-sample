@@ -41,7 +41,6 @@ METRIC_MAP = {
 }
 
 
-@staticmethod
 @deprecated(version="1.0.0", reason="You should use get_products")  # type: ignore
 def get_products():
     with timed_operation("dd_product"):
@@ -78,7 +77,6 @@ def get_products():
             logger.info("Product retrieval done")
 
 
-@staticmethod
 def get_product_types():
     with timed_operation("dd_product_types"):
         try:
@@ -114,7 +112,6 @@ def get_product_types():
             logger.info("Product retrieval done")
 
 
-@staticmethod
 def get_findings_counts_by_product_id(product_id):
     data = {
         "include_finding_notes": False,

@@ -281,11 +281,12 @@ class TrueNASReadOnlyAdapter:
         *,
         call_timeout: float | None = None,
     ) -> TrueNASClientProtocol:
-        return self._client_factory(
+        client: TrueNASClientProtocol = self._client_factory(
             uri=self.settings.websocket_uri,
             call_timeout=self.settings.call_timeout if call_timeout is None else call_timeout,
             verify_ssl=self.settings.verify_ssl,
         )
+        return client
 
     def _call(self, method: str, *params: Any) -> Any:
         """Authenticate once for a single read-only JSON-RPC call."""

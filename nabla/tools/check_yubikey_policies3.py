@@ -80,7 +80,7 @@ def decode_yubikey_info(attestation_cert):
             # Decode Serial Number
             ext_data = ext.value.value
             # Assuming the first two bytes are not part of the serial number, skip them
-            serial_number = int(binascii.hexlify(ext_data[2:]), 16)
+            serial_number = str(int(binascii.hexlify(ext_data[2:]), 16))
         elif ext.oid.dotted_string == "1.3.6.1.4.1.41482.3.8":
             # Decode Pin Policy and Touch Policy
             ext_data = binascii.hexlify(ext.value.value).decode("utf-8")

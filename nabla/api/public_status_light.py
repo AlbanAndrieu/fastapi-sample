@@ -11,6 +11,8 @@ health-board reconciliation.
 
 from __future__ import annotations
 
+from typing import Any, cast
+from collections.abc import Awaitable
 import asyncio
 from ipaddress import ip_address
 import os
@@ -187,9 +189,9 @@ async def _persist(updates: dict[str, tuple[float, str]], dropped: set[str]) -> 
     try:
         if updates:
             fields = {ref: f"{observed:.0f} {status}" for ref, (observed, status) in updates.items()}
-            await asyncio.wait_for(client.hset(key, mapping=fields), timeout=0.5)
+            await asyncio.wait_for(cast("Awaitable[int]", client.hset(key, mapping=fields)), timeout=0.5)
         if dropped:
-            await asyncio.wait_for(client.hdel(key, *sorted(dropped)), timeout=0.5)
+            await asyncio.wait_for(cast("Awaitable[int]", client.hdel(key, *sorted(dropped))), timeout=0.5)
         await asyncio.wait_for(client.expire(key, LAST_KNOWN_SECONDS), timeout=0.5)
     except Exception:
         return
@@ -216,7 +218,7 @@ async def hydrate(revision: str) -> None:
         _hydrated = revision
         return
     try:
-        stored = await asyncio.wait_for(client.hgetall(_REDIS_PREFIX + revision), timeout=0.15)
+        stored = await asyncio.wait_for(cast("Awaitable[dict[Any, Any]]", client.hgetall(_REDIS_PREFIX + revision)), timeout=0.15)
     except Exception:
         return  # Retried on the next request; the page never waits longer.
     _hydrated = revision

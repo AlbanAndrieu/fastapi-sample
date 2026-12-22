@@ -15,12 +15,13 @@ from copy import deepcopy
 import math
 import re
 import time
-from typing import Any
+from typing import Any, cast
 
 from nabla.api.home_appliance_impacts import FAIL_LEVELS, derive_impacts, worst_state
 from nabla.api.platform_health_diagnostics import utc_now
 from nabla.api.truenas_client import build_truenas_adapter
 from nabla.integrations.truenas_client import TrueNASHealthProbeError, _rpc_failure_stage
+from nabla.json_shapes import as_dict
 
 MODEL = "owner-appliance-pulse"
 SOURCE = "truenas_middleware"
@@ -132,7 +133,7 @@ def _pools_section(rows: object) -> dict[str, Any]:
         allocated = _non_negative_int(row.get("allocated"))
         used = round(100.0 * allocated / size, 2) if size and allocated is not None else None
         fragmentation = _finite(str(row.get("fragmentation") or "").rstrip("%"))
-        scan = row.get("scan") if isinstance(row.get("scan"), dict) else {}
+        scan = as_dict(row.get("scan"))
         pools.append(
             {
                 "name": str(row.get("name") or "")[:64],
@@ -151,7 +152,7 @@ def _pools_section(rows: object) -> dict[str, Any]:
                 },
             },
         )
-    used_values = [pool["used_percent"] for pool in pools if pool["used_percent"] is not None]
+    used_values = [cast("float", pool["used_percent"]) for pool in pools if pool["used_percent"] is not None]
     return {"state": "observed", "pools": pools[:_MAX_LIST], "worst_used_percent": max(used_values) if used_values else None}
 
 
@@ -164,7 +165,7 @@ def _interfaces_section(rows: object) -> dict[str, Any]:
         if not isinstance(row, dict) or str(row.get("type") or "").upper() not in {"PHYSICAL", "LINK_AGGREGATION"}:
             continue
         name = str(row.get("name") or "")[:32]
-        state = row.get("state") if isinstance(row.get("state"), dict) else {}
+        state = as_dict(row.get("state"))
         link = str(state.get("link_state") or "").upper()
         up = "UP" in link
         physical.append({"name": name, "type": str(row.get("type")).upper(), "link_up": up})
@@ -298,7 +299,7 @@ def _network_from_graphs(graphs: list[object], label: str | None) -> dict[str, A
         sent = lowered.get("sent", lowered.get("tx"))
         if received is None or sent is None:
             continue
-        names.append(str((graph or {}).get("identifier") or "")[:32])  # type: ignore[union-attr]
+        names.append(str(as_dict(graph).get("identifier") or "")[:32])
         for stamp, rx, tx in zip(timestamps, received, sent, strict=True):
             if rx is not None and tx is not None:
                 totals[stamp] = totals.get(stamp, 0.0) + abs(rx) + abs(tx)

@@ -181,7 +181,7 @@ def _article_url(item: dict) -> str:
         links = item.get(key)
         for link in links if isinstance(links, list) else []:
             href = link.get("href") if isinstance(link, dict) else None
-            if _public_https_source(href):
+            if isinstance(href, str) and _public_https_source(href):
                 return href
     return ""
 

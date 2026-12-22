@@ -9,6 +9,7 @@ replica count.
 
 from __future__ import annotations
 
+from collections.abc import Awaitable
 import asyncio
 from datetime import UTC, datetime
 import hashlib
@@ -16,7 +17,7 @@ import json
 import os
 import socket
 import time
-from typing import Any
+from typing import Any, cast
 
 from redis.asyncio import Redis
 
@@ -249,7 +250,7 @@ async def _shared_runtime_snapshot(
     instance_zset, instance_hash, egress_zset = runtime_registry_keys(mode)
     active_after = now - _ACTIVE_WINDOW_SEC
     active_ids = await redis_client.zrangebyscore(instance_zset, min=active_after, max="+inf")
-    raw_details = await redis_client.hmget(instance_hash, active_ids) if active_ids else []
+    raw_details = await cast("Awaitable[list[Any]]", redis_client.hmget(instance_hash, active_ids)) if active_ids else []
     instances = [value for value in (_decode_json(raw) for raw in raw_details) if value is not None]
     if current["id"] not in {item.get("id") for item in instances}:
         instances.append(current)

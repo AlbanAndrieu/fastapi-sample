@@ -11,7 +11,7 @@ import asyncio
 from collections import Counter
 import os
 import time
-from typing import Annotated, Literal
+from typing import Annotated, Literal, cast
 
 from fastapi import Request
 from pydantic import BaseModel, ConfigDict, Field
@@ -85,9 +85,9 @@ def project_public_ui_services(
     services = [
         PublicUiService(
             name=entity.metadata.title or entity.metadata.name,
-            kind=entity.kind,
+            kind=cast("Kind", entity.kind),  # narrowed by the ``relevant`` filter
             state=states.get(entity.entityRef, "unknown"),
-            serviceType=entity.spec.get("type"),
+            serviceType=service_type if isinstance(service_type := entity.spec.get("type"), str) else None,
             tags=(entity.metadata.tags or [])[:3],
         )
         for entity in relevant
@@ -155,7 +155,7 @@ async def _bootstrap_public_service_directory(request: Request) -> PublicUiServi
         # in-process health is fresh, prefer real states from the snapshot.
         cached = await read_public_directory_redis()
         if cached is not None:
-            return cached
+            return cast("PublicUiServices", cached)
     # Loaded only after the Redis short-circuit: a shared inventory needs no bootstrap.
     try:
         catalog = project_site_catalog_v2(load_catalog_snapshot())

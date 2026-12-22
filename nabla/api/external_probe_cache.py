@@ -220,7 +220,7 @@ async def _wait_for_peer(
 def _observe_cache_result(result: ProbeCacheResult) -> ProbeCacheResult:
     """Record only bounded cache metadata derived from internal result fields."""
     if result.metadata.get("cached") is True:
-        layer = result.metadata.get("cache_layer")
+        layer = str(result.metadata.get("cache_layer"))
         outcome = {
             "l1": "l1_hit",
             "redis": "redis_hit",

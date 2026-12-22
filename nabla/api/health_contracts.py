@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from typing import Any
+from typing import Any, cast
 
 from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.engine import Engine
@@ -13,6 +13,7 @@ from nabla.api.platform_health_diagnostics import utc_now as _timestamp
 from nabla.api.runtime_environment import runtime_mode
 from nabla.app_features import AppFeatures, disabled_subsystem_check
 from nabla.utils.environment import env_bool
+from nabla.json_shapes import as_dict
 
 _READINESS_TIMEOUT_SECONDS = 3.0
 # Each deployed runtime uses exactly one database backend (never both):
@@ -98,7 +99,7 @@ async def build_readiness_payload(
     connection attempt and never fail readiness; enabled ones are probed as before.
     """
     selected = features or AppFeatures()
-    postgres_probe = run_in_threadpool(check_postgres_sql, engine) if selected.database else _disabled_check("database")
+    postgres_probe = run_in_threadpool(check_postgres_sql, cast("Engine", engine)) if selected.database else _disabled_check("database")
     redis_probe = check_redis_ping(redis_client) if selected.redis else _disabled_check("redis")
     try:
         async with asyncio.timeout(_READINESS_TIMEOUT_SECONDS):
@@ -180,7 +181,7 @@ def _normalize_optional_uncertainty(
 
 def apply_diagnostic_status(payload: dict[str, Any]) -> dict[str, Any]:
     """Make deep-diagnostic state explicit without changing its HTTP contract."""
-    raw_checks = payload.get("checks") if isinstance(payload.get("checks"), dict) else {}
+    raw_checks = as_dict(payload.get("checks"))
     required = required_dependencies()
     checks = {key: (value if key in required or not isinstance(value, dict) else _normalize_optional_uncertainty(key, value)) for key, value in raw_checks.items()}
     required_failed = any(isinstance(checks.get(key), dict) and checks[key].get("reachable") is False for key in required)
