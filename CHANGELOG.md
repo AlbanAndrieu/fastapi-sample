@@ -1,3 +1,10 @@
+# [1.89.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.88.1...1.89.0) (2026-12-22)
+
+
+### Features
+
+* **agents:** versioned OpenCode deny rules in the V2 permissions format ([#623](https://github.com/AlbanAndrieu/fastapi-sample/issues/623)) ([c09e819](https://github.com/AlbanAndrieu/fastapi-sample/commit/c09e819a4ceaa09eaf68933ad8d0f785f76c7afa))
+
 ## [1.88.1](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.88.0...1.88.1) (2026-12-22)
 
 
