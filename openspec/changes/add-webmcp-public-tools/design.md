@@ -11,7 +11,8 @@ Objectifs : donner à un agent du navigateur ce qu'un visiteur anonyme voit déj
 ## Décisions
 
 - **Détection** : aucun effet si l'API WebMCP est absente ; le nom exact de l'API suit le brouillon au moment de l'implémentation (même détection que le Site).
-- **Sources** : uniquement les routes publiques existantes, à confirmer par la tâche 1.1 — candidates `/api/ui/services`, `/api/site/health/v2`, `/api/site/catalog/v2`, `/api/public-topology`, `/v2/version`.
+- **Sources** : uniquement les routes anonymes existantes, `/api/ui/services` et `/v2/version` (inventaire du 22/12) ; les routes V2 du Site et la topologie publique exigent une clé et restent exclues.
+- **Module** : `nabla/api/assets/api-webmcp.js`, importé dynamiquement par `api-health-entry.js` seulement si `window.toolManager.registerTool` existe.
 - **Anonymat** : `fetch` same-origin, `credentials: "omit"`, `cache: "no-store"` ; une session OWNER ouverte dans l'onglet n'élève jamais la réponse.
 - **Allowlist** : chaque outil retourne une projection explicite (identité `entityRef`, état, version publique) ; jamais `reason` détaillée, observation, sonde, chemin source, IP LAN ou en-tête.
 - **États** : un 401/403/404 donne `unavailable`, jamais `down` (`NOT_RUN`/`DENIED` ≠ `DOWN`).
