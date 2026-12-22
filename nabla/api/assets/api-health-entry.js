@@ -3,6 +3,13 @@
 // operator explicitly asks for full diagnostics.
 import { installPublicServiceOverview } from "./api-public-services.js";
 
+// WebMCP (origin trial) : module chargé seulement si le navigateur l'expose.
+if (typeof window.toolManager?.registerTool === "function") {
+  import("./api-webmcp.js")
+    .then(({ installWebMcpTools }) => installWebMcpTools(window))
+    .catch(() => undefined);
+}
+
 const params = new URLSearchParams(window.location.search);
 const safeMode = params.get("ui_safe") === "1";
 const operatorMode = params.get("operator") === "1";
