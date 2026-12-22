@@ -46,8 +46,33 @@ WEBSOCKET = RoutePolicy(Visibility.INTERNAL, Credential.ACCESS_JWT)
 
 # /api/audit/snapshot : le handler ne sert que les lectures LAN directes (nabla/api/audit_snapshot.py).
 _PUBLIC = frozenset(
-    {"/health", "/livez", "/api/public-homelab/v1", "/api/ui/services", "/api/site/rss/v1", "/api/audit/snapshot"},
+    {
+        "/health",
+        "/livez",
+        "/api/public-homelab/v1",
+        "/api/ui/services",
+        "/api/site/rss/v1",
+        "/api/audit/snapshot",
+        # Coquilles HTML : leurs données passent par des routes protégées.
+        "/",
+        "/api",
+        "/api/topology",
+        # Version seule : lue sans clé par le smoke CI, cron.sh, le smoke Talos et l'alerte de dérive UI.
+        "/api/runtime-version",
+        "/v2/version",
+        # Pings statiques et données d'exemple figées.
+        "/ping",
+        "/v1/ping",
+        "/v1/pong",
+        "/v2/ping",
+        "/api/data",
+        "/favicon.ico",
+        # Flux SSE de rechargement, enregistré seulement en mode debug.
+        "/hot-reload",
+    },
 )
+# Ressources statiques de l'UI (JS/CSS) et éléments d'exemple figés.
+_PUBLIC_READ_PREFIXES = ("/api/assets", "/api/items")
 _DIAGNOSTIC_EXACT = frozenset(
     {
         "/api/homelab-services",  # Retired route: keep denial if accidentally re-registered.
@@ -91,6 +116,39 @@ _PREFIX_POLICIES: tuple[tuple[str, RoutePolicy], ...] = (
     # Workflow LangGraph : appels LLM côté serveur (tokens LiteLLM).
     ("/run", INTERNAL),
     ("/metrics", INTERNAL),
+    # Démos navigateur (notes en base, capteurs Redis/PostgreSQL, outils MCP de démo) :
+    # session SSO du propriétaire ou clé diagnostics, jamais anonymes.
+    ("/notes", DIAGNOSTIC),
+    ("/demo", DIAGNOSTIC),
+    ("/events", DIAGNOSTIC),
+    ("/stream", DIAGNOSTIC),
+    ("/chart-data", DIAGNOSTIC),
+    ("/charts", DIAGNOSTIC),
+    ("/sensor-data", DIAGNOSTIC),
+    ("/stats", DIAGNOSTIC),
+    ("/queue-status", DIAGNOSTIC),
+    # Appels sortants (SSRF de démo vers 169.254.169.254, passerelle, httpbin) et
+    # tâches qui bloquent la boucle (/io_task dort 1 s) ou s'amplifient (/chain).
+    ("/async-data", INTERNAL),
+    ("/external-api", INTERNAL),
+    ("/internal-cloud-api", INTERNAL),
+    ("/gateway", INTERNAL),
+    ("/io_task", INTERNAL),
+    ("/cpu_task", INTERNAL),
+    ("/chain", INTERNAL),
+    ("/profile-me", INTERNAL),
+    ("/error_test", INTERNAL),
+    ("/v1/appwrite", INTERNAL),
+    # Comptes de démo fastapi-users et relais Keycloak (mot de passe) : sans consommateur public,
+    # l'inscription anonyme écrirait en base et /keycloak/login relaierait du bourrage d'identifiants.
+    ("/auth", INTERNAL),
+    ("/users", INTERNAL),
+    ("/keycloak", INTERNAL),
+    # Routes de développement déjà limitées à ENV=dev (require_dev_env) ou au mode debug.
+    ("/test", INTERNAL),
+    ("/ff", INTERNAL),
+    # Journaux et métadonnées d'exécution : loopback en plus (require_loopback), outils MCP avec clé.
+    ("/v1/runtime", INTERNAL),
 )
 
 
@@ -119,7 +177,7 @@ def _http_route_policy(path: str, method: str) -> RoutePolicy:
             return policy
     if path in _DIAGNOSTIC_EXACT or within(path, "/api/homelab") or within(path, "/api/health-board"):
         return DIAGNOSTIC
-    if method in _READ_METHODS and path in _PUBLIC:
+    if method in _READ_METHODS and (path in _PUBLIC or any(within(path, p) for p in _PUBLIC_READ_PREFIXES)):
         return PUBLIC
     return REVIEW
 

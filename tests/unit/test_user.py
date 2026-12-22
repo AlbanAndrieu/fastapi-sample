@@ -1,9 +1,6 @@
 """Test the API."""
 
 import pytest
-from fastapi.testclient import TestClient
-
-from server_app import app
 
 
 @pytest.fixture(autouse=True)
@@ -12,10 +9,7 @@ def _dev_env(monkeypatch):
     monkeypatch.setenv("ENV", "dev")
 
 
-@pytest.fixture(scope="module")
-def test_app():
-    client = TestClient(app)
-    yield client  # testing happens here
+# test_app : fixture partagée de conftest (clés opérationnelles de test).
 
 
 def test_user_current(test_app) -> None:

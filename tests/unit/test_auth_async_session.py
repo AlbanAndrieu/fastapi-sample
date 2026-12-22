@@ -46,7 +46,8 @@ class _AsyncSession:
 
 
 @pytest.fixture
-def client():
+def client(unit_ops_access):
+    # /auth est une route INTERNAL (clé diagnostics) depuis la classification Strix.
     session = _AsyncSession()
 
     async def _override():
@@ -54,7 +55,7 @@ def client():
 
     app.dependency_overrides[get_async_session] = _override
     try:
-        yield TestClient(app, raise_server_exceptions=False), session
+        yield TestClient(app, raise_server_exceptions=False, headers=unit_ops_access), session
     finally:
         app.dependency_overrides.pop(get_async_session, None)
 

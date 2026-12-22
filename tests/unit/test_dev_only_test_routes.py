@@ -13,14 +13,20 @@ client = TestClient(app)
 
 
 @pytest.mark.parametrize("path", ["/test/invalid", "/test/env", "/test/users/current"])
-def test_test_routes_are_404_outside_dev(monkeypatch, path):
+def test_test_routes_are_404_outside_dev(monkeypatch, unit_ops_access, path):
+    # Même avec la clé diagnostics (route INTERNAL), /test reste fermé hors ENV=dev.
     monkeypatch.setenv("ENV", "prod")
-    assert client.get(path).status_code == 404
+    assert client.get(path, headers=unit_ops_access).status_code == 404
 
 
-def test_test_routes_answer_in_dev(monkeypatch):
+def test_test_routes_refuse_anonymous_callers(monkeypatch, unit_ops_access):
     monkeypatch.setenv("ENV", "dev")
-    assert client.get("/test/invalid").status_code == 500
+    assert client.get("/test/invalid").status_code == 401
+
+
+def test_test_routes_answer_in_dev(monkeypatch, unit_ops_access):
+    monkeypatch.setenv("ENV", "dev")
+    assert client.get("/test/invalid", headers=unit_ops_access).status_code == 500
 
 
 def test_pwdlib_hashes_with_argon2_and_still_verifies_bcrypt():
