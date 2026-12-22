@@ -1,3 +1,10 @@
+## [1.90.1](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.90.0...1.90.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* **security:** refuse non-ASCII credentials instead of failing with a 500 ([#633](https://github.com/AlbanAndrieu/fastapi-sample/issues/633)) ([8c9d306](https://github.com/AlbanAndrieu/fastapi-sample/commit/8c9d3064d116a597cc5d81dc01354d309250f6a9))
+
 # [1.90.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.89.3...1.90.0) (2026-12-22)
 
 
