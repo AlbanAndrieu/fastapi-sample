@@ -23,10 +23,12 @@ def _langfuse_client() -> Langfuse:
     host = os.environ.get("LANGFUSE_BASE_URL", "https://cloud.langfuse.com").strip().rstrip("/")
     if not host:
         host = "https://cloud.langfuse.com"
+    # Prompt fetch only: SDK v3+ would otherwise start an OpenTelemetry exporter.
     return Langfuse(
         public_key=os.environ["LANGFUSE_PUBLIC_KEY"].strip(),
         secret_key=os.environ["LANGFUSE_SECRET_KEY"].strip(),
-        host=host,
+        base_url=host,
+        tracing_enabled=False,
     )
 
 

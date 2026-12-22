@@ -2,7 +2,7 @@
   "name": "@AlbanAndrieu/fastapi-sample",
   "description": "FastAPI sample",
   "private": false,
-  "version": "1.88.1",
+  "version": "1.89.2",
   "author": "Alban Andrieu <alban.andrieu@free.fr> (http://albanandrieu.com)",
   "main": "scripts.js",
   "type": "module",
@@ -159,6 +159,10 @@
     "glob@^13.0.0": "^14.0.6",
     "minimatch@^10.0.0": "^11.0.10",
     "semver@>=6.0.0 <6.3.2": "6.3.2",
-    "semver@>=7.0.0 <7.8.6": "7.8.6"
+    "semver@>=7.0.0 <7.8.6": "7.8.6",
+    "mysql2": "^3.25.0",
+    "toml": "^5.0.1",
+    "uuid@<11.1.1": "^11.1.1",
+    "zod@>=4.0.0 <4.6.6": "^4.6.7"
   }
 }
