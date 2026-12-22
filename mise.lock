@@ -411,11 +411,6 @@ url = "https://nodejs.org/dist/v24.22.1/node-v24.22.1-darwin-x64.tar.gz"
 checksum = "sha256:d2046d28c2c3dcd211ac5145c0bf30e2047ef9dfb306693c8c6e2eccd8b95fa5"
 url = "https://nodejs.org/dist/v24.22.1/node-v24.22.1-win-x64.zip"
 
-[[tools.poetry]]
-version = "2.4.1"
-backend = "asdf:poetry"
-specifiers = ["latest"]
-
 [[tools.prek]]
 version = "0.5.10"
 backend = "aqua:j178/prek"
