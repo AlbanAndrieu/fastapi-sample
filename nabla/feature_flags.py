@@ -99,7 +99,7 @@ def get_unleash_client() -> UnleashClient:
             interval=settings.unleash_metrics_interval,
             disabled=settings.unleash_disable_metrics,
         ),
-        # SDK 7 owns the retry count (3); UNLEASH_REQUEST_RETRIES has no equivalent.
+        # SDK 7 owns the retry count (3); it is not configurable.
         transport=RequestsTransport(
             _VerifiedSession(unleash_requests_kwargs(settings)["verify"]),
             timeout=settings.unleash_request_timeout,

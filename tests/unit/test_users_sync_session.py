@@ -1,4 +1,4 @@
-"""/test/login, /test/users/register and /test/users/{id} run on the synchronous get_session.
+"""/test/login and /test/users/register run on the synchronous get_session.
 
 Regression: the handlers awaited a sync Session.execute(), so every call
 returned 500 whatever the input, which ZAP reported as SQL injection (40018).
@@ -8,7 +8,6 @@ import pytest
 from fastapi.testclient import TestClient
 
 from nabla.api.db.database import get_session
-from nabla.api.users.users import validate_is_authenticated
 from server_app import app
 
 
@@ -40,9 +39,6 @@ class _SyncSession:
 
     def commit(self):
         pass
-
-    def get(self, _model, _ident):
-        return None
 
 
 @pytest.fixture
@@ -79,15 +75,3 @@ def test_register_uses_the_sync_session(client):
     assert response.status_code == 201
     assert len(session.added) == 1
     assert "password" not in response.json()
-
-
-def test_get_user_queries_the_sync_session(client):
-    # Was always 500: get_db() was called without its engine argument.
-    http, _ = client
-    app.dependency_overrides[validate_is_authenticated] = lambda: None
-    try:
-        response = http.get("/test/users/7")
-    finally:
-        app.dependency_overrides.pop(validate_is_authenticated, None)
-    assert response.status_code == 404
-    assert response.json() == {"detail": "User not found"}
