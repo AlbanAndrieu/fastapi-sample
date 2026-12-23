@@ -185,11 +185,14 @@ def _register_routers(app: FastAPI, *, debug: bool, features: AppFeatures) -> No
         # OWNER-only (/private/ops): pentest skills on the LiteLLM uncensored group.
         app.include_router(private_pentest.router)
     if features.mcp:
-        from nabla.api import mcp_ops_route, model_security_route
+        from nabla.api import ai_lab_route, mcp_ops_route, model_security_route
 
         app.include_router(mcp_ops_route.router, tags=["mcp-ops"])
         if os.getenv("FASTAPI_RUNTIME_MODE") == "homelab" and os.getenv("MODEL_SECURITY_EVAL_ENABLED") == "true":
             app.include_router(model_security_route.router)
+        # Laboratoire IA synthétique : absent du schéma tant qu'il n'est pas activé.
+        if ai_lab_route.enabled():
+            app.include_router(ai_lab_route.router)
     app.include_router(keycloak.router, tags=["keycloak"])
     if features.database:
         from nabla.api import sensor, users
