@@ -1,3 +1,10 @@
+## [1.91.1](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.91.0...1.91.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* **test:** give each compact pytest run its own log file ([#643](https://github.com/AlbanAndrieu/fastapi-sample/issues/643)) ([18a4c27](https://github.com/AlbanAndrieu/fastapi-sample/commit/18a4c27dc502273acf3ce669af93cec3f47217ea))
+
 # [1.91.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.90.6...1.91.0) (2026-12-23)
 
 
