@@ -1,3 +1,10 @@
+## [1.90.4](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.90.3...1.90.4) (2026-12-23)
+
+
+### Bug Fixes
+
+* **deps:** override css-select 7 to pull domutils 4.1 past its recursion CVEs ([#636](https://github.com/AlbanAndrieu/fastapi-sample/issues/636)) ([1b3fb06](https://github.com/AlbanAndrieu/fastapi-sample/commit/1b3fb066a70503a699dbecbef95b72230007829a))
+
 ## [1.90.3](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.90.2...1.90.3) (2026-12-23)
 
 
