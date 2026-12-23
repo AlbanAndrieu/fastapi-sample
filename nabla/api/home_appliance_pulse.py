@@ -152,7 +152,7 @@ def _pools_section(rows: object) -> dict[str, Any]:
                 },
             },
         )
-    used_values = [cast("float", pool["used_percent"]) for pool in pools if pool["used_percent"] is not None]
+    used_values = [cast(float, pool["used_percent"]) for pool in pools if pool["used_percent"] is not None]
     return {"state": "observed", "pools": pools[:_MAX_LIST], "worst_used_percent": max(used_values) if used_values else None}
 
 

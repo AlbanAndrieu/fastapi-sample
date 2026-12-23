@@ -73,7 +73,7 @@ async def release_lock(client: Redis, key: str, token: str) -> None:
     """Release a lock only when its ownership token still matches."""
     script = "if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) else return 0 end"
     try:
-        await cast("Awaitable[Any]", client.eval(script, 1, f"{LOCK_PREFIX}{key}", token))
+        await cast(Awaitable[Any], client.eval(script, 1, f"{LOCK_PREFIX}{key}", token))
     except Exception as exc:  # pragma: no cover - lock expiry is the safety net.
         logger.debug(
             "external_probe_cache_lock_release_failed",

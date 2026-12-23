@@ -547,7 +547,7 @@ def project_version_report(
         upgrade_action = _lts_upgrade_action(declared, observed, catalog_lts, lts_result)
         candidates = prs_by_file.get(path, [])
         repo = (_image(declared) or _image(observed) or ("", "", ""))[0]
-        exact = [pr for pr in candidates if repo and repo in cast("set[str]", pr["imageRepos"])]
+        exact = [pr for pr in candidates if repo and repo in cast(set[str], pr["imageRepos"])]
         possible = [pr for pr in candidates if not pr["patchKnown"] or not repo]
         declared_repo = (_image(declared) or ("", "", ""))[0]
         compose_source = re.fullmatch(r"apps/[a-z0-9_-]+/compose\.ya?ml", path)

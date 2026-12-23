@@ -120,7 +120,7 @@ def _load_cloudflare_client() -> _CloudflareClientFactory:
         raise RuntimeError(
             "Cloudflare observation requires the official 'cloudflare' Python SDK",
         ) from exc
-    return cast("_CloudflareClientFactory", module.Cloudflare)
+    return cast(_CloudflareClientFactory, module.Cloudflare)
 
 
 def _value(obj: object, name: str, default: Any = None) -> Any:

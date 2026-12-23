@@ -47,4 +47,4 @@ def appwrite_health() -> dict[str, Any]:
     if client is None:
         msg = "APPWRITE_ENDPOINT, APPWRITE_PROJECT_ID, and APPWRITE_API_KEY must be configured."
         raise RuntimeError(msg)
-    return cast("dict[str, Any]", Health(client).get())
+    return cast(dict[str, Any], Health(client).get())

@@ -379,7 +379,7 @@ async def get_metrics():
 @router.get("/queue-status")
 async def queue_status():
     try:
-        length = await cast("Awaitable[int]", redis.llen(REDIS_CHANNEL + REDIS_TASK_QUEUE + REDIS_SENSOR_CHANNEL))
+        length = await cast(Awaitable[int], redis.llen(REDIS_CHANNEL + REDIS_TASK_QUEUE + REDIS_SENSOR_CHANNEL))
     except RedisError as exc:
         raise HTTPException(status_code=503, detail="Event broker unavailable") from exc
     return {"queue_length": length}

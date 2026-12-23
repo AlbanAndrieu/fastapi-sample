@@ -99,7 +99,7 @@ async def build_readiness_payload(
     connection attempt and never fail readiness; enabled ones are probed as before.
     """
     selected = features or AppFeatures()
-    postgres_probe = run_in_threadpool(check_postgres_sql, cast("Engine", engine)) if selected.database else _disabled_check("database")
+    postgres_probe = run_in_threadpool(check_postgres_sql, cast(Engine, engine)) if selected.database else _disabled_check("database")
     redis_probe = check_redis_ping(redis_client) if selected.redis else _disabled_check("redis")
     try:
         async with asyncio.timeout(_READINESS_TIMEOUT_SECONDS):

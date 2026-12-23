@@ -35,7 +35,7 @@ def _bounded_float(
     if isinstance(value, str) and not value.strip():
         return default
     try:
-        parsed = float(cast("Any", value))
+        parsed = float(cast(Any, value))
     except (TypeError, ValueError):
         return default
     if not math.isfinite(parsed):

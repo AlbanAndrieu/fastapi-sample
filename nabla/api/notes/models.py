@@ -143,7 +143,7 @@ async def enqueue_note(note_id, note_type, prompt):
     # note_id = str(uuid4())
     note = {"id": note_id, "type": note_type, "prompt": prompt}
     await cast(
-        "Awaitable[int]",
+        Awaitable[int],
         redis.rpush(REDIS_CHANNEL + REDIS_TASK_QUEUE + REDIS_NOTES_CHANNEL, json.dumps(note)),
     )
     return note_id

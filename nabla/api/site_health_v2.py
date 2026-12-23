@@ -294,7 +294,7 @@ def with_cloud_observations(
                 observations.append(
                     SiteHealthObservationV2(
                         entityRef=entry.entityRef,
-                        state=cast("Any", state),
+                        state=cast(Any, state),
                         source="truenas-relay",
                         freshness="fresh" if fresh else "stale",
                         ageSeconds=age,
@@ -312,7 +312,7 @@ def with_cloud_observations(
             observations.append(
                 SiteHealthObservationV2(
                     entityRef=entry.entityRef,
-                    state=cast("Any", public_state),
+                    state=cast(Any, public_state),
                     source="public-http",
                     freshness="fresh" if entry.entityRef in http_fresh else "stale",
                     ageSeconds=(http_ages or {}).get(entry.entityRef),

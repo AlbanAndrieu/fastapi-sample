@@ -14,8 +14,8 @@ from nabla.config_settings import AzureOpenAiInstance
 
 DEFAULT_CHAT_MODEL = _config_settings.DEFAULT_CHAT_MODEL
 
-_ChatOpenAI = cast("Callable[..., BaseChatModel]", ChatOpenAI)
-_AzureChatOpenAI = cast("Callable[..., BaseChatModel]", AzureChatOpenAI)
+_ChatOpenAI = cast(Callable[..., BaseChatModel], ChatOpenAI)
+_AzureChatOpenAI = cast(Callable[..., BaseChatModel], AzureChatOpenAI)
 
 
 def get_settings():
