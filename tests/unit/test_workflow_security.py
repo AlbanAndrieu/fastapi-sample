@@ -264,3 +264,35 @@ def test_npm_lock_sync_runs_on_package_changes_before_merge() -> None:
 
     assert {"package.json", "package-lock.json"} <= set(trigger["paths"])
     assert any(run.startswith("npm ci --dry-run") for run in runs)
+
+
+# Permissions GitHub App figées par workflow : sans `permission-*`, le jeton hériterait
+# de toutes les permissions de l'installation (F15/F17, tâche OpenSpec 1.2).
+_GITHUB_APP_TOKEN_SCOPES = {
+    "dependabot-auto-merge.yml": {"permission-contents": "write", "permission-pull-requests": "write"},
+    "semantic-release.yml": {"permission-contents": "write", "permission-issues": "write", "permission-pull-requests": "write"},
+    "renovate.yml": {
+        "permission-checks": "write",
+        "permission-contents": "write",
+        "permission-issues": "write",
+        "permission-pull-requests": "write",
+        "permission-statuses": "write",
+        # Renovate met à jour les épingles d'actions dans .github/workflows.
+        "permission-workflows": "write",
+    },
+}
+
+
+def test_github_app_tokens_request_only_pinned_scopes() -> None:
+    seen: dict[str, dict[str, str]] = {}
+    for path in sorted(WORKFLOWS.glob("*.y*ml")):
+        workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
+        for job in (workflow.get("jobs") or {}).values():
+            for step in job.get("steps", []):
+                if "actions/create-github-app-token@" not in step.get("uses", ""):
+                    continue
+                inputs = step.get("with") or {}
+                scopes = {key: value for key, value in inputs.items() if key.startswith("permission-")}
+                assert path.name not in seen, f"{path.name}: un seul jeton GitHub App attendu"
+                seen[path.name] = scopes
+    assert seen == _GITHUB_APP_TOKEN_SCOPES
