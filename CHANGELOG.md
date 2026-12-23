@@ -1,3 +1,10 @@
+# [1.92.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.91.2...1.92.0) (2026-12-23)
+
+
+### Features
+
+* **agents:** pass claims, fastapi-sample pass skill adapter, PT-01 parity ([#645](https://github.com/AlbanAndrieu/fastapi-sample/issues/645)) ([16a1cb1](https://github.com/AlbanAndrieu/fastapi-sample/commit/16a1cb154db6268fe3de72329faf53ec753e1d8b))
+
 ## [1.91.2](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.91.1...1.91.2) (2026-12-23)
 
 
