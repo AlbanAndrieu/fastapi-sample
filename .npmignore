@@ -73,7 +73,6 @@ pyrightconfig.json
 tests/
 notebooks/
 *.ipynb
-test.log.dvc
 traffic_generator.py
 
 # Infrastructure and deployment
