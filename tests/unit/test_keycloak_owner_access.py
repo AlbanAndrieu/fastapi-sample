@@ -117,6 +117,30 @@ def test_keycloak_bearer_opens_owner_routes_only_from_owner_network(identity):
     assert remote.get("/api/homelab/status", headers=bearer).status_code in {401, 403}
 
 
+def test_h16_keycloak_owner_bearer_never_grants_mcp_admin_or_internal_scopes(identity):
+    """H16 1.2 : un jeton owner valide n'ouvre que le scope OWNER, jamais MCP, admin, métriques ou interne."""
+    settings, signed, _seen = identity
+    settings.mcp_ops_key = SecretStr("mcp-only-value")
+    settings.admin_access_key = SecretStr("admin-only-value")
+    settings.metrics_scrape_key = SecretStr("metrics-only-value")
+    app = FastAPI()
+    app.middleware("http")(access_control.operations_access_middleware)
+    paths = ("/mcp", "/v1/mcp/ops/servers", "/admin/config", "/metrics", "/v1/tavily/search", "/run")
+
+    @app.api_route("/{path:path}", methods=["GET", "POST"])
+    def anything(path: str):
+        return {"ok": True}
+
+    client = TestClient(app, client=(OWNER_IP, 53000))
+    bearer = {"Authorization": "Bearer " + signed()}
+    for path in paths:
+        for method in ("GET", "POST"):
+            response = client.request(method, path, headers=bearer)
+            assert response.status_code == 401, (method, path, response.status_code)
+    # Témoin : la vraie clé du scope ouvre bien la route, le refus vient du jeton.
+    assert client.get("/mcp", headers={"X-MCP-Key": "mcp-only-value"}).status_code == 200
+
+
 def _session_app() -> FastAPI:
     app = FastAPI()
     owner_ui_session.register_owner_ui_session_routes(app)
