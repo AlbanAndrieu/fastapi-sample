@@ -14,8 +14,7 @@
 - `AGENT_EXECUTION_MODE=workstation` only with a real checkout and expressly authorized access. Use worktree-specific `uv`, local tests and read-only bounded probes. **Une worktree Git par agent** and separate `.venv`. Never delete a `QG_LOCKED` quality lock.
 - Default to offline runtime diagnostics. Check local build/test capability separately from SSH/LAN access. On SSH denial, keep local checks moving and use the [access triage](docs/agent-execution-playbook.md#ssh-access-triage). Record unavailable runtime evidence as `NOT_RUN` or `DENIED`. `no-GitHub-Actions/no-credit mode` never substitutes for CI or L3.
 - L0: `python3 scripts/agent-task-context.py --task auto`. Only paths/branch/first check, no network. Output limited by `AGENT_CONTEXT_MAX_PATHS` (default 12). Read at most the relevant code + one matching skill + nearest test; read full runbooks only for acceptance.
-- Prefer one coherent change and one targeted L1 test before any broad check. Review bounded *failed* CI job excerpts only, never download entire successful logs repeatedly. Do not spend tokens rereading unchanged roadmap history.
-
+- Each tool call rereads the whole context: batch independent reads, chain edit+L1+diff in one command, log to a file and print only the useful failure. Never poll: use background + notification. One coherent change and targeted L1 first; no successful logs or unchanged roadmap.
 
 ### Agent pass (scheduled or delegated)
 
@@ -45,7 +44,7 @@ In a clean, dedicated worktree, action 1 reads this policy and action 2 **calls 
 | Python tests | `pytest-contract-testing` |
 | Redis / Sentry / DB | `redis-async-lifecycle`, `sentry-workflow`, `supabase-postgres-best-practices` when needed |
 
-Skills live in `.agents/skills/<name>/SKILL.md`, never override safety. Quick route: `just --list`, `just offline-l1`, `just ui-quick`, `just docs-links`. Historical decisions belong in Git, not always-on agent context.
+Skills live in `.agents/skills/<name>/SKILL.md`, never override safety. Quick route: `just --list`, `just offline-l1`, `just ui-quick`, `just docs-links`.
 
 ## Pass-triage integration
 

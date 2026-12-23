@@ -168,6 +168,15 @@ sys.exit(int(os.environ.get('FAKE_JUST_EXIT','0')))
         self.cmd("check", "--gate", "l1", "--wait", "0")
         self.assertEqual((Path(self.env["FAKE_CALLS"])).read_text().count("just test-local-first"), 1)
 
+    def test_wait_comes_from_environment_and_stays_bounded(self) -> None:
+        self.env["FAKE_JUST_SLEEP"] = "0.4"
+        self.env["AGENT_PASS_WAIT"] = str(300)
+        self.assertIn("STATE=PASS", self.cmd("check", "--gate", "l1").stdout)
+        for invalid in ("1801", "-1", "nan", "abc"):
+            with self.subTest(invalid=invalid):
+                self.env["AGENT_PASS_WAIT"] = invalid
+                self.assertEqual(self.cmd("check", "--gate", "l1").returncode, 2)
+
     def test_gates_run_under_mise_when_the_repo_pins_it(self) -> None:
         # Without mise the detached worker misses prek and every L2/L3 failed silently (exit 2).
         self.fake(
