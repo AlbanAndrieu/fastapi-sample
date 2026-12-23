@@ -46,6 +46,9 @@ Application telemetry delivery uses this order:
 2. Otherwise use `SENTRY_DSN`, the configured fallback.
 3. Never derive local self-hosted credentials from the SaaS DSN.
 
+When `SENTRY_DSN` is unset, only a deployed runtime (homelab, FastAPI Cloud or
+another known PaaS) uses the built-in project. A local process sends nothing.
+
 If local Sentry is configured, the **health-board still measures that local
 target**, even when SDK delivery falls back to SaaS. Do not silently show
 the local service as GREEN because the cloud fallback succeeded.
