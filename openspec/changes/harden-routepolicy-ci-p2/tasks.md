@@ -7,9 +7,9 @@
 - [x] 1.2a Exécuter `tests/integration` sur Postgres 16 et Redis éphémères locaux : 18 PASSED, 0 SKIPPED (22/12/2026). La CI reste la référence Postgres 17.
 - [x] 1.2b Rendre `mypy nabla` vert (293 erreurs → 0) et l'exécuter dans la gate locale et la CI Python ; les vrais défauts trouvés sont couverts par `tests/unit/test_sdk_contracts.py`.
 - [ ] 1.2 Joindre les reçus CI mypy et Postgres/Redis PASSED au SHA de la PR (intégrations sautées en Draft).
-- [ ] 1.2c Relever dans `pyproject.toml` les planchers `mcp>=2` et `unleashclient>=7` exigés par le code, avec `uv.lock` ; `UNLEASH_REQUEST_RETRIES` est sans effet depuis le SDK 7 (3 tentatives fixes).
+- [x] 1.2c Relever dans `pyproject.toml` les planchers `mcp>=2` et `unleashclient>=7` exigés par le code, avec `uv.lock` (versions résolues inchangées) ; réglage `UNLEASH_REQUEST_RETRIES` retiré, sans effet depuis le SDK 7 (3 tentatives fixes).
 - [ ] 1.2d Recetter sur l'image déployée un appel MCP sortant (HTTP et stdio) et la lecture d'un flag Unleash.
-- [ ] 1.2e `/test/users/{id}` (développement seul) : accepter un UUID et limiter la lecture au compte de l'appelant, avec test de refus, ou retirer la route.
+- [x] 1.2e `/test/users/{id}` (développement seul) : UUID accepté, lecture limitée au compte de l'appelant ; compte d'autrui et identifiant inconnu donnent le même 404 (`tests/unit/test_users_own_account.py`).
 - [ ] 1.3 Valider la parité /api/public-topology avec contrat Compose sur une révision V2 identique.
 - [ ] 1.4 Profiler avant tout refactoring ; joindre mesures réelles et maintenir rollback des changements.
 

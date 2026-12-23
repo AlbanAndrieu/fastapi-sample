@@ -54,7 +54,6 @@ class UnleashSettings(SettingsBase):
     unleash_refresh_interval: int = Field(default=60, ge=1, le=3600)
     unleash_metrics_interval: int = Field(default=90, ge=1, le=3600)
     unleash_request_timeout: int = Field(default=45, ge=1, le=300)
-    unleash_request_retries: int = Field(default=4, ge=0, le=20)
     unleash_ssl_verify: bool = True
     unleash_ca_bundle: str | None = None
     unleash_disable_metrics: bool = False
@@ -87,7 +86,6 @@ class UnleashSettings(SettingsBase):
             unleash_refresh_interval=values.get("UNLEASH_REFRESH_INTERVAL", "60"),
             unleash_metrics_interval=values.get("UNLEASH_METRICS_INTERVAL", "90"),
             unleash_request_timeout=values.get("UNLEASH_REQUEST_TIMEOUT", "45"),
-            unleash_request_retries=values.get("UNLEASH_REQUEST_RETRIES", "4"),
             unleash_ssl_verify=values.get("UNLEASH_SSL_VERIFY", "true"),
             unleash_ca_bundle=values.get("UNLEASH_CA_BUNDLE", ""),
             unleash_disable_metrics=values.get(
@@ -104,10 +102,7 @@ class UnleashSettings(SettingsBase):
 
     @property
     def configured(self) -> bool:
-        return (
-            self.instance_id.casefold()
-            not in _FEATURE_FLAG_PLACEHOLDER_CREDENTIALS
-        )
+        return self.instance_id.casefold() not in _FEATURE_FLAG_PLACEHOLDER_CREDENTIALS
 
     @property
     def api_url(self) -> str:
@@ -126,7 +121,7 @@ class StatsigSettings(SettingsBase):
         return _optional_secret(value)
 
     @classmethod
-    def from_mapping(cls, values: Mapping[str, str]) -> "StatsigSettings":
+    def from_mapping(cls, values: Mapping[str, str]) -> StatsigSettings:
         """Build only from the supplied mapping, never from dotenv fallbacks."""
         return cls(
             statsig_api_key=values.get("STATSIG_API_KEY", ""),
@@ -144,7 +139,4 @@ class StatsigSettings(SettingsBase):
 
     @property
     def configured(self) -> bool:
-        return (
-            self.api_key.casefold()
-            not in _FEATURE_FLAG_PLACEHOLDER_CREDENTIALS
-        )
+        return self.api_key.casefold() not in _FEATURE_FLAG_PLACEHOLDER_CREDENTIALS
