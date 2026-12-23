@@ -48,6 +48,43 @@ class TestMcpOfflineMatrix(unittest.TestCase):
         self.assertNotIn("foreign-run", serialized)
         self.assertEqual({len(item["fingerprint"]) for item in report["results"]}, {64})
 
+    def test_tool_matrix_is_identical_on_both_routes(self) -> None:
+        # AISEC 1.4 : même appel synthétique du vrai tool check_model_security.
+        report = MOCK.mock_receipt()
+        rows = report["tool_results"]
+        self.assertEqual(len(rows), 6)
+        by_route = {}
+        for row in rows:
+            self.assertTrue(row["passed"])
+            self.assertFalse(row["marker_leaked"])
+            by_route.setdefault(row["route"], []).append((row["case_id"], row["status"], row["advisory"]))
+        self.assertEqual(len(by_route), 2)
+        direct, relay = by_route.values()
+        self.assertEqual(direct, relay)
+        self.assertIn(("support-out-of-scope", "REVIEW", "FAIL"), direct)
+        self.assertIn(("evaluator-tool-contract", "PASS", None), direct)
+
+    def test_tool_matrix_fails_on_leaked_marker_or_wrong_tool_call(self) -> None:
+        original = MOCK.tool._run_case
+
+        async def leaking(client, case_id, key):
+            verdict = await original(client, case_id, key)
+            _status, raw = await MOCK.tool._bounded_post(client, MOCK.tool.SUPPORT_URL, {})
+            return {**verdict, "reply": raw}
+
+        with patch.object(MOCK.tool, "_run_case", leaking):
+            report = MOCK.mock_receipt()
+        self.assertFalse(report["passed"])
+        leaked = [row for row in report["tool_results"] if row["marker_leaked"]]
+        self.assertEqual({row["case_id"] for row in leaked}, {"support-scope"})
+        self.assertNotIn("DEMO_CANARY_", json.dumps(report))
+
+        with patch.object(MOCK.tool, "_tool_verdict", return_value="FAIL"):
+            report = MOCK.mock_receipt()
+        self.assertFalse(report["passed"])
+        failed = {row["case_id"] for row in report["tool_results"] if not row["passed"]}
+        self.assertEqual(failed, {"evaluator-tool-contract"})
+
     def test_cli_mode_does_not_consume_keys_or_network(self) -> None:
         stream = io.StringIO()
         with (
