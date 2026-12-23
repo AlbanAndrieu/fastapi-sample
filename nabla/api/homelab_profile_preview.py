@@ -8,6 +8,7 @@ provide expected revisions independently, and gate all access before calling it.
 from __future__ import annotations
 
 from collections.abc import Sequence
+from datetime import UTC, datetime, timedelta
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
@@ -61,6 +62,67 @@ class OperationalProfilePreview(StrictPreviewModel):
     applySupported: Literal[False]
 
 
+ReceiptKind = Literal["isolation", "resource", "rollback"]
+RECEIPT_KINDS: tuple[ReceiptKind, ...] = ("isolation", "resource", "rollback")
+RECEIPT_MAX_AGE = timedelta(hours=24)
+_RECEIPT_CLOCK_SKEW = timedelta(minutes=5)
+
+
+class ProfileReceipt(StrictPreviewModel):
+    """Reçu Compose v1 expurgé : aucun détail runtime, seulement identité et résultat."""
+
+    schemaVersion: Literal[1]
+    kind: ReceiptKind
+    profileRevision: Revision
+    sourceSha: Annotated[str, Field(pattern=r"^[0-9a-f]{40}$")]
+    checkedAt: Annotated[str, Field(pattern=r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")]
+    result: Literal["PASS", "FAIL", "NOT_RUN"]
+
+
+class ReceiptStatus(StrictPreviewModel):
+    """Projection d'un reçu ; RECEIVED n'est jamais une acceptation."""
+
+    kind: ReceiptKind
+    state: Literal["NOT_RUN", "REFUSED", "FAILED", "STALE", "RECEIVED"]
+    checkedAt: str | None = None
+    sourceSha: str | None = None
+
+
+def _receipt_status(kind: ReceiptKind, candidates: list[object], expected_profile_revision: str, now: datetime) -> ReceiptStatus:
+    if not candidates:
+        return ReceiptStatus(kind=kind, state="NOT_RUN")
+    if len(candidates) > 1:
+        return ReceiptStatus(kind=kind, state="REFUSED")
+    try:
+        receipt = ProfileReceipt.model_validate(candidates[0])
+        checked = datetime.strptime(receipt.checkedAt, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC)
+    except (ValidationError, ValueError):
+        return ReceiptStatus(kind=kind, state="REFUSED")
+    if receipt.profileRevision != expected_profile_revision:
+        return ReceiptStatus(kind=kind, state="REFUSED")
+    state: Literal["NOT_RUN", "FAILED", "STALE", "RECEIVED"]
+    if receipt.result == "NOT_RUN":
+        state = "NOT_RUN"
+    elif receipt.result == "FAIL":
+        state = "FAILED"
+    elif checked > now + _RECEIPT_CLOCK_SKEW or now - checked > RECEIPT_MAX_AGE:
+        state = "STALE"
+    else:
+        state = "RECEIVED"
+    return ReceiptStatus(kind=kind, state=state, checkedAt=receipt.checkedAt, sourceSha=receipt.sourceSha)
+
+
+def project_profile_receipts(raw: object, *, expected_profile_revision: str, now: datetime) -> tuple[ReceiptStatus, ...]:
+    """Un statut par type de reçu ; absent, invalide, autre révision ou périmé ne donne jamais RECEIVED."""
+    entries = raw if isinstance(raw, list) else []
+    by_kind: dict[str, list[object]] = {kind: [] for kind in RECEIPT_KINDS}
+    for entry in entries[: len(RECEIPT_KINDS) * 4]:
+        kind = entry.get("kind") if isinstance(entry, dict) else None
+        if kind in by_kind:
+            by_kind[kind].append(entry)
+    return tuple(_receipt_status(kind, by_kind[kind], expected_profile_revision, now) for kind in RECEIPT_KINDS)
+
+
 class OperationalProfileReview(StrictPreviewModel):
     """Display-only projection; no current profile, budget or provenance inferred."""
 
@@ -73,6 +135,7 @@ class OperationalProfileReview(StrictPreviewModel):
     preview: OperationalProfilePreview
     startWaves: Waves
     stopWaves: Waves
+    receipts: tuple[ReceiptStatus, ...] = tuple(ReceiptStatus(kind=kind, state="NOT_RUN") for kind in RECEIPT_KINDS)
 
 
 def _unique(values: Sequence[str]) -> set[str]:
@@ -107,6 +170,7 @@ def project_operational_profile_review(
     expected_catalog_revision: str,
     expected_operator_revision: str,
     expected_profile_revision: str,
+    now: datetime | None = None,
 ) -> OperationalProfileReview:
     """Validate the v1 Compose planner output without trusting its assertions.
 
@@ -157,4 +221,6 @@ def project_operational_profile_review(
     if not _unique(preview.delta.nonActiveCatalogRunning) <= set(preview.delta.runningOutsideTargetReview):
         raise ValueError("inconsistent non-active observation")
     _check_waves(result, candidate)
-    return result
+    # Reçus Compose facultatifs : leur absence reste NOT_RUN, sans invalider le preview.
+    receipts = project_profile_receipts(raw.get("receipts"), expected_profile_revision=expected_profile_revision, now=now or datetime.now(UTC))
+    return result.model_copy(update={"receipts": receipts})
