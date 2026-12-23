@@ -1,3 +1,10 @@
+## [1.90.6](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.90.5...1.90.6) (2026-12-23)
+
+
+### Bug Fixes
+
+* **security:** send no Sentry telemetry from local runs by default ([#638](https://github.com/AlbanAndrieu/fastapi-sample/issues/638)) ([1ee040b](https://github.com/AlbanAndrieu/fastapi-sample/commit/1ee040bb789f6c8f691069e3e266a83a00235b3a))
+
 ## [1.90.5](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.90.4...1.90.5) (2026-12-23)
 
 
