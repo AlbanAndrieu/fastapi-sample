@@ -1,3 +1,10 @@
+## [1.90.2](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.90.1...1.90.2) (2026-12-23)
+
+
+### Performance Improvements
+
+* **agents:** attente de porte sans relance et contexte racine réduit ([#634](https://github.com/AlbanAndrieu/fastapi-sample/issues/634)) ([20cf790](https://github.com/AlbanAndrieu/fastapi-sample/commit/20cf7907266ff27fc9e31ce774e7efd4cdb9af8c))
+
 ## [1.90.1](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.90.0...1.90.1) (2026-12-22)
 
 
