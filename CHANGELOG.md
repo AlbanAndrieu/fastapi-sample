@@ -1,3 +1,10 @@
+# [1.91.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.90.6...1.91.0) (2026-12-23)
+
+
+### Features
+
+* **agents:** let passes deliver code without runtime access or owner answers ([#640](https://github.com/AlbanAndrieu/fastapi-sample/issues/640)) ([47d2a2f](https://github.com/AlbanAndrieu/fastapi-sample/commit/47d2a2f4cea6569e9e7a49c8c59b5aa3407ad42a))
+
 ## [1.90.6](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.90.5...1.90.6) (2026-12-23)
 
 
