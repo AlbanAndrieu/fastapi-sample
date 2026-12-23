@@ -192,8 +192,9 @@ def owner_cookie_write_allowed(request: Request) -> bool:
     )
 
 
-def _session_login_denial(request: Request, settings: object, secret: str | None) -> Response | None:
-    """Refus de POST /api/ui/session, dans l'ordre : configuration, origine, réseau, clé."""
+def _session_login_secret(request: Request, settings: object) -> Response | str:
+    """Secret de signature si POST /api/ui/session est autorisé, sinon refus : configuration, origine, réseau, clé."""
+    secret = _secret(settings)
     if not secret:
         return JSONResponse(
             {"detail": "Operator authentication not configured", "code": "unconfigured"},
@@ -222,14 +223,14 @@ def _session_login_denial(request: Request, settings: object, secret: str | None
             status_code=401,
             headers=_DENY_HEADERS,
         )
-    return None
+    return secret
 
 
 def renewed_owner_cookie(token: str | None, settings: object, *, now: int | None = None) -> str | None:
     """Cookie réémis à mi-vie pour une session active ; None s'il n'y a rien à renouveler."""
     current = int(time.time()) if now is None else now
     secret = _secret(settings)
-    if not secret or not owner_cookie_valid(token, settings, now=current):
+    if not secret or not token or not owner_cookie_valid(token, settings, now=current):
         return None
     issued, expiry = (int(part) for part in token.split(".")[:2])
     if expiry - current > SESSION_SECONDS // 2 or expiry >= issued + MAX_SESSION_SECONDS:
@@ -251,22 +252,21 @@ def register_owner_ui_session_routes(app: FastAPI) -> None:
     async def session_status(request: Request) -> JSONResponse:
         settings = get_settings()
         cloudflare = await cloudflare_ui_owner(request, settings)
-        payload = {"authenticated": owner_ui_authenticated(request, settings)}
+        authenticated = owner_ui_authenticated(request, settings)
+        payload: dict[str, bool | str] = {"authenticated": authenticated}
         if cloudflare:
             payload["provider"] = "cloudflare_access"
         if public_diagnostics_readonly_enabled():
             payload["readOnlyDiagnostics"] = True
         response = JSONResponse(payload, headers=_DENY_HEADERS)
-        _renew_owner_cookie(request, response, settings, authenticated=payload["authenticated"])
+        _renew_owner_cookie(request, response, settings, authenticated=authenticated)
         return response
 
     @app.post("/api/ui/session", include_in_schema=False)
-    async def session_login(request: Request) -> JSONResponse:
-        settings = get_settings()
-        secret = _secret(settings)
-        denial = _session_login_denial(request, settings, secret)
-        if denial is not None:
-            return denial
+    async def session_login(request: Request) -> Response:
+        secret = _session_login_secret(request, get_settings())
+        if isinstance(secret, Response):
+            return secret
         response = JSONResponse({"authenticated": True}, headers=_DENY_HEADERS)
         response.set_cookie(
             COOKIE_NAME,
@@ -309,13 +309,14 @@ def register_owner_ui_session_routes(app: FastAPI) -> None:
     register_keycloak_owner_login_routes(app)
 
 
-def _keycloak_login_denial(request: Request, settings: object) -> Response | None:
-    """Refus communs au login et au callback : configuration puis réseau owner."""
-    if not _secret(settings) or not keycloak_owner_enabled() or _redirect_uri(request) is None:
+def _keycloak_login_context(request: Request, settings: object) -> Response | tuple[str, str]:
+    """(secret, redirect_uri), ou refus commun au login et au callback : configuration puis réseau owner."""
+    secret, redirect_uri = _secret(settings), _redirect_uri(request)
+    if not secret or not keycloak_owner_enabled() or redirect_uri is None:
         return JSONResponse({"detail": "Keycloak owner login not configured", "code": "unconfigured"}, status_code=503, headers=_DENY_HEADERS)
     if not owner_source_permitted(request.scope, settings):
         return JSONResponse({"detail": "Owner network not authorized", "code": "source_unverified"}, status_code=403, headers=_DENY_HEADERS)
-    return None
+    return secret, redirect_uri
 
 
 async def _exchange_code(issuer: str, code: str, redirect_uri: str, verifier: str) -> str:
@@ -338,17 +339,17 @@ def register_keycloak_owner_login_routes(app: FastAPI) -> None:
 
     @app.get("/api/ui/session/keycloak/login", include_in_schema=False)
     async def keycloak_login(request: Request) -> Response:
-        settings = get_settings()
-        denial = _keycloak_login_denial(request, settings)
-        if denial is not None:
-            return denial
+        context = _keycloak_login_context(request, get_settings())
+        if isinstance(context, Response):
+            return context
+        secret, redirect_uri = context
         issuer, _clients, _subjects = keycloak_owner_settings()
         state, verifier = secrets.token_urlsafe(24), secrets.token_urlsafe(48)
         challenge = base64.urlsafe_b64encode(sha256(verifier.encode("ascii")).digest()).rstrip(b"=").decode("ascii")
         params = {
             "response_type": "code",
             "client_id": BROWSER_CLIENT_ID,
-            "redirect_uri": _redirect_uri(request),
+            "redirect_uri": redirect_uri,
             "scope": "openid",
             "state": state,
             "code_challenge": challenge,
@@ -362,7 +363,7 @@ def register_keycloak_owner_login_routes(app: FastAPI) -> None:
         # Lax : le retour depuis Keycloak est une navigation inter-sites de premier niveau.
         response.set_cookie(
             KEYCLOAK_LOGIN_COOKIE,
-            _login_cookie(_secret(settings), state, verifier),
+            _login_cookie(secret, state, verifier),
             max_age=KEYCLOAK_LOGIN_SECONDS,
             secure=True,
             httponly=True,
@@ -373,24 +374,23 @@ def register_keycloak_owner_login_routes(app: FastAPI) -> None:
 
     @app.get(_CALLBACK_PATH, include_in_schema=False)
     async def keycloak_callback(request: Request) -> Response:
-        settings = get_settings()
-        denial = _keycloak_login_denial(request, settings)
-        if denial is not None:
-            return denial
+        context = _keycloak_login_context(request, get_settings())
+        if isinstance(context, Response):
+            return context
+        secret, redirect_uri = context
         if request.query_params.get("error"):
             # Refus ou annulation côté Keycloak/IdP (H16) : retour à la page owner pour réessayer,
             # sans relayer le détail de l'erreur ni ouvrir de session.
             retry = RedirectResponse("/api?operator=1&ui_full=1&owner_login=retry", status_code=303, headers=_DENY_HEADERS)
             retry.delete_cookie(KEYCLOAK_LOGIN_COOKIE, secure=True, httponly=True, samesite="lax", path="/")
             return retry
-        secret = _secret(settings)
         values = _login_cookie_values(request.cookies.get(KEYCLOAK_LOGIN_COOKIE), secret)
         code = request.query_params.get("code", "")
         if values is None or not code or len(code) > 4096 or not secrets_match(request.query_params.get("state", ""), values[0]):
             return JSONResponse({"detail": "Unauthorized"}, status_code=401, headers=_DENY_HEADERS)
         issuer, _clients, _subjects = keycloak_owner_settings()
         try:
-            access_token = await _exchange_code(issuer, code, _redirect_uri(request), values[1])
+            access_token = await _exchange_code(issuer, code, redirect_uri, values[1])
             await verify_keycloak_owner_token(access_token)
         except (httpx.HTTPError, ValueError, AttributeError, OwnerConfigError, OwnerKeysUnavailable):
             return JSONResponse({"detail": "Owner identity provider unavailable"}, status_code=503, headers=_DENY_HEADERS)

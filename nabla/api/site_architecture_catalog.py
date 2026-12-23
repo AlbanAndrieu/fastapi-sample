@@ -257,7 +257,7 @@ async def _download_catalog_v2() -> Any:
 @lru_cache(maxsize=1)
 def load_catalog_snapshot() -> dict[str, Any]:
     """Packaged last-known-good entities.json, verified like the remote source."""
-    raw = json.loads(CATALOG_SNAPSHOT_PATH.read_text(encoding="utf-8"))
+    raw: dict[str, Any] = json.loads(CATALOG_SNAPSHOT_PATH.read_text(encoding="utf-8"))
     project_site_catalog_v2(raw)
     return raw
 

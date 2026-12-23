@@ -110,8 +110,8 @@ def _adopt_shared_entries(
     for envelope in shared_entries:
         if not isinstance(envelope, dict):
             continue
-        service_id = envelope.get("service_id")
-        service = catalog.get(service_id) if isinstance(service_id, str) else None
+        service_id = str(envelope.get("service_id") or "")
+        service = catalog.get(service_id)
         row = envelope.get("row")
         observed_at = envelope.get("observed_at")
         if service is None or not isinstance(row, dict) or not isinstance(observed_at, str):

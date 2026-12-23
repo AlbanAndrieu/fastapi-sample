@@ -35,14 +35,15 @@ router = APIRouter()
 REDIS_AUTH = os.environ.get("REDIS_AUTH", "")
 
 
-def get_redis_client(url: str) -> Redis | None:
+def get_redis_client(url: str) -> Redis:
     """Create the async client; connectivity is checked by the health probe."""
-    return Redis.from_url(
+    created: Redis = Redis.from_url(
         url,
         password=REDIS_AUTH or None,
         decode_responses=True,
         max_connections=int(os.environ.get("REDIS_MAX_CONNECTIONS", "10")),
     )
+    return created
 
 
 redis_client = get_redis_client(REDIS_URL)

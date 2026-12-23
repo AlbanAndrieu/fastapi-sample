@@ -132,7 +132,7 @@ def protected_route_only_jwt(user: Annotated[User, Depends(current_active_user)]
 
 
 async def validate_is_authenticated(
-    current_user: current_active_user,
+    current_user: Annotated[User, Depends(current_active_user)],
 ) -> User:
     """
     This just returns as the CurrentUserDep dependency already throws if there is an issue with the auth token.

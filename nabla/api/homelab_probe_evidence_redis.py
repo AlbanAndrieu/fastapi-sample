@@ -72,7 +72,7 @@ def _client() -> Any | None:
 
 def _safe_row(row: dict[str, Any]) -> dict[str, Any]:
     """Strip non-primitive fields and constrain status/health vocabulary."""
-    safe = {}
+    safe: dict[str, Any] = {}
     for field in _FIELDS:
         value = row.get(field)
         if value is None or isinstance(value, (bool, int)):

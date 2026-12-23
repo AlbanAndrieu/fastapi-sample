@@ -65,7 +65,7 @@ def mark_not_deployed(rows: list[dict[str, Any]], services: Iterable[CatalogRout
     """F14 (16/11): a planned or disabled App that does not answer is not deployed, never an outage."""
     lifecycle = {service.service_id: service.lifecycle for service in services if service.lifecycle in NOT_DEPLOYED_LIFECYCLES}
     for row in rows:
-        state = lifecycle.get(row.get("id"))
+        state = lifecycle.get(str(row.get("id")))
         if state is None:
             continue
         row["lifecycle"] = state

@@ -11,6 +11,7 @@ from typing import Any, Literal
 import httpx
 from pydantic import ValidationError
 
+from nabla.api.edge_provider import pfsense_retired
 from nabla.api.external_probe_cache import get_or_refresh_probe
 from nabla.api.provider_probe_policies import (
     PFSENSE_POSTURE_CACHE_POLICY as _PFSENSE_POSTURE_CACHE_POLICY,
@@ -44,6 +45,7 @@ from nabla.settings.homelab import (
     pfsense_invalid_configuration_variables,
     pfsense_posture_environment_variables,
 )
+from nabla.json_shapes import as_dict
 
 logger = logging.getLogger(__name__)
 
@@ -293,7 +295,7 @@ async def _observe_posture_origin_bounded(
                 outcome="failure",
                 duration_seconds=system_elapsed_seconds,
             )
-            observations = {"system": exc}
+            observations: dict[str, Any] = {"system": exc}
         else:
             system_elapsed_seconds = max(
                 0.0,
@@ -435,7 +437,6 @@ async def observe_pfsense_dns_posture(
     settings: PfSenseDNSSettings | None = None,
 ) -> dict[str, Any]:
     """Return cached posture plus egress-specific Snort/PF evidence."""
-    from nabla.api.edge_provider import pfsense_retired
     if pfsense_retired():
         return {
             **transport_only_posture(
@@ -498,7 +499,7 @@ async def observe_pfsense_dns_posture(
     return _reachable_posture(posture, common, truenas_hosts=truenas_hosts)
 
 
-def _unauthenticated_filters(ingress: dict[str, Any]) -> dict[str, Any]:
+def _unauthenticated_filters(ingress: dict[str, Any]) -> list[dict[str, str]]:
     """Security-filter evidence when no authenticated posture read happened."""
     return _security_filter_observations(
         None,
@@ -517,7 +518,7 @@ def _reachable_posture(
     """Derive the resolver policy verdict from a reachable posture observation."""
     services = common["services"]
     services_observed = common["services_observed"]
-    resolver = posture.get("resolver") if isinstance(posture.get("resolver"), dict) else {}
+    resolver = as_dict(posture.get("resolver"))
     forwarding = _optional_bool(resolver.get("forwarding"))
     upstreams = tuple(str(value) for value in posture.get("upstreams", []))
     independent, truenas_only = _independent_from_truenas(

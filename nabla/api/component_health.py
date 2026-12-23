@@ -17,6 +17,7 @@ from nabla.api.homelab_health import build_homelab_health_payload
 from nabla.api.platform_health import check_cloudflare_tunnels, get_pfsense_api_snapshot
 from nabla.api.edge_provider import pfsense_retired
 from nabla.api.freebox_health import check_freebox_api
+from nabla.json_shapes import as_dict
 
 CORE_COMPONENT_KEYS = ("postgres", "redis", "supabase")
 CRITICAL_INFRA_COMPONENT_KEYS = ("unbound",)
@@ -36,7 +37,7 @@ def truenas_component(snapshot: dict[str, Any]) -> dict[str, Any]:
     if truenas.get("skipped") is True:
         return {"reachable": None, "skipped": True, "state": "unknown", "reason": truenas.get("reason")}
     state = str(truenas.get("state") or "unknown")
-    public = truenas.get("public") if isinstance(truenas.get("public"), dict) else {}
+    public = as_dict(truenas.get("public"))
     internal = truenas.get("internal") if isinstance(truenas.get("internal"), dict) else None
     api = truenas.get("api") if isinstance(truenas.get("api"), dict) else None
     return {
@@ -65,7 +66,7 @@ def pfsense_unbound_component(snapshot: dict[str, Any]) -> dict[str, Any]:
 
     configured = dns.get("configured")
     policy_state = str(dns.get("policy_state") or "unknown")
-    resolver = dns.get("resolver") if isinstance(dns.get("resolver"), dict) else {}
+    resolver = as_dict(dns.get("resolver"))
     result: dict[str, Any] = {
         "reachable": None,
         "state": policy_state,

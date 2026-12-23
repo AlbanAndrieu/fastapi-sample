@@ -1,3 +1,10 @@
+## [1.90.3](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.90.2...1.90.3) (2026-12-23)
+
+
+### Bug Fixes
+
+* repair SDK calls hidden by mocks and make mypy a gate ([#635](https://github.com/AlbanAndrieu/fastapi-sample/issues/635)) ([60370b4](https://github.com/AlbanAndrieu/fastapi-sample/commit/60370b44e43fdc8fa424fc59e4f42f35846486d9))
+
 ## [1.90.2](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.90.1...1.90.2) (2026-12-23)
 
 

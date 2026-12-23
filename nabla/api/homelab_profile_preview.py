@@ -7,6 +7,7 @@ provide expected revisions independently, and gate all access before calling it.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
@@ -74,7 +75,7 @@ class OperationalProfileReview(StrictPreviewModel):
     stopWaves: Waves
 
 
-def _unique(values: list[str]) -> set[str]:
+def _unique(values: Sequence[str]) -> set[str]:
     result = set(values)
     if len(result) != len(values):
         raise ValueError("duplicate profile preview identity")
@@ -89,6 +90,15 @@ def _disjoint(*groups: list[str]) -> set[str]:
             raise ValueError("overlapping profile preview groups")
         result.update(members)
     return result
+
+
+def _check_waves(result: OperationalProfileReview, candidate: set[str]) -> None:
+    """No wave is a command; it must cover the exact candidate once and reverse canonically."""
+    # Validate total size before constructing the flattened set.
+    if sum(map(len, result.startWaves)) != len(candidate) or sum(map(len, result.stopWaves)) != len(candidate):
+        raise ValueError("invalid profile wave size")
+    if _disjoint(*result.startWaves) != candidate or result.stopWaves != [list(reversed(wave)) for wave in reversed(result.startWaves)]:
+        raise ValueError("inconsistent profile waves")
 
 
 def project_operational_profile_review(
@@ -120,11 +130,13 @@ def project_operational_profile_review(
     # All other metadata fields are versioned and validated, including unknowns.
     try:
         preview = OperationalProfilePreview.model_validate({key: value for key, value in source.items() if key != "profile"})
-        result = OperationalProfileReview.model_validate({
-            "preview": preview,
-            "startWaves": raw.get("start_waves"),
-            "stopWaves": raw.get("stop_waves"),
-        })
+        result = OperationalProfileReview.model_validate(
+            {
+                "preview": preview,
+                "startWaves": raw.get("start_waves"),
+                "stopWaves": raw.get("stop_waves"),
+            },
+        )
     except ValidationError:
         raise ValueError("invalid private profile preview") from None
     expected = (expected_catalog_revision, expected_operator_revision, expected_profile_revision)
@@ -144,10 +156,5 @@ def project_operational_profile_review(
         raise ValueError("inconsistent unmapped observation")
     if not _unique(preview.delta.nonActiveCatalogRunning) <= set(preview.delta.runningOutsideTargetReview):
         raise ValueError("inconsistent non-active observation")
-    # No wave is a command; it must cover the exact candidate once and reverse
-    # canonically. Validate total size before constructing the flattened set.
-    if sum(map(len, result.startWaves)) != len(candidate) or sum(map(len, result.stopWaves)) != len(candidate):
-        raise ValueError("invalid profile wave size")
-    if _disjoint(*result.startWaves) != candidate or result.stopWaves != [list(reversed(wave)) for wave in reversed(result.startWaves)]:
-        raise ValueError("inconsistent profile waves")
+    _check_waves(result, candidate)
     return result

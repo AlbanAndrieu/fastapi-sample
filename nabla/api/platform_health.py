@@ -15,7 +15,9 @@ from nabla.api.cloudflare_health import (
     get_cloudflare_tunnels_snapshot,
     reset_cloudflare_api_cache,
 )
+from nabla.api.edge_provider import pfsense_retired
 from nabla.api.external_probe_cache import ProbeCacheResult, get_or_refresh_probe, reset_probe_cache
+from nabla.api.freebox_health import check_freebox_api
 from nabla.api.platform_health_diagnostics import (
     http_error_kind as _http_error_kind,
     pfsense_failure_stage as _pfsense_failure_stage,
@@ -322,8 +324,8 @@ def _cache_with_stale_evidence(cached: ProbeCacheResult) -> dict[str, Any]:
     current_failure = value.get("reachable") is False
     current_unconfirmed = value.get("status_confirmed") is False and not policy_disabled
     stale_refresh = cached.metadata.get("stale") is True
-    use_last_good = (current_failure or current_unconfirmed or stale_refresh) and cached.last_good is not None
-    if use_last_good:
+    use_last_good = current_failure or current_unconfirmed or stale_refresh
+    if use_last_good and cached.last_good is not None:
         current_warning = value.get("warning")
         value = {
             **cached.last_good,
@@ -353,8 +355,6 @@ def _pfsense_provider_success(value: dict[str, Any]) -> bool:
 
 async def get_pfsense_api_snapshot() -> dict[str, Any]:
     """Use L1/Redis L2 cache and stale-last-good for pfSense liveness."""
-    from nabla.api.edge_provider import pfsense_retired
-
     if pfsense_retired():
         return {**_pfsense_probes_disabled_result(), "reason": "pfSense retired; Freebox is the active network edge"}
     cached = await get_or_refresh_probe(
@@ -381,9 +381,7 @@ async def enrich_optional_platform_checks(payload: dict[str, Any]) -> dict[str, 
     checks = dict(payload.get("checks") or {})
     checks["cloudflare"] = cloudflare
     checks["pfsense"] = pfsense
-    from nabla.api.edge_provider import pfsense_retired
     if pfsense_retired():
-        from nabla.api.freebox_health import check_freebox_api
         checks["freebox"] = await check_freebox_api()
     return {**payload, "checks": checks}
 

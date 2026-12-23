@@ -53,7 +53,7 @@ def _skill_files(names: tuple[str, ...]) -> dict[str, Any]:
     return {f"{_SKILLS_SOURCE}{name}/SKILL.md": create_file_data((_SKILLS_DIR / name / "SKILL.md").read_text(encoding="utf-8")) for name in names}
 
 
-def _mcp_clients_signature() -> tuple[tuple[str, str, tuple[str, ...], bool], ...]:
+def _mcp_clients_signature() -> tuple[tuple[str, str | None, tuple[str, ...], bool], ...]:
     """Stable signature so the deep agent is rebuilt when MCP client definitions change."""
     from nabla.config_settings import get_settings  # noqa: PLC0415
 

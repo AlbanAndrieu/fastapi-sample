@@ -80,8 +80,8 @@ def _required_dependency_cycles(
     nodes = set(required)
     for relations in required.values():
         nodes.update(relation.target for relation in relations)
-    graph = {node: set() for node in nodes}
-    reverse = {node: set() for node in nodes}
+    graph: dict[str, set[str]] = {node: set() for node in nodes}
+    reverse: dict[str, set[str]] = {node: set() for node in nodes}
     for source, relations in required.items():
         for relation in relations:
             graph[source].add(relation.target)

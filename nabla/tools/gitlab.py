@@ -3,7 +3,7 @@ import os
 
 import requests
 
-from nabla.utils.email import conf
+from nabla.utils.email import MAIL_FROM
 
 # Your GitLab personal access token
 ACCESS_TOKEN = getpass.getpass("ACCESS_TOKEN: ")
@@ -11,7 +11,7 @@ ACCESS_TOKEN = getpass.getpass("ACCESS_TOKEN: ")
 # Base URL of your GitLab instance (use 'https://gitlab.com' for GitLab.com)
 GITLAB_URL = os.environ.get("GITLAB_URL", "https://gitlab.com")
 GITLAB_ACCESS_TOKEN = os.environ.get("GITLAB_ACCESS_TOKEN", "your_app_password")
-GITLAB_USER = os.environ.get("GITLAB_USER", conf.MAIL_FROM)
+GITLAB_USER = os.environ.get("GITLAB_USER", MAIL_FROM)
 
 # List of repository (project) IDs
 project_ids = [46788175]  # Replace with your project IDs

@@ -159,7 +159,7 @@ async def _build_homelab_snapshot(
             phases_ms = progress.setdefault("provider_phases_ms", {})
             context_task = asyncio.create_task(prepare_homelab_reconciliation_context(services, timings_ms=phases_ms))
             owned_tasks.append(context_task)
-            context_awaitable = context_task
+            context_awaitable: Awaitable[dict[str, Any]] | dict[str, Any] = context_task
         else:
             context_awaitable = reconciliation_context
         if shared_checks is None:
@@ -321,7 +321,7 @@ def _homelab_deadline_payload(
     stage = progress.get("stage")
     raw_phases = progress.get("provider_phases_ms")
     tracked = isinstance(raw_phases, dict)
-    phases_ms = dict(raw_phases) if tracked else {}
+    phases_ms = dict(raw_phases or {}) if tracked else {}
     unfinished = [phase for phase in _HOMELAB_CONTEXT_PHASES if phase not in phases_ms] if tracked else []
     payload = finalize_homelab_performance(
         {"performance": {"phases_ms": phases_ms}},

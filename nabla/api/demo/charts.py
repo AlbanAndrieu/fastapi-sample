@@ -142,7 +142,7 @@ class ChartFactory:
         )
 
         logger.debug("time_series_chart_created")
-        return fig.to_html(include_plotlyjs="cdn", div_id="timeseries-chart")
+        return str(fig.to_html(include_plotlyjs="cdn", div_id="timeseries-chart"))
 
     def create_status_distribution(self, df: pl.DataFrame) -> str:
         """Create status distribution pie chart"""
@@ -181,7 +181,7 @@ class ChartFactory:
         fig.update_xaxes(showgrid=False, zeroline=False)
 
         logger.debug("status_distribution_chart_created")
-        return fig.to_html(include_plotlyjs="cdn", div_id="status-chart")
+        return str(fig.to_html(include_plotlyjs="cdn", div_id="status-chart"))
 
     def create_correlation_heatmap(self, df: pl.DataFrame) -> str:
         """Create correlation heatmap between metrics"""
@@ -242,7 +242,7 @@ class ChartFactory:
         fig.update_yaxes(**axis_common)
 
         logger.debug("correlation_heatmap_created")
-        return fig.to_html(include_plotlyjs="cdn", div_id="correlation-chart")
+        return str(fig.to_html(include_plotlyjs="cdn", div_id="correlation-chart"))
 
     def create_anomaly_highlights(self, df: pl.DataFrame, anomalies: List[Dict]) -> str:
         """Create chart highlighting anomalous readings"""
@@ -312,7 +312,7 @@ class ChartFactory:
         fig.update_yaxes(**axis_common)
 
         logger.debug("anomaly_detection_chart_created")
-        return fig.to_html(include_plotlyjs="cdn", div_id="anomaly-chart")
+        return str(fig.to_html(include_plotlyjs="cdn", div_id="anomaly-chart"))
 
     def _create_empty_chart(self, message: str) -> str:
         """Create placeholder chart for empty data"""
@@ -334,4 +334,4 @@ class ChartFactory:
             xaxis={"visible": False},
             yaxis={"visible": False},
         )
-        return fig.to_html(include_plotlyjs="cdn")
+        return str(fig.to_html(include_plotlyjs="cdn"))

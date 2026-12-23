@@ -16,7 +16,7 @@ _EMPTY_SERVICE_SUMMARY = {"running": 0, "stopped": 0, "unknown": 0, "total": 0}
 
 def transport_only_posture(
     configuration: dict[str, Any],
-    security_filters: dict[str, Any],
+    security_filters: list[dict[str, str]],
 ) -> dict[str, Any]:
     """Authenticated probes disabled: report transport-only mode, never a policy verdict."""
     return {
@@ -52,7 +52,7 @@ def transport_only_posture(
 def unconfigured_posture(
     configuration: dict[str, Any] | None,
     ingress: dict[str, Any],
-    security_filters: dict[str, Any],
+    security_filters: list[dict[str, str]],
 ) -> dict[str, Any]:
     """No pfSense credentials: keep ingress evidence, mark posture unavailable."""
     return {

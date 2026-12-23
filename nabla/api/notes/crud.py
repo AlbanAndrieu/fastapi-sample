@@ -29,7 +29,8 @@ async def post(
         )
         .returning(notes.c.id)
     )
-    return await database.execute(query=query)
+    created: int = await database.execute(query=query)
+    return created
 
 
 async def get(note_id: int) -> typing.Optional[Record]:

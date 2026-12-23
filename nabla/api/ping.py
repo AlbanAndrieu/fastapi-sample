@@ -90,7 +90,7 @@ async def error_test(response: Response):
 
 @router.get("/chain")
 async def chain():
-    headers = {}
+    headers: dict[str, str] = {}
     inject(headers)  # inject trace info to header
     logger.critical(headers)
 

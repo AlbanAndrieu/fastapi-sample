@@ -104,7 +104,8 @@ def _http_get_text(url: str, *, timeout: float = 20.0) -> str:
         headers={"User-Agent": "nabla-fetch-my-profile/1.0 (+https://www.albanandrieu.com/)"},
     )
     with urllib.request.urlopen(req, timeout=timeout) as resp:  # noqa: S310  # nosec B310
-        return resp.read().decode(resp.headers.get_content_charset() or "utf-8", errors="replace")
+        text: str = resp.read().decode(resp.headers.get_content_charset() or "utf-8", errors="replace")
+        return text
 
 
 def _html_to_visible_text(html: str, *, max_chars: int = 8000) -> str:

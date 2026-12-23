@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 from typing import Any
+from nabla.json_shapes import as_dict
 
 _INTERNAL_TRANSPORT_TYPES = ("TCP",)
 _INTERNAL_APPLICATION_TYPES = ("HTTP", "HTTPS")
@@ -114,8 +115,8 @@ def compare_internal_probe_evidence(
 ) -> dict[str, Any]:
     """Compare only internal generic probes; public outside-in probes stay distinct."""
 
-    synthetic = platform_metrics.get("synthetic_probes")
-    services = synthetic.get("services") if isinstance(synthetic, dict) else None
+    synthetic = as_dict(platform_metrics.get("synthetic_probes"))
+    services = synthetic.get("services")
     if not isinstance(services, dict) or synthetic.get("state") != "observed":
         return {
             "source": "gatus_via_prometheus",
@@ -234,8 +235,8 @@ def gatus_evidence_by_entity(
     (fail closed). ``observed_at`` is the Prometheus query time, not the scrape
     time, so it bounds freshness from above only.
     """
-    synthetic = platform_metrics.get("synthetic_probes")
-    services = synthetic.get("services") if isinstance(synthetic, dict) else None
+    synthetic = as_dict(platform_metrics.get("synthetic_probes"))
+    services = synthetic.get("services")
     envelope: dict[str, Any] = {
         "source": "gatus_via_prometheus",
         "observed_at_basis": "prometheus_query_time",

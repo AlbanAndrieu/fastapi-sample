@@ -408,11 +408,12 @@ def get_keycloak_openid() -> KeycloakOpenID:
     if not keycloak_configured():
         raise RuntimeError("Keycloak is not configured (KEYCLOAK_SERVER_URL/REALM/CLIENT_ID/CLIENT_SECRET)")
     settings = get_settings()
+    secret = settings.keycloak_client_secret
     return KeycloakOpenID(
-        server_url=settings.keycloak_server_url,
-        realm_name=settings.keycloak_realm,
-        client_id=settings.keycloak_client_id,
-        client_secret_key=settings.keycloak_client_secret.get_secret_value(),
+        server_url=settings.keycloak_server_url or "",
+        realm_name=settings.keycloak_realm or "",
+        client_id=settings.keycloak_client_id or "",
+        client_secret_key=secret.get_secret_value() if secret else None,
     )
 
 

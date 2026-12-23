@@ -8,7 +8,7 @@ import socket
 import ssl
 from collections.abc import Mapping
 from copy import deepcopy
-from typing import Any
+from typing import Any, cast
 from urllib.parse import urlsplit
 
 import sentry_sdk
@@ -182,12 +182,13 @@ def _websocket_timeout_context(event: dict[str, Any]) -> dict[str, Any]:
 
 
 def _before_send(event: dict[str, Any], _hint: dict[str, Any]) -> dict[str, Any]:
-    scrubbed = _scrub_sensitive(deepcopy(event))
+    scrubbed: dict[str, Any] = _scrub_sensitive(deepcopy(event))
     return _websocket_timeout_context(scrubbed)
 
 
 def _before_send_log(log: dict[str, Any], _hint: dict[str, Any]) -> dict[str, Any]:
-    return _scrub_sensitive(deepcopy(log))
+    scrubbed: dict[str, Any] = _scrub_sensitive(deepcopy(log))
+    return scrubbed
 
 
 def _before_send_transaction(
@@ -199,7 +200,8 @@ def _before_send_transaction(
     transaction = str(event.get("transaction", ""))
     if path in _IGNORED_TRANSACTION_PATHS or transaction in _IGNORED_TRANSACTION_PATHS:
         return None
-    return _scrub_sensitive(deepcopy(event))
+    scrubbed: dict[str, Any] = _scrub_sensitive(deepcopy(event))
+    return scrubbed
 
 
 def _integrations(*, include_logging: bool, include_ai: bool = False) -> list[Any]:
@@ -271,9 +273,9 @@ def configure_sentry(env: Mapping[str, str] | None = None) -> bool:
             profiles_sample_rate=(0.0 if logfire_enabled else _env_float(values, "SENTRY_PROFILES_SAMPLE_RATE", 0.0)),
             sample_rate=_env_float(values, "SENTRY_ERROR_SAMPLE_RATE", 1.0),
             send_default_pii=False,
-            before_send=_before_send,
-            before_send_log=_before_send_log,
-            before_send_transaction=_before_send_transaction,
+            before_send=cast(Any, _before_send),
+            before_send_log=cast(Any, _before_send_log),
+            before_send_transaction=cast(Any, _before_send_transaction),
             ignore_errors=[BrokenPipeError, ConnectionResetError, TimeoutError],
             max_breadcrumbs=int(values.get("SENTRY_MAX_BREADCRUMBS", "50")),
             shutdown_timeout=float(values.get("SENTRY_SHUTDOWN_TIMEOUT", "2")),

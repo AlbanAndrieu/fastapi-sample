@@ -187,7 +187,7 @@ def _validation_error_summary(exc: ValidationError) -> str:
 
 
 def _unavailable_catalog() -> RuntimeServiceCatalogV2:
-    return RuntimeServiceCatalogV2(catalogRevision="unavailable")
+    return RuntimeServiceCatalogV2.model_validate({"catalogRevision": "unavailable"})
 
 
 def project_runtime_service_catalog_v2(raw: dict[str, Any]) -> RuntimeServiceCatalogV2:

@@ -223,9 +223,9 @@ def sickz_targets(
     names: dict[str, str] = {}
     expectations: dict[str, dict[str, Any]] = {}
     for route in routes:
-        if route.entity_ref == _PFSENSE_REF or route.url is None:
-            continue
         key = route.probe_url
+        if route.entity_ref == _PFSENSE_REF or route.url is None or key is None:
+            continue
         groups.append([key])
         names[key] = route.name
         expectations[key] = {

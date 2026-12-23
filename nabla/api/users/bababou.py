@@ -76,10 +76,11 @@ def _fetch_public_page_text(url: str) -> str:
         req,
         timeout=20,
     ) as resp:
-        return resp.read().decode(
+        text: str = resp.read().decode(
             resp.headers.get_content_charset() or "utf-8",
             errors="replace",
         )
+        return text
 
 
 def _same_host(url: str, *, origin_netloc: str) -> bool:

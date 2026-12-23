@@ -270,7 +270,7 @@ async def _save(data: dict[str, Any]) -> bool:
                 redis.eval(_CAS, 1, _REDIS_KEY, data["observed_at"], json.dumps(data, separators=(",", ":")), TTL),
                 timeout=0.5,
             )
-            return accepted == 1
+            return bool(accepted == 1)
         except Exception as exc:
             # No permissive fallback when shared state could be inconsistent.
             _log_storage_failure("save", exc)
@@ -300,8 +300,11 @@ async def _read_verified(revision: object) -> tuple[dict[str, Any] | None, float
     verified = validate(data, now=datetime.now(timezone.utc))
     if verified is None or verified["catalogRevision"] != revision:
         return None, 0.0
+    observed = _parse(verified["observed_at"])
+    if observed is None:
+        return None, 0.0
     # Age from the originating sample is not reset on relay/retrieval.
-    return verified, max(0, (datetime.now(timezone.utc) - _parse(verified["observed_at"])).total_seconds())
+    return verified, max(0, (datetime.now(timezone.utc) - observed).total_seconds())
 
 
 async def _read_rows(revision: str) -> tuple[list[dict[str, Any]], float]:
@@ -510,7 +513,7 @@ async def observed_image_rows(revision: str) -> list[dict[str, Any]]:
     if source.get("catalogRevision") != revision or not 0 <= age < TTL:
         return []
     rows = [{"ref": ref, "image": image, "age": age} for ref, image in observed_images(source, runtime).items() if _ENTITY_REF.fullmatch(ref) and relay_image_ok(image)]
-    return sorted(rows, key=lambda row: row["ref"])[:MAX_ROWS]
+    return sorted(rows, key=lambda row: str(row["ref"]))[:MAX_ROWS]
 
 
 def send_due(now: float) -> bool:
