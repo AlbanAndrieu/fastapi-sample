@@ -95,7 +95,8 @@ def test_revoked_run_and_active_quota(client):
     runs = [_open(client) for _ in range(lab.MAX_ACTIVE_RUNS)]
     assert client.post("/v1/mcp/ops/ai-lab/runs", headers={"X-AI-Lab-Key": LAB_KEY}).status_code == 429
     headers = {"X-AI-Lab-Key": LAB_KEY, "X-AI-Lab-Session": runs[0]["session_token"]}
-    assert client.delete(f"/v1/mcp/ops/ai-lab/runs/{runs[0]['run_id']}", headers=headers).json()["decision"] == "revoked"
+    revoke_response = client.delete(f"/v1/mcp/ops/ai-lab/runs/{runs[0]['run_id']}", headers=headers)
+    assert revoke_response.json()["decision"] == "revoked"
     assert _check(client, runs[0], "synthetic-faq").status_code == 404
 
 
