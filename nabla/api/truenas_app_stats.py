@@ -18,6 +18,7 @@ from typing import Any
 from nabla.api.platform_health_diagnostics import utc_now
 from nabla.api.truenas_client import build_truenas_adapter
 from nabla.integrations.truenas_client import TrueNASHealthProbeError
+from nabla.json_shapes import as_dict
 
 SOURCE = "truenas_app_stats"
 GRANULARITY = "truenas_app"
@@ -69,7 +70,7 @@ def project_app_stats(rows: object, cores: object) -> dict[str, dict[str, Any]]:
             continue
         cpu_percent = _non_negative(row.get("cpu_usage"))
         rx, tx = _rate_sum(networks, "rx_bytes"), _rate_sum(networks, "tx_bytes")
-        blkio = row.get("blkio") if isinstance(row.get("blkio"), dict) else {}
+        blkio = as_dict(row.get("blkio"))
         apps[name] = {
             "running": True,
             "cpu_host_percent": round(cpu_percent, 3) if cpu_percent is not None else None,

@@ -1,7 +1,7 @@
 import json
-from collections.abc import Mapping
+from collections.abc import Awaitable, Mapping
 from datetime import datetime
-from typing import Annotated, Any, Dict
+from typing import Annotated, Any, Dict, cast
 
 from pydantic import AfterValidator, BaseModel, Field
 
@@ -18,7 +18,7 @@ from nabla.api.demo.socket.redis import (
     redis,
 )
 
-Base = declarative_base()
+Base: Any = declarative_base()
 
 # Use a PIN to specify metadata related to this engine
 # Pin.override(engine, service="fastapisample")
@@ -142,9 +142,9 @@ class NoteData(NoteResponse):
 async def enqueue_note(note_id, note_type, prompt):
     # note_id = str(uuid4())
     note = {"id": note_id, "type": note_type, "prompt": prompt}
-    await redis.rpush(
-        REDIS_CHANNEL + REDIS_TASK_QUEUE + REDIS_NOTES_CHANNEL,
-        json.dumps(note),
+    await cast(
+        Awaitable[int],
+        redis.rpush(REDIS_CHANNEL + REDIS_TASK_QUEUE + REDIS_NOTES_CHANNEL, json.dumps(note)),
     )
     return note_id
 

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+from collections.abc import Callable
 from typing import Any, cast
 
 from langchain_core.language_models.chat_models import BaseChatModel
@@ -13,8 +14,8 @@ from nabla.config_settings import AzureOpenAiInstance
 
 DEFAULT_CHAT_MODEL = _config_settings.DEFAULT_CHAT_MODEL
 
-_ChatOpenAI = cast(Any, ChatOpenAI)
-_AzureChatOpenAI = cast(Any, AzureChatOpenAI)
+_ChatOpenAI = cast(Callable[..., BaseChatModel], ChatOpenAI)
+_AzureChatOpenAI = cast(Callable[..., BaseChatModel], AzureChatOpenAI)
 
 
 def get_settings():
@@ -37,7 +38,7 @@ def _azure_chat_model_name(instance: AzureOpenAiInstance) -> str:
 
 def _litellm_key(settings: Any) -> str:
     """Do not silently fall back to another provider or an empty proxy key."""
-    key = settings.litellm_api_key.get_secret_value().strip()
+    key: str = settings.litellm_api_key.get_secret_value().strip()
     if not key:
         raise RuntimeError("LITELLM_API_KEY required when LITELLM_URL is configured")
     return key

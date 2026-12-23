@@ -7,6 +7,7 @@ own model sorts the articles with the ``rss-triage`` skill; no scheduler or fall
 
 from __future__ import annotations
 
+from pydantic import SecretStr
 import argparse
 import asyncio
 from dataclasses import dataclass
@@ -226,7 +227,7 @@ class _RSSClassifier:
                 async with asyncio.timeout(0.8):
                     cached = await self.redis_cache.get(cache_key)
                 if self.verified_result(cached):
-                    return cached
+                    return str(cached)
             except (RedisError, TimeoutError, OSError):
                 # Avoid leaking Redis credentials, endpoint or key-derived metadata.
                 logger.warning("RSS classification cache read unavailable; local inference required")
@@ -356,12 +357,12 @@ def preflight_checks() -> dict[str, bool]:
         logger.debug("rss_relevance_preflight=litellm_endpoint_rejected")
     key = getattr(settings, "litellm_api_key", None)
     checks["litellm_key_present"] = bool(
-        key.get_secret_value() if hasattr(key, "get_secret_value") else "",
+        key.get_secret_value() if isinstance(key, SecretStr) else "",
     )
     checks["federation_url_approved"] = str(getattr(settings, "truenas_federation_cloud_url", "") or "").rstrip("/") == "https://fastapi-sample.fastapicloud.dev"
     secret = getattr(settings, "truenas_federation_secret", None)
     checks["federation_hmac_configured"] = bool(
-        hasattr(secret, "get_secret_value") and len(secret.get_secret_value()) >= 32,
+        isinstance(secret, SecretStr) and len(secret.get_secret_value()) >= 32,
     )
     return checks
 

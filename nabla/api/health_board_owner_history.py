@@ -83,6 +83,7 @@ def _record(value: object, now: float) -> dict[str, str] | None:
         or state not in _VALID_STATES
         or not isinstance(scope, str)
         or scope not in _SCOPES
+        or not isinstance(observed_at, str)
         or _timestamp(observed_at, now) is None
     ):
         return None

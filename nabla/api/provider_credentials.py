@@ -96,15 +96,14 @@ def cloudflare_access_service_token_credentials() -> ProviderCredentialStatus:
 
 def infrastructure_provider_credentials() -> dict[str, dict[str, object]]:
     """Return sanitized credential presence for external homelab control planes."""
-    truenas = inspect_environment_credentials(
+    credentials = inspect_environment_credentials(
         "truenas",
         "TRUENAS_API_USERNAME",
         "TRUENAS_API_KEY",
         secret_variables=frozenset({"TRUENAS_API_KEY"}),
-    ).as_dict()
-    truenas["username_configured"] = (
-        "TRUENAS_API_USERNAME" not in truenas["missing_variables"]
     )
+    truenas = credentials.as_dict()
+    truenas["username_configured"] = "TRUENAS_API_USERNAME" not in credentials.missing_variables
     truenas["credential_mode"] = "dedicated_observer"
 
     posture_url_var, posture_key_var = pfsense_posture_environment_variables()

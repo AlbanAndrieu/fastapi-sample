@@ -601,6 +601,7 @@ QUALITY_CONTRACT_TESTS=(
 if [[ "${CI_PREFLIGHT}" == true ]]; then
     echo "✅ pytest deferred by CI preflight; dependency-backed tests are still required."
 elif [[ "${full_pytest_impact}" == true ]]; then
+    run_compact "mypy type check (nabla)" uv run mypy nabla
     run_compact "repository pytest suite (fail-fast)" \
         env DD_TRACE_ENABLED=false DD_PROFILING_ENABLED=false \
         SENTRY_ENABLED=false SENTRY_DSN= SENTRY_LOCAL_DSN= \

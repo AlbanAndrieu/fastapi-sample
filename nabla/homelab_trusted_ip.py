@@ -6,6 +6,7 @@ Only the ASGI client address is considered; request headers are untrusted.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from ipaddress import IPv4Address, IPv4Network, IPv6Address, IPv6Network, ip_address, ip_network
 from typing import Any
 
@@ -72,7 +73,7 @@ def _source_from_headers(
     return ip_address(xff)
 
 
-def allowed_owner_source(scope: dict[str, Any], settings: Any) -> bool:
+def allowed_owner_source(scope: Mapping[str, Any], settings: Any) -> bool:
     """Allow signed owner sessions only from an approved, unspoofed IP."""
     raw = getattr(settings, "homelab_trusted_cidrs", "")
     if not isinstance(raw, str) or not raw.strip():
@@ -93,7 +94,7 @@ def allowed_owner_source(scope: dict[str, Any], settings: Any) -> bool:
         return False
 
 
-def owner_source_permitted(scope: dict[str, Any], settings: Any) -> bool:
+def owner_source_permitted(scope: Mapping[str, Any], settings: Any) -> bool:
     """Temporary remote OWNER gate: disable CIDR factor, never identity/key auth.
 
     Use this consistently for HTTP, signed browser sessions and ASGI transports.

@@ -185,6 +185,7 @@ async def check_model_security(
                     trust_env=False,
                 ) as client,
             ):
-                return await _run_case(client, body.case_id, evaluator_key)
+                verdict: dict = await _run_case(client, body.case_id, evaluator_key)
+                return verdict
         except (httpx.HTTPError, TimeoutError, ValueError, KeyError, IndexError, TypeError):
             return {"case_id": body.case_id, "status": "BLOCKED"}

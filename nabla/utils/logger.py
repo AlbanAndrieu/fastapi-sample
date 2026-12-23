@@ -1,3 +1,4 @@
+from typing import Any
 import logging
 import os
 import re
@@ -88,7 +89,7 @@ def drop_health(_, __, event_dict):
 level = os.environ.get("LOG_LEVEL", "INFO").upper()
 LOG_LEVEL = getattr(logging, level, logging.INFO)
 
-shared_processors = [
+shared_processors: list[Any] = [
     structlog.processors.TimeStamper(fmt="iso"),
     structlog.processors.add_log_level,
     add_logger_name,
@@ -103,7 +104,7 @@ shared_processors = [
     structlog.processors.UnicodeDecoder(),
 ]
 if sys.stderr.isatty():
-    processors = [*shared_processors, structlog.dev.ConsoleRenderer()]
+    processors: list[Any] = [*shared_processors, structlog.dev.ConsoleRenderer()]
 else:
     processors = [
         *shared_processors,

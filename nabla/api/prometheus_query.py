@@ -8,7 +8,7 @@ from typing import Any
 import httpx
 
 
-def safe_float(value: object) -> float | None:
+def safe_float(value: Any) -> float | None:
     """Return a finite float or None for malformed/non-finite Prometheus values."""
     try:
         number = float(value)

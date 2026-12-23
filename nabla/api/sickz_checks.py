@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from functools import partial
+from collections.abc import Coroutine
 import asyncio
 import logging
 from typing import Any, NamedTuple
@@ -202,6 +204,7 @@ async def _probe_alias_group(
     href = row_href(urls)
     pf_tcp_host = pfsense_canonical_tcp_host(urls)
     paas_pfsense = bool(pf_tcp_host and known_paas_runtime_detected())
+    tls_coro: Coroutine[Any, Any, bool | None]
     if paas_pfsense:
         canonical = pfsense_canonical_href(urls)
         probe_urls = [canonical] if canonical else []
@@ -397,8 +400,8 @@ async def build_sickz_payload(request: Request) -> dict[str, Any]:
     group_results = await asyncio.gather(
         *(
             budget.run(
-                lambda group=group: _probe_alias_group(group, *row_maps),
-                timeout_value=lambda group=group: _deadline_group_result(group, *row_maps),
+                partial(_probe_alias_group, group, *row_maps),
+                timeout_value=partial(_deadline_group_result, group, *row_maps),
             )
             for group in groups
         ),

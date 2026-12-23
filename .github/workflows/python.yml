@@ -243,6 +243,10 @@ jobs:
           printf 'seconds=%d\n' "$((SECONDS - started))" >> "${GITHUB_OUTPUT}"
           printf 'venv_mb=%s\n' "$(du -sm .venv | awk '{print $1}')" >> "${GITHUB_OUTPUT}"
 
+      - name: Type-check the application package
+        if: needs.preflight.outputs.dependencies == 'true'
+        run: uv run --no-sync mypy nabla
+
       - name: Run repository pytest suite after dependency sync
         if: needs.preflight.outputs.dependencies == 'true'
         id: pytest_suite

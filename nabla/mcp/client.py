@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import logging
 from contextlib import AsyncExitStack, asynccontextmanager
-from datetime import timedelta
 from typing import Any, AsyncIterator
 
 from nabla.config_settings import McpServerConfig, get_settings
@@ -56,9 +55,8 @@ class McpClientManager:
         from mcp import ClientSession  # noqa: PLC0415 -- optional heavy import
 
         read, write = await _enter_transport(cfg, stack)
-        timeout = timedelta(seconds=cfg.tool_call_timeout_seconds)
         session = await stack.enter_async_context(
-            ClientSession(read, write, read_timeout_seconds=timeout),
+            ClientSession(read, write, read_timeout_seconds=float(cfg.tool_call_timeout_seconds)),
         )
         await session.initialize()
         return session
@@ -79,7 +77,8 @@ def _find_server_config(server_name: str) -> McpServerConfig:
 def _call_tool_result_to_payload(result: Any) -> dict[str, Any]:
     """Serialize ``mcp.types.CallToolResult`` to JSON-friendly dict."""
     if hasattr(result, "model_dump"):
-        return result.model_dump(mode="json", exclude_none=True)
+        payload: dict[str, Any] = result.model_dump(mode="json", exclude_none=True)
+        return payload
     return {"content": str(result)}
 
 
@@ -101,21 +100,21 @@ async def _enter_transport(cfg: McpServerConfig, stack: AsyncExitStack) -> tuple
     if cfg.transport == "streamable-http":
         if not cfg.url:
             raise ValueError(f"MCP server {cfg.name!r}: url is required for Streamable HTTP")
-        import httpx  # noqa: PLC0415
+        import httpx2  # noqa: PLC0415 -- the MCP SDK 2.x HTTP client, not httpx
         from mcp.client.streamable_http import streamable_http_client  # noqa: PLC0415
 
-        timeout = httpx.Timeout(
+        timeout = httpx2.Timeout(
             cfg.startup_timeout_seconds,
             read=cfg.tool_call_timeout_seconds,
         )
         http_client = await stack.enter_async_context(
-            httpx.AsyncClient(
+            httpx2.AsyncClient(
                 headers=cfg.headers or None,
                 timeout=timeout,
                 follow_redirects=True,
             ),
         )
-        read, write, _get_session_id = await stack.enter_async_context(
+        read, write = await stack.enter_async_context(
             streamable_http_client(cfg.url, http_client=http_client),
         )
         return read, write
@@ -130,9 +129,8 @@ async def _one_shot_session(cfg: McpServerConfig) -> AsyncIterator[Any]:
 
     async with AsyncExitStack() as stack:
         read, write = await _enter_transport(cfg, stack)
-        timeout = timedelta(seconds=cfg.tool_call_timeout_seconds)
         session = await stack.enter_async_context(
-            ClientSession(read, write, read_timeout_seconds=timeout),
+            ClientSession(read, write, read_timeout_seconds=float(cfg.tool_call_timeout_seconds)),
         )
         await session.initialize()
         yield session
@@ -168,7 +166,7 @@ async def mcp_call_tool(
 ) -> dict[str, Any]:
     """Run ``tools/call`` and return a JSON-serializable result."""
     cfg = _find_server_config(server_name)
-    timeout = timedelta(seconds=cfg.tool_call_timeout_seconds)
+    timeout = float(cfg.tool_call_timeout_seconds)
     session = _MANAGER.session(server_name)
     if session is not None:
         result = await session.call_tool(

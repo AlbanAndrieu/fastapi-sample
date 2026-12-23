@@ -23,6 +23,7 @@ from nabla.api.homelab_status_sources import apply_catalog_lifecycle, apply_stat
 from nabla.api.homelab_service_health import build_reconciled_service_health, mark_not_deployed, mark_scheduled_off_window, observation_clock
 from nabla.api.homelab_topology import fetch_homelab_topology
 from nabla.api.pfsense_dns_observer import observe_pfsense_dns_posture
+from nabla.json_shapes import as_dict, as_list
 
 
 def _truenas_internal_hosts(services: Iterable[CatalogRoute]) -> frozenset[str]:
@@ -30,9 +31,9 @@ def _truenas_internal_hosts(services: Iterable[CatalogRoute]) -> frozenset[str]:
 
 
 def _selected_truenas_endpoint_stage(payload: dict[str, Any]) -> dict[str, Any]:
-    truenas = payload.get("truenas") if isinstance(payload.get("truenas"), dict) else {}
-    diagnostics = truenas.get("diagnostics") if isinstance(truenas.get("diagnostics"), dict) else {}
-    public = truenas.get("public") if isinstance(truenas.get("public"), dict) else {}
+    truenas = as_dict(payload.get("truenas"))
+    diagnostics = as_dict(truenas.get("diagnostics"))
+    public = as_dict(truenas.get("public"))
     configured_url = str(public.get("url") or diagnostics.get("target") or "TrueNAS")
     dns_stage = next(
         (stage for stage in diagnostics.get("stages", []) if isinstance(stage, dict) and stage.get("id") == "dns"),
@@ -68,7 +69,7 @@ def _pfsense_posture_stage(pfsense_dns: dict[str, Any]) -> dict[str, Any]:
             "detail": "expected by design: authenticated pfSense API probes are disabled on this runtime; posture is observed by the trusted homelab runtime",
             "evidence": "read_only_pfsense_api",
         }
-    resolver = pfsense_dns.get("resolver") if isinstance(pfsense_dns.get("resolver"), dict) else {}
+    resolver = as_dict(pfsense_dns.get("resolver"))
     resolver_running = resolver.get("running")
     policy_state = str(pfsense_dns.get("policy_state") or "unknown")
     state = "fail" if policy_state == "fail" or resolver_running is False else "ok" if policy_state == "ok" else "warn"
@@ -79,11 +80,11 @@ def _pfsense_posture_stage(pfsense_dns: dict[str, Any]) -> dict[str, Any]:
     else:
         unbound = "unknown"
 
-    summary = pfsense_dns.get("service_summary") if isinstance(pfsense_dns.get("service_summary"), dict) else {}
-    services = pfsense_dns.get("services") if isinstance(pfsense_dns.get("services"), list) else []
+    summary = as_dict(pfsense_dns.get("service_summary"))
+    services = as_list(pfsense_dns.get("services"))
     stopped = [str(service.get("identity") or "service") for service in services if isinstance(service, dict) and service.get("runtime_state") == "stopped"]
     unknown = [str(service.get("identity") or "service") for service in services if isinstance(service, dict) and service.get("runtime_state") == "unknown"]
-    filters = pfsense_dns.get("security_filters") if isinstance(pfsense_dns.get("security_filters"), list) else []
+    filters = as_list(pfsense_dns.get("security_filters"))
     filter_text = ", ".join(f"{row.get('label') or row.get('id')}={row.get('state', 'unknown')}" for row in filters if isinstance(row, dict))
 
     details = [

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from typing import Any, cast
 import math
 
 from pydantic import field_validator
@@ -34,7 +35,7 @@ def _bounded_float(
     if isinstance(value, str) and not value.strip():
         return default
     try:
-        parsed = float(value)
+        parsed = float(cast(Any, value))
     except (TypeError, ValueError):
         return default
     if not math.isfinite(parsed):

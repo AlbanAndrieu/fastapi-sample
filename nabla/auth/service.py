@@ -24,7 +24,7 @@ class AuthService:
         """
         try:
             token = _keycloak().token(username, password)
-            return token["access_token"]
+            return str(token["access_token"])
         except KeycloakAuthenticationError:
             raise HTTPException(  # noqa: B904
                 status_code=status.HTTP_401_UNAUTHORIZED,
@@ -38,7 +38,8 @@ class AuthService:
         """
         try:
             user_info = _keycloak().userinfo(token)
-            if not user_info:
+            # python-keycloak returns bytes for an encrypted userinfo response.
+            if not user_info or not isinstance(user_info, dict):
                 raise HTTPException(
                     status_code=status.HTTP_401_UNAUTHORIZED,
                     detail="Invalid token",

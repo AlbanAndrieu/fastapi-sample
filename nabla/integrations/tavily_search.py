@@ -63,4 +63,5 @@ def web_search(
     settings = get_settings()
     resolved = settings.web_search_max_results if max_results is None else max_results
     capped = min(max(int(resolved), 1), 5)
-    return client.search(query=query, search_depth=search_depth, max_results=capped)
+    found: dict[str, Any] = client.search(query=query, search_depth=search_depth, max_results=capped)
+    return found

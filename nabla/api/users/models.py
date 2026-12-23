@@ -1,6 +1,6 @@
 import os
 import uuid
-from typing import Annotated
+from typing import Annotated, Any, ClassVar
 
 from fastapi import Depends
 from fastapi_users import schemas
@@ -15,7 +15,7 @@ from sqlalchemy.orm import declarative_base
 
 from nabla.api.db.database import engine, get_async_session
 
-Base = declarative_base()
+Base: Any = declarative_base()
 
 _DEFAULT_USER_IN_EMAIL = os.environ.get("MAIL_FROM", "alban.andrieu@gmail.com")
 
@@ -124,5 +124,5 @@ async def get_user_db(session: Annotated[AsyncSession, Depends(get_async_session
 
 
 class UserAdmin(ModelView, model=User):
-    column_list = [User.id, User.name]
+    column_list: ClassVar[Any] = [User.id, User.name]
     # column_list = [User.id, User.email, User.name]

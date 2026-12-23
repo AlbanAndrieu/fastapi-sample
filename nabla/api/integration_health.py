@@ -126,7 +126,7 @@ def probe_sentry_reachable() -> dict[str, Any]:
     # A handshake to a self-hosted DSN behind Cloudflare only proves the edge. Ask Sentry itself through the
     # shared edge probe: anonymous first, then the homelab Service Token when Access blocks (albandrieu.com only).
     parsed = urlsplit(dsn)
-    netloc = parsed.hostname + (f":{parsed.port}" if parsed.port else "")
+    netloc = (parsed.hostname or "") + (f":{parsed.port}" if parsed.port else "")
     evidence = asyncio.run(_probe_http_edge_evidence(f"{parsed.scheme}://{netloc}/_health/"))
     return {"target": target, "probe": "http_health", "destination": destination, **sentry_health_from_edge_evidence(evidence)}
 

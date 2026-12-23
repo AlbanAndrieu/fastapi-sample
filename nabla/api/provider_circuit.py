@@ -56,11 +56,12 @@ class CircuitBreakerPolicy:
     def backoff_seconds(self, failures: int) -> float:
         """Return capped exponential backoff with positive jitter."""
         exponent = max(0, failures - self.failure_threshold)
-        base = min(self.max_backoff, self.base_backoff * (2**exponent))
+        base: float = min(self.max_backoff, self.base_backoff * (2**exponent))
         if self.jitter_ratio == 0 or base >= self.max_backoff:
             return base
         fraction = secrets.randbelow(10_001) / 10_000
-        return min(self.max_backoff, base * (1 + self.jitter_ratio * fraction))
+        delay: float = min(self.max_backoff, base * (1 + self.jitter_ratio * fraction))
+        return delay
 
 
 @dataclass(frozen=True, slots=True)

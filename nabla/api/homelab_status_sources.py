@@ -87,13 +87,13 @@ def apply_catalog_lifecycle(
     off_window = not in_night_window(now or datetime.now(timezone.utc))
     result = []
     for row in rows:
-        keys = (str(row.get("entity_ref") or ""), str(row.get("id") or ""))
-        state = next((lifecycle[key] for key in keys if key in lifecycle), None)
+        row_keys = (str(row.get("entity_ref") or ""), str(row.get("id") or ""))
+        declared = next((lifecycle[key] for key in row_keys if key in lifecycle), None)
         answering = (row.get("effective_state") or row.get("state")) == "ok"
-        if state is not None and not answering:
-            marked = {**row, "lifecycle": state, "not_deployed": True}
+        if declared is not None and not answering:
+            marked = {**row, "lifecycle": declared, "not_deployed": True}
             marked.update({key: "unknown" for key in ("state", "local_state", "effective_state") if key in row})
-        elif any(key in night for key in keys):
+        elif any(key in night for key in row_keys):
             marked = {**row, "schedule": "night"}
             if off_window and not answering:
                 marked.update({key: "scheduled" for key in ("state", "local_state", "effective_state") if key in row})
@@ -196,8 +196,8 @@ def apply_status_sources(
             if key:
                 index.setdefault(str(key), position)
     for name, source in sources.items():
-        position = index.get(source["entity_ref"], index.get(name))
-        current = result[position] if position is not None else None
+        target = index.get(source["entity_ref"], index.get(name))
+        current = result[target] if target is not None else None
         if current is not None and current.get("state") not in (None, "unknown"):
             continue
         if source["kind"] == "job":
@@ -218,9 +218,9 @@ def apply_status_sources(
             }
         base = current or {"id": name, "name": source["name"], "url": None, "presentation_role": "support"}
         row = {**base, **update, "entity_ref": source["entity_ref"]}
-        if position is None:
+        if target is None:
             index[name] = len(result)
             result.append(row)
         else:
-            result[position] = row
+            result[target] = row
     return result

@@ -77,7 +77,8 @@ def _list_apps_with_reset_retry(adapter: Any) -> list[dict[str, Any]]:
     """Retry bounded transient peer resets without hiding persistent failures."""
     for attempt in range(1, _TRUENAS_MAX_ATTEMPTS + 1):
         try:
-            return adapter.list_apps()
+            apps: list[dict[str, Any]] = adapter.list_apps()
+            return apps
         except Exception as exc:
             transient = (
                 isinstance(
@@ -394,7 +395,7 @@ async def build_homelab_status_payload() -> dict[str, Any]:
     for app in runtime.apps:
         if app.app_id in matched_app_ids:
             continue
-        row: dict[str, Any] = {
+        row = {
             "id": f"truenas:{app.app_id}",
             "name": app.name,
             "declared": False,

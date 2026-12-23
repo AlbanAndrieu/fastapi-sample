@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from functools import partial
 import asyncio
 from collections.abc import Awaitable, Callable
 import logging
@@ -354,11 +355,9 @@ async def build_healthz_payload(
         asyncio.gather(
             *(
                 homelab_budget.run(
-                    lambda url=url, display_label=display_label: probe_https_get_reachable(
-                        url,
-                        probe_name=display_label,
-                    ),
-                    timeout_value=lambda display_label=display_label, url=url: _deadline_probe_result(
+                    partial(probe_https_get_reachable, url, probe_name=display_label),
+                    timeout_value=partial(
+                        _deadline_probe_result,
                         display_label,
                         url=url,
                     ),

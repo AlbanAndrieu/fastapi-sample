@@ -66,7 +66,8 @@ def configure_datadog(*, enabled: bool, app_name: str) -> bool:
     loaded = _load_tracing()
     if loaded is None:
         return False
-    config, patch, tracer, trace_filter = loaded
+    config, patch, tracer, trace_filter_cls = loaded
+    trace_filter: Any = trace_filter_cls
 
     patch(fastapi=True, sqlalchemy=True)
     config.fastapi["service_name"] = app_name

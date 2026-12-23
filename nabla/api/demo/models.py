@@ -22,7 +22,7 @@ from nabla.api.demo.socket.redis import (
 from nabla.config_settings import client
 from nabla.utils.logger import logger
 
-Base = declarative_base()
+Base: Any = declarative_base()
 
 
 async def init_db():
@@ -185,7 +185,7 @@ class SensorData:
 
         return reading
 
-    async def save_reading_to_redis(self, data: Dict[str, Any]) -> None:
+    async def save_reading_to_redis(self, data: Dict[str, Any]) -> Any:
         logger.debug(f"SensorData toJSON: {self}")
 
         # TODO push list of readings to redis

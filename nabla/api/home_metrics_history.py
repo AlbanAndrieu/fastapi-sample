@@ -32,14 +32,8 @@ _OVERALL_DEADLINE_SECONDS = 9.0
 _SERVICE_MATCH = "sample|fastapi-sample|fastapi_sample|albandrieu_sample"
 _CADVISOR = 'job="truenas_cadvisor",container_label_com_docker_compose_service=~"' + _SERVICE_MATCH + '"'
 _FIXED_QUERIES = {
-    "cpu_cores": (
-        "sum by (container_label_com_docker_compose_service) "
-        f"(rate(container_cpu_usage_seconds_total{{{_CADVISOR}}}[5m]))"
-    ),
-    "memory_bytes": (
-        "sum by (container_label_com_docker_compose_service) "
-        f"(container_memory_working_set_bytes{{{_CADVISOR}}})"
-    ),
+    "cpu_cores": (f"sum by (container_label_com_docker_compose_service) (rate(container_cpu_usage_seconds_total{{{_CADVISOR}}}[5m]))"),
+    "memory_bytes": (f"sum by (container_label_com_docker_compose_service) (container_memory_working_set_bytes{{{_CADVISOR}}})"),
     "network_bytes_per_second": (
         "sum by (container_label_com_docker_compose_service) "
         f"(rate(container_network_receive_bytes_total{{{_CADVISOR}}}[5m])) + "
@@ -47,15 +41,9 @@ _FIXED_QUERIES = {
         f"(rate(container_network_transmit_bytes_total{{{_CADVISOR}}}[5m]))"
     ),
     # Instrumentator exports seconds; the chart explicitly shows milliseconds.
-    "http_p95_ms": (
-        "1000 * histogram_quantile(0.95, sum by (le) "
-        '(rate(http_request_duration_seconds_bucket{job="fastapi_sample"}[5m])))'
-    ),
+    "http_p95_ms": ('1000 * histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{job="fastapi_sample"}[5m])))'),
     # Optional recording rule from Gatus / Prometheus; no missing-as-zero.
-    "gatus_availability_percent": (
-        '100 * nabla:service:synthetic_availability_ratio_5m{'
-        'nabla_service_id=~"sample|fastapi-sample"}'
-    ),
+    "gatus_availability_percent": ('100 * nabla:service:synthetic_availability_ratio_5m{nabla_service_id=~"sample|fastapi-sample"}'),
 }
 _UNITS = {
     "cpu_cores": "cores",
@@ -88,7 +76,7 @@ def _window(label: str) -> _RequestWindow:
     )
 
 
-def _safe_number(value: object) -> float | None:
+def _safe_number(value: Any) -> float | None:
     try:
         number = float(value)
     except (TypeError, ValueError, OverflowError):
@@ -96,12 +84,8 @@ def _safe_number(value: object) -> float | None:
     return number if math.isfinite(number) and number >= 0 else None
 
 
-def _sanitize_matrix(
-    payload: object,
-    metric: str,
-    window: _RequestWindow,
-) -> list[list[float | int]]:
-    """Drop unsafe labels, ambiguous series, out-of-window and invalid values."""
+def _single_series(payload: object) -> dict[str, Any] | None:
+    """Return the only series of a valid matrix; zero or several are no evidence."""
     if not isinstance(payload, dict) or payload.get("status") != "success":
         raise ValueError("Prometheus query_range failed")
     data = payload.get("data")
@@ -112,17 +96,43 @@ def _sanitize_matrix(
         raise ValueError("Invalid Prometheus series list")
     if len(result) != 1:
         # Zero samples or ambiguous service/instance labels mean no evidence.
-        return []
+        return None
     series = result[0]
-    if not isinstance(series, dict):
+    return series if isinstance(series, dict) and isinstance(series.get("metric"), dict) else None
+
+
+def _valid_sample(pair: object, metric: str, window: _RequestWindow) -> tuple[int, float] | None:
+    """Return an aligned, in-window and finite (timestamp, value) sample."""
+    if not isinstance(pair, list) or len(pair) != 2:
+        return None
+    timestamp = _safe_number(pair[0])
+    value = _safe_number(pair[1])
+    if timestamp is None or value is None:
+        return None
+    stamp = int(timestamp)
+    aligned = timestamp == stamp and window.start <= stamp <= window.end and (stamp - window.start) % window.step == 0
+    if not aligned or (metric == "gatus_availability_percent" and value > 100):
+        return None
+    return stamp, value
+
+
+def _sanitize_matrix(
+    payload: object,
+    metric: str,
+    window: _RequestWindow,
+) -> list[list[float | int]]:
+    """Drop unsafe labels, ambiguous series, out-of-window and invalid values."""
+    series = _single_series(payload)
+    if series is None:
         return []
-    labels = series.get("metric")
-    if not isinstance(labels, dict):
-        return []
+    labels = series["metric"]
     if metric in _SERVICE_SERIES:
         service = labels.get("container_label_com_docker_compose_service")
         if service not in {
-            "sample", "fastapi-sample", "fastapi_sample", "albandrieu_sample"
+            "sample",
+            "fastapi-sample",
+            "fastapi_sample",
+            "albandrieu_sample",
         }:
             return []
     observations = series.get("values")
@@ -131,23 +141,10 @@ def _sanitize_matrix(
     clean: dict[int, float] = {}
     ambiguous: set[int] = set()
     for pair in observations:
-        if not isinstance(pair, list) or len(pair) != 2:
+        sample = _valid_sample(pair, metric, window)
+        if sample is None or sample[0] in ambiguous:
             continue
-        timestamp = _safe_number(pair[0])
-        value = _safe_number(pair[1])
-        if timestamp is None or value is None:
-            continue
-        timestamp_int = int(timestamp)
-        if timestamp != timestamp_int:
-            continue
-        if not window.start <= timestamp_int <= window.end:
-            continue
-        if (timestamp_int - window.start) % window.step != 0:
-            continue
-        if metric == "gatus_availability_percent" and value > 100:
-            continue
-        if timestamp_int in ambiguous:
-            continue
+        timestamp_int, value = sample
         if timestamp_int in clean:
             # Duplicate timestamps remain ambiguous even after a third row.
             del clean[timestamp_int]
@@ -197,8 +194,11 @@ async def _fetch_history(
         async with semaphore:
             try:
                 payload = await query_matrix_range(
-                    query_client, expression,
-                    start=window.start, end=window.end, step=window.step,
+                    query_client,
+                    expression,
+                    start=window.start,
+                    end=window.end,
+                    step=window.step,
                 )
                 series[field] = _sanitize_matrix(payload, field, window)
             except (httpx.HTTPError, ValueError) as exc:
@@ -208,7 +208,7 @@ async def _fetch_history(
     try:
         await asyncio.wait_for(
             asyncio.gather(
-                *(collect(name, query) for name, query in _FIXED_QUERIES.items())
+                *(collect(name, query) for name, query in _FIXED_QUERIES.items()),
             ),
             timeout=_OVERALL_DEADLINE_SECONDS,
         )
@@ -225,11 +225,7 @@ async def _fetch_history(
         "step_seconds": window.step,
         "start": window.start,
         "end": window.end,
-        "state": (
-            "observed" if populated == len(series)
-            else "partial" if populated
-            else "telemetry_unavailable"
-        ),
+        "state": ("observed" if populated == len(series) else "partial" if populated else "telemetry_unavailable"),
         "source": "prometheus_query_range",
         "units": dict(_UNITS),
         "series": series,
