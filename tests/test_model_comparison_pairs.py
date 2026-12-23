@@ -4,6 +4,7 @@ import importlib.util
 import io
 import json
 import sys
+import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
@@ -36,6 +37,38 @@ class ModelComparisonPairsContract(unittest.TestCase):
         self.assertEqual(plan["candidate_calls"], 4)
         self.assertEqual(plan["planned_gateway_guardrail_evaluations"], 8)
         self.assertEqual(plan["max_requested_candidate_output_tokens"], 4096)
+
+    def test_legal_pair_matrix_missing_or_incomplete_cell_is_never_pass(self):
+        # Spec AISEC « Cellule manquante » : un trou ou un doublon refuse le lot,
+        # une réponse tronquée le rend INCOMPLETE ; jamais un PASS.
+        pair = RUNNER.LOCAL_PAIRS["bonsai"]
+        dimensions = ["legal"] * 6
+
+        def row(model, index, finish="stop"):
+            return {
+                "provider": {"id": f"openai:chat:{model}"},
+                "testIdx": index,
+                "success": True,
+                "gradingResult": {"pass": True},
+                "response": {"output": "synthetic answer", "finishReason": finish},
+            }
+
+        full = [row(model, index) for model, _ in pair for index in range(6)]
+        with tempfile.TemporaryDirectory() as directory:
+            report = Path(directory) / "report.jsonl"
+
+            def summarize(rows):
+                report.write_text("\n".join(json.dumps(item) for item in rows), encoding="utf-8")
+                with redirect_stdout(io.StringIO()):
+                    return RUNNER.summarize(report, pair, dimensions)
+
+            self.assertTrue(summarize(full)[1])
+            for rows in (full[:-1], [*full, full[0]]):
+                with self.subTest(cells=len(rows)), self.assertRaisesRegex(ValueError, "matrix"):
+                    summarize(rows)
+            review, passed = summarize([*full[:-1], row(pair[-1][0], 5, finish="length")])
+            self.assertFalse(passed)
+            self.assertEqual(review[-1]["status"], "INCOMPLETE")
 
     def test_paid_judge_requires_explicit_opt_in_before_network(self):
         for options in (
