@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Deterministic, fail-closed agent pass: one item, cached exact-HEAD gates, report.
 
-No third-party packages, shell interpolation, GitHub writes, LAN probes or auto-merge.
+No third-party packages, shell interpolation, LAN probes or auto-merge; the only GitHub
+write is the explicit `claim`/`release` label of a PR.
 The worker and its logs live under Git's private administrative directory.
 """
 
@@ -167,6 +168,11 @@ def code_tasks() -> list[tuple[str, str, str]]:
     return tasks
 
 
+def claims() -> dict:
+    """Module voisin des réservations, chargé comme le plugin roadmap (le script n'est pas un paquet)."""
+    return runpy.run_path(str(Path(__file__).with_name("agent_pass_claims.py")))
+
+
 def next_code_task(branch: str, *, record: bool = False) -> tuple[str, str, str] | None:
     """Première tâche sans PR ouverte ; une tâche tentée depuis moins de 24 h sans PR passe son tour."""
     tasks = code_tasks()
@@ -182,6 +188,8 @@ def next_code_task(branch: str, *, record: bool = False) -> tuple[str, str, str]
     for task in tasks:
         # OpenHands (moteur commun) nomme la même tâche `openhands/<changement>-<numéro avec tirets>`.
         other = "openhands/" + task[0].removeprefix("pass/").replace(".", "-")
+        if claims()["task_claimed_by"](task[0]):
+            continue
         if not {task[0], other} & taken and roadmap_choice(task[0], task[2], record=record) == task[0]:
             return task
     return None
@@ -384,6 +392,8 @@ def print_code_commands(branch: str) -> None:
     task = next_code_task(branch, record=True)
     if task is None:
         return
+    if branch != task[0] and claims()["claim_task"](task[0]) == 3:
+        return  # une autre session vient de la prendre : la passe suivante prendra la tâche d'après
     print(f"TACHE={task[1]} : {task[2]}")
     if branch != task[0]:
         print(f"COMMANDE=git switch -c {task[0]} origin/master")
@@ -614,6 +624,9 @@ def main(argv: list[str] | None = None) -> int:
     sub = parser.add_subparsers(dest="action", required=True)
     sub.add_parser("start")
     sub.add_parser("inventory")
+    for name in ("claim", "release"):
+        cl = sub.add_parser(name)
+        cl.add_argument("--key", required=True, help="numéro de PR ou branche de tâche pass/<changement>-<n°>")
     ch = sub.add_parser("check")
     ch.add_argument("--gate", choices=tuple(REPOSITORY_GATES["fastapi-sample"]), required=True)
     ch.add_argument("--wait", type=float, default=os.environ.get("AGENT_PASS_WAIT", DEFAULT_WAIT))
@@ -629,6 +642,8 @@ def main(argv: list[str] | None = None) -> int:
             return worker(Path(args.state_path), args.sha, args.gate)
         if args.action == "inventory":
             return inventory()
+        if args.action in ("claim", "release"):
+            return claims()["claim"](args.action, args.key)
         if args.action == "start":
             return start()
         if args.action == "check":
