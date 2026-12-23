@@ -35,8 +35,8 @@ class InstructionContracts(unittest.TestCase):
         self.assertNotIn("REPOSITORY_GATES =", contents)
 
     def test_second_job_action_invokes_tool_and_no_no_reply_literal(self):
-        msg = normalized(".opencode/commands/continue-pr.md")
-        self.assertIn("Action 2 (tool call)", msg)
+        msg = normalized("AGENTS.md")
+        self.assertIn("action 2 **calls a tool**", msg)
         self.assertIn("python3 scripts/agent-pass-triage.py start", msg)
         self.assertNotIn("NO_REPLY", msg)
         self.assertIn("explicit `cwd`", normalized(".agents/skills/local-first-quality/SKILL.md"))

@@ -55,7 +55,7 @@ La [roadmap FastAPI](../docs/engineering-roadmap.md) demeure la source de vérit
 
 **Étiquettes des tâches (23/12)** : `[CODE]` après le numéro = livrable hors
 ligne, avec test, par une passe ; `[OWNER]` = décision du
-[registre](../docs/agents/pass-decisions.md) ; sans étiquette = recette runtime.
+[registre](https://github.com/AlbanAndrieu/nabla-openclaw/blob/master/docs/owner-blockers.md) ; sans étiquette = recette runtime.
 La passe prend la première `[CODE]` ouverte dans l'ordre du tableau ci-dessus ;
 les autres restent ouvertes sans l'arrêter.
 
