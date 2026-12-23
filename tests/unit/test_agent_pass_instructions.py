@@ -14,9 +14,15 @@ def normalized(path: str) -> str:
 class InstructionContracts(unittest.TestCase):
     def test_root_security_markers_normalized(self):
         policy = normalized("AGENTS.md")
-        for marker in ("Reuse an existing compatible open PR", "Never auto-merge",
-                       "CODED / TESTED / DEPLOYED / ACCEPTED", "NOT_RUN",
-                       "--force-with-lease", "H05", "L3"):
+        for marker in (
+            "Reuse an existing compatible open PR",
+            "Never auto-merge",
+            "CODED / TESTED / DEPLOYED / ACCEPTED",
+            "NOT_RUN",
+            "--force-with-lease",
+            "H05",
+            "L3",
+        ):
             self.assertIn(marker, policy)
 
     def test_skill_under_budget_and_does_not_duplicate_gate_table(self):

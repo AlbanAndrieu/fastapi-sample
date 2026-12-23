@@ -2,7 +2,6 @@
 description: Continue one Draft PR using deterministic exact-HEAD agent pass
 agent: build
 ---
-
 Action 1 (tool call): from the fastapi-sample worktree root, read `AGENTS.md`
 (and `CLAUDE.md` in Claude). Follow the repository's existing-PR priority.
 
