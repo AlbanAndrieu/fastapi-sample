@@ -5,7 +5,6 @@ from typing import Annotated, Optional
 
 import pybreaker
 from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.concurrency import run_in_threadpool
 from fastapi_cache.decorator import cache
 from fastapi_users import BaseUserManager, FastAPIUsers, UUIDIDMixin
 from fastapi_users.authentication import (
@@ -27,8 +26,8 @@ from nabla.api.auth.jwt_tokens import (
     verify_password,
 )
 from nabla.api.db.database import get_session
-from nabla.api.users.me import WHOAMI_HANDLE, get_me
-from nabla.api.users.models import PublicUserProfile, User, UserIn, UserOut, get_user_db
+from nabla.api.users.me import get_me
+from nabla.api.users.models import PublicUserProfile, User, UserIn, UserOut, UserRead, get_user_db
 from nabla.utils.logger import logger
 from nabla.utils.prometheus import USER_REGISTRATIONS
 from nabla.api.dev_only import dev_only_enabled, require_dev_env
@@ -140,33 +139,23 @@ async def validate_is_authenticated(
     return current_user
 
 
-@router.get("/users/{user_id}", response_model=UserOut, operation_id="user", dependencies=[Depends(validate_is_authenticated)])
+@router.get("/users/{user_id}", response_model=UserRead, operation_id="user")
 # @circuit_breaker_user
 # @cache(expire=300)  # Cache for 5 minutes to avoid repeated execution of complex SQL
-async def get_user(user_id: int, session: Annotated[Session, Depends(get_session)]):
+async def get_user(user_id: uuid.UUID, caller: Annotated[User, Depends(validate_is_authenticated)]):
     """
-    👤 User endpoint with variable response time
+    👤 The caller's own account, with variable response time
     Simulates database calls with realistic latency
     """
     # Simulate realistic processing time
     await asyncio.sleep(random.uniform(0.1, 0.5))  # nosec #noqa: S311
 
-    # Simulate not found scenarios
-    if user_id == 404:
+    # Same answer for another account and an unknown id: no IDOR, no enumeration.
+    if user_id != caller.id:
         raise HTTPException(status_code=404, detail="User not found")
 
-    logger.info(
-        "User retrieve attempt",
-        user=WHOAMI_HANDLE,
-        success=True,
-        ip_address="192.168.1.1",
-    )
-
-    # get_db() was called without its engine and raised before querying (always 500).
-    user = await run_in_threadpool(session.get, User, user_id)
-    if not user:
-        raise HTTPException(status_code=404, detail="User not found")
-    return user
+    logger.info("User retrieved", user_id=str(caller.id))
+    return caller
 
 
 @router.post("/users/register", response_model=UserOut, status_code=201)

@@ -1,6 +1,6 @@
 [project]
 name = "fastapi-sample"
-version = "1.90.3"
+version = "1.90.5"
 description = "Fastapi sample"
 authors = [{ name = "Alban Andrieu", email = "alban.andrieu@free.fr" }]
 requires-python = "==3.13.*"
@@ -36,7 +36,7 @@ dependencies = [
     "langfuse>=3.0.0",
     "litellm>=1.83.0",
     "logfire[fastapi,system-metrics]>=4.2.0",
-    "mcp>=1.28.1",
+    "mcp>=2",
     "ollama>=0.6.2",
     "opentelemetry-api>=1.33.1",
     "opentelemetry-exporter-otlp-proto-grpc>=1.33.1",
@@ -69,7 +69,7 @@ dependencies = [
     "tavily-python>=0.7.23",
     "tenacity>=9.0.0",
     "truenas-api-client",
-    "unleashclient>=6.3.0",
+    "unleashclient>=7",
 ]
 # dependencies = [
 #     "legacy-cgi (>=2.6.4,<3.0.0)",
@@ -141,7 +141,7 @@ api-extra = [
     "fastapi-users[sqlalchemy]>=14.0.1",
     "fastapi-cache2[redis]>=0.0.1",
     "fastmcp>=2.12.2",
-    "mcp>=1.28.1",
+    "mcp>=2",
     "uvicorn[standard]>=0.38.0",
     "uvicorn-worker>=0.2.0",
 ]
@@ -155,7 +155,7 @@ api-tracing = [
     "dd-import>=1.0.12",
     "pyroscope-io>=0.8.5",
     "sentry-sdk[fastapi]",
-    "UnleashClient>=6.3.0",
+    "UnleashClient>=7",
     { include-group = "api-extra" },
 ]
 api-ai = [
@@ -167,7 +167,7 @@ api-ai = [
     "openai>=2.6.0",
     "deepagents>=0.5.3",
     "a2a-sdk>=1.0.0",
-    "mcp>=1.28.1",
+    "mcp>=2",
     { include-group = "api-extra" },
 ]
 api-legacy = [
@@ -552,11 +552,11 @@ packages = ["nabla"]
 source = "versioningit"
 
 [tool.versioningit]
-default-version = "1.90.3"
+default-version = "1.90.5"
 
 [tool.commitizen]
 # name = "cz_customize"
-version = "1.90.3"
+version = "1.90.5"
 version_files = [
     "nabla/__version__.py",
     "nabla/__init__.py",

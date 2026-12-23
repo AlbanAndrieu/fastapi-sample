@@ -2,7 +2,7 @@
   "name": "@AlbanAndrieu/fastapi-sample",
   "description": "FastAPI sample",
   "private": false,
-  "version": "1.90.3",
+  "version": "1.90.5",
   "author": "Alban Andrieu <alban.andrieu@free.fr> (http://albanandrieu.com)",
   "main": "scripts.js",
   "type": "module",
@@ -124,6 +124,7 @@
     }
   },
   "overrides": {
+    "css-select": "^7.0.0",
     "css-what": "^8.1.0",
     "@tootallnate/once": "^3.0.1",
     "@eslint/eslintrc": {

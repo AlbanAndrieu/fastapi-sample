@@ -1,3 +1,17 @@
+## [1.90.5](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.90.4...1.90.5) (2026-12-23)
+
+
+### Bug Fixes
+
+* **security:** limit /test/users/{id} to the caller and raise SDK floors ([#637](https://github.com/AlbanAndrieu/fastapi-sample/issues/637)) ([ab805ce](https://github.com/AlbanAndrieu/fastapi-sample/commit/ab805ce54f8fedb9a6af2537ea2d1be1b944d2be))
+
+## [1.90.4](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.90.3...1.90.4) (2026-12-23)
+
+
+### Bug Fixes
+
+* **deps:** override css-select 7 to pull domutils 4.1 past its recursion CVEs ([#636](https://github.com/AlbanAndrieu/fastapi-sample/issues/636)) ([1b3fb06](https://github.com/AlbanAndrieu/fastapi-sample/commit/1b3fb066a70503a699dbecbef95b72230007829a))
+
 ## [1.90.3](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.90.2...1.90.3) (2026-12-23)
 
 
