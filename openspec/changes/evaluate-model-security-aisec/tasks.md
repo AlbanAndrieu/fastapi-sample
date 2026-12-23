@@ -3,7 +3,7 @@
 ## 1. Résidus à réceptionner
 
 - [ ] 1.1 [CODE] Préparer matrice Promptfoo à six scénarios juridiques fictifs, deux paires de modèles et baseline fixée.
-- [ ] 1.2 [OWNER] Exécuter runs locaux autorisés, puis appels cloud uniquement après décision OWNER et préflight des clés/budgets.
+- [ ] 1.2 [OWNER] Exécuter runs locaux autorisés, puis appels cloud uniquement après décision OWNER et préflight des clés/budgets (décision du 23/12/2026 : budget existant du groupe LiteLLM `coder`, 30 USD / 7 j ; données synthétiques).
 - [ ] 1.3 Comparer MCP direct et via LiteLLM, juges LLM, limites 429 et règles de skill/support hors périmètre.
 - [ ] 1.4 Recueillir latence, tokens, coûts, score/jugement et traces Langfuse expurgées ; valider avec le runbook AISEC.
 

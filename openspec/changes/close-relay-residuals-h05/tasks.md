@@ -4,7 +4,7 @@
 
 - [ ] 1.1 Conserver le reçu H05 109/109 du 18/12 comme ACCEPTED, sans dupliquer son code.
 - [ ] 1.2 Au prochain incident réel, rapprocher public_status_relay_storage_failed des reçus émission/acceptation/application par SHA.
-- [ ] 1.3 [OWNER] Obtenir une décision explicite pour nabla-compose#627, version compatible et rollback avant SEND_INACTIVE=true.
+- [x] 1.3 [OWNER] Obtenir une décision explicite pour nabla-compose#627, version compatible et rollback avant SEND_INACTIVE=true (fusionné le 14/12 ; Cloud ≥ 1.67.0 requis, 1.91.1 servi le 23/12 avec 193 lignes relayées ; rollback `false`).
 - [ ] 1.4 Comparer Cloud et TrueNAS après relais avec relayRows/relayAgeSeconds et les cinq états, sans inventer de preuve.
 
 ## 2. Validation et clôture
