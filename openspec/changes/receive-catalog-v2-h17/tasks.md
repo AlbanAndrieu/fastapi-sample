@@ -5,7 +5,7 @@
 - [ ] 1.1 Collecter quatre reçus datés du même déploiement, digests réels, entityRef, catalogRevision et identité hôte.
 - [ ] 1.2 Comparer /api/homelab/versions en OWNER à l'image déployée et inventorier les entrées sans digest/LTS côté Compose.
 - [ ] 1.3 Vérifier ACL négatives, divergences de révision, lecteurs V1 inter-dépôts et rollback documenté.
-- [ ] 1.4 [OWNER] Obtenir la réception OWNER datée avant toute suppression V1.
+- [x] 1.4 [OWNER] Obtenir la réception OWNER datée avant toute suppression V1 (catalogue V2 accepté par le propriétaire le 23/12/2026 ; 1.1 à 1.3 restent à recevoir).
 
 ## 2. Validation et clôture
 

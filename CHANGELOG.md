@@ -1,3 +1,10 @@
+## [1.91.2](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.91.1...1.91.2) (2026-12-23)
+
+
+### Bug Fixes
+
+* **deps:** patch advisories and drop gradio, dvc and orjson ([#644](https://github.com/AlbanAndrieu/fastapi-sample/issues/644)) ([fb2969b](https://github.com/AlbanAndrieu/fastapi-sample/commit/fb2969b8dce3151db0cbfebcbd4076b67843ed96))
+
 ## [1.91.1](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.91.0...1.91.1) (2026-12-23)
 
 

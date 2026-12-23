@@ -13,7 +13,7 @@ Preuve 109/109 conservée ; SHA/image Cloud compatibles et catalogRevision ident
 
 ## Sécurité et non-objectifs
 
-Aucun nouveau probe Cloud→LAN ; SEND_INACTIVE reste OFF sans décision opérateur.
+Aucun nouveau probe Cloud→LAN ; SEND_INACTIVE est actif côté Compose depuis nabla-compose#627 ; retour arrière `false`.
 
 Le code et une CI verte ne prouvent pas le déploiement. Chaque reçu conserve environnement, SHA/image, heure UTC, point de vue, résultat attendu/réel et rollback ; `NOT_RUN`, `DENIED`, `SKIPPED` ne sont pas `PASS`.
 

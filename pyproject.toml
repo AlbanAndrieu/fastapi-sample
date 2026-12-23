@@ -1,6 +1,6 @@
 [project]
 name = "fastapi-sample"
-version = "1.91.1"
+version = "1.91.2"
 description = "Fastapi sample"
 authors = [{ name = "Alban Andrieu", email = "alban.andrieu@free.fr" }]
 requires-python = "==3.13.*"
@@ -221,7 +221,6 @@ scripts = [
     "selenium>=4.51.0",
 ]
 webui = [
-    "gradio>=5.44.1",
     "opencv-python-headless>=4.6.0.66",
 ]
 encryption = [
@@ -295,7 +294,6 @@ extra = [
     "ansible-lint>=25.8.2",
     "click-completion>=0.5.2",
     "colorama>=0.4.6",
-    "dvc-s3>=3.2.2",
     "filelock>=3.24.2,<5",
     "httpx>=0.23.3",
     "gitpython>=3.1.57",
@@ -552,11 +550,11 @@ packages = ["nabla"]
 source = "versioningit"
 
 [tool.versioningit]
-default-version = "1.91.1"
+default-version = "1.91.2"
 
 [tool.commitizen]
 # name = "cz_customize"
-version = "1.91.1"
+version = "1.91.2"
 version_files = [
     "nabla/__version__.py",
     "nabla/__init__.py",

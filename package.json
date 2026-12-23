@@ -2,7 +2,7 @@
   "name": "@AlbanAndrieu/fastapi-sample",
   "description": "FastAPI sample",
   "private": false,
-  "version": "1.91.1",
+  "version": "1.91.2",
   "author": "Alban Andrieu <alban.andrieu@free.fr> (http://albanandrieu.com)",
   "main": "scripts.js",
   "type": "module",
@@ -151,6 +151,12 @@
     "js-yaml": "^4.3.2",
     "mcp-remote": {
       "path-to-regexp": "^6.3.0"
+    },
+    "opencommit": {
+      "axios": "^1.23.0"
+    },
+    "@prisma/config": {
+      "effect": "^3.22.6"
     },
     "tar": "~8.0.5",
     "undici": "^7.30.1",
