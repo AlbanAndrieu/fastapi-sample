@@ -3,7 +3,7 @@
 ## 1. Résidus à réceptionner
 
 - [ ] 1.1 Comparer deux rapports pass-triage natif et commun au même SHA, y compris NOT_RUN et SKIPPED.
-- [ ] 1.2 [CODE] Valider scopes GitHub App, clés MCP/Keycloak, refus de mauvaise audience et journaux sans secret.
+- [x] 1.2 [CODE] Valider scopes GitHub App, clés MCP/Keycloak, refus de mauvaise audience et journaux sans secret (`test_github_app_tokens_request_only_pinned_scopes`, `test_keycloak_owner_access`, `test_cloudflare_ops_access` ; réception runtime NOT_RUN).
 - [ ] 1.3 Recetter Slack/Apprise, coûts en tokens, limites et erreurs de réseau sans relance incontrôlée.
 - [x] 1.3a [CODE] Livrer sans attendre dans le CLI natif : base rafraîchie, repli REST, première tâche `[CODE]` sans PR ouverte, publication en Draft avec runtime NOT_RUN, [registre de décisions](https://github.com/AlbanAndrieu/nabla-openclaw/blob/master/docs/owner-blockers.md), aucun modèle Claude.
 - [ ] 1.3b OpenClaw : sélection `[CODE]` (nabla-openclaw#126) et `pass-gate.sh` sans Claude (#129) codés ; reste la preuve : une PR Draft ouverte par une passe planifiée.

@@ -141,6 +141,20 @@ def test_h16_keycloak_owner_bearer_never_grants_mcp_admin_or_internal_scopes(ide
     assert client.get("/mcp", headers={"X-MCP-Key": "mcp-only-value"}).status_code == 200
 
 
+def test_refused_bearers_never_reach_the_logs(identity, caplog):
+    """F15/F17 1.2 : un jeton refusé (sujet, client ou scope) n'apparaît dans aucun journal."""
+    _settings, signed, _seen = identity
+    caplog.set_level("DEBUG")
+    client = TestClient(_gated_app(), client=(OWNER_IP, 53000))
+    tokens = (signed(sub="intruder"), signed(azp="other-client"), signed(iss=SERVER + "/realms/master"))
+    for token in tokens:
+        for path in ("/private/ops/api/v1/summary", "/api/homelab/status"):
+            assert client.get(path, headers={"Authorization": "Bearer " + token}).status_code in {401, 403}
+    for token in tokens:
+        assert token not in caplog.text
+        assert token.split(".")[2] not in caplog.text
+
+
 def _session_app() -> FastAPI:
     app = FastAPI()
     owner_ui_session.register_owner_ui_session_routes(app)
