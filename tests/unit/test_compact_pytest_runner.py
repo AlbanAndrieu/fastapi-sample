@@ -21,12 +21,15 @@ RUNNER = ROOT / "scripts" / "run-pytest-compact.sh"
     ],
 )
 def test_runner_preserves_exit_code_and_compact_diagnostics(
-    tmp_path: Path, exit_code: int, output: str, expected: str
+    tmp_path: Path,
+    exit_code: int,
+    output: str,
+    expected: str,
 ) -> None:
     """Fake uv provides deterministic pytest output without downloading dependencies."""
     uv = tmp_path / "uv"
     uv.write_text(
-        "#!/bin/sh\nprintf '%s\\n' \"$FAKE_PYTEST_OUTPUT\"\nexit \"$FAKE_PYTEST_EXIT\"\n",
+        '#!/bin/sh\nprintf \'%s\\n\' "$FAKE_PYTEST_OUTPUT"\nexit "$FAKE_PYTEST_EXIT"\n',
         encoding="utf-8",
     )
     uv.chmod(0o755)
@@ -39,7 +42,11 @@ def test_runner_preserves_exit_code_and_compact_diagnostics(
         "FAKE_PYTEST_EXIT": str(exit_code),
     }
     result = subprocess.run(
-        ["bash", str(RUNNER)], capture_output=True, text=True, env=env, check=False
+        ["bash", str(RUNNER)],
+        capture_output=True,
+        text=True,
+        env=env,
+        check=False,
     )
     assert result.returncode == exit_code
     assert expected in result.stdout + result.stderr
@@ -49,7 +56,11 @@ def test_runner_preserves_exit_code_and_compact_diagnostics(
 def test_runner_rejects_non_numeric_limit_without_running_uv(tmp_path: Path) -> None:
     env = {**os.environ, "PYTEST_FAILURE_SUMMARY_LINES": "bad"}
     result = subprocess.run(
-        ["bash", str(RUNNER)], capture_output=True, text=True, env=env, check=False
+        ["bash", str(RUNNER)],
+        capture_output=True,
+        text=True,
+        env=env,
+        check=False,
     )
     assert result.returncode == 2
     assert "non-negative integer" in result.stderr
@@ -59,13 +70,7 @@ def test_runner_caps_failure_summary(tmp_path: Path) -> None:
     """Keep at most 40 lines of failure detail even if 100 are requested."""
     uv = tmp_path / "uv"
     uv.write_text(
-        "#!/bin/sh\n"
-        "i=1\n"
-        "while [ \"$i\" -le 100 ]; do\n"
-        '  echo "FAILED tests/test_$i.py::case - assertion"\n'
-        "  i=$((i + 1))\n"
-        "done\n"
-        "exit 1\n",
+        '#!/bin/sh\ni=1\nwhile [ "$i" -le 100 ]; do\n  echo "FAILED tests/test_$i.py::case - assertion"\n  i=$((i + 1))\ndone\nexit 1\n',
         encoding="utf-8",
     )
     uv.chmod(0o755)
@@ -77,7 +82,11 @@ def test_runner_caps_failure_summary(tmp_path: Path) -> None:
         "PYTEST_FAILURE_SUMMARY_LINES": "100",
     }
     result = subprocess.run(
-        ["bash", str(RUNNER)], capture_output=True, text=True, env=env, check=False
+        ["bash", str(RUNNER)],
+        capture_output=True,
+        text=True,
+        env=env,
+        check=False,
     )
     assert result.returncode == 1
     lines = [line for line in result.stderr.splitlines() if line.startswith("FAILED ")]
@@ -96,14 +105,14 @@ def test_runner_caps_failure_summary(tmp_path: Path) -> None:
     ],
 )
 def test_numeric_limits_are_decimal_and_bounded(
-    tmp_path: Path, limit: str, expected_count: int
+    tmp_path: Path,
+    limit: str,
+    expected_count: int,
 ) -> None:
     """Leading zeroes and huge limits must not break Bash arithmetic."""
     uv = tmp_path / "uv"
     uv.write_text(
-        '#!/bin/sh\ni=1\nwhile [ "$i" -le 100 ]; do\n'
-        '  echo "FAILED test_$i - fail"\n'
-        '  i=$((i + 1))\ndone\nexit 1\n',
+        '#!/bin/sh\ni=1\nwhile [ "$i" -le 100 ]; do\n  echo "FAILED test_$i - fail"\n  i=$((i + 1))\ndone\nexit 1\n',
         encoding="utf-8",
     )
     uv.chmod(0o755)
@@ -114,13 +123,27 @@ def test_numeric_limits_are_decimal_and_bounded(
         "PYTEST_FAILURE_SUMMARY_LINES": limit,
     }
     result = subprocess.run(
-        ["bash", str(RUNNER)], capture_output=True, text=True, env=env, check=False
+        ["bash", str(RUNNER)],
+        capture_output=True,
+        text=True,
+        env=env,
+        check=False,
     )
     assert result.returncode == 1
-    assert len(
-        [line for line in result.stderr.splitlines() if line.startswith("FAILED ")]
-    ) == expected_count
+    assert (
+        len(
+            [line for line in result.stderr.splitlines() if line.startswith("FAILED ")],
+        )
+        == expected_count
+    )
     assert (tmp_path / "full.log").exists()
+
+
+def test_default_log_name_is_unique_per_process() -> None:
+    """Deux runs de la même seconde ne partagent pas un journal que l'un supprimerait."""
+    runner = RUNNER.read_text(encoding="utf-8")
+    assert "-$$.log}" in runner
+    assert "-$.log}" not in runner
 
 
 def test_quality_gate_keeps_bounded_failure_diagnostics() -> None:
@@ -128,16 +151,15 @@ def test_quality_gate_keeps_bounded_failure_diagnostics() -> None:
     gate = (ROOT / "scripts" / "agent-quality-gate.sh").read_text(encoding="utf-8")
     assert 'LOG_TAIL="${QUALITY_LOG_TAIL:-20}"' in gate
     assert "LOG_TAIL=80" in gate
-    assert 'bash scripts/quality-gate.sh --publish' in gate
-    assert 'bash scripts/quality-gate.sh' in gate
+    assert "bash scripts/quality-gate.sh --publish" in gate
+    assert "bash scripts/quality-gate.sh" in gate
 
 
 def test_runner_forwards_pytest_arguments_unchanged(tmp_path: Path) -> None:
     """The compact wrapper must not alter targeted pytest selection."""
     uv = tmp_path / "uv"
     uv.write_text(
-        '#!/bin/sh\nprintf "%s\\n" "$@" > "$FAKE_ARGS_LOG"\n'
-        'echo "1 passed in 0.01s"\n',
+        '#!/bin/sh\nprintf "%s\\n" "$@" > "$FAKE_ARGS_LOG"\necho "1 passed in 0.01s"\n',
         encoding="utf-8",
     )
     uv.chmod(0o755)
@@ -157,7 +179,15 @@ def test_runner_forwards_pytest_arguments_unchanged(tmp_path: Path) -> None:
     )
     assert result.returncode == 0
     assert args_log.read_text(encoding="utf-8").splitlines() == [
-        "run", "--no-sync", "pytest", "-q", "-p", "no:sugar",
-        "--disable-warnings", "--tb=short",
-        "tests/unit/test_example.py", "-k", "test_specific",
+        "run",
+        "--no-sync",
+        "pytest",
+        "-q",
+        "-p",
+        "no:sugar",
+        "--disable-warnings",
+        "--tb=short",
+        "tests/unit/test_example.py",
+        "-k",
+        "test_specific",
     ]
