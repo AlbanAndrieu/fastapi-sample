@@ -2,51 +2,6 @@
 
 This repository keeps MCP integrations least-privileged by default. Secrets must stay outside the repository.
 
-
-## OpenCode workstation workflow
-
-OpenCode uses the repository root `AGENTS.md` as the authoritative project
-policy. The `instructions: ["AGENTS.md"]` entry remains in `opencode.json`
-for compatibility with OpenCode versions that resolve it explicitly, but the
-workflow does **not** depend on that field: OpenCode also discovers project
-`AGENTS.md` files natively.
-
-The project configuration sets `fastapi-maintainer` as the default agent
-without forcing a model. The agent therefore inherits the model selected by the
-workstation/global OpenCode configuration while adding a deterministic
-repository workflow suitable for smaller models. The maintainer has a bounded
-40-step agent loop; the read-only reviewer uses 12 steps.
-
-To reduce context flooding on the workstation model, project config truncates
-tool previews at 600 lines / 32 KiB and enables automatic compaction with old
-tool-output pruning while retaining the six most recent turns. This changes
-context presentation only; it must never be used as a reason to skip a required
-test, artifact or diagnostic.
-
-Repository skills remain under `.agents/skills/<name>/SKILL.md`. OpenCode
-discovers that layout natively and `opencode.json` explicitly allows the
-`skill` tool. The maintainer must load only the task-relevant skills using the
-routing table in `AGENTS.md`.
-
-Project-local helpers:
-
-- `/roadmap-next` — choose and implement one finishable roadmap item using the
-  relevant skills and local gates;
-- `/quality-fix` — run the deterministic convergent quality gate and fix its
-  root-cause failures;
-- `/review-local` — send the current diff to the read-only
-  `quality-reviewer` subagent;
-- `/publish-local` — require a clean committed HEAD and run the canonical
-  `scripts/agent-publish.sh` proof.
-
-The GitHub MCP remains deliberately read-only. The `quality-reviewer` also
-blocks edits and all shell commands except read-only Git inspection
-(`status`, `diff`, `log`, `show`). OpenCode should modify the working tree with
-normal local tools and publish through Git only after the repository quality
-flow has passed. During an explicitly requested
-no-GitHub-Actions/no-credit period, keep PRs Draft, commit with `[skip ci]`,
-and do not dispatch or rerun remote workflows.
-
 ## FastAPI sample
 
 The application exposes the project-local MCP server at:
@@ -108,7 +63,7 @@ Security properties:
 
 ## GitHub
 
-OpenCode 1.18.x cannot authenticate against the official remote GitHub MCP endpoint because that OAuth server does not support the Dynamic Client Registration flow expected by OpenCode. The shared OpenCode configuration therefore uses GitHub's **official local MCP server** in Docker instead of the remote endpoint.
+The shared configuration uses GitHub's **official local MCP server** in Docker instead of the remote endpoint.
 
 Authentication is resolved at process start from either:
 
@@ -127,10 +82,7 @@ Check it with:
 
 ```bash
 gh auth status
-opencode mcp list
 ```
-
-`opencode mcp auth github` is intentionally no longer required for this local-server configuration.
 
 Use the native GitHub integration of the current agent when one is already available; do not duplicate calls through MCP unnecessarily.
 
@@ -140,13 +92,6 @@ Use Vercel's official remote MCP server:
 
 ```text
 https://mcp.vercel.com
-```
-
-OpenCode OAuth:
-
-```bash
-opencode mcp auth vercel
-opencode mcp debug vercel
 ```
 
 Prefer it for project/deployment/log inspection instead of scraping dashboard pages.
@@ -159,7 +104,7 @@ Use Sentry's official stdio MCP server for the self-hosted instance. Sentry is L
 sentry.int.albandrieu.com
 ```
 
-It is intentionally disabled by default in `opencode.json`. Create a dedicated **User Auth Token** in the self-hosted Sentry instance, keep it outside Git, then export it before enabling the server locally:
+Create a dedicated **User Auth Token** in the self-hosted Sentry instance, keep it outside Git, then export it before starting the server locally:
 
 ```bash
 export SENTRY_ACCESS_TOKEN='...'
@@ -176,7 +121,7 @@ npx -y @sentry/mcp-server@0.39.0 \
 ```
 
 The stdio process reads `SENTRY_ACCESS_TOKEN` from the parent environment. The
-project configurations for generic MCP clients, Cursor, and OpenCode all pass
+project configurations for generic MCP clients and Cursor both pass
 that environment variable through without committing its value.
 
 Use a dedicated Sentry **User Auth Token**. The exact token scopes are version
@@ -190,9 +135,9 @@ rotatable.
 
 ## pfSense
 
-The OpenCode config includes `pfsense-auditor` but leaves it disabled by default. It uses the security-focused `pfsense-mcp-server` Auditor profile, which exposes read tools and no write tools by default.
+The shared configuration does not include pfSense. When needed, run the security-focused `pfsense-mcp-server` Auditor profile directly; it exposes read tools and no write tools by default.
 
-Before enabling it, configure these variables in the local shell or secret manager, never in Git:
+Before starting it, configure these variables in the local shell or secret manager, never in Git:
 
 ```text
 PFSENSE_API_URL
@@ -211,7 +156,7 @@ PFSENSE_SECURITY_API_KEY
 
 They share `PFSENSE_API_URL` / `PFSENSE_API_VERIFY_SSL` by default but intentionally have different pfSense privileges. The generic runtime `PFSENSE_API_KEY` was removed from FastAPI Cloud on 2026-09-02 and must not be confused with `PFSENSE_API_KEY_FILE`, restored as the normal application credential, or reused as `TRUENAS_API_KEY`.
 
-After configuration, set `pfsense-auditor.enabled` to `true` in a local OpenCode override, or run the server directly for testing:
+After configuration, run the server directly:
 
 ```bash
 uvx --from pfsense-mcp-server==0.5.1 pfsense-mcp-server

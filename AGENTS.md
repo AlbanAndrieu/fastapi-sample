@@ -1,6 +1,6 @@
 # fastapi-sample — Agent Guide
 
-**Single source of agent policy** for Claude Code, Codex and OpenCode. `CLAUDE.md` loads `@AGENTS.md`. Load just the task-specific skill plus nearest source/tests and the *relevant roadmap row* — not the whole docs tree. Full conditional workflow: [agent playbook](docs/agent-execution-playbook.md).
+**Single source of agent policy** for Claude Code, Codex and OpenHands. `CLAUDE.md` loads `@AGENTS.md`. Load just the task-specific skill plus nearest source/tests and the *relevant roadmap row* — not the whole docs tree. Full conditional workflow: [agent playbook](docs/agent-execution-playbook.md).
 
 ## Mission, safety and ownership
 
@@ -18,7 +18,7 @@
 
 ### Agent pass (scheduled or delegated)
 
-In a clean, dedicated worktree, action 1 reads this policy and action 2 **calls a tool** to execute `python3 scripts/agent-pass-triage.py start` from the **repository worktree root**. Use the script's single ITEM and exact commands; invoke `check` identically again when it reports EN_COURS. Its `report` owns the icon and the SILENCE decision; never infer green or silence from partial results. Until the final report, every continuation must include an actual tool call. Use explicit cwd for worktree or clone. Never merge. Unexecuted workstation gates stay NOT_RUN and never block delivery: a pass pushes its **Draft** PR on `NEXT_ACTION=PUBLISH_DRAFT`. Ask nothing; apply or record defaults in the [decision register](docs/agents/pass-decisions.md). No Claude model for passes.
+In a clean, dedicated worktree, action 1 reads this policy and action 2 **calls a tool** to execute `python3 scripts/agent-pass-triage.py start` from the **repository worktree root**. Use the script's single ITEM and exact commands; invoke `check` identically again when it reports EN_COURS. Its `report` owns the icon and the SILENCE decision; never infer green or silence from partial results. Until the final report, every continuation must include an actual tool call. Use explicit cwd for worktree or clone. Never merge. Unexecuted workstation gates stay NOT_RUN and never block delivery: a pass pushes its **Draft** PR on `NEXT_ACTION=PUBLISH_DRAFT`. Ask nothing; apply the reversible default of the [decision register](https://github.com/AlbanAndrieu/nabla-openclaw/blob/master/docs/owner-blockers.md). No Claude model for passes.
 
 ## Mandatory execution protocol
 
@@ -48,7 +48,7 @@ Skills live in `.agents/skills/<name>/SKILL.md`, never override safety. Quick ro
 
 ## Pass-triage integration
 
-For agent passes, use the reviewed [canonical engine](https://github.com/AlbanAndrieu/nabla-openclaw/blob/master/scripts/coder/devbox-pass-triage.py); [extension roadmap and contract](https://github.com/AlbanAndrieu/nabla-openclaw/pull/57). Continue to use the current scheduled-pass CLI above until its replacement has proven parity.
+For agent passes, use the reviewed [canonical engine](https://github.com/AlbanAndrieu/nabla-openclaw/blob/master/scripts/coder/devbox-pass-triage.py); [extension roadmap and contract](https://github.com/AlbanAndrieu/nabla-openclaw/pull/57).
 Target: FastAPI as a registered extension of the common engine; never a second autonomous engine. Keep existing checks and workflows until parity at the exact SHA is proven. Do not fetch or install extension code automatically; local repo policy remains authoritative. Pilot (after reviewed core protocol 3 installation and adapter merge): from the isolated clone root, `pass-triage start --root "$(git rev-parse --show-toplevel)" --plugin fastapi-roadmap-v1`; use the identical root and plugin ID for `check` and `report`. The native CLI shares the H05/H17 parser; the opt-in common engine runs required CI checks and existing L1/L2/L3 gates. Keep native scheduling until full receipt parity and real execution are verified; pilot/runtime reception `NOT_RUN`.
 
 ## OpenSpec — périmètre DECEPTION et AISEC

@@ -125,14 +125,11 @@ def test_documentation_contract_infrastructure_uses_quality_scope(
             ".github/copilot-instructions.md",
             ".github/instructions/documentation.instructions.md",
             ".mcp.json",
-            ".opencode/agents/fastapi-maintainer.md",
-            ".opencode/commands/quality-fix.md",
             "CLAUDE.md",
-            "opencode.json",
             "scripts/check_docs_links.py",
             "tests/unit/test_docs_contract.py",
             "tests/unit/test_large_deletion_ack_contract.py",
-            "tests/unit/test_opencode_agent_contract.py",
+            "tests/unit/test_agent_adapters_contract.py",
         ),
     ):
         repo = tmp_path / str(index)

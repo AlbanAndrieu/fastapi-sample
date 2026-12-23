@@ -35,24 +35,18 @@ class InstructionContracts(unittest.TestCase):
         self.assertNotIn("REPOSITORY_GATES =", contents)
 
     def test_second_job_action_invokes_tool_and_no_no_reply_literal(self):
-        msg = normalized(".opencode/commands/continue-pr.md")
-        self.assertIn("Action 2 (tool call)", msg)
+        msg = normalized("AGENTS.md")
+        self.assertIn("action 2 **calls a tool**", msg)
         self.assertIn("python3 scripts/agent-pass-triage.py start", msg)
         self.assertNotIn("NO_REPLY", msg)
         self.assertIn("explicit `cwd`", normalized(".agents/skills/local-first-quality/SKILL.md"))
 
     def test_reasoning_is_declared_explicitly(self):
         self.assertIn('model_reasoning_effort = "medium"', normalized(".codex/config.toml"))
-        config = normalized("config/agent-passes/litellm.example.yaml")
-        self.assertIn("reasoning: true", config)
-        self.assertIn("drop_params: true", config)
-        self.assertIn("agent-gpt41: [agent-astra]", config)
 
     def test_passes_never_route_to_claude(self):
-        config = (ROOT / "config/agent-passes/litellm.example.yaml").read_text(encoding="utf-8")
-        settings = "\n".join(line.split("#", 1)[0] for line in config.splitlines()).lower()
-        for name in ("claude", "anthropic", "sonnet", "opus", "haiku"):
-            self.assertNotIn(name, settings)
+        # Le routage réel appartient à nabla-compose ; ce dépôt n'en garde que la règle.
+        self.assertIn("No Claude model for passes", normalized("AGENTS.md"))
 
 
 if __name__ == "__main__":
