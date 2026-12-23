@@ -128,10 +128,21 @@ def select_sentry_health_dsn(
     return "", "disabled"
 
 
+def _default_dsn() -> str:
+    """Report to the built-in project from a deployed runtime only.
+
+    A workstation, test or quality gate must set SENTRY_DSN to send telemetry.
+    """
+    from nabla.api.runtime_environment import runtime_mode  # noqa: PLC0415 -- no import at SDK init
+
+    return "" if runtime_mode() == "local" else DEFAULT_SENTRY_DSN
+
+
 def select_sentry_dsn(env: Mapping[str, str] | None = None, *, cloud_runtime: bool | None = None) -> tuple[str, str]:
     """Prefer reachable self-hosted Sentry, then fall back to the cloud DSN."""
     values = os.environ if env is None else env
-    cloud_dsn = values.get("SENTRY_DSN", DEFAULT_SENTRY_DSN).strip()
+    configured_dsn = values.get("SENTRY_DSN")
+    cloud_dsn = (_default_dsn() if configured_dsn is None else configured_dsn).strip()
     local_dsn = values.get("SENTRY_LOCAL_DSN", "").strip() if _homelab_dsn_allowed(env, cloud_runtime) else ""
 
     # A self-hosted Sentry deployment has its own project IDs and public keys.

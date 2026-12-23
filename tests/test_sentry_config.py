@@ -19,13 +19,48 @@ def test_sentry_can_be_explicitly_disabled(monkeypatch) -> None:
     select_dsn.assert_not_called()
 
 
-def test_uses_default_cloud_sentry_dsn(monkeypatch) -> None:
-    monkeypatch.setattr(sentry_config, "sentry_dsn_is_reachable", lambda _dsn: False)
+@pytest.fixture
+def clean_runtime(monkeypatch):
+    """No deployment marker, whatever the machine running the tests exports."""
+    from nabla.api import runtime_environment  # noqa: PLC0415
 
-    assert sentry_config.select_sentry_dsn({}) == (
-        sentry_config.DEFAULT_SENTRY_DSN,
-        "cloud",
-    )
+    for name in (
+        *runtime_environment._KNOWN_PAAS_ENV_MARKERS,
+        *runtime_environment._FASTAPI_CLOUD_ENV_MARKERS,
+        "FASTAPI_ENV",
+        "FASTAPI_RUNTIME_MODE",
+        "SICKZ_NETWORK_LABEL",
+    ):
+        monkeypatch.delenv(name, raising=False)
+    return monkeypatch
+
+
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [
+        ("FASTAPI_RUNTIME_MODE", "homelab"),
+        ("FASTAPICLOUD_DEPLOYMENT_ID", "deployment"),
+        ("KUBERNETES_SERVICE_HOST", "10.0.0.1"),
+    ],
+)
+def test_deployed_runtimes_keep_the_default_cloud_dsn(clean_runtime, name, value) -> None:
+    clean_runtime.setenv(name, value)
+
+    assert sentry_config.select_sentry_dsn({}) == (sentry_config.DEFAULT_SENTRY_DSN, "cloud")
+
+
+def test_deployed_runtime_can_blank_the_default_dsn(clean_runtime) -> None:
+    clean_runtime.setenv("FASTAPI_RUNTIME_MODE", "homelab")
+
+    assert sentry_config.select_sentry_dsn({"SENTRY_DSN": ""}) == ("", "disabled")
+
+
+def test_local_runtime_sends_nothing_without_an_explicit_dsn(clean_runtime) -> None:
+    init = Mock()
+    clean_runtime.setattr(sentry_sdk, "init", init)
+
+    assert sentry_config.configure_sentry({"SENTRY_ENABLED": "true"}) is False
+    init.assert_not_called()
 
 
 def test_health_target_keeps_configured_local_sentry_even_when_runtime_would_fallback() -> None:
