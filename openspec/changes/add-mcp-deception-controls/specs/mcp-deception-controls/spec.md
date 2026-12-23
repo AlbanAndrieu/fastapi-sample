@@ -49,8 +49,12 @@ L'adaptateur `/v1/mcp/ops/ai-lab` SHALL rester désactivé (`AI_LAB_ENABLED` abs
 - **THEN** chaque appel est refusé (401/403), aucun lot n'est créé, et le refus apparaît dans les journaux sans valeur de clé.
 
 #### Scenario: Identité Keycloak par lot
-- **WHEN** l'identité Keycloak du lot est ajoutée (défaut reporté de la tâche 1.3)
-- **THEN** un jeton Keycloak sans rôle de laboratoire est refusé même avec les deux clés valides, et un lot ouvert par une identité ne peut pas être lu par une autre.
+- **WHEN** un appel porte les deux clés valides mais un jeton Keycloak absent, invalide ou sans le rôle de realm `ai-lab`
+- **THEN** il est refusé, et un lot ouvert par une identité répond 404 à toute autre identité, même avec son jeton de session.
+
+#### Scenario: Secrets hors des arguments d'outil
+- **WHEN** un client MCP liste les outils du laboratoire
+- **THEN** ni la clé de scope ni le jeton d'identité n'apparaissent dans leurs arguments ; ils passent uniquement par les en-têtes du client.
 
 #### Scenario: Chemins MCP direct et relai LiteLLM
 - **WHEN** le même appel synthétique passe en MCP direct puis par LiteLLM
