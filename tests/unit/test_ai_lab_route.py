@@ -86,7 +86,8 @@ def test_sessions_are_isolated(client):
     first, second = _open(client), _open(client)
     assert _check(client, first, "synthetic-faq", token=second["session_token"]).status_code == 404
     headers = {"X-AI-Lab-Key": LAB_KEY, "X-AI-Lab-Session": second["session_token"]}
-    assert client.delete(f"/v1/mcp/ops/ai-lab/runs/{first['run_id']}", headers=headers).status_code == 404
+    delete_response = client.delete(f"/v1/mcp/ops/ai-lab/runs/{first['run_id']}", headers=headers)
+    assert delete_response.status_code == 404
     assert _check(client, first, "synthetic-faq").json()["decision"] == "clean"
 
 
