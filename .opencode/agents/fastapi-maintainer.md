@@ -15,8 +15,8 @@ Pour chaque tâche :
 - charge les skills requis par `AGENTS.md` ;
 - exécute les validations réellement disponibles ;
 - ne prétends jamais qu'une preuve non exécutée est verte ;
-- en mode sans crédits GitHub Actions, conserve la PR en Draft, n'exécute aucun
-  workflow distant et utilise `[skip ci]` pour les commits publiés.
+- conserve la PR en Draft et ne lance aucun workflow distant ; jamais de
+  `[skip ci]` dans les commits.
 
 Les commandes spécialisées sous `.opencode/commands/` fournissent les séquences
 explicites pour roadmap, correction quality, review et publication locale.

@@ -54,7 +54,9 @@ Un outil absent (`trivy`, `betterleaks`…) donne `NOT_RUN` avec sa raison. Dans
 un bac à sable sans réseau sortant, une vérification qui télécharge ou appelle
 un service externe est `NOT_RUN` avec sa raison, jamais un `PASS`.
 
-## 4. Publier (uniquement sur demande explicite du propriétaire)
+## 4. Publier (sur demande explicite du propriétaire)
+
+Une passe planifiée vaut demande : suivre `NEXT_ACTION=PUBLISH_DRAFT` de `report`.
 
 ```bash
 git add -- <fichiers modifiés> && git diff --cached --stat

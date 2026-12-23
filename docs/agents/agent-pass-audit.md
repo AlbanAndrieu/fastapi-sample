@@ -109,31 +109,31 @@ hors du pass reste nécessaire.
 Aucun contournement de hook, de revue ou de contrôle sécurité.
 
 La configuration gateway est un **exemple**, propriété de `nabla-compose`, non
-un déploiement. La chaîne demandée est Codex → Claude → GPT-4.1.
+un déploiement. Chaîne du 23/12 : GPT-4.1, puis GPT-6 Astra ; **aucun modèle
+Claude pour les passes** (décision du propriétaire).
 Les budgets par modèle LiteLLM **nécessitent une licence Enterprise**.
 Sans preuve de licence, l'application de ces plafonds est `NOT_RUN` et la chaîne
 de fallback ne doit pas recevoir de clé payante illimitée. Pour une clé
 restreinte, après validation de la licence, utiliser le schéma `/key/generate` :
-`{"model_max_budget":{"agent-codex":{"budget_limit":1.20,"time_period":"1d"},"agent-claude":{"budget_limit":2.00,"time_period":"1d"},"agent-gpt41":{"budget_limit":0.40,"time_period":"1d"}}}`.
+`{"model_max_budget":{"agent-gpt41":{"budget_limit":0.40,"time_period":"1d"},"agent-astra":{"budget_limit":3.00,"time_period":"1d"}}}`.
 Sans Enterprise, définir au minimum `max_budget` et `budget_duration` sur
 des clés isolées et vérifier les limites chez chaque fournisseur ; ces plafonds
 globaux **ne remplacent pas** les limites par modèle, et le routage automatique
 payant doit rester désactivé tant que ces limites ne sont pas prouvées.
-`reasoning: true` pour Codex et Claude, `--thinking medium` pour Codex,
+`reasoning: true` et `--thinking medium` pour Astra,
 `drop_params: true` pour les fournisseurs sans paramètre de raisonnement.
 Ce sont des plafonds *proposés*, non des quotas appliqués.
 Références : [fallbacks](https://docs.litellm.ai/docs/router/learn/reliability),
 [budgets par modèle](https://docs.litellm.ai/docs/proxy/per_model_budgets).
 
-## Validation trois modèles (SHA de référence)
+## Validation des modèles (SHA de référence)
 
 | Modèle | Durée | Coût | Résultat |
 | --- | --- | --- | --- |
 | GPT-4.1 | NOT_RUN | NOT_RUN | NOT_RUN — pas d'exécution connectée |
-| GPT-5.3-Codex (`--thinking medium`) | NOT_RUN | NOT_RUN | NOT_RUN — pas d'exécution connectée |
-| Claude | NOT_RUN | NOT_RUN | NOT_RUN — pas d'exécution connectée |
+| GPT-6 Astra (`--thinking medium`) | NOT_RUN | NOT_RUN | NOT_RUN — pas d'exécution connectée |
 
-Sur la Workstation : lancer **la même tâche** trois fois, sur le **même SHA**,
+Sur la Workstation : lancer **la même tâche** une fois par modèle, sur le **même SHA**,
 une worktree propre par modèle, avec clés LiteLLM restreintes et distinctes ;
 tracer la durée monotone, `usage`/spend du modèle réellement servi, le nombre
 de tests réparés et les sorties `start/check/report`. Ne jamais confondre

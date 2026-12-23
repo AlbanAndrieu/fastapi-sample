@@ -14,9 +14,15 @@ def normalized(path: str) -> str:
 class InstructionContracts(unittest.TestCase):
     def test_root_security_markers_normalized(self):
         policy = normalized("AGENTS.md")
-        for marker in ("Reuse an existing compatible open PR", "Never auto-merge",
-                       "CODED / TESTED / DEPLOYED / ACCEPTED", "NOT_RUN",
-                       "--force-with-lease", "H05", "L3"):
+        for marker in (
+            "Reuse an existing compatible open PR",
+            "Never auto-merge",
+            "CODED / TESTED / DEPLOYED / ACCEPTED",
+            "NOT_RUN",
+            "--force-with-lease",
+            "H05",
+            "L3",
+        ):
             self.assertIn(marker, policy)
 
     def test_skill_under_budget_and_does_not_duplicate_gate_table(self):
@@ -40,7 +46,13 @@ class InstructionContracts(unittest.TestCase):
         config = normalized("config/agent-passes/litellm.example.yaml")
         self.assertIn("reasoning: true", config)
         self.assertIn("drop_params: true", config)
-        self.assertIn("agent-codex: [agent-claude, agent-gpt41]", config)
+        self.assertIn("agent-gpt41: [agent-astra]", config)
+
+    def test_passes_never_route_to_claude(self):
+        config = (ROOT / "config/agent-passes/litellm.example.yaml").read_text(encoding="utf-8")
+        settings = "\n".join(line.split("#", 1)[0] for line in config.splitlines()).lower()
+        for name in ("claude", "anthropic", "sonnet", "opus", "haiku"):
+            self.assertNotIn(name, settings)
 
 
 if __name__ == "__main__":

@@ -14,6 +14,7 @@ import json
 import os
 import re
 import runpy
+import shlex
 import shutil
 import subprocess
 import sys
@@ -38,6 +39,15 @@ SOURCES = {
     "master_runs": ("gh", "run", "list", "--branch", "master", "--limit", "20", "--json", "headSha,status,conclusion,workflowName"),
     "pr_checks": ("gh", "pr", "checks", "{number}", "--json", "name,state,bucket"),
 }
+# Repli REST : certains exécutants (session cloud, jeton restreint) refusent GraphQL, donc `gh pr`.
+GITHUB_REPO = "AlbanAndrieu/fastapi-sample"
+CHECK_BUCKETS = {"success": "pass", "neutral": "skipping", "skipped": "skipping", "cancelled": "cancel", "stale": "pending", "pending": "pending"}
+# Ordre des chantiers : l'index OpenSpec. Seule une tâche ouverte `[CODE]` est livrable hors ligne ;
+# `[OWNER]` et les tâches sans étiquette (recettes runtime) restent ouvertes sans arrêter la passe.
+OPENSPEC_INDEX = "openspec/README.md"
+CHANGE_LINK = re.compile(r"\]\(changes/([a-z0-9-]+)/tasks\.md\)")
+CODE_TASK = re.compile(r"^- \[ \] (\d+(?:\.\d+)*[a-z]?) \[CODE\] (.+)$", re.M)
+DECISIONS = "docs/agents/pass-decisions.md"
 # Décision propriétaire 21/12 : une ligne de roadmap déjà proposée et inchangée attend le
 # propriétaire ; pendant ce délai, la passe fait de l'amélioration au lieu de la reproposer.
 UNCHANGED_HOURS_ENV = "AGENT_PASS_UNCHANGED_HOURS"
@@ -79,16 +89,100 @@ def snapshot() -> tuple[str, str, Path]:
     return sha, branch, path.resolve() / sha
 
 
-def gh_json(key: str, *, number: int | None = None) -> list[dict] | None:
-    command = tuple(part.format(number=number) for part in SOURCES[key])
+def gh_value(command: tuple[str, ...]) -> object:
     try:
         result = run(command, timeout=12)
-        if result.returncode:
-            return None
-        value = json.loads(result.stdout)
-        return value if isinstance(value, list) and all(isinstance(e, dict) for e in value) else None
+        return None if result.returncode else json.loads(result.stdout)
     except (OSError, ValueError, subprocess.TimeoutExpired):
         return None
+
+
+def rest_open_prs() -> list[dict] | None:
+    pulls = gh_value(("gh", "api", f"repos/{GITHUB_REPO}/pulls?state=open&per_page=100"))
+    if not isinstance(pulls, list):
+        return None
+    try:
+        return [
+            {
+                "number": p["number"],
+                "title": p["title"],
+                "headRefName": p["head"]["ref"],
+                "headRefOid": p["head"]["sha"],
+                "baseRefName": p["base"]["ref"],
+                "isDraft": p["draft"],
+            }
+            for p in pulls
+        ]
+    except (KeyError, TypeError):
+        return None
+
+
+def rest_pr_checks(number: int | None) -> list[dict] | None:
+    """Même forme que `gh pr checks` ; toute réponse partielle ou inconnue reste non verte."""
+    try:
+        pull = gh_value(("gh", "api", f"repos/{GITHUB_REPO}/pulls/{number}"))
+        commit = f"repos/{GITHUB_REPO}/commits/{pull['head']['sha']}"  # type: ignore[index]
+        runs = gh_value(("gh", "api", f"{commit}/check-runs?per_page=100"))
+        legacy = gh_value(("gh", "api", f"{commit}/status?per_page=100"))
+        if max(runs["total_count"], legacy["total_count"]) > 100:  # type: ignore[index]
+            return None
+        states = [(c["name"], c["conclusion"] if c["status"] == "completed" else "pending") for c in runs["check_runs"]]  # type: ignore[index]
+        states += [(c["context"], c["state"]) for c in legacy["statuses"]]  # type: ignore[index]
+    except (KeyError, TypeError):
+        return None
+    return [{"name": name, "state": state, "bucket": CHECK_BUCKETS.get(str(state), "fail")} for name, state in states]
+
+
+def gh_json(key: str, *, number: int | None = None) -> list[dict] | None:
+    value = gh_value(tuple(part.format(number=number) for part in SOURCES[key]))
+    if value is None and key == "open_prs":
+        value = rest_open_prs()
+    elif value is None and key == "pr_checks":
+        value = rest_pr_checks(number)
+    return value if isinstance(value, list) and all(isinstance(e, dict) for e in value) else None
+
+
+def refresh_base() -> bool:
+    """Base périmée = faux diff : le 23/12, la passe se bloquait sur des workflows déjà fusionnés."""
+    try:
+        return run(("git", "fetch", "--quiet", "origin", "master"), timeout=60).returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+
+
+def code_tasks() -> list[tuple[str, str, str]]:
+    """(branche, fichier, énoncé) des tâches livrables hors ligne, dans l'ordre de l'index."""
+    try:
+        index = (ROOT / OPENSPEC_INDEX).read_text(encoding="utf-8")
+    except OSError:
+        return []
+    tasks = []
+    for change in dict.fromkeys(CHANGE_LINK.findall(index)):
+        path = f"openspec/changes/{change}/tasks.md"
+        try:
+            text = (ROOT / path).read_text(encoding="utf-8")
+        except OSError:
+            continue
+        tasks += [(f"pass/{change}-{number}", path, f"{number} {title}") for number, title in CODE_TASK.findall(text)]
+    return tasks
+
+
+def next_code_task(branch: str, *, record: bool = False) -> tuple[str, str, str] | None:
+    """Première tâche sans PR ouverte ; une tâche tentée depuis moins de 24 h sans PR passe son tour."""
+    tasks = code_tasks()
+    if not tasks:
+        return None
+    prs = gh_json("open_prs")
+    if prs is None:
+        return None
+    current = next((t for t in tasks if t[0] == branch), None)
+    if current:
+        return current
+    taken = {p.get("headRefName") for p in prs}
+    for task in tasks:
+        if task[0] not in taken and roadmap_choice(task[0], task[2], record=record) == task[0]:
+            return task
+    return None
 
 
 def master_candidates() -> list[str]:
@@ -194,6 +288,10 @@ def selection(branch: str, *, record: bool = False) -> tuple[str, int | None, st
     if not fact:
         return "ROADMAP_EVIDENCE", None, master
     item, lines = fact
+    if code_tasks():
+        # H05/H17 n'attendent plus que des recettes runtime : elles restent ouvertes dans la
+        # roadmap, la passe livre la prochaine tâche de code au lieu de les reproposer.
+        return ("CODE" if next_code_task(branch) else "IMPROVEMENT"), None, master
     return roadmap_choice(item, text.splitlines()[lines[item] - 1], record=record), None, master
 
 
@@ -268,19 +366,47 @@ def worker(path: Path, sha: str, gate: str) -> int:
     return rc
 
 
+def print_pr_commands(item: str, pr: int | None) -> None:
+    print(f"COMMANDE=gh pr checks {pr} --json name,state,bucket")
+    for gate in REPOSITORY_GATES["fastapi-sample"]:
+        print(f"COMMANDE=python3 scripts/agent-pass-triage.py check --gate {gate}")
+    if git("rev-list", "--count", "HEAD..origin/master") != "0":
+        print('COMMANDE=git merge -m "chore: sync with master" origin/master')
+    if item == "PR_GATE" and pr_ci(pr) == "GREEN" and (task := next_code_task("")):
+        # Une Draft verte attend la fusion du propriétaire : elle n'arrête pas la livraison.
+        print(f"SUIVANT={task[1]} : {task[2]}")
+        print(f"COMMANDE=git switch -c {task[0]} origin/master")
+
+
+def print_code_commands(branch: str) -> None:
+    task = next_code_task(branch, record=True)
+    if task is None:
+        return
+    print(f"TACHE={task[1]} : {task[2]}")
+    if branch != task[0]:
+        print(f"COMMANDE=git switch -c {task[0]} origin/master")
+    print(f"REGLE=aucune question : défaut réversible, sinon une ligne dans {DECISIONS} ; runtime absent = NOT_RUN, jamais un arrêt")
+    print("REGLE=coder avec un test négatif, cocher la tâche si la part code est complète, committer")
+    for gate in REPOSITORY_GATES["fastapi-sample"]:
+        print(f"COMMANDE=python3 scripts/agent-pass-triage.py check --gate {gate}")
+    print("COMMANDE=python3 scripts/agent-pass-triage.py report")
+
+
 def start() -> int:
     sha, branch, _ = snapshot()
+    fresh = refresh_base()
     check_guard()
     item, pr, master = selection(branch, record=True)
     print(f"HEAD={sha} BRANCH={branch} MASTER={master}")
+    if not fresh:
+        print("BASE=STALE (git fetch origin master impossible)")
     print(f"ITEM={item}" + (f" PR=#{pr}" if pr else ""))
     if item == "PR_DRAFT":
         print(f"COMMANDE=gh pr ready --undo {pr}")
     elif item in ("PR_GATE", "PR_CI_RED"):
-        print(f"COMMANDE=gh pr checks {pr} --json name,state,bucket")
-        print("COMMANDE=python3 scripts/agent-pass-triage.py check --gate l1")
-        print("COMMANDE=python3 scripts/agent-pass-triage.py check --gate l2")
-        print("COMMANDE=python3 scripts/agent-pass-triage.py check --gate l3")
+        print_pr_commands(item, pr)
+    elif item == "CODE":
+        print_code_commands(branch)
     elif item in ("MASTER_RED", "MASTER_EVIDENCE"):
         print("COMMANDE=gh run list --branch master --limit 20 --json headSha,status,conclusion,workflowName")
     elif item == "PR_DISCOVERY_BLOCKED":
@@ -344,7 +470,7 @@ def check(gate: str, wait_seconds: float) -> int:
     while True:
         state = safe_state(path)
         if state and state.get("sha") == sha and state.get("state") == "DONE":
-            status = "PASS" if state.get("rc") == 0 else "FAIL"
+            status = "PASS" if state.get("rc") == 0 else "NOT_RUN" if state.get("reason") == "tool_unavailable" else "FAIL"
             print(f"GATE={gate} STATE={status} HEAD={sha} EXIT={state.get('rc')}")
             return 0 if status == "PASS" else 1
         if state and state.get("state") == "RUNNING" and time.time() - float(state.get("started_at", time.time())) > 2:
@@ -372,6 +498,31 @@ def check(gate: str, wait_seconds: float) -> int:
         time.sleep(min(0.1, deadline - time.monotonic()))
 
 
+def pr_ci(number: int | None) -> str:
+    checks = gh_json("pr_checks", number=number) if number is not None else None
+    if not checks:
+        return "UNKNOWN"
+    buckets = {str(c.get("bucket", "")).lower() for c in checks}
+    # Décision propriétaire 18/12 : un job optionnel ignoré (`skipping`) est neutre ;
+    # il faut au moins un succès et aucun contrôle en attente ou en échec.
+    return "RED" if buckets & {"fail", "cancel"} else "GREEN" if buckets - {"skipping"} == {"pass"} else "PENDING"
+
+
+def publication(branch: str, number: int | None) -> list[str]:
+    """Commandes de publication en Draft ; la preuve runtime absente n'y figure jamais comme condition."""
+    try:
+        if git("rev-parse", f"origin/{branch}") == git("rev-parse", "HEAD") and number:
+            return []
+    except ValueError:
+        pass  # branche jamais poussée
+    commands = ["COMMANDE=git push -u origin HEAD"]
+    if number is None:
+        commands.append(
+            f"COMMANDE=gh api repos/{GITHUB_REPO}/pulls -f title='<type>(<portée>): <sujet>' -f head={shlex.quote(branch)} -f base=master -F draft=true -F body=@<fichier hors du dépôt>",
+        )
+    return commands
+
+
 def report(allow_silence: bool) -> int:
     sha, branch, directory = snapshot()
     check_guard()
@@ -383,17 +534,10 @@ def report(allow_silence: bool) -> int:
             "TESTED"
             if obj and obj.get("sha") == sha and obj.get("state") == "DONE" and obj.get("rc") == 0
             else "FAIL"
-            if obj and obj.get("sha") == sha and obj.get("state") == "DONE"
+            if obj and obj.get("sha") == sha and obj.get("state") == "DONE" and obj.get("reason") != "tool_unavailable"
             else "NOT_RUN"
         )
-    ci = "UNKNOWN"
-    if number is not None:
-        checks = gh_json("pr_checks", number=number)
-        if checks:
-            buckets = {str(c.get("bucket", "")).lower() for c in checks}
-            # Décision propriétaire 18/12 : un job optionnel ignoré (`skipping`) est neutre ;
-            # il faut au moins un succès et aucun contrôle en attente ou en échec.
-            ci = "RED" if buckets & {"fail", "cancel"} else "GREEN" if buckets - {"skipping"} == {"pass"} else "PENDING"
+    ci = pr_ci(number)
     green = item == "PR_GATE" and master == "GREEN" and ci == "GREEN" and all(v == "TESTED" for v in gate_status.values())
     icon = "✅" if green else "❌" if master == "RED" or ci == "RED" or "FAIL" in gate_status.values() else "⏳"
     silence = "YES" if green and allow_silence else "NO"
@@ -413,6 +557,11 @@ def report(allow_silence: bool) -> int:
             print("NEXT_ACTION=FIX_GATE; corriger la cause et committer avant un nouveau check")
         elif master == "RED":
             print("NEXT_ACTION=FIX_MASTER_RED")
+    # Livrer sans attendre : L1 vert, aucune gate rouge. L2/L3 sans outil et recette runtime restent
+    # NOT_RUN dans la PR Draft ; la CI requise les rejoue et la fusion reste au propriétaire.
+    if changed and gate_status["l1"] == "TESTED" and "FAIL" not in gate_status.values() and (commands := publication(branch, number)):
+        print("NEXT_ACTION=PUBLISH_DRAFT")
+        print("\n".join(commands))
     print("PREUVE=aucun contrôle distant ne prouve un déploiement ou une réception")
     return 0 if green else 1
 
