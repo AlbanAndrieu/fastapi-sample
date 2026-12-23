@@ -1,3 +1,10 @@
+# [1.93.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.92.0...1.93.0) (2026-12-23)
+
+
+### Features
+
+* **ai-lab:** synthetic-scope MCP adapter (OpenSpec deception 1.3) ([#650](https://github.com/AlbanAndrieu/fastapi-sample/issues/650)) ([3e1139d](https://github.com/AlbanAndrieu/fastapi-sample/commit/3e1139ddfd698e3a3142e30753c08b00b9d8a9c4))
+
 # [1.92.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.91.2...1.92.0) (2026-12-23)
 
 
