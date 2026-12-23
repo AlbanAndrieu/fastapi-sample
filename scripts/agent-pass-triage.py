@@ -180,7 +180,9 @@ def next_code_task(branch: str, *, record: bool = False) -> tuple[str, str, str]
         return current
     taken = {p.get("headRefName") for p in prs}
     for task in tasks:
-        if task[0] not in taken and roadmap_choice(task[0], task[2], record=record) == task[0]:
+        # OpenHands (moteur commun) nomme la même tâche `openhands/<changement>-<numéro avec tirets>`.
+        other = "openhands/" + task[0].removeprefix("pass/").replace(".", "-")
+        if not {task[0], other} & taken and roadmap_choice(task[0], task[2], record=record) == task[0]:
             return task
     return None
 

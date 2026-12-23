@@ -43,16 +43,10 @@ class InstructionContracts(unittest.TestCase):
 
     def test_reasoning_is_declared_explicitly(self):
         self.assertIn('model_reasoning_effort = "medium"', normalized(".codex/config.toml"))
-        config = normalized("config/agent-passes/litellm.example.yaml")
-        self.assertIn("reasoning: true", config)
-        self.assertIn("drop_params: true", config)
-        self.assertIn("agent-gpt41: [agent-astra]", config)
 
     def test_passes_never_route_to_claude(self):
-        config = (ROOT / "config/agent-passes/litellm.example.yaml").read_text(encoding="utf-8")
-        settings = "\n".join(line.split("#", 1)[0] for line in config.splitlines()).lower()
-        for name in ("claude", "anthropic", "sonnet", "opus", "haiku"):
-            self.assertNotIn(name, settings)
+        # Le routage réel appartient à nabla-compose ; ce dépôt n'en garde que la règle.
+        self.assertIn("No Claude model for passes", normalized("AGENTS.md"))
 
 
 if __name__ == "__main__":

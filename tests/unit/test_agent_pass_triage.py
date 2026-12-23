@@ -191,6 +191,11 @@ sys.exit(int(os.environ.get('FAKE_JUST_EXIT','0')))
         self.env.update(HAS_PR="0", OTHER_PRS="pass/auth-h16-1.2")
         self.assertIn("1.3 Suite", self.cmd("start").stdout)
 
+    def test_task_already_taken_by_openhands_is_not_paid_twice(self) -> None:
+        self.add_tasks()
+        self.env.update(HAS_PR="0", OTHER_PRS="openhands/auth-h16-1-2")
+        self.assertIn("1.3 Suite", self.cmd("start").stdout)
+
     def test_green_draft_waiting_for_merge_gives_the_next_task(self) -> None:
         self.add_tasks()
         self.assertIn("SUIVANT=openspec/changes/auth-h16/tasks.md : 1.2", self.cmd("start").stdout)
