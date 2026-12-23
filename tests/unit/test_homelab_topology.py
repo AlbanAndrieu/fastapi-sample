@@ -1,5 +1,7 @@
 """Contract tests for the declared homelab service topology."""
 
+import json
+
 import pytest
 from fastapi import FastAPI
 from pydantic import ValidationError
@@ -7,7 +9,8 @@ from starlette.testclient import TestClient
 
 from nabla.api import homelab_topology
 from nabla.api.health_routes import register_health_routes
-from nabla.api.homelab_topology import HomelabTopology, public_topology_payload
+from nabla.api.homelab_topology import HOMELAB_TOPOLOGY_SNAPSHOT_PATH, HomelabTopology, project_operator_inventory, public_topology_payload
+from nabla.api.site_architecture_catalog import load_catalog_snapshot
 
 
 def _topology_payload() -> dict:
@@ -216,6 +219,33 @@ def test_public_topology_projection_removes_privileged_endpoint_evidence() -> No
     assert "evidence" not in relation
 
 
+def test_public_topology_masks_private_addresses_in_descriptions() -> None:
+    payload = _topology_payload()
+    payload["nodes"][0]["description"] = "VM (172.17.0.53) behind 192.168.1.1, DNS 1.1.1.1, release 1.2.3.4.5."
+    payload["relations"][0]["description"] = "Runs on the workstation (172.17.0.57)."
+
+    public = public_topology_payload(HomelabTopology.model_validate(payload))
+
+    assert public["nodes"][0]["description"] == "VM ([LAN]) behind [LAN], DNS 1.1.1.1, release 1.2.3.4.5."
+    assert public["relations"][0]["description"] == "Runs on the workstation ([LAN])."
+
+
+def test_public_topology_keeps_every_declared_node_and_relation() -> None:
+    """P2 1.3 : la projection n'invente ni ne perd une identité ou une relation du contrat Compose."""
+    raw = json.loads(HOMELAB_TOPOLOGY_SNAPSHOT_PATH.read_text(encoding="utf-8"))
+    catalog = load_catalog_snapshot()
+
+    public = public_topology_payload(project_operator_inventory(raw, catalog))
+
+    def keys(rows):
+        return {(row["source"], row["target"], row["type"], row["strength"]) for row in rows}
+
+    assert public["catalogRevision"] == catalog["catalogRevision"] == raw["catalogRevision"]
+    assert {node["id"] for node in public["nodes"]} == {node["id"] for node in raw["nodes"]}
+    assert keys(public["relations"]) == keys(raw["relations"])
+    assert "172.17." not in json.dumps(public)
+
+
 def test_public_topology_keeps_environment_names_without_urls() -> None:
     payload = _topology_payload()
     payload["nodes"][0]["environments"] = [
@@ -242,6 +272,7 @@ def test_public_topology_keeps_environment_names_without_urls() -> None:
     ]
     assert "private.example.test" not in str(public)
     assert "public.example.test" not in str(public)
+
 
 def test_topology_accepts_canonical_talos_vm_provider_contract() -> None:
     payload = _topology_payload()
@@ -293,10 +324,6 @@ def test_packaged_operator_inventory_is_revision_bound() -> None:
 
 
 def test_operator_inventory_rejects_revision_and_content_drift() -> None:
-    import json
-
-    import pytest
-
     raw = json.loads(homelab_topology.HOMELAB_TOPOLOGY_SNAPSHOT_PATH.read_text(encoding="utf-8"))
     catalog = homelab_topology.load_catalog_snapshot()
     with pytest.raises(ValueError, match="catalog revision mismatch"):

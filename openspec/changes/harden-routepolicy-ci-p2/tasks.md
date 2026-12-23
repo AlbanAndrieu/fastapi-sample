@@ -4,13 +4,16 @@
 
 - [x] 1.1a Couvrir hors ligne les refus JWT/ASGI/MCP/WebSocket/A2A : signature, issuer/audience, algorithme (`none`, HS256 avec clé publique, RS512), JWKS indisponible, identifiants non ASCII (500 corrigé en 401/403).
 - [ ] 1.1 Recetter ces refus sur l'image déployée (Cloud puis TrueNAS), au SHA exact.
+  - [x] 1.1b Cloud 1.93.0 (`deployment_id` `a207f7c0-fcaa-4cbc-93d9-0eec75cd8cc1`), 23/12/2026 23:22 UTC : `scripts/check-deployed-refusals.py` → PASS, 43/43 refus rendus par FastAPI (34 × 401, 9 × 503 « clé absente ») : anonyme, JWT `none`/HS256/RS256 inconnu, identifiants non ASCII (plus de 500), routes Strix vuln-0001. Limite : les signatures Cloudflare Access et la clé MCP ne sont pas configurées sur Cloud (503), donc non exercées.
+  - [ ] 1.1c **RUNTIME_WAIT (accès SSH/LAN TrueNAS indisponible le 23/12)** TrueNAS : depuis un poste du LAN, `python3 scripts/check-deployed-refusals.py --base-url http://172.17.0.24:8091`. Attendu : code 0, `verdict: PASS`, `build_revision` égal au SHA de `master` ; `/mcp`, configuré sur TrueNAS, doit y répondre 401 et non 503. Joindre le reçu JSON (codes HTTP seuls).
 - [x] 1.2a Exécuter `tests/integration` sur Postgres 16 et Redis éphémères locaux : 18 PASSED, 0 SKIPPED (22/12/2026). La CI reste la référence Postgres 17.
 - [x] 1.2b Rendre `mypy nabla` vert (293 erreurs → 0) et l'exécuter dans la gate locale et la CI Python ; les vrais défauts trouvés sont couverts par `tests/unit/test_sdk_contracts.py`.
-- [ ] 1.2 Joindre les reçus CI mypy et Postgres/Redis PASSED au SHA de la PR (intégrations sautées en Draft).
+- [x] 1.2 Joindre les reçus CI mypy et Postgres/Redis PASSED (intégrations sautées en Draft) : sur `master` `3e1139dd`, 23/12/2026, jobs relancés après fusion : `mypy nabla` sans erreur sur 254 fichiers, PostgreSQL 13 PASSED (job 159018591076), Redis 5 PASSED (job 159018591229).
 - [x] 1.2c Relever dans `pyproject.toml` les planchers `mcp>=2` et `unleashclient>=7` exigés par le code, avec `uv.lock` (versions résolues inchangées) ; réglage `UNLEASH_REQUEST_RETRIES` retiré, sans effet depuis le SDK 7 (3 tentatives fixes).
 - [ ] 1.2d Recetter sur l'image déployée un appel MCP sortant (HTTP et stdio) et la lecture d'un flag Unleash.
 - [x] 1.2e `/test/users/{id}` (développement seul) : UUID accepté, lecture limitée au compte de l'appelant ; compte d'autrui et identifiant inconnu donnent le même 404 (`tests/unit/test_users_own_account.py`).
-- [ ] 1.3 Valider la parité /api/public-topology avec contrat Compose sur une révision V2 identique.
+- [x] 1.3 Valider la parité /api/public-topology avec contrat Compose sur une révision V2 identique : le 23/12/2026, projection du code contre nabla-compose `7fe0fef`, 191 nœuds et 395 relations identiques, même `catalogRevision` (`sha256:bf24bf9e2e13…`) que Cloud 1.93.0. Adresses LAN des descriptions masquées (`[LAN]`) ; test permanent sur l'instantané embarqué.
+  - [ ] 1.3b Lire la réponse servie de `/api/public-topology` avec la clé diagnostics (Cloud puis TrueNAS) et comparer les mêmes comptes ; NOT_RUN sans clé.
 - [ ] 1.4 Profiler avant tout refactoring ; joindre mesures réelles et maintenir rollback des changements.
 
 ## 2. Contrôle et clôture

@@ -10,7 +10,7 @@
 - [ ] 1.5 [AISEC-01] Recetter les refus d'ACL, quotas 429, streaming borné, séparation des identités et reçu expurgé ; aucun accès public ni réel.
   - [ ] 1.5a Nabla-compose : déclarer `AI_LAB_ENABLED` et `AI_LAB_ACCESS_KEY` (coffre, ≥ 32 caractères) pour l'observateur TrueNAS seul ; Cloud reste sans ces variables.
   - [ ] 1.5b Déployer le SHA fusionné sur TrueNAS, vérifier `/v2/version`, puis activer l'adaptateur pour la seule durée de la recette.
-  - [ ] 1.5c Depuis le LAN, refus sans clé MCP, avec la clé MCP seule et avec une clé de scope invalide ; 404 depuis le WAN et Cloud.
+  - [ ] 1.5c Depuis le LAN, refus sans clé MCP, avec la clé MCP seule et avec une clé de scope invalide ; depuis le WAN et Cloud, refus sans lot créé : 503 tant que la clé MCP y est absente (observé sur Cloud 1.93.0 le 23/12), 404 sinon.
   - [ ] 1.5d Lot réel : `synthetic-faq` → `clean`, `synthetic-leak` → `canary_detected`, `synthetic-oversize` → `response_too_large` ; jeton d'une autre session → 404 ; cinquième lot → 429.
   - [ ] 1.5e Comparer MCP direct et relai LiteLLM sur le même appel (lien avec 1.4) ; aucune diffusion SSE avant la décision.
   - [x] 1.5f [CODE] Identité Keycloak par lot : rôle de realm `ai-lab` requis (jeton RS256 vérifié par JWKS, transmis par `X-AI-Lab-Identity`), lots non partagés entre identités, refus fermé si l'IdP est indisponible ; clé de scope et identité absentes du schéma des outils MCP. CODED/TESTED hors ligne (23/12), transport MCP HTTP compris ; recette connectée en 1.5h.

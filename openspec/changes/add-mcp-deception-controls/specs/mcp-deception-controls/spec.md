@@ -42,7 +42,7 @@ L'adaptateur `/v1/mcp/ops/ai-lab` SHALL rester désactivé (`AI_LAB_ENABLED` abs
 
 #### Scenario: Activation sur le seul observateur LAN
 - **WHEN** l'opérateur active l'adaptateur sur TrueNAS
-- **THEN** FastAPI Cloud garde `AI_LAB_ENABLED` absent, et `/v1/mcp/ops/ai-lab/runs` répond 404 depuis le WAN et depuis Cloud.
+- **THEN** FastAPI Cloud garde `AI_LAB_ENABLED` absent, et `/v1/mcp/ops/ai-lab/runs` reste fermé depuis le WAN et depuis Cloud : 503 tant que la clé MCP y est absente, 404 pour un appelant MCP authentifié.
 
 #### Scenario: Double authentification en conditions réelles
 - **WHEN** un client MCP réel appelle l'adaptateur sans clé MCP, avec la clé MCP seule, ou avec une clé de scope invalide
