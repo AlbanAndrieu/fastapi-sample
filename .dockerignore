@@ -17,7 +17,6 @@ Dockerfile
 .DS_Store
 
 local/
-.dvc/
 data/
 var
 vendor

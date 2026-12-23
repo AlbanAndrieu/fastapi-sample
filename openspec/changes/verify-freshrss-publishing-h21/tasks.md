@@ -5,7 +5,7 @@
 - [ ] 1.1 Vérifier préflight FreshRSS/GReader/Backstage, prompt Langfuse production et budget LiteLLM.
 - [ ] 1.2 Jouer classification hors publication puis publication opt-in et GET Cloud state=published avec articles récents.
 - [ ] 1.3 Valider HMAC, TTL, unicité du cron, couverture dimanche, refus d'accès et déduplication.
-- [ ] 1.4 [OWNER] Recueillir la décision OWNER avant activation du consommateur Site Alban.
+- [x] 1.4 [OWNER] Recueillir la décision OWNER avant activation du consommateur Site Alban (activation décidée le 23/12/2026 ; variables Vercel et réception NOT_RUN).
 
 ## 2. Contrôle et clôture
 
