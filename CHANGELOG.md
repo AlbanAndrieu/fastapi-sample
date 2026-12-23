@@ -1,3 +1,10 @@
+## [1.90.5](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.90.4...1.90.5) (2026-12-23)
+
+
+### Bug Fixes
+
+* **security:** limit /test/users/{id} to the caller and raise SDK floors ([#637](https://github.com/AlbanAndrieu/fastapi-sample/issues/637)) ([ab805ce](https://github.com/AlbanAndrieu/fastapi-sample/commit/ab805ce54f8fedb9a6af2537ea2d1be1b944d2be))
+
 ## [1.90.4](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.90.3...1.90.4) (2026-12-23)
 
 
