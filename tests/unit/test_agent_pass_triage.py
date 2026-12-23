@@ -62,15 +62,23 @@ class AgentPassContract(unittest.TestCase):
             """#!/usr/bin/env python3
 import json, os, subprocess, sys
 args=sys.argv[1:]
+if os.environ.get('REST')=='1' and args[:1]==['pr']: sys.exit(1)
 sha=subprocess.check_output(['git','rev-parse',os.environ.get('FAKE_MASTER_REV','origin/master')],text=True).strip()
 if args[:2]==['pr','list']:
-    print(json.dumps([{'number':42,'title':'agent pass','headRefName':'feat/agent-pass', 'headRefOid':subprocess.check_output(['git','rev-parse','HEAD'],text=True).strip(), 'baseRefName':'master','isDraft':os.environ.get('OPEN_PR','1')=='1'}] if os.environ.get('HAS_PR','1')=='1' else []))
+    print(json.dumps([{'number':42,'title':'agent pass','headRefName':'feat/agent-pass', 'headRefOid':subprocess.check_output(['git','rev-parse','HEAD'],text=True).strip(), 'baseRefName':'master','isDraft':os.environ.get('OPEN_PR','1')=='1'}] if os.environ.get('HAS_PR','1')=='1' else [{'number':7,'headRefName':b,'headRefOid':'0'*40,'baseRefName':'master','isDraft':True} for b in os.environ.get('OTHER_PRS','').split(',') if b]))
 elif args[:2]==['pr','checks']:
     checks=[] if os.environ.get('ONLY_EXTRA_CHECKS')=='1' else [{'name':'tests','bucket':'fail' if os.environ.get('RED_CI')=='1' else 'pass'}]
     checks+=[{'name':'optional','bucket':b} for b in os.environ.get('EXTRA_BUCKETS','').split(',') if b]
     print(json.dumps(checks))
 elif args[:2]==['run','list']:
     print(json.dumps([{'headSha':sha,'status':'completed','conclusion':'failure' if os.environ.get('RED_MASTER')=='1' else 'success','workflowName':name} for name in ('Master red remediation',)]+([{'headSha':sha,'status':'completed','conclusion':os.environ['OLDER_MASTER_RUN'],'workflowName':'Master red remediation'}] if os.environ.get('OLDER_MASTER_RUN') else [])+[{'headSha':sha,'status':'completed','conclusion':'failure','workflowName':'Dependabot Updates'}]))
+elif args[:1]==['api'] and os.environ.get('REST')=='1':
+    head=subprocess.check_output(['git','rev-parse','HEAD'],text=True).strip()
+    pull={'number':42,'title':'x','draft':True,'head':{'ref':'feat/agent-pass','sha':head},'base':{'ref':'master'}}
+    if '/pulls?' in args[1]: print(json.dumps([pull]))
+    elif '/pulls/' in args[1]: print(json.dumps(pull))
+    elif '/check-runs' in args[1]: print(json.dumps({'total_count':int(os.environ.get('REST_TOTAL','1')),'check_runs':[{'name':'tests','status':'completed','conclusion':os.environ.get('REST_CONCLUSION','success')}]}))
+    else: print(json.dumps({'total_count':0,'statuses':[]}))
 else: sys.exit(3)
 """,
         )
@@ -148,6 +156,95 @@ sys.exit(int(os.environ.get('FAKE_JUST_EXIT','0')))
         roadmap.write_text(roadmap.read_text().replace("| H05 | CODED |", "| H05 | TESTED |"))
         self.git("commit", "-am", "roadmap moved")
         self.assertIn("ITEM=H05", self.cmd("start").stdout)
+
+    def add_tasks(self) -> None:
+        change = self.repo / "openspec/changes"
+        for name, body in (
+            ("receive-h17", "- [ ] 1.1 Recette runtime\n- [ ] 1.2 [OWNER] Accepter\n"),
+            ("auth-h16", "- [x] 1.1 [CODE] Fait\n- [ ] 1.2 [CODE] Tester le refus\n- [ ] 1.3 [CODE] Suite\n"),
+        ):
+            (change / name).mkdir(parents=True)
+            (change / name / "tasks.md").write_text(body)
+        (self.repo / "openspec/README.md").write_text(
+            "| H17 | [a](changes/receive-h17/tasks.md) |\n| H16 | [b](changes/auth-h16/tasks.md) |\n",
+        )
+        self.git("add", "openspec")
+        self.git("commit", "-m", "tasks")
+
+    def test_runtime_and_owner_tasks_never_stop_code_delivery(self) -> None:
+        self.add_tasks()
+        self.env["HAS_PR"] = "0"
+        out = self.cmd("start").stdout
+        self.assertIn("ITEM=CODE", out)
+        self.assertIn("TACHE=openspec/changes/auth-h16/tasks.md : 1.2 Tester le refus", out)
+        self.assertIn("git switch -c pass/auth-h16-1.2 origin/master", out)
+        self.assertNotIn("H17", out)
+        # Déjà tentée sans PR : la passe suivante prend la tâche d'après, puis s'améliore.
+        self.assertIn("1.3 Suite", self.cmd("start").stdout)
+        self.assertIn("ITEM=IMPROVEMENT", self.cmd("start").stdout)
+        # Sur la branche de la tâche, relancer start ne change pas de tâche.
+        self.git("switch", "-c", "pass/auth-h16-1.2")
+        self.assertIn("1.2 Tester le refus", self.cmd("start").stdout)
+
+    def test_task_with_an_open_pr_is_not_delivered_twice(self) -> None:
+        self.add_tasks()
+        self.env.update(HAS_PR="0", OTHER_PRS="pass/auth-h16-1.2")
+        self.assertIn("1.3 Suite", self.cmd("start").stdout)
+
+    def test_green_draft_waiting_for_merge_gives_the_next_task(self) -> None:
+        self.add_tasks()
+        self.assertIn("SUIVANT=openspec/changes/auth-h16/tasks.md : 1.2", self.cmd("start").stdout)
+        self.env["RED_CI"] = "1"
+        self.assertNotIn("SUIVANT=", self.cmd("start").stdout)
+
+    def test_stale_base_does_not_report_merged_workflows_as_ours(self) -> None:
+        old = self.git("rev-parse", "origin/master")
+        self.git("switch", "master")
+        workflows = self.repo / ".github/workflows"
+        workflows.mkdir(parents=True)
+        (workflows / "x.yml").write_text("on: push\n")
+        self.git("add", ".github")
+        self.git("commit", "-m", "merged workflow")
+        self.git("push", "origin", "master")
+        self.git("switch", "-c", "pass/fresh")
+        self.git("update-ref", "refs/remotes/origin/master", old)
+        result = self.cmd("start")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.git("rev-parse", "origin/master"), self.git("rev-parse", "HEAD"))
+
+    def test_unreachable_origin_is_reported_and_does_not_stop(self) -> None:
+        self.git("remote", "set-url", "origin", str(self.repo / "absent.git"))
+        result = self.cmd("start")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("BASE=STALE", result.stdout)
+
+    def test_rest_fallback_when_graphql_is_refused(self) -> None:
+        self.env["REST"] = "1"
+        self.assertIn("ITEM=PR_GATE PR=#42", self.cmd("start").stdout)
+        self.assertIn("CI=GREEN", self.cmd("report").stdout)
+        for conclusion in ("failure", "action_required", "startup_failure", "cancelled"):
+            self.env["REST_CONCLUSION"] = conclusion
+            self.assertIn("CI=RED", self.cmd("report").stdout, conclusion)
+        # Une page tronquée ne prouve rien.
+        self.env.update(REST_CONCLUSION="success", REST_TOTAL="101")
+        self.assertIn("CI=UNKNOWN", self.cmd("report").stdout)
+
+    def test_publishes_draft_without_runtime_but_never_on_a_red_gate(self) -> None:
+        self.env["HAS_PR"] = "0"
+        (self.repo / "code.py").write_text("x = 1\n")
+        self.git("add", "code.py")
+        self.git("commit", "-m", "code")
+        self.assertNotIn("PUBLISH_DRAFT", self.cmd("report").stdout)  # L1 non exécutée
+        self.assertEqual(self.cmd("check", "--gate", "l1").returncode, 0)
+        out = self.cmd("report").stdout
+        self.assertIn("NEXT_ACTION=PUBLISH_DRAFT", out)
+        self.assertIn("draft=true", out)
+        self.assertIn("DEPLOYED=NOT_RUN ACCEPTED=NOT_RUN", out)
+        (self.repo / "scripts/agent-quality-gate.sh").write_text("#!/bin/sh\nexit 1\n")
+        self.git("commit", "-am", "red l2")
+        self.cmd("check", "--gate", "l1")
+        self.assertEqual(self.cmd("check", "--gate", "l2").returncode, 1)
+        self.assertNotIn("PUBLISH_DRAFT", self.cmd("report").stdout)
 
     def test_verification_worktree_branch_matches_pr_by_exact_sha(self) -> None:
         self.git("switch", "-c", "verify/agent-pass-495")
