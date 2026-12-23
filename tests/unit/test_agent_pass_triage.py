@@ -16,6 +16,8 @@ from pathlib import Path
 SOURCE = Path(__file__).resolve().parents[2] / "scripts/agent-pass-triage.py"
 # Nom de variable sorti dans une constante : ruff S105 lit « PASS » comme un mot de passe.
 HOURS_ENV = "AGENT_PASS_UNCHANGED_HOURS"
+OWNER_ENV = "AGENT_PASS_OWNER"
+CLAIM_HOURS_ENV = "AGENT_PASS_CLAIM_HOURS"
 
 
 class AgentPassContract(unittest.TestCase):
@@ -41,11 +43,14 @@ class AgentPassContract(unittest.TestCase):
                 "GIT_COMMITTER_EMAIL": "fixture@example.invalid",
                 "PATH": str(self.bin) + os.pathsep + os.environ.get("PATH", ""),
                 "FAKE_CALLS": str(top / "calls"),
+                "AGENT_PASS_CLAIM_DIR": str(top / "claims"),
+                "AGENT_PASS_OWNER": "session-a",
             },
         )
         (top / "empty.gitconfig").write_text("", encoding="utf-8")
         (self.repo / "scripts").mkdir()
         shutil.copy2(SOURCE, self.repo / "scripts/agent-pass-triage.py")
+        shutil.copy2(SOURCE.parent / "agent_pass_claims.py", self.repo / "scripts/agent_pass_claims.py")
         (self.repo / "scripts/agent_plugins").mkdir()
         shutil.copy2(
             SOURCE.parent / "agent_plugins/fastapi_roadmap.py",
@@ -195,6 +200,38 @@ sys.exit(int(os.environ.get('FAKE_JUST_EXIT','0')))
         self.add_tasks()
         self.env.update(HAS_PR="0", OTHER_PRS="openhands/auth-h16-1-2")
         self.assertIn("1.3 Suite", self.cmd("start").stdout)
+
+    def test_task_claimed_by_another_session_is_skipped_until_it_expires(self) -> None:
+        self.add_tasks()
+        self.env["HAS_PR"] = "0"
+        first = self.cmd("start").stdout
+        self.assertIn("RESERVATION=pass/auth-h16-1.2 PAR=session-a", first)
+        # Une seconde session (autre clone, même hôte) ne reprend pas la tâche réservée.
+        self.env[OWNER_ENV] = "session-b"
+        other = self.cmd("claim", "--key", "pass/auth-h16-1.2")
+        self.assertEqual(other.returncode, 3, other.stdout)
+        self.assertIn("RESERVEE=pass/auth-h16-1.2 PAR=session-a", other.stdout)
+        self.assertEqual(self.cmd("release", "--key", "pass/auth-h16-1.2").returncode, 3)
+        self.assertIn("1.3 Suite", self.cmd("start").stdout)
+        self.env[CLAIM_HOURS_ENV] = "0"
+        self.assertEqual(self.cmd("claim", "--key", "pass/auth-h16-1.2").returncode, 0)
+
+    def test_release_frees_the_task_for_the_next_session(self) -> None:
+        self.add_tasks()
+        self.env["HAS_PR"] = "0"
+        self.assertEqual(self.cmd("claim", "--key", "pass/auth-h16-1.2").returncode, 0)
+        # Seule la réservation (aucune proposition enregistrée) écarte la tâche pour session-b.
+        self.env[OWNER_ENV] = "session-b"
+        self.assertIn("1.3 Suite", self.cmd("start").stdout)
+        self.env[OWNER_ENV] = "session-a"
+        self.assertIn("LIBERE=pass/auth-h16-1.2", self.cmd("release", "--key", "pass/auth-h16-1.2").stdout)
+        self.env[OWNER_ENV] = "session-b"
+        self.assertEqual(self.cmd("claim", "--key", "pass/auth-h16-1.2").returncode, 0)
+
+    def test_unreadable_pr_claim_is_not_run_never_granted(self) -> None:
+        out = self.cmd("claim", "--key", "42")
+        self.assertEqual(out.returncode, 2)
+        self.assertIn("RESERVATION=NOT_RUN", out.stdout)
 
     def test_green_draft_waiting_for_merge_gives_the_next_task(self) -> None:
         self.add_tasks()
