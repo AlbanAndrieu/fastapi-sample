@@ -47,7 +47,7 @@ CHECK_BUCKETS = {"success": "pass", "neutral": "skipping", "skipped": "skipping"
 OPENSPEC_INDEX = "openspec/README.md"
 CHANGE_LINK = re.compile(r"\]\(changes/([a-z0-9-]+)/tasks\.md\)")
 CODE_TASK = re.compile(r"^- \[ \] (\d+(?:\.\d+)*[a-z]?) \[CODE\] (.+)$", re.M)
-DECISIONS = "docs/agents/pass-decisions.md"
+DECISIONS = "https://github.com/AlbanAndrieu/nabla-openclaw/blob/master/docs/owner-blockers.md"
 # Décision propriétaire 21/12 : une ligne de roadmap déjà proposée et inchangée attend le
 # propriétaire ; pendant ce délai, la passe fait de l'amélioration au lieu de la reproposer.
 UNCHANGED_HOURS_ENV = "AGENT_PASS_UNCHANGED_HOURS"
@@ -180,7 +180,9 @@ def next_code_task(branch: str, *, record: bool = False) -> tuple[str, str, str]
         return current
     taken = {p.get("headRefName") for p in prs}
     for task in tasks:
-        if task[0] not in taken and roadmap_choice(task[0], task[2], record=record) == task[0]:
+        # OpenHands (moteur commun) nomme la même tâche `openhands/<changement>-<numéro avec tirets>`.
+        other = "openhands/" + task[0].removeprefix("pass/").replace(".", "-")
+        if not {task[0], other} & taken and roadmap_choice(task[0], task[2], record=record) == task[0]:
             return task
     return None
 
@@ -385,7 +387,7 @@ def print_code_commands(branch: str) -> None:
     print(f"TACHE={task[1]} : {task[2]}")
     if branch != task[0]:
         print(f"COMMANDE=git switch -c {task[0]} origin/master")
-    print(f"REGLE=aucune question : défaut réversible, sinon une ligne dans {DECISIONS} ; runtime absent = NOT_RUN, jamais un arrêt")
+    print(f"REGLE=aucune question : défaut réversible noté dans `## Questions` de la PR, décisions déjà classées dans {DECISIONS} ; runtime absent = NOT_RUN, jamais un arrêt")
     print("REGLE=coder avec un test négatif, cocher la tâche si la part code est complète, committer")
     for gate in REPOSITORY_GATES["fastapi-sample"]:
         print(f"COMMANDE=python3 scripts/agent-pass-triage.py check --gate {gate}")
@@ -576,8 +578,6 @@ def inventory() -> int:
         ".codex/*.toml",
         ".agents/skills/*/SKILL.md",
         ".agents/skills/*/*",
-        ".opencode/agents/*.md",
-        ".opencode/commands/*.md",
         ".github/agents/*.md",
         ".github/workflows/*.yml",
         "config/prompts/*",
@@ -601,8 +601,6 @@ def inventory() -> int:
             readers = "Claude"
         elif name.startswith(".codex/"):
             readers = "GPT-5.3-Codex"
-        elif name.startswith(".opencode/"):
-            readers = "OpenCode-runtime-unspecified"
         elif name.startswith(".github/") or name == "job.nomad":
             readers = "CI-or-deployer-not-agent"
         else:

@@ -37,10 +37,9 @@ normal FastAPI startup path.
 | `/api/homelab-topology` | Full declared service topology | May require `DIAGNOSTICS_ACCESS_KEY` |
 | `/api/homelab/runtime`, `/api/homelab/status` | TrueNAS runtime/reconciliation evidence | May require `DIAGNOSTICS_ACCESS_KEY` |
 
-The project-level [`.mcp.json`](../.mcp.json) and
-[`opencode.json`](../opencode.json) both target
-`http://127.0.0.1:8080/mcp`. Start the API first; neither configuration starts
-a second dashboard process.
+The project-level [`.mcp.json`](../.mcp.json) targets
+`http://127.0.0.1:8080/mcp`. Start the API first; this configuration does not
+start a second dashboard process.
 
 ## Transition de l'écran principal : observabilité réelle
 
@@ -108,7 +107,7 @@ properties:
 - a documented retention policy for its DuckDB data;
 - tests proving that disabled mode does not import or initialize it.
 
-Do not add port 8091 or a fake OpenCode command until such a feature exists.
+Do not add port 8091 or a fake dashboard command until such a feature exists.
 
 La valeur du paramètre `window` peut seulement être `1h`, `24h` ou `7d`.
 Aucune expression PromQL, cible, URL, label ou durée arbitraire ne peut

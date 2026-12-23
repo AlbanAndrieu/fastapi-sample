@@ -28,7 +28,6 @@ QUALITY_MAINTENANCE_PATHS = {
     ".vercelignore",
     "AGENTS.md",
     "CLAUDE.md",
-    "opencode.json",
     "renovate.json",
     "vercel.json",
     "mise.toml",
@@ -46,7 +45,7 @@ QUALITY_MAINTENANCE_PATHS = {
     "tests/unit/test_ci_scope.py",
     "tests/unit/test_docs_contract.py",
     "tests/unit/test_large_deletion_ack_contract.py",
-    "tests/unit/test_opencode_agent_contract.py",
+    "tests/unit/test_agent_adapters_contract.py",
     "tests/unit/test_workflow_security.py",
 }
 
@@ -54,7 +53,6 @@ QUALITY_MAINTENANCE_PREFIXES = (
     ".agents/skills/",
     ".cursor/rules/",
     ".github/instructions/",
-    ".opencode/",
 )
 
 SECURITY_NON_DEPLOYABLE_PATHS = {

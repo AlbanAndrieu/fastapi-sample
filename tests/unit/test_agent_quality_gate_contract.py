@@ -135,7 +135,7 @@ def test_agent_quality_gate_wraps_tests_and_canonical_gate() -> None:
     assert "tests/unit/test_ci_performance_budget.py" in text
     assert "tests/unit/test_docs_contract.py" in text
     assert "tests/unit/test_large_deletion_ack_contract.py" in text
-    assert "tests/unit/test_opencode_agent_contract.py" in text
+    assert "tests/unit/test_agent_adapters_contract.py" in text
     assert "tests/unit/test_workflow_security.py" in text
     assert "documentation relative-link contract" in text
     assert "python3 scripts/check_docs_links.py" in text
@@ -475,7 +475,7 @@ def test_claude_code_and_codex_share_one_policy_and_skill_tree() -> None:
     assert (ROOT / ".claude/skills").resolve() == (ROOT / ".agents/skills").resolve()
     # Codex truncates project instructions above project_doc_max_bytes (32 KiB by default).
     assert len(guide.encode("utf-8")) < 32 * 1024
-    for agent in ("Claude Code", "Codex", "OpenCode"):
+    for agent in ("Claude Code", "Codex", "OpenHands"):
         assert agent in guide
     assert "Une worktree Git par agent" in guide
     assert "QG_LOCKED" in guide
