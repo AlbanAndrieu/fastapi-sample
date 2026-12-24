@@ -2,9 +2,11 @@
 
 ## 1. Résidus à réceptionner
 
-- [ ] 1.1 [TP-08] Conserver DTO/preview déjà codé ; intégrer reçus d'isolation/ressource/rollback provenant de Compose, sans mutateur de profil ; tests de révision/fraîcheur/absent/invalide. **BLOCKED (23/12)** : Compose ne publie encore aucun contrat de reçu (complete-deception-profile 1.2/1.5/1.7) ; ne pas l'inventer côté FastAPI. Rétablir `[CODE]` quand le schéma versionné existe.
+- [ ] 1.1 [TP-08] Conserver DTO/preview déjà codé ; intégrer reçus d'isolation/ressource/rollback provenant de Compose, sans mutateur de profil ; tests de révision/fraîcheur/absent/invalide. **BLOCKED (24/12)** : le contrat d'événements HP-07 de [Compose #766](https://github.com/AlbanAndrieu/nabla-compose/pull/766) est publié, mais les reçus distincts d'isolation/ressource/rollback TP-08 restent à spécifier côté Compose (complete-deception-profile 1.2/1.5/1.7). Ne pas les inventer côté FastAPI. Rétablir `[CODE]` seulement quand leur schéma versionné existe.
 - [x] 1.2 [HP-07] Implémenter validation/ACL OWNER de la projection d'événements agrégés, tests de refus 401/403 et rejet d'un payload brut ; jointure entityRef/catalogRevision. **CODED/TESTED hors ligne (24/12)** sur le contrat v1 de Compose (`config/security/deception/evidence.schema.json`, #766) : `GET /api/homelab/deception-evidence`, absent d'OpenAPI, lit le dernier reçu privé et recalcule empreinte, cohérence et statut. Recette : 2.x.
 - [ ] 1.3 [HP-07/TP-08] Réutiliser UI OWNER existante pour profils/états/raisons d'arrêt et mesures du lab, sans nouveaux endpoints publics ; recette indépendante après déploiement autorisé.
+  - [ ] 1.3a [CODE] HP-07 : raccorder la projection privée #655 à l'UI OWNER existante, états absent/invalide/périmé/révision divergente/non qualifié et refus ACL couverts hors ligne ; ne pas afficher de preuve brute ni de résultat d'acceptation/activation. Aucun montage ni activation requis pour ces tests.
+  - [ ] 1.3b TP-08 : compléter le rendu isolation/ressources/rollback seulement après 1.1 ; vérifier HP-07/TP-08 sur un déploiement autorisé après les reçus 2.x.
 
 ## 2. Recette de 1.2 (NOT_RUN, attend l'accès SSH TrueNAS et un run autorisé)
 
