@@ -44,6 +44,24 @@ pass-triage start --root "$(git rev-parse --show-toplevel)" --plugin fastapi-roa
 Garder le CLI natif tant que la recette PT-01 (passes réelles, bascule) n'est
 pas reçue : [recette](https://github.com/AlbanAndrieu/nabla-openclaw/blob/master/docs/recettes/pt-01.md).
 
+## Réécrire la branche de la passe
+
+Accord permanent du propriétaire (24/12/2026) : regrouper ou réécrire les
+commits de sa propre branche de PR et la pousser en force ne demande plus de
+confirmation, par exemple pour retirer une valeur factice signalée par
+GitGuardian. Conditions, toutes requises :
+
+- branche de travail de la passe, sans commit d'un autre auteur ; jamais
+  `master` ni la branche d'un autre agent ;
+- `git push --force-with-lease=<branche>:<SHA distant attendu>`, jamais
+  `--force` seul ; en cas de refus, s'arrêter et relire la branche ;
+- même contenu final avant et après un simple regroupement (`git diff` vide) ;
+- un vrai secret n'est pas réglé par la réécriture : le signaler au
+  propriétaire, qui décide de sa rotation.
+
+Dans un test, utiliser un témoin en clair (`private marker 0`), jamais une
+valeur qui ressemble à un secret.
+
 ## Limites
 
 Jamais de fusion, de Ready, de déploiement FastAPI Cloud ou TrueNAS, de

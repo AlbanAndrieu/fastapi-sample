@@ -64,6 +64,33 @@ def test_http_error_alert_keeps_only_status_codes() -> None:
     assert summary == [{"pluginId": 100000, "risk": 1, "confidence": 3, "instances": 4, "statuses": {"500": 1, "503": 2}}]
 
 
+def test_blocking_alert_names_the_route_without_values_or_payload() -> None:
+    secret = "private marker 0"  # noqa: S105 - canary, not a credential
+    instances = [
+        {"uri": f"{MODULE.ORIGIN}/v2/users/{secret}/edit?q={secret}", "method": "POST", "param": "user_name", "attack": f"{secret}' AND '1'='1", "evidence": secret},
+        {"uri": f"{MODULE.ORIGIN}/api/items/10%20AND%201=1", "method": "GET", "param": "", "evidence": ""},
+        {"uri": f"{MODULE.ORIGIN}/api", "method": f"X{secret}", "param": f"{secret}=1"},
+    ]
+    alert = {"pluginid": "40018", "riskcode": "3", "confidence": "2", "count": "3", "instances": instances}
+    summary = MODULE.alert_summary({"site": [{"@name": MODULE.ORIGIN, "alerts": [alert]}]})
+
+    assert summary[0]["locations"] == ["* /api param=*", "GET /api/items/* param=-", "POST /v2/users/*/edit param=user_name"]
+    assert secret not in str(summary)
+
+
+def test_only_blocking_alerts_publish_a_route() -> None:
+    def alert(rule: str, risk: str) -> dict:
+        return {"pluginid": rule, "riskcode": risk, "confidence": "2", "instances": [{"uri": f"{MODULE.ORIGIN}/api", "method": "GET"}]}
+
+    blocking = MODULE.blocking_rules("api")
+    payload = {"site": [{"@name": MODULE.ORIGIN, "alerts": [alert("10023", "1"), alert("10055", "2"), alert("90019", "3")]}]}
+    rows = {row["pluginId"]: row for row in MODULE.alert_summary(payload, blocking)}
+
+    assert blocking == {10021, 10023, 40018, 90020}
+    assert rows[10023]["locations"] == rows[90019]["locations"] == ["GET /api param=-"]
+    assert "locations" not in rows[10055]
+
+
 def test_invalid_report_cannot_be_treated_as_clean() -> None:
     with pytest.raises(KeyError):
         MODULE.alert_summary({"invalid": []})
