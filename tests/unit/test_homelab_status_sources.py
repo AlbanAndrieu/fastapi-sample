@@ -162,6 +162,13 @@ def test_night_app_without_route_is_scheduled_off_window_only() -> None:
     assert apply_catalog_lifecycle(rows, {"entities": [entity]}, noon)[0]["state"] == "scheduled"
     # Inside its window a stopped night App is a real failure.
     assert apply_catalog_lifecycle(rows, {"entities": [entity]}, night)[0]["state"] == "fail"
+    # A stopped App can leave no row: scheduled off-window, never invented inside the window.
+    assert len(apply_catalog_lifecycle(rows, {"entities": [entity]}, noon)) == 1
+    [added] = apply_catalog_lifecycle([], {"entities": [entity]}, noon)
+    assert (added["id"], added["state"], added["schedule"]) == ("bitcoind", "scheduled", "night")
+    assert apply_catalog_lifecycle([], {"entities": [entity]}, night) == []
+    entity["metadata"]["labels"]["albandrieu.com/operational-state"] = "retired"
+    assert apply_catalog_lifecycle([], {"entities": [entity]}, noon) == []
 
 
 def test_gatus_monitors_confirm_only_services_without_a_probe() -> None:

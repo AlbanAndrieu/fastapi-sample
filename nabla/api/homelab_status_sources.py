@@ -75,7 +75,7 @@ def apply_catalog_lifecycle(
     without a hostname).
     """
     lifecycle: dict[str, str] = {}
-    night: set[str] = set()
+    night: dict[str, dict[str, str]] = {}
     for entity in (raw_catalog or {}).get("entities") or []:
         metadata = entity.get("metadata") if isinstance(entity, dict) else None
         if not isinstance(metadata, dict) or not isinstance(metadata.get("name"), str):
@@ -86,7 +86,9 @@ def apply_catalog_lifecycle(
         if state in {"planned", "disabled"}:
             lifecycle.update(dict.fromkeys(keys, state))
         elif labels.get(OPERATIONAL_SCHEDULE_LABEL) == "night":
-            night |= keys
+            ref = str(entity.get("entityRef") or "")
+            row = {"id": metadata["name"], "entity_ref": ref, "name": str(metadata.get("title") or metadata["name"])}
+            night.update(dict.fromkeys(keys, row if state in {"", "active"} else {}))
     off_window = not in_night_window(now or datetime.now(timezone.utc))
     result = []
     for row in rows:
@@ -103,7 +105,15 @@ def apply_catalog_lifecycle(
         else:
             marked = row
         result.append(marked)
-    return result
+    return [*result, *_unobserved_night_rows(rows, night)] if off_window else result
+
+
+def _unobserved_night_rows(rows: list[dict[str, Any]], night: dict[str, dict[str, str]]) -> list[dict[str, Any]]:
+    """A stopped night App may leave no row at all: off-window it is scheduled, not unobserved."""
+    known = {str(row.get(key) or "") for row in rows for key in ("entity_ref", "id")}
+    missing = {row["id"]: row for row in night.values() if row and not known & {row["id"], row["entity_ref"]}}
+    extra = {"url": None, "presentation_role": "support", "state": "scheduled", "schedule": "night"}
+    return [{**row, **extra} for row in missing.values()]
 
 
 _PROMETHEUS_KINDS = {
