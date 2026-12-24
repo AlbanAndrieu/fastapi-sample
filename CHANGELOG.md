@@ -1,3 +1,10 @@
+## [1.95.1](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.95.0...1.95.1) (2026-12-24)
+
+
+### Performance Improvements
+
+* **catalog:** project the packaged catalogue once ([#656](https://github.com/AlbanAndrieu/fastapi-sample/issues/656)) ([4c05c8b](https://github.com/AlbanAndrieu/fastapi-sample/commit/4c05c8b33eab0c97870c06c2b347a52c5c9d9ae4)), closes [#654](https://github.com/AlbanAndrieu/fastapi-sample/issues/654)
+
 # [1.95.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.94.3...1.95.0) (2026-12-24)
 
 
