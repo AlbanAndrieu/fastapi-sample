@@ -1,3 +1,10 @@
+# [1.95.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.94.3...1.95.0) (2026-12-24)
+
+
+### Features
+
+* **security:** project the Deception Lab receipt to OWNER (H04 HP-07) ([#655](https://github.com/AlbanAndrieu/fastapi-sample/issues/655)) ([584b731](https://github.com/AlbanAndrieu/fastapi-sample/commit/584b7315de93e68c56f1b3679164e64111606468))
+
 ## [1.94.3](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.94.2...1.94.3) (2026-12-24)
 
 

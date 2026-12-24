@@ -1,6 +1,6 @@
 [project]
 name = "fastapi-sample"
-version = "1.94.3"
+version = "1.95.0"
 description = "Fastapi sample"
 authors = [{ name = "Alban Andrieu", email = "alban.andrieu@free.fr" }]
 requires-python = "==3.13.*"
@@ -550,11 +550,11 @@ packages = ["nabla"]
 source = "versioningit"
 
 [tool.versioningit]
-default-version = "1.94.3"
+default-version = "1.95.0"
 
 [tool.commitizen]
 # name = "cz_customize"
-version = "1.94.3"
+version = "1.95.0"
 version_files = [
     "nabla/__version__.py",
     "nabla/__init__.py",
