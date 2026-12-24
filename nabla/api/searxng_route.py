@@ -6,6 +6,7 @@ import httpx
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
+from nabla.api.health_probe_utils import normalize_probe_error
 from nabla.integrations.searxng_search import web_search
 from nabla.config_settings import get_settings
 
@@ -32,7 +33,8 @@ def post_searxng_search(body: SearxngSearchBody) -> dict[str, Any]:
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except httpx.HTTPStatusError as exc:
-        detail = exc.response.text or exc.response.reason_phrase
+        # Le corps amont et l'URL (SEARXNG_URL avec user:pass@) peuvent porter un secret.
+        detail = normalize_probe_error(exc.response.text or exc.response.reason_phrase)
         raise HTTPException(status_code=502, detail=detail) from exc
     except httpx.HTTPError as exc:
-        raise HTTPException(status_code=502, detail=str(exc)) from exc
+        raise HTTPException(status_code=502, detail=normalize_probe_error(str(exc))) from exc
