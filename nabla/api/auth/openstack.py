@@ -24,6 +24,8 @@ import os
 import sys
 from typing import TYPE_CHECKING, Any
 
+from nabla.api.health_probe_utils import normalize_probe_error
+
 if TYPE_CHECKING:
     import ovh
 
@@ -113,7 +115,8 @@ def probe_ovh_me_reachable() -> dict[str, Any]:
         client = _build_client_from_env()
         client.get("/me")
     except Exception as exc:  # APIError, BadParametersError and transport errors
-        return {"reachable": False, "error": str(exc)}
+        # Les erreurs SDK/transport peuvent citer la clé ou l'URL : même expurgation que les autres sondes.
+        return {"reachable": False, "error": normalize_probe_error(str(exc))}
     return {"reachable": True}
 
 

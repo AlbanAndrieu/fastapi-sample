@@ -58,3 +58,20 @@ def test_probe_reports_missing_sdk_as_configuration_not_outage(monkeypatch: pyte
     assert out["skipped"] is True
     assert "db" in out["reason"]
     assert "dummy-value" not in str(out)
+
+
+def test_probe_error_is_redacted(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("OVH_API_PROBE_ENABLED", "true")
+    for name in _CREDENTIALS:
+        monkeypatch.setenv(name, "dummy-value")
+    monkeypatch.setattr(openstack, "_ovh_sdk_installed", lambda: True)
+
+    def failing_client() -> object:
+        raise RuntimeError("Invalid credential: consumer_key=dummy-value")
+
+    monkeypatch.setattr(openstack, "_build_client_from_env", failing_client)
+
+    out = openstack.probe_ovh_me_reachable()
+
+    assert out["reachable"] is False
+    assert "dummy-value" not in out["error"]
