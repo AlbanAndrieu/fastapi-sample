@@ -1,3 +1,10 @@
+## [1.94.1](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.94.0...1.94.1) (2026-12-24)
+
+
+### Bug Fixes
+
+* **health:** redact credentials in probe errors returned by health APIs ([#652](https://github.com/AlbanAndrieu/fastapi-sample/issues/652)) ([8ed8298](https://github.com/AlbanAndrieu/fastapi-sample/commit/8ed8298f976026c830c1279f67de309cd1103fd4))
+
 # [1.94.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.93.0...1.94.0) (2026-12-24)
 
 
