@@ -19,6 +19,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 8
     permissions:
+      actions: read # last green run of this workflow
       contents: read
     outputs:
       base_sha: ${{ steps.impact.outputs.base_sha }}
@@ -37,16 +38,22 @@ jobs:
         id: impact
         env:
           EVENT_NAME: ${{ github.event_name }}
-          EVENT_BEFORE: ${{ github.event.before }}
+          GH_TOKEN: ${{ github.token }}
           TARGET_SHA: ${{ github.sha }}
         shell: bash
         run: |
           set -euo pipefail
 
-          base_sha="${EVENT_BEFORE:-}"
-          if [[ -z "${base_sha}" || "${base_sha}" =~ ^0+$ ]] \
-            || ! git cat-file -e "${base_sha}^{commit}" 2>/dev/null; then
-            base_sha="$(git rev-parse "${TARGET_SHA}^" 2>/dev/null || printf '%s' "${TARGET_SHA}")"
+          # Compare with the last green run, not with the previous push: a red or
+          # cancelled scan must stay due until a later run has really replayed it.
+          base_sha="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/master-red-remediation.yml/runs?branch=master&status=success&per_page=1" \
+            --jq '.workflow_runs[0].head_sha // ""' || true)"
+          full_scan=false
+          if [[ ! "${base_sha}" =~ ^[0-9a-f]{40}$ ]] \
+            || ! git merge-base --is-ancestor "${base_sha}" "${TARGET_SHA}" 2>/dev/null; then
+            echo "::notice::No usable green base; running every security scan."
+            base_sha="${TARGET_SHA}"
+            full_scan=true
           fi
 
           mapfile -t changed < <(git diff --name-only "${base_sha}" "${TARGET_SHA}")
@@ -54,7 +61,7 @@ jobs:
           run_zap=false
 
           # A manual run is an explicit full post-merge verification request.
-          if [[ "${EVENT_NAME}" == "workflow_dispatch" ]]; then
+          if [[ "${EVENT_NAME}" == "workflow_dispatch" || "${full_scan}" == true ]]; then
             run_codeql=true
             run_zap=true
           fi
@@ -66,7 +73,7 @@ jobs:
                 ;;
             esac
             case "${path}" in
-              nabla/*|server_all.py|server_app.py|templates/*|.zap/*|.github/workflows/security-zap.yml)
+              nabla/*|server_all.py|server_app.py|templates/*|.zap/*|scripts/security/zap_access_scan.py|.github/workflows/security-zap.yml)
                 run_zap=true
                 ;;
             esac

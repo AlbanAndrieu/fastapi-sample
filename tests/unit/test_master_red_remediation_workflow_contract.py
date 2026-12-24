@@ -1,6 +1,11 @@
 """Contracts for post-merge master-red detection and remediation scaffolding."""
 
+import os
+import subprocess
 from pathlib import Path
+
+import pytest
+import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 MASTER_RED = ROOT / ".github/workflows/master-red-remediation.yml"
@@ -52,3 +57,60 @@ def test_superseded_master_sha_cannot_create_false_remediation_noise() -> None:
     assert "cancel-in-progress: true" in workflow
     assert workflow.count("always() && !cancelled()") >= 2
     assert "Keep red master visible until remediation" in workflow
+
+
+def _git(repo: Path, *args: str) -> str:
+    identity = ["-c", "user.name=test", "-c", "user.email=test@example.invalid", "-c", "commit.gpgsign=false"]
+    return subprocess.run(["git", *identity, *args], cwd=repo, check=True, capture_output=True, text=True).stdout.strip()
+
+
+def _commit(repo: Path, path: str) -> str:
+    target = repo / path
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(path, encoding="utf-8")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-q", "-m", path)
+    return _git(repo, "rev-parse", "HEAD")
+
+
+@pytest.mark.parametrize(
+    ("green", "expected_zap"),
+    [
+        ("first", "true"),  # The scan of nabla/ was red: a later docs push must replay it.
+        ("second", "false"),  # nabla/ was proven green: a docs push needs no scan.
+        ("", "true"),  # No green run, or the API failed: scan everything.
+        ("f" * 40, "true"),  # Unknown commit: never trusted as a base.
+    ],
+)
+def test_red_scan_stays_due_until_a_green_run(tmp_path: Path, green: str, expected_zap: str) -> None:
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    _git(repo, "init", "-q")
+    shas = {"first": _commit(repo, "README.md"), "second": _commit(repo, "nabla/api/x.txt")}
+    head = _commit(repo, "docs/x.md")
+    fake = tmp_path / "bin"
+    fake.mkdir()
+    gh = fake / "gh"
+    answer = shas.get(green, green)
+    gh.write_text(f"#!/bin/sh\n{f'echo {answer}' if answer else 'exit 1'}\n", encoding="utf-8")
+    gh.chmod(0o755)
+    steps = yaml.safe_load(MASTER_RED.read_text(encoding="utf-8"))["jobs"]["classify"]["steps"]
+    script = next(step["run"] for step in steps if step.get("id") == "impact")
+    output = tmp_path / "output"
+
+    subprocess.run(
+        ["bash", "-c", script],
+        cwd=repo,
+        check=True,
+        capture_output=True,
+        env={
+            "PATH": f"{fake}{os.pathsep}{os.environ['PATH']}",
+            "EVENT_NAME": "push",
+            "TARGET_SHA": head,
+            "GITHUB_REPOSITORY": "example/repo",
+            "GITHUB_OUTPUT": str(output),
+            "GITHUB_STEP_SUMMARY": str(tmp_path / "summary"),
+        },
+    )
+
+    assert f"run_zap={expected_zap}" in output.read_text(encoding="utf-8").splitlines()

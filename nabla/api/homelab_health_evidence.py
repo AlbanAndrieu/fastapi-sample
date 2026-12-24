@@ -462,6 +462,13 @@ def _reconcile_shared_component_evidence(
     return rows
 
 
+def _declared_job_ids(services: Any, catalog: Any | None) -> frozenset[str]:
+    """One-shot services of the topology (kind) or of Backstage (type): exited with code 0 is a success."""
+    declared = {service.service_id for service in services if service.kind == "job"}
+    typed = {entity.metadata.name for entity in getattr(catalog, "entities", ()) if entity.spec.get("type") == "job"}
+    return frozenset(declared | typed)
+
+
 async def _optional_catalog() -> Any | None:
     """Backstage v2 catalog for runtime projection; its absence only skips that step."""
     from nabla.api.site_architecture_catalog import SiteCatalogV2Unavailable, fetch_site_catalog_v2  # noqa: PLC0415
@@ -564,17 +571,19 @@ async def reconcile_homelab_health_payload(
         checked_at=checked_at,
         internal_probes_enabled=(payload.get("internal_probes_enabled") if isinstance(payload.get("internal_probes_enabled"), bool) else None),
     )
+    catalog = await _optional_catalog()
+    job_ids = _declared_job_ids(declared.services, catalog)
     reconciled = _append_runtime_topology_component_evidence(
         reconciled,
         topology=topology,
         runtime=runtime,
-        job_ids=frozenset(service.service_id for service in declared.services if service.kind == "job"),
+        job_ids=job_ids,
     )
     reconciled = _append_catalog_runtime_evidence(
         reconciled,
-        catalog=await _optional_catalog(),
+        catalog=catalog,
         runtime=runtime,
-        job_ids=frozenset(service.service_id for service in declared.services if service.kind == "job"),
+        job_ids=job_ids,
     )
     reconciled = await _append_status_source_evidence(reconciled, runtime=runtime)
     reconciled = _mark_inactive_topology_nodes(reconciled, topology=topology)

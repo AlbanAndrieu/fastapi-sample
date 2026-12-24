@@ -16,6 +16,10 @@
   - [x] 1.3f Import de `nabla.main` avec les groupes de dépendances du Dockerfile, hors ligne, 24/12/2026 (deux lancements après un premier à cache froid) : environ 3,5 s, dont 2,2 s d'imports avant `create_app`, 0,5 s de routeurs et 0,8 s de MCP. Aucun import dominant : pas de refactoring. `rfc3987_syntax` (~0,65 s) ne vient que du groupe `dev`, absent de l'image TrueNAS ; groupes installés par Cloud non vérifiés.
   - [ ] 1.3d Démarrage à froid Cloud (instance éteinte), non provoqué ici : mesurer au premier accès du matin.
   - [ ] 1.3e **RUNTIME_WAIT (LAN)** Coût Redis, RAM et I/O sur TrueNAS.
+  - [x] 1.3g [CODE] Tableau public, 24/12/2026 13:36 UTC : 10 `warn`, 1 `fail`, 28 `unknown`. FastAPI lit les moniteurs Gatus déclarés par `albandrieu.com/status-source: gatus:<service id>` (Prometheus, `min` : un moniteur en échec n'est jamais masqué) et reconnaît un conteneur ponctuel terminé d'après le type Backstage `job`. CODED/TESTED ; déclarations dans nabla-compose.
+  - [x] 1.3g-bis [CODE] Bitcoin Core (nuit seulement, confirmé par le propriétaire le 24/12) restait `unknown` : arrêté, il ne laisse aucune ligne. Une App de nuit active sans ligne est `scheduled` hors créneau, et rien n'est inventé pendant le créneau. AdGuard Home, arrêté volontairement, passe `disabled` dans nabla-compose. CODED/TESTED.
+  - [ ] 1.3h **RUNTIME_WAIT (LAN)** Après fusion des deux dépôts et déploiement TrueNAS : `curl -s https://fastapi-sample.fastapicloud.dev/api/ui/services | jq '.services|group_by(.state)|map({(.[0].state):length})|add'` ; attendu : jusqu'à 19 `unknown` et 2 `warn` de moins, un moniteur Gatus en échec donnant `fail`.
+  - [ ] 1.3i **RUNTIME_WAIT (LAN)** Cause des autres `warn` (FreshRSS, Gatus, Homarr, KaraKeep, LanguageTool, Plumber API ; Gatus MCP et Plumber en héritent peut-être) : en session OWNER, lire l'état direct, interne et TrueNAS de chaque ligne.
 - [ ] 1.4 Rapprocher CPU/RAM/ZFS et Prometheus avec l'inventaire hôte/service et les sources datées.
 
 ## 2. Contrôle et clôture

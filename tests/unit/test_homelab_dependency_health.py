@@ -1,8 +1,11 @@
 """Tests for dependency-aware homelab health propagation."""
 
+from types import SimpleNamespace
+
 from nabla.api.homelab_dependency_health import propagate_required_dependency_health
 from nabla.api.homelab_health_evidence import (
     _append_runtime_topology_component_evidence,
+    _declared_job_ids,
     _reconcile_shared_component_evidence,
 )
 from nabla.api.homelab_runtime import runtime_snapshot_from_health_api
@@ -321,7 +324,7 @@ def test_exited_job_container_is_ok_but_crashed_or_non_job_exit_is_not() -> None
         [],
         topology=topology,
         runtime=runtime,
-        job_ids=frozenset({"defectdojo-initializer", "failed-job"}),  # homarr-sync is declared a controller.
+        job_ids=frozenset({"defectdojo-initializer", "failed-job"}),  # homarr-sync is not declared a job here.
     )
     by_id = {str(row["id"]): row for row in rows}
 
@@ -330,3 +333,17 @@ def test_exited_job_container_is_ok_but_crashed_or_non_job_exit_is_not() -> None
     assert by_id["defectdojo-initializer"]["runtime_state"] == "exited"
     assert by_id["failed-job"]["state"] == "fail"
     assert by_id["homarr-sync"]["state"] == "warn"
+
+
+def test_backstage_job_type_completes_the_declared_jobs() -> None:
+    """The topology names defectdojo-initializer a database-initializer; only Backstage types it as a job."""
+    services = [SimpleNamespace(service_id="backup", kind="job"), SimpleNamespace(service_id="gatus", kind="monitor")]
+    catalog = SimpleNamespace(
+        entities=[
+            SimpleNamespace(metadata=SimpleNamespace(name="defectdojo-initializer"), spec={"type": "job"}),
+            SimpleNamespace(metadata=SimpleNamespace(name="homarr"), spec={"type": "operations-tool"}),
+        ],
+    )
+
+    assert _declared_job_ids(services, catalog) == {"backup", "defectdojo-initializer"}
+    assert _declared_job_ids(services, None) == {"backup"}

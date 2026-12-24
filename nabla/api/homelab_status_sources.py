@@ -3,6 +3,9 @@
 nabla-compose annotates such entities with ``albandrieu.com/status-source``:
 
 - ``prometheus:<job>``: ``up{job="<job>"}`` (every target up = ok, any down = fail);
+- ``gatus:<service id>``: last results of the Gatus monitors labelled ``nabla_service_id``
+    (every monitor passing = ok, any failing = fail), e.g. a site, a router or a VM
+    that only Gatus reaches; reachability, not workload health;
 - ``crowdsec-bouncer:<name>``: LAPI pulls in the last 15 min (``cs_lapi_bouncer_requests_total``),
     e.g. a Cloudflare Worker bouncer with no local metrics endpoint;
 - ``truenas-app:<app>``: TrueNAS App state from the runtime snapshot;
@@ -34,7 +37,7 @@ OPERATIONAL_STATE_LABEL = "albandrieu.com/operational-state"
 OPERATIONAL_SCHEDULE_LABEL = "albandrieu.com/operational-schedule"
 # A planned, disabled or retired entity is not deployed: its source (often an exporter at up=0) is not an outage.
 _NOT_RUNNING = frozenset({"planned", "disabled", "retired"})
-_SOURCE_RE = re.compile(r"^(?:(prometheus|crowdsec-bouncer|truenas-app):([A-Za-z0-9_.-]{1,80})|truenas:docker|job)$")
+_SOURCE_RE = re.compile(r"^(?:(prometheus|gatus|crowdsec-bouncer|truenas-app):([A-Za-z0-9_.-]{1,80})|truenas:docker|job)$")
 
 
 def status_sources(raw_catalog: dict[str, Any] | None) -> dict[str, dict[str, str]]:
@@ -72,7 +75,7 @@ def apply_catalog_lifecycle(
     without a hostname).
     """
     lifecycle: dict[str, str] = {}
-    night: set[str] = set()
+    night: dict[str, dict[str, str]] = {}
     for entity in (raw_catalog or {}).get("entities") or []:
         metadata = entity.get("metadata") if isinstance(entity, dict) else None
         if not isinstance(metadata, dict) or not isinstance(metadata.get("name"), str):
@@ -83,7 +86,9 @@ def apply_catalog_lifecycle(
         if state in {"planned", "disabled"}:
             lifecycle.update(dict.fromkeys(keys, state))
         elif labels.get(OPERATIONAL_SCHEDULE_LABEL) == "night":
-            night |= keys
+            ref = str(entity.get("entityRef") or "")
+            row = {"id": metadata["name"], "entity_ref": ref, "name": str(metadata.get("title") or metadata["name"])}
+            night.update(dict.fromkeys(keys, row if state in {"", "active"} else {}))
     off_window = not in_night_window(now or datetime.now(timezone.utc))
     result = []
     for row in rows:
@@ -100,12 +105,21 @@ def apply_catalog_lifecycle(
         else:
             marked = row
         result.append(marked)
-    return result
+    return [*result, *_unobserved_night_rows(rows, night)] if off_window else result
+
+
+def _unobserved_night_rows(rows: list[dict[str, Any]], night: dict[str, dict[str, str]]) -> list[dict[str, Any]]:
+    """A stopped night App may leave no row at all: off-window it is scheduled, not unobserved."""
+    known = {str(row.get(key) or "") for row in rows for key in ("entity_ref", "id")}
+    missing = {row["id"]: row for row in night.values() if row and not known & {row["id"], row["entity_ref"]}}
+    extra = {"url": None, "presentation_role": "support", "state": "scheduled", "schedule": "night"}
+    return [{**row, **extra} for row in missing.values()]
 
 
 _PROMETHEUS_KINDS = {
     # kind -> (label, PromQL template); names are validated by _SOURCE_RE ([A-Za-z0-9_.-]).
     "prometheus": ("job", 'min by (job) (up{{job=~"{selector}"}})'),
+    "gatus": ("nabla_service_id", 'min by (nabla_service_id) (gatus_results_endpoint_success{{nabla_service_id=~"{selector}"}})'),
     "crowdsec-bouncer": ("bouncer", 'sum by (bouncer) (increase(cs_lapi_bouncer_requests_total{{bouncer=~"{selector}"}}[15m]))'),
 }
 
@@ -167,6 +181,8 @@ def _source_state(
         now = datetime.now(timezone.utc).isoformat()
         if kind == "prometheus":
             return ("ok" if value >= 1 else "fail"), f"prometheus up{{job={target}}}={value:g}", now, False
+        if kind == "gatus":
+            return ("ok" if value >= 1 else "fail"), f"gatus monitors of {target}={value:g}", now, False
         return ("ok" if value > 0 else "fail"), f"crowdsec LAPI pulls by {target} in 15m={value:.0f}", now, False
     if runtime is None or not runtime.reachable:
         return None
