@@ -184,8 +184,7 @@ def _services(monkeypatch, sender, count: int) -> None:
 @pytest.mark.asyncio
 async def test_a_sudden_drop_is_relayed_only_once_confirmed(monkeypatch):
     """24/12/2026 04:00 UTC : 52 états actifs ont remplacé les 109 de l'heure précédente."""
-    monkeypatch.setattr(coverage, "_last_active", 0)
-    monkeypatch.setattr(coverage, "_unconfirmed", False)
+    monkeypatch.setattr(coverage, "_reference", coverage._Reference())
     sender = _producer(monkeypatch, {"state": "fresh", "age_seconds": 1, "homelab": {"services": []}})
 
     async def slot(count: int) -> str:
