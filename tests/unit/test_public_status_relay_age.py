@@ -76,9 +76,8 @@ async def test_bad_snapshot_age_cannot_promote_active_or_inactive(
     board = {"state": "fresh", "age_seconds": invalid_age, "homelab": {"services": []}}
     sender = _producer(monkeypatch, board)
 
-    assert await relay.wake_once(None) == "sent"
-    args, _ = sender.await_args
-    assert args == ([], REVISION)
+    assert await relay.wake_once(None) == "no_evidence"
+    sender.assert_not_awaited()
 
 
 @pytest.mark.asyncio
@@ -106,9 +105,8 @@ async def test_old_snapshot_age_cannot_relay_inactive(monkeypatch):
     board = {"state": "stale", "age_seconds": relay.TTL, "homelab": {"services": []}}
     sender = _producer(monkeypatch, board)
 
-    assert await relay.wake_once(None) == "sent"
-    args, _ = sender.await_args
-    assert args == ([], REVISION)
+    assert await relay.wake_once(None) == "no_evidence"
+    sender.assert_not_awaited()
 
 
 @pytest.mark.asyncio
@@ -152,9 +150,8 @@ async def test_relay_filter_receipt_is_aggregated_and_does_not_log_names(
         SimpleNamespace(info=lambda event, **fields: recorded.append((event, fields))),
     )
 
-    assert await relay.wake_once(None) == "sent"
-    args, _ = sender.await_args
-    assert args[1] == REVISION
+    assert await relay.wake_once(None) == "no_evidence"
+    sender.assert_not_awaited()
     assert len(recorded) == 1
     event, fields = recorded[0]
     assert event == "public_status_relay_rows"
@@ -162,5 +159,5 @@ async def test_relay_filter_receipt_is_aggregated_and_does_not_log_names(
     assert fields["matched"] == 0
     assert fields[expected_filter] == 1
     assert fields["inactive_added"] == (0 if case == "expired" else 1)
-    assert fields["rows"] == len(args[0])
+    assert fields["rows"] == fields["matched"] + fields["inactive_added"]
     assert all(isinstance(value, int) and not isinstance(value, bool) for value in fields.values())
