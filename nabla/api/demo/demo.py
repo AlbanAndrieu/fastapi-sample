@@ -116,7 +116,9 @@ async def read_item(item_id: int, q: Optional[str] = None):
 # We are targetting direct demo hotrod service to test tracing
 @feature_flag("web_2")
 @router.get("/dispatch/customer/{customer_id}")
-async def dispatch_customer(customer_id: int, q: Optional[str] = None):
+# def (pas async) : requests est bloquant, FastAPI l'exécute donc dans le pool
+# de threads, et demo_internal_api peut l'appeler sans obtenir une coroutine.
+def dispatch_customer(customer_id: int, q: Optional[str] = None):
     with timed_operation("demo_dispatch_customer"):
         try:
             logger.info(

@@ -3,6 +3,10 @@
 import ast
 from pathlib import Path
 
+from fastapi_featureflags import FeatureFlags
+
+from nabla.api.demo import demo
+
 
 def test_demo_requests_verify_certificates():
     source = Path(__file__).resolve().parents[2] / "nabla/api/demo/integration.py"
@@ -43,3 +47,26 @@ def test_demo_dispatch_keeps_tls_and_encodes_customer():
         for url in dynamic:
             assert "?" not in ast.unparse(url), "requête utilisateur interpolée dans l'URL"
             assert "params" in keywords, "le client doit passer par params, pas par l'URL"
+
+
+def test_internal_api_really_dispatches_each_customer(monkeypatch):
+    """Régression : dispatch_customer async appelé sans await n'envoyait rien."""
+    calls = []
+
+    class _Response:
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return {"ETA": 42}
+
+    def _fake_get(url, params, timeout):
+        calls.append(params["customer"])
+        return _Response()
+
+    monkeypatch.setattr(FeatureFlags, "handle_feature", lambda _name: None)
+    monkeypatch.setattr(FeatureFlags, "is_enabled", lambda _name: True)
+    monkeypatch.setattr(demo.requests, "get", _fake_get)
+
+    assert demo.demo_internal_api() == 200
+    assert calls == [123, 392, 731, 567]
