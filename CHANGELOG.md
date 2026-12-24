@@ -1,3 +1,10 @@
+## [1.95.2](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.95.1...1.95.2) (2026-12-24)
+
+
+### Bug Fixes
+
+* **security:** name the route of blocking ZAP alerts ([#657](https://github.com/AlbanAndrieu/fastapi-sample/issues/657)) ([f376c23](https://github.com/AlbanAndrieu/fastapi-sample/commit/f376c2302f4ab85b2d5707d1ed15b61fdf9ca047))
+
 ## [1.95.1](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.95.0...1.95.1) (2026-12-24)
 
 
