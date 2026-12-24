@@ -11,12 +11,24 @@ from nabla.api import apprise_notifications as alerts
 class FakeRedis:
     def __init__(self) -> None:
         self.values: dict[str, str] = {}
+        self.expiry: dict[str, int] = {}
 
     async def set(self, key: str, value: str, *, ex: int, nx: bool = False) -> bool:
         if nx and key in self.values:
             return False
         self.values[key] = value
+        self.expiry[key] = ex
         return True
+
+    async def incr(self, key: str) -> int:
+        self.values[key] = str(int(self.values.get(key, "0")) + 1)
+        return int(self.values[key])
+
+    async def expire(self, key: str, seconds: int) -> None:
+        self.expiry[key] = seconds
+
+    async def delete(self, key: str) -> None:
+        self.values.pop(key, None)
 
     async def get(self, key: str) -> str | None:
         return self.values.get(key)
@@ -151,8 +163,41 @@ async def test_failed_delivery_does_not_consume_transition(
     monkeypatch.setattr(alerts, "send_notification", send)
     failed = _snapshot(_row("redis", "fail"))
     assert await alerts.notify_snapshot(failed) == 0
+    redis.values.pop(alerts._PAUSE_KEY)  # the pause expires
     assert await alerts.notify_snapshot(failed) == 1
     assert calls == 2
+
+
+@pytest.mark.asyncio
+async def test_unconfirmed_delivery_never_repeats_at_every_refresh(
+    monkeypatch: pytest.MonkeyPatch,
+    configured: None,
+) -> None:
+    """Slack may already have the message: retries are spaced out, whatever the service."""
+    redis = FakeRedis()
+    attempts: list[str] = []
+    confirmed = False
+
+    async def send(title: str, _message: str, *, level: str) -> bool:
+        attempts.append(title)
+        return confirmed
+
+    monkeypatch.setattr(alerts, "resolve_redis_client", lambda: redis)
+    monkeypatch.setattr(alerts, "send_notification", send)
+    failed = _snapshot(_row("redis", "fail"), _row("gatus", "fail"))
+    pauses = []
+    for _ in range(6):
+        for _refresh in range(3):
+            assert await alerts.notify_snapshot(failed) == 0
+        pauses.append(redis.expiry[alerts._PAUSE_KEY])
+        redis.values.pop(alerts._PAUSE_KEY)
+    assert len(attempts) == 6  # one per pause, neither per refresh nor per service
+    assert pauses == [300, 600, 1200, 2400, 3600, 3600]
+    assert not any(key.startswith(f"{alerts._REDIS_PREFIX}lock:") for key in redis.values)
+
+    confirmed = True
+    assert await alerts.notify_snapshot(failed) == 2  # nothing was lost
+    assert alerts._FAILURES_KEY not in redis.values
 
 
 @pytest.mark.asyncio
