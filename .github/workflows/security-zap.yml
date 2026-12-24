@@ -210,7 +210,9 @@ jobs:
           allow_issue_writing: false
           fail_action: true
           artifact_name: zap-web-fastapi-cloud-api
-          cmd_options: '-I -T 4 -s -z "-configfile /zap/wrk/.zap/scan-attribution.properties"'
+          # L'action ne passe `-c` que si le fichier contient des règles IGNORE : sans
+          # cet argument, les règles FAIL ne bloquaient jamais (constaté le 24/12/2026).
+          cmd_options: '-c .zap/web-rules.tsv -I -T 4 -s -z "-configfile /zap/wrk/.zap/scan-attribution.properties"'
 
       # Le scan suivant écrase report_json.json : réduire tout de suite, puis supprimer le brut.
       - name: Minimize Cloud Web report for DefectDojo
@@ -234,7 +236,7 @@ jobs:
           allow_issue_writing: false
           fail_action: true
           artifact_name: zap-api-fastapi-cloud
-          cmd_options: '-I -T 4 -s -z "-configfile /zap/wrk/.zap/scan-attribution.properties"'
+          cmd_options: '-c .zap/api-rules.tsv -I -T 4 -s -z "-configfile /zap/wrk/.zap/scan-attribution.properties"'
 
       - name: Minimize Cloud OpenAPI report for DefectDojo
         if: ${{ always() && steps.zap_api_cloud.outcome != 'skipped' }}

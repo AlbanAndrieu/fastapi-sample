@@ -3,6 +3,7 @@
 ## 1. Résidus à réceptionner
 
 - [ ] 1.1 Collecter quatre reçus datés du même déploiement, digests réels, entityRef, catalogRevision et identité hôte.
+  - [x] 1.1a Identité Cloud prouvée sans `build_revision` (nul sur Cloud) : `deployment_id` de `/v2/version` = `external_id` du contrôle GitHub « FastAPI Cloud - fastapi-sample », donc un commit exact. Le 23/12/2026 : `a207f7c0-fcaa-4cbc-93d9-0eec75cd8cc1` = `27139a65` (release 1.93.0). Commande : `gh api repos/AlbanAndrieu/fastapi-sample/commits/<sha>/check-runs --jq '.check_runs[]|select(.app.slug=="fastapi-cloud")|.external_id'`. Reste TrueNAS (digest) et le Site.
 - [ ] 1.2 Comparer /api/homelab/versions en OWNER à l'image déployée et inventorier les entrées sans digest/LTS côté Compose.
 - [ ] 1.3 Vérifier ACL négatives, divergences de révision, lecteurs V1 inter-dépôts et rollback documenté.
 - [x] 1.4 [OWNER] Obtenir la réception OWNER datée avant toute suppression V1 (catalogue V2 accepté par le propriétaire le 23/12/2026 ; 1.1 à 1.3 restent à recevoir).
