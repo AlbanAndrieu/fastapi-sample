@@ -98,12 +98,24 @@ def validate_minimized(report: dict) -> None:
         raise ValueError("noncanonical or unminimized ZAP report")
 
 
+def https_origin(site: dict) -> dict:
+    """Rattache le port 80 d'un hôte ciblé à son origine HTTPS, seule admise par le collecteur.
+
+    Le scan actif visite aussi ``http://`` : écarter ce site perdrait une alerte HIGH.
+    """
+    hostname = urlsplit(site["@name"]).hostname
+    plain = f"http://{hostname}"
+    if site["@name"] not in {plain, plain + "/", plain + ":80", plain + ":80/"}:
+        return site
+    return {**site, "@name": f"https://{hostname}"}
+
+
 def minimize(raw_report: dict) -> dict:
     """Écarte les sites tiers visités par le spider, puis projette les origines ciblées."""
     sites = raw_report.get("site")
     if not isinstance(sites, list):
         raise ValueError("missing ZAP site set")
-    in_scope = [s for s in sites if isinstance(s, dict) and isinstance(s.get("@name"), str) and urlsplit(s["@name"]).hostname in HOSTS]
+    in_scope = [https_origin(s) for s in sites if isinstance(s, dict) and isinstance(s.get("@name"), str) and urlsplit(s["@name"]).hostname in HOSTS]
     safe = project({"site": in_scope})
     validate_minimized(safe)
     return safe
