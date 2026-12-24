@@ -380,6 +380,7 @@ jobs:
           uv run --no-sync pytest
           -m integration
           tests/integration/test_external_probe_cache_redis.py
+          tests/integration/test_publication_scripts_redis.py
 
   postgres-integration:
     name: PostgreSQL integration
