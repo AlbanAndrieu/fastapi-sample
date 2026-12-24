@@ -2,7 +2,7 @@
 
 ## 1. Résidus à réceptionner
 
-- [ ] 1.1 Conserver le reçu H05 109/109 du 18/12 comme ACCEPTED, sans dupliquer son code.
+- [x] 1.1 Conserver le reçu H05 109/109 du 18/12 comme ACCEPTED, sans dupliquer son code (mesure du 16/12, décision OWNER du 18/12 consignée dans la roadmap). Les incidents ultérieurs restent des résidus distincts 1.2/1.4.
 - [ ] 1.2 Au prochain incident réel, rapprocher public_status_relay_storage_failed des reçus émission/acceptation/application par SHA.
   - [x] 1.2a Incident du 24/12/2026, créneau de 02:00 UTC, Cloud 1.93.0, même `catalogRevision` : `relayRows` 194 → 86, `ok` 95 → 9, `unknown` 28 → 116. Les 11 verdicts restants sont tous des cibles des sondes légères de Cloud : le lot ne portait donc très probablement aucun état actif. Ce n'est pas l'échec Redis de #575 : le lot a été accepté.
   - [x] 1.2b [CODE] Cause du remplacement : `no_evidence` était évalué après l'ajout des lignes `inactive` (`SEND_INACTIVE=true`), donc jamais atteint, et le créneau ne réessayait pas. Corrigé côté producteur et côté Cloud (422 `no_active_evidence`, le lot précédent reste et vieillit) ; CODED/TESTED. Une panne générale (`fail`) remplace toujours le lot.
