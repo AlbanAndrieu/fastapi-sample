@@ -1,3 +1,10 @@
+## [1.94.2](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.94.1...1.94.2) (2026-12-24)
+
+
+### Bug Fixes
+
+* **demo:** run dispatch_customer synchronously so internal-api dispatches ([#653](https://github.com/AlbanAndrieu/fastapi-sample/issues/653)) ([08075ec](https://github.com/AlbanAndrieu/fastapi-sample/commit/08075ec85aed7aa6fe505029f12986b280177aa6))
+
 ## [1.94.1](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.94.0...1.94.1) (2026-12-24)
 
 
