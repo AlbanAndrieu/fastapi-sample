@@ -1,3 +1,10 @@
+## [1.94.3](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.94.2...1.94.3) (2026-12-24)
+
+
+### Bug Fixes
+
+* date idle public states and accept http findings in ZAP reports ([#654](https://github.com/AlbanAndrieu/fastapi-sample/issues/654)) ([020d720](https://github.com/AlbanAndrieu/fastapi-sample/commit/020d72087eb18cf837cc17b0fcd478c72df2df6b)), closes [#651](https://github.com/AlbanAndrieu/fastapi-sample/issues/651)
+
 ## [1.94.2](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.94.1...1.94.2) (2026-12-24)
 
 
