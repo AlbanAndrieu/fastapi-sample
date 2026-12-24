@@ -9,7 +9,7 @@
 
 ## 2. Validation et clôture
 
-- [ ] 2.1 Valider ce changement avec `openspec validate verify-haos-iot-h19-h18 --strict` (CLI épinglé dans `openspec/tooling`).
+- [x] 2.1 Valider ce changement avec `openspec validate verify-haos-iot-h19-h18 --strict` (CLI épinglé dans `openspec/tooling`). Valide le 24/12/2026 ; le job « Validate OpenSpec contracts (strict) » rejoue ce contrôle à chaque modification.
 - [ ] 2.2 Enregistrer les statuts `CODED/TESTED/DEPLOYED/ACCEPTED/NOT_RUN` et leurs preuves au SHA exact ; n'archiver qu'après réception datée et décision humaine.
 
 Une tâche OpenSpec représente un reste à faire, pas un redéveloppement d'une PR déjà fusionnée.

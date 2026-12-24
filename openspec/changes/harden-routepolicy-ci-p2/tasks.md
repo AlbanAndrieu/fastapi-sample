@@ -18,7 +18,7 @@
 
 ## 2. Contrôle et clôture
 
-- [ ] 2.1 Valider `openspec validate harden-routepolicy-ci-p2 --strict` avec le CLI épinglé.
+- [x] 2.1 Valider `openspec validate harden-routepolicy-ci-p2 --strict` avec le CLI épinglé. Valide le 24/12/2026 ; le job « Validate OpenSpec contracts (strict) » rejoue ce contrôle à chaque modification.
 - [ ] 2.2 Enregistrer les reçus datés au SHA et à l'image exacts ; ne pas archiver tant que le déploiement et l'acceptation restent NOT_RUN.
 
 Les changements de code déjà fusionnés n'ont pas à être réimplémentés.

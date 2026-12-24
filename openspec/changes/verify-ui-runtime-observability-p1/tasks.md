@@ -9,11 +9,16 @@
   - [ ] 1.1d **RUNTIME_WAIT (LAN)** TrueNAS : même commande avec `--base-url http://172.17.0.24:8091`. Restent hors script : veille d'un vrai téléphone, états `pending`/`scheduled` réels et session OWNER.
 - [ ] 1.2 Valider le rendu OWNER de RUN-01 sur image réelle, Running True/False/Unknown et unmappedNotRunning.
 - [ ] 1.3 Mesurer cold/warm/revisit, coût Redis, RAM/I/O et phases de démarrage sans créer de probes LAN.
+  - [x] 1.3a Mesures anonymes Cloud 1.93.0, 24/12/2026 05:22 UTC, instance chaude, Chromium, une mesure par cas : `/` première visite TTFB 223 ms, premier affichage 424 ms, 9 requêtes ; `/api` TTFB 150 ms, premier affichage 1 120 ms, 28 requêtes, 47 Ko. Au retour, aucun fichier repris du cache : `/api` 980 ms, 28 requêtes.
+  - [x] 1.3b [CODE] Cloud remplace `no-store` par `public, max-age=14400` sur `.js`/`.css`, et les 135 imports relatifs n'étaient pas versionnés : hors Chromium (qui revalide à cause de `Pragma`), une page neuve pouvait charger des modules de la version précédente pendant 4 h. Fichiers servis sous `/api/assets/r-<empreinte>/` en `immutable` (`nabla/api/ui_assets.py`) ; en local, retour sur `/api` : 26 fichiers sur 28 repris du cache. CODED/TESTED. Rollback : revert, l'adresse sans empreinte reste servie.
+  - [ ] 1.3c Après déploiement Cloud : refaire 1.3a ; attendu au retour, fichiers `/api/assets/r-…` repris du cache sans requête, et en-tête `immutable` conservé par le bord.
+  - [ ] 1.3d Démarrage à froid Cloud (instance éteinte), non provoqué ici : mesurer au premier accès du matin.
+  - [ ] 1.3e **RUNTIME_WAIT (LAN)** Coût Redis, RAM et I/O sur TrueNAS.
 - [ ] 1.4 Rapprocher CPU/RAM/ZFS et Prometheus avec l'inventaire hôte/service et les sources datées.
 
 ## 2. Contrôle et clôture
 
-- [ ] 2.1 Valider `openspec validate verify-ui-runtime-observability-p1 --strict` avec le CLI épinglé.
+- [x] 2.1 Valider `openspec validate verify-ui-runtime-observability-p1 --strict` avec le CLI épinglé. Valide le 24/12/2026 ; le job « Validate OpenSpec contracts (strict) » rejoue ce contrôle à chaque modification.
 - [ ] 2.2 Enregistrer les reçus datés au SHA et à l'image exacts ; ne pas archiver tant que le déploiement et l'acceptation restent NOT_RUN.
 
 Les changements de code déjà fusionnés n'ont pas à être réimplémentés.

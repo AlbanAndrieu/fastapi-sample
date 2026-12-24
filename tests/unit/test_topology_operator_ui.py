@@ -22,8 +22,8 @@ def test_topology_page_exposes_shape_legend_and_operator_controls() -> None:
         "Observed bandwidth",
     ):
         assert marker in page
-    assert "/api/assets/api-topology-capture.js" in page
-    assert "/api/assets/api-topology-operator.js" in page
+    assert 'asset_url("api-topology-capture.js")' in page
+    assert 'asset_url("api-topology-operator.js")' in page
 
 
 def test_topology_operator_hides_docker_and_groups_by_lifecycle_without_guessing_networks() -> None:

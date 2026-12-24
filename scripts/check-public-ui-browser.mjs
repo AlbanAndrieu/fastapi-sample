@@ -38,7 +38,7 @@ function check(name, pass, evidence) {
 async function open(browser, path, { device = {}, init } = {}) {
   const context = await browser.newContext(device);
   if (values["local-assets"])
-    await context.route("**/api/assets/*", async (route) => {
+    await context.route("**/api/assets/**", async (route) => {
       const file = new URL(
         basename(new URL(route.request().url()).pathname),
         ASSETS,

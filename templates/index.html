@@ -11,8 +11,8 @@
       content="FastAPI Sample : tableau de bord d'observabilité et de sécurité basé sur des mesures vérifiées."
     />
     <title>FastAPI Sample · Operations Overview</title>
-    <link rel="stylesheet" href="/api/assets/home-operations.css" />
-    <script type="module" src="/api/assets/home-operations.js"></script>
+    <link rel="stylesheet" href="{{ asset_url('home-operations.css') }}" />
+    <script type="module" src="{{ asset_url('home-operations.js') }}"></script>
   </head>
   <body>
     <main id="home-operations" class="op-root" lang="fr" data-runtime-mode="{{ runtime_mode }}">
