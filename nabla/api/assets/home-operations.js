@@ -240,7 +240,7 @@ function summaryCounts({ total, counts, source, verified, boardState }) {
       : total +
           " services · " +
           (historical
-            ? "états historiques ou non confirmés, actualisation en cours"
+            ? "états historiques ou non confirmés"
             : "états observés dans l'instantané public"),
   );
 }
@@ -1389,6 +1389,14 @@ if (ROOT) {
       if (active) refreshRequested = true;
       else void refresh();
     }
+  });
+  // Cloud makes a single warmup retry: without this, an outage longer than
+  // 15 s leaves the page unverified until the visitor switches tabs.
+  window.addEventListener?.("online", () => {
+    if (document.hidden) return;
+    warmupAttempts = 0;
+    if (active) refreshRequested = true;
+    else void refresh();
   });
   if (CLOUD_RUNTIME) {
     const resumeCloudPolling = () => {
