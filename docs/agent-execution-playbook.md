@@ -41,8 +41,11 @@ rereads the whole conversation context. Keep the default for tools limited to
 
 ## SSH access triage
 
-Run this access check only with explicit authorization and a known LAN
-vantage. Use the existing SSH alias and trusted host key.
+This section is **not part of an autonomous pass**. Without verified authorized
+LAN access, record `NOT_RUN` in the existing OpenSpec task, do not attempt SSH,
+do not ask the owner to execute commands or change access, and move to `[CODE]`
+or a measured offline improvement. The commands below are reference criteria
+for a separate authorized workstation task; use the existing alias and trusted host key.
 
 ```bash
 timeout 15s ssh -o BatchMode=yes -o ConnectTimeout=5 \

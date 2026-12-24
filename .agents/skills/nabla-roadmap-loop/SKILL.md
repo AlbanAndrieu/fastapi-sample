@@ -25,7 +25,10 @@ python3 scripts/agent-pass-triage.py report
 ```
 
 - Un seul `ITEM` par passe ; suivre ses `COMMANDE=` exactes. Une tâche OpenSpec
-  `[CODE]` libre passe avant les recettes H05/H17.
+  `[CODE]` libre (même indentée) est prioritaire. Les recettes H05/H17 et autres
+  `RUNTIME_WAIT`/`[OWNER]` restent NOT_RUN : aucun SSH/LAN, aucune question,
+  aucun ordre d'exécution au propriétaire. Sans tâche libre, `IMPROVEMENT` exige
+  un défaut reproductible ou une mesure ; sinon aucun changement ni PR cosmétique.
 - `start` réserve la tâche qu'il donne (fichier partagé entre clones, 6 h).
   Avant de modifier une PR : `python3 scripts/agent-pass-triage.py claim --key <n° PR>`
   (code 3 = réservée ailleurs, la sauter), `release --key …` après publication.

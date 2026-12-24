@@ -24,7 +24,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 # One source for owner priorities, repository gates and remote evidence sources.
-OWNER_PRIORITY = ("PR", "MASTER_RED", "H05", "H17")
+OWNER_PRIORITY = ("PR", "MASTER_RED", "CODE", "IMPROVEMENT")
 # master-red-remediation.yml re-runs the Python/package, CodeQL and Production Smoke gates after each merge.
 REQUIRED_MASTER_RUNS = frozenset(("Master red remediation",))
 SKIP_CI_LOOKBACK = 5
@@ -47,10 +47,10 @@ CHECK_BUCKETS = {"success": "pass", "neutral": "skipping", "skipped": "skipping"
 # `[OWNER]` et les tâches sans étiquette (recettes runtime) restent ouvertes sans arrêter la passe.
 OPENSPEC_INDEX = "openspec/README.md"
 CHANGE_LINK = re.compile(r"\]\(changes/([a-z0-9-]+)/tasks\.md\)")
-CODE_TASK = re.compile(r"^- \[ \] (\d+(?:\.\d+)*[a-z]?) \[CODE\] (.+)$", re.M)
+CODE_TASK = re.compile(r"^[ \t]*- \[ \] (\d+(?:\.\d+)*[a-z]?) \[CODE\] (.+)$", re.M)
 DECISIONS = "https://github.com/AlbanAndrieu/nabla-openclaw/blob/master/docs/owner-blockers.md"
-# Décision propriétaire 21/12 : une ligne de roadmap déjà proposée et inchangée attend le
-# propriétaire ; pendant ce délai, la passe fait de l'amélioration au lieu de la reproposer.
+# Une tâche CODE déjà tentée et inchangée passe son tour ; les recettes ne sont jamais
+# sélectionnées par une passe autonome, même après expiration du délai.
 UNCHANGED_HOURS_ENV = "AGENT_PASS_UNCHANGED_HOURS"
 IMPROVEMENT_FOCUS = "refactoring,securite,accessibilite,performance"
 DEFAULT_WAIT = "110"  # Tool yieldMs=120000; return before its 120-second ceiling.
@@ -182,16 +182,24 @@ def next_code_task(branch: str, *, record: bool = False) -> tuple[str, str, str]
     if prs is None:
         return None
     current = next((t for t in tasks if t[0] == branch), None)
-    if current:
-        return current
     taken = {p.get("headRefName") for p in prs}
-    for task in tasks:
+    reservation = claims()
+    ordered = [current, *(task for task in tasks if task != current)] if current else tasks
+    for task in ordered:
         # OpenHands (moteur commun) nomme la même tâche `openhands/<changement>-<numéro avec tirets>`.
-        other = "openhands/" + task[0].removeprefix("pass/").replace(".", "-")
-        if claims()["task_claimed_by"](task[0]):
+        key, _, title = task
+        other = "openhands/" + key.removeprefix("pass/").replace(".", "-")
+        if reservation["task_claimed_by"](key):
             continue
-        if not {task[0], other} & taken and roadmap_choice(task[0], task[2], record=record) == task[0]:
-            return task
+        if task != current and ({key, other} & taken or roadmap_choice(key, title, record=False) != key):
+            continue
+        if record:
+            # Ne mémoriser la tentative qu'une fois la réservation réellement acquise.
+            # En cas de collision, prendre la prochaine tâche au lieu d'émettre un ITEM sans commande.
+            if reservation["claim_task"](key) != 0:
+                continue
+            roadmap_choice(key, title, record=True)
+        return task
     return None
 
 
@@ -273,7 +281,7 @@ def roadmap_choice(item: str, row: str, *, record: bool) -> str:
     return item
 
 
-def selection(branch: str, *, record: bool = False) -> tuple[str, int | None, str]:
+def selection(branch: str) -> tuple[str, int | None, str]:
     pr, number = pr_state(branch)
     master = master_state()
     if pr == "OPEN":
@@ -297,12 +305,9 @@ def selection(branch: str, *, record: bool = False) -> tuple[str, int | None, st
         fact = None
     if not fact:
         return "ROADMAP_EVIDENCE", None, master
-    item, lines = fact
-    if code_tasks():
-        # H05/H17 n'attendent plus que des recettes runtime : elles restent ouvertes dans la
-        # roadmap, la passe livre la prochaine tâche de code au lieu de les reproposer.
-        return ("CODE" if next_code_task(branch) else "IMPROVEMENT"), None, master
-    return roadmap_choice(item, text.splitlines()[lines[item] - 1], record=record), None, master
+    # Les portes H05/H17 restent des faits de priorité et de réception, pas des
+    # commandes à exécuter. Sans CODE libre, améliorer hors ligne (même après 24 h).
+    return ("CODE" if next_code_task(branch) else "IMPROVEMENT"), None, master
 
 
 def gate_command(gate: str) -> tuple[str, ...]:
@@ -382,18 +387,17 @@ def print_pr_commands(item: str, pr: int | None) -> None:
         print(f"COMMANDE=python3 scripts/agent-pass-triage.py check --gate {gate}")
     if git("rev-list", "--count", "HEAD..origin/master") != "0":
         print('COMMANDE=git merge -m "chore: sync with master" origin/master')
-    if item == "PR_GATE" and pr_ci(pr) == "GREEN" and (task := next_code_task("")):
-        # Une Draft verte attend la fusion du propriétaire : elle n'arrête pas la livraison.
-        print(f"SUIVANT={task[1]} : {task[2]}")
-        print(f"COMMANDE=git switch -c {task[0]} origin/master")
+    if item == "PR_GATE" and pr_ci(pr) == "GREEN":
+        # Une Draft verte en attente de fusion n'arrête pas la livraison.
+        task = next_code_task("", record=True)
+        if task:
+            print(f"SUIVANT={task[1]} : {task[2]}")
+            print(f"COMMANDE=git switch -c {task[0]} origin/master")
+        else:
+            print("SUIVANT=IMPROVEMENT (hors ligne, changement compatible ou branche dédiée)")
 
 
-def print_code_commands(branch: str) -> None:
-    task = next_code_task(branch, record=True)
-    if task is None:
-        return
-    if branch != task[0] and claims()["claim_task"](task[0]) == 3:
-        return  # une autre session vient de la prendre : la passe suivante prendra la tâche d'après
+def print_code_commands(branch: str, task: tuple[str, str, str]) -> None:
     print(f"TACHE={task[1]} : {task[2]}")
     if branch != task[0]:
         print(f"COMMANDE=git switch -c {task[0]} origin/master")
@@ -408,7 +412,10 @@ def start() -> int:
     sha, branch, _ = snapshot()
     fresh = refresh_base()
     check_guard()
-    item, pr, master = selection(branch, record=True)
+    item, pr, master = selection(branch)
+    task = next_code_task(branch, record=True) if item == "CODE" else None
+    if item == "CODE" and task is None:
+        item = "IMPROVEMENT"
     print(f"HEAD={sha} BRANCH={branch} MASTER={master}")
     if not fresh:
         print("BASE=STALE (git fetch origin master impossible)")
@@ -417,22 +424,20 @@ def start() -> int:
         print(f"COMMANDE=gh pr ready --undo {pr}")
     elif item in ("PR_GATE", "PR_CI_RED"):
         print_pr_commands(item, pr)
-    elif item == "CODE":
-        print_code_commands(branch)
+    elif item == "CODE" and task is not None:
+        print_code_commands(branch, task)
     elif item in ("MASTER_RED", "MASTER_EVIDENCE"):
         print("COMMANDE=gh run list --branch master --limit 20 --json headSha,status,conclusion,workflowName")
     elif item == "PR_DISCOVERY_BLOCKED":
         print("COMMANDE=gh pr list --state open --json number,title,headRefName,baseRefName,isDraft")
     elif item == "IMPROVEMENT":
         print(f"FOCUS={IMPROVEMENT_FOCUS}")
-        print("REGLE=un changement petit et réversible avec test négatif, regroupé dans une seule PR Draft")
+        print("REGLE=un défaut reproductible ou une mesure justifiant un changement réversible avec test négatif ; sinon aucun changement, aucune PR cosmétique")
+        print("REGLE=recettes LAN/SSH/OWNER indisponibles : NOT_RUN, ni demande au propriétaire ni nouvelle tentative ; sélectionner une amélioration hors ligne")
         print("COMMANDE=python3 scripts/agent-pass-triage.py check --gate l1")
         print("COMMANDE=python3 scripts/agent-pass-triage.py report")
     elif item == "ROADMAP_EVIDENCE":
         print("COMMANDE=git show HEAD:docs/engineering-roadmap.md")
-    else:
-        print("COMMANDE=just test-runtime-evidence")
-        print("COMMANDE=python3 scripts/agent-pass-triage.py report")
     return 0
 
 

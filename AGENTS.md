@@ -12,9 +12,9 @@
 ## Execution and token budget
 
 - `AGENT_EXECUTION_MODE=workstation` only with a real checkout and expressly authorized access. Use worktree-specific `uv`, local tests and read-only bounded probes. **Une worktree Git par agent** and separate `.venv`. Never delete a `QG_LOCKED` quality lock.
-- Default to offline runtime diagnostics. Check local build/test capability separately from SSH/LAN access. On SSH denial, keep local checks moving and use the [access triage](docs/agent-execution-playbook.md#ssh-access-triage). Record unavailable runtime evidence as `NOT_RUN` or `DENIED`. `no-GitHub-Actions/no-credit mode` never substitutes for CI or L3.
+- Autonomous passes: offline, no SSH/LAN/OWNER access or requests for operator action. Park missing evidence `NOT_RUN`/`DENIED` in OpenSpec; next free `[CODE]`, or measured improvement, else no change. No access retries. Authorized workstation diagnostics: [playbook](docs/agent-execution-playbook.md#ssh-access-triage). `no-GitHub-Actions/no-credit mode` never substitutes for CI or L3.
 - L0: `python3 scripts/agent-task-context.py --task auto`. Only paths/branch/first check, no network. Output limited by `AGENT_CONTEXT_MAX_PATHS` (default 12). Read at most the relevant code + one matching skill + nearest test; read full runbooks only for acceptance.
-- Each tool call rereads the whole context: batch independent reads, chain edit+L1+diff in one command, log to a file and print only the useful failure. Never poll: use background + notification. One coherent change and targeted L1 first; no successful logs or unchanged roadmap.
+- Batch independent reads and edit+L1+diff. Log only useful failures, wait via background notification, no polling or repeated unchanged roadmap. One coherent change, targeted L1 first.
 
 ### Agent pass (scheduled or delegated)
 
@@ -29,7 +29,7 @@ In a clean, dedicated worktree, action 1 reads this policy and action 2 **calls 
 3. L1 first: `just ui-quick` or targeted pytest / `just docs-links` for docs. For exhaustive local failures: `QUALITY_PYTEST_MAXFAIL=0 QUALITY_LOG_TAIL=80 bash scripts/agent-quality-gate.sh --fix`.
 4. With a checkout and toolchain, run L2 (`bash scripts/agent-quality-gate.sh --fix`) and review the formatter diff. Run L3 (`bash scripts/agent-publish.sh`) after a clean commit. Record the actual result for each gate. GitHub-only checks cannot establish local L2/L3.
 5. **Batch changes** and converge PR on latest base (`behind=0`, no conflicts); use `--force-with-lease` with exact expected SHA for published-branch rewrites. Inspect all **required** CI/status/review checks on final SHA, fix their root cause. Pending/skipped/stale checks are not green. Never auto-merge. Exceptions for production stability or completed cross-service migration require explicit review; never disable security scanning.
-6. Prove runtime with actual image/SHA, request scope and authorized vantage. If not available, record the acceptance command and state `NOT_RUN` without retrying LAN calls from an offline environment.
+6. Runtime acceptance requires image/SHA, scope and authorized vantage. Otherwise retain the OpenSpec criterion as `NOT_RUN`; no operator request or acceptance inferred from fixtures/CI.
 
 ### Skill routing
 
@@ -49,7 +49,7 @@ Skills live in `.agents/skills/<name>/SKILL.md`, never override safety. Quick ro
 ## Pass-triage integration
 
 For agent passes, use the reviewed [canonical engine](https://github.com/AlbanAndrieu/nabla-openclaw/blob/master/scripts/coder/devbox-pass-triage.py); [extension roadmap and contract](https://github.com/AlbanAndrieu/nabla-openclaw/pull/57).
-Target: FastAPI as a registered extension of the common engine; never a second autonomous engine. Keep existing checks and workflows until parity at the exact SHA is proven. Do not fetch or install extension code automatically; local repo policy remains authoritative. Pilot (after reviewed core protocol 3 installation and adapter merge): from the isolated clone root, `pass-triage start --root "$(git rev-parse --show-toplevel)" --plugin fastapi-roadmap-v1`; use the identical root and plugin ID for `check` and `report`. The native CLI shares the H05/H17 parser; the opt-in common engine runs required CI checks and existing L1/L2/L3 gates. Keep native scheduling until full receipt parity and real execution are verified; pilot/runtime reception `NOT_RUN`.
+Target: FastAPI as a registered extension of the common engine; never a second autonomous engine. Keep existing checks and workflows until parity at the exact SHA is proven. Do not fetch or install extension code automatically; local repo policy remains authoritative. Pilot (after reviewed core protocol 3 installation and adapter merge): from the isolated clone root, `pass-triage start --root "$(git rev-parse --show-toplevel)" --plugin fastapi-roadmap-v1`; use the identical root and plugin ID for `check` and `report`. Both engines share H05/H17 facts and preserve required CI and L1/L2/L3. Keep native scheduling until real parity; pilot/runtime `NOT_RUN`.
 
 ## OpenSpec — périmètre DECEPTION et AISEC
 
@@ -57,7 +57,7 @@ Pour un item migré H04/H10/HP/TP/W15/AISEC/A9 concernant ce dépôt, la roadmap
 reste l'index de sélection et des preuves ; les tâches détaillées et leur
 critère de sortie sont dans le changement OpenSpec lié. Lire sa proposition,
 sa conception, sa spec et ses tâches avant tout code ; traiter la première
-tâche non cochée compatible avec la priorité et les dépendances. Ne pas
+tâche `[CODE]` non cochée compatible avec la priorité et les dépendances, y compris les sous-tâches. Les recettes sans cette étiquette et les `[OWNER]` restent parquées sans bloquer la livraison. Ne pas
 réimplémenter une tâche déjà reçue. Exécuter la validation OpenSpec locale
 selon [le mode d'emploi](openspec/README.md), puis les gates natives ; si
 le CLI ou un contrôle manque, noter NOT_RUN. Archiver uniquement après

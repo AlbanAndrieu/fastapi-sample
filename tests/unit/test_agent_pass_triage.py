@@ -143,24 +143,50 @@ sys.exit(int(os.environ.get('FAKE_JUST_EXIT','0')))
         self.assertIn("ITEM=MASTER_RED", out.stdout)
         self.assertNotIn("ITEM=H05", out.stdout)
         self.env["RED_MASTER"] = "0"
-        self.assertIn("ITEM=H05", self.cmd("start").stdout)
+        self.assertIn("ITEM=IMPROVEMENT", self.cmd("start").stdout)
 
-    def test_unchanged_owner_item_turns_into_improvement_until_row_changes(self) -> None:
+    def test_no_code_never_requests_runtime_even_if_roadmap_changes(self) -> None:
         self.env["HAS_PR"] = "0"
-        self.assertIn("ITEM=H05", self.cmd("start").stdout)
-        again = self.cmd("start")
-        self.assertIn("ITEM=IMPROVEMENT", again.stdout)
-        self.assertIn("FOCUS=refactoring,securite,accessibilite,performance", again.stdout)
-        self.assertNotIn("ITEM=H05", again.stdout)
-        # report ne fait que lire : il ne prolonge pas le délai.
-        self.assertIn("ITEM=IMPROVEMENT", self.cmd("report").stdout)
         self.env[HOURS_ENV] = "0"
-        self.assertIn("ITEM=H05", self.cmd("start").stdout)
-        self.env.pop(HOURS_ENV)
-        roadmap = self.repo / "docs/engineering-roadmap.md"
-        roadmap.write_text(roadmap.read_text().replace("| H05 | CODED |", "| H05 | TESTED |"))
-        self.git("commit", "-am", "roadmap moved")
-        self.assertIn("ITEM=H05", self.cmd("start").stdout)
+        for status in ("CODED", "TESTED", "ACCEPTED"):
+            roadmap = self.repo / "docs/engineering-roadmap.md"
+            roadmap.write_text(f"## P0 — Priorités\n| H05 | {status} | preuve |\n| H17 | CODED | preuve |\n")
+            self.git("commit", "--allow-empty", "-am", "roadmap moved")
+            out = self.cmd("start").stdout
+            self.assertIn("ITEM=IMPROVEMENT", out)
+            self.assertIn("FOCUS=refactoring,securite,accessibilite,performance", out)
+            self.assertIn("ni demande au propriétaire ni nouvelle tentative", out)
+            self.assertNotIn("test-runtime-evidence", out)
+            self.assertNotIn("ITEM=H05", out)
+            self.assertNotIn("ITEM=H17", out)
+
+    def test_nested_code_selected_but_runtime_owner_and_checked_tasks_ignored(self) -> None:
+        self.add_tasks()
+        self.env["HAS_PR"] = "0"
+        path = self.repo / "openspec/changes/receive-h17/tasks.md"
+        path.write_text(
+            "- [ ] 1.1 Recette runtime\n"
+            "  - [ ] 1.1a [OWNER] Action réservée\n"
+            "  - [x] 1.1b [CODE] Déjà fait\n"
+            "  - [ ] 1.1c [CODE] Vérifier le contrat hors ligne\n"
+            "  - [ ] 1.1d RUNTIME_WAIT [CODE] mention sans étiquette initiale\n"
+        )
+        self.git("commit", "-am", "nested task")
+        result = self.cmd("start")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("ITEM=CODE", result.stdout)
+        self.assertIn("TACHE=openspec/changes/receive-h17/tasks.md : 1.1c Vérifier le contrat hors ligne", result.stdout)
+        self.assertIn("git switch -c pass/receive-h17-1.1c origin/master", result.stdout)
+        self.assertNotIn("Action réservée", result.stdout)
+        self.assertNotIn("test-runtime-evidence", result.stdout)
+
+    def test_runtime_only_index_does_not_reopen_receipt(self) -> None:
+        self.add_tasks()
+        self.env["HAS_PR"] = "0"
+        (self.repo / "openspec/changes/auth-h16/tasks.md").write_text("- [x] 1.1 [CODE] Fait\n- [ ] 1.2 Recette LAN\n")
+        self.git("commit", "-am", "only runtime remains")
+        self.assertIn("ITEM=IMPROVEMENT", self.cmd("start").stdout)
+        self.assertNotIn("test-runtime-evidence", self.cmd("start").stdout)
 
     def add_tasks(self) -> None:
         change = self.repo / "openspec/changes"
@@ -232,6 +258,12 @@ sys.exit(int(os.environ.get('FAKE_JUST_EXIT','0')))
         out = self.cmd("claim", "--key", "42")
         self.assertEqual(out.returncode, 2)
         self.assertIn("RESERVATION=NOT_RUN", out.stdout)
+
+    def test_green_draft_without_code_continues_offline(self) -> None:
+        out = self.cmd("start").stdout
+        self.assertIn("ITEM=PR_GATE", out)
+        self.assertIn("SUIVANT=IMPROVEMENT", out)
+        self.assertNotIn("test-runtime-evidence", out)
 
     def test_green_draft_waiting_for_merge_gives_the_next_task(self) -> None:
         self.add_tasks()

@@ -25,6 +25,15 @@
 | A1 / PT-01 | #624, #632, #634, #635, #640, #641, #643, #644, #645 : dépendances corrigées, mypy 293 → 0, contrats CI, triage `[CODE]`, réservation de tâches, retrait des configurations locales redondantes. | Passes planifiées et parité réelle du moteur commun ; ruleset et avis amont non corrigés. |
 | WEBMCP | #625, #628 : deux outils publics lecture seule, sans accès OWNER ; test Cloud avec API navigateur injectée. | Origin trial natif et TrueNAS. |
 
+## Exécution autonome hors homelab — décision du 24/12
+
+Deux files, sans modifier l'ordre des portes de réception :
+
+- **Livraison** : le triage suit les `[CODE]` ouverts dans l'[index OpenSpec](../openspec/README.md), y compris les sous-tâches ; à défaut, un correctif hors ligne justifié par test négatif ou mesure, sinon aucune PR cosmétique. Prochaine tâche : HP-07 UI OWNER `1.3a` ; ensuite le benchmark DAST hors ligne `1.2a` (fixtures uniquement). Ne pas rejouer le code déjà fusionné.
+- **Réception différée** : H17/H05/H13/H10/H16/H04/H19/H18 et les autres recettes nécessitant LAN, SSH, session OWNER, clés ou actions externes restent NOT_RUN/BLOCKED pour leur part non réceptionnée. Les opérations réservées ne deviennent ni des demandes au propriétaire ni un travail répétitif de l'agent. Conserver le critère de sortie dans la tâche existante, attendre une preuve autorisée disponible ; aucune sollicitation, aucun retry réseau, aucun accès supplémentaire présumé. Les incidents/CI réellement rouges restent prioritaires pour la part corrigeable hors ligne.
+
+PT-01 : les deux moteurs doivent reconnaître les sous-tâches `[CODE]`, éviter de reproposer les recettes mêmes si le délai de 24 h expire, et poursuivre après une Draft verte. Les tests hermétiques de parité ne constituent pas une recette du moteur installé (NOT_RUN).
+
 ## P0 — Portes ouvertes, en ordre d'exécution local
 
 | File / livrable | Propriétaire, blocage vérifié | Prochaine preuve de sortie |

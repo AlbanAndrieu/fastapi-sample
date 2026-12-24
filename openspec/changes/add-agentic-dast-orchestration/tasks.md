@@ -3,7 +3,8 @@
 ## 1. Préparation
 
 - [ ] Réconcilier les tâches existantes H13/H04/AISEC/W15 applicables sans rejouer les acquis.
-- [ ] Réutiliser le pipeline H13 et le harness AISEC; comparer GPT-4.1, GPT-4.1-mini, GLM-5.3 distant, Bonsai et Qwen local sur fixtures isolées. Mesurer précision, rappel, coût, durée et appels outils. Vérifier la disponibilité réelle des modèles et le format natif avant adaptation SARIF 2.1.0; réimport DefectDojo idempotent.
+- [ ] 1.2 Réutiliser le pipeline H13 et le harness AISEC; comparer GPT-4.1, GPT-4.1-mini, GLM-5.3 distant, Bonsai et Qwen local sur fixtures isolées. Mesurer précision, rappel, coût, durée et appels outils. Vérifier la disponibilité réelle des modèles et le format natif avant adaptation SARIF 2.1.0; réimport DefectDojo idempotent.
+  - [ ] 1.2a [CODE] Préparer le calcul de précision/rappel DAST sur des résultats SARIF Strix et un attendu synthétiques, réutiliser le lecteur natif et la couche de métriques AISEC sans deuxième runner. Cas négatifs : résultat incomplet/dupliqué, couverture inconnue, métriques manquantes ne doivent jamais produire un verdict PASS ni un coût nul inventé. Tests hermétiques, aucun scan ni appel modèle. Les mesures réelles et l'import restent en 1.2/2.
 - [ ] Valider les contrats hors ligne et les tests négatifs.
 
 - [x] Vérifier le format Strix natif et créer le résumé privé de réception avec tests négatifs.
