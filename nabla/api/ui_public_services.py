@@ -27,8 +27,7 @@ from nabla.api.site_architecture_catalog import (
     SiteCatalogV2Unavailable,
     fetch_site_catalog_v2,
     fetch_catalog_v2_source,
-    load_catalog_snapshot,
-    project_site_catalog_v2,
+    load_projected_snapshot,
 )
 from nabla.api.site_health_v2 import project_site_health_v2, verified_health_by_service_id
 from nabla.api.site_health_visibility import inactive_entity_refs
@@ -158,7 +157,7 @@ async def _bootstrap_public_service_directory(request: Request) -> PublicUiServi
             return cast(PublicUiServices, cached)
     # Loaded only after the Redis short-circuit: a shared inventory needs no bootstrap.
     try:
-        catalog = project_site_catalog_v2(load_catalog_snapshot())
+        catalog = load_projected_snapshot()
     except (OSError, ValueError) as exc:
         # Do not fabricate service names when neither source is available.
         raise SiteCatalogV2Unavailable("No verified public labels are available") from exc

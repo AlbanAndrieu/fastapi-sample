@@ -11,9 +11,10 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from nabla import access_control
-from nabla.api import health_board, health_routes, ui_public_services
+from nabla.api import health_board, health_routes, site_architecture_catalog, ui_public_services
 from nabla.api.site_health_v2 import verified_health_by_service_id
 from nabla.api.site_architecture_catalog import (
+    project_site_catalog_v2,
     SiteArchitectureCatalogV2,
     SiteCatalogV2Unavailable,
     SiteV2Entity,
@@ -202,7 +203,7 @@ async def test_public_directory_survives_backstage_outage_with_real_snapshot_sta
     )
     remote = AsyncMock(side_effect=SiteCatalogV2Unavailable("Backstage offline"))
     monkeypatch.setattr(ui_public_services, "fetch_site_catalog_v2", remote)
-    monkeypatch.setattr(ui_public_services, "load_catalog_snapshot", lambda: snapshot)
+    monkeypatch.setattr(ui_public_services, "load_projected_snapshot", lambda: project_site_catalog_v2(snapshot))
     monkeypatch.setitem(ui_public_services._backstage_backoff, "retry_after", 0.0)
     monkeypatch.setattr(
         "nabla.api.health_board.get_health_board_snapshot",
@@ -245,8 +246,8 @@ async def test_bootstrap_never_fabricates_state_from_stale_or_ambiguous_evidence
     )
     monkeypatch.setattr(
         ui_public_services,
-        "load_catalog_snapshot",
-        lambda: v2_catalog(entity("garage", title="Garage")),
+        "load_projected_snapshot",
+        lambda: project_site_catalog_v2(v2_catalog(entity("garage", title="Garage"))),
     )
     monkeypatch.setitem(ui_public_services._backstage_backoff, "retry_after", 0.0)
     monkeypatch.setattr(
@@ -282,8 +283,8 @@ async def test_slow_backstage_falls_back_to_bounded_public_bootstrap(monkeypatch
     monkeypatch.setitem(ui_public_services._backstage_backoff, "retry_after", 0.0)
     monkeypatch.setattr(
         ui_public_services,
-        "load_catalog_snapshot",
-        lambda: v2_catalog(entity("garage", title="Garage")),
+        "load_projected_snapshot",
+        lambda: project_site_catalog_v2(v2_catalog(entity("garage", title="Garage"))),
     )
     monkeypatch.setattr(
         "nabla.api.health_board.get_health_board_snapshot",
@@ -548,3 +549,20 @@ def test_declared_off_filter_ignores_ambiguous_titles():
         services=[ui_public_services.PublicUiService(name="Sentry Consumer", kind="Component", state="unknown")],
     )
     assert len(ui_public_services._drop_unobserved_declared_off(projected, catalog).services) == 1
+
+
+@pytest.mark.asyncio
+async def test_degraded_reads_project_the_packaged_catalog_once(monkeypatch):
+    """Anonymous traffic during a Backstage outage must not revalidate the whole graph."""
+    calls = []
+    project = site_architecture_catalog.project_site_catalog_v2
+    site_architecture_catalog.load_catalog_snapshot()
+    site_architecture_catalog.load_projected_snapshot.cache_clear()
+    monkeypatch.setattr(site_architecture_catalog, "project_site_catalog_v2", lambda raw: calls.append(1) or project(raw))
+    monkeypatch.setattr(ui_public_services, "fetch_site_catalog_v2", AsyncMock(side_effect=SiteCatalogV2Unavailable("offline")))
+    monkeypatch.setattr("nabla.api.health_board.get_health_board_snapshot", AsyncMock(return_value={"state": "pending"}))
+    monkeypatch.setitem(ui_public_services._backstage_backoff, "retry_after", 0.0)
+    first, second = [await ui_public_services.get_public_ui_services(None) for _ in range(2)]
+    assert first == second
+    assert first.catalogSource == "bootstrap-snapshot" and len(first.services) > 100
+    assert len(calls) == 1

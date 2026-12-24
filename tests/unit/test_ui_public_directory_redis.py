@@ -10,6 +10,7 @@ import pytest
 
 from nabla.api import ui_public_directory_redis as cache
 from nabla.api import ui_public_services
+from nabla.api.site_architecture_catalog import project_site_catalog_v2
 from nabla.api.ui_public_services import PublicUiService, PublicUiServices
 from tests.unit.catalog_v2_fixture import catalog as v2_catalog
 from tests.unit.catalog_v2_fixture import entity
@@ -126,7 +127,7 @@ async def test_pending_bootstrap_uses_redis_without_fabricating_green(monkeypatc
     def no_bootstrap():
         raise AssertionError("Should use Redis first for pending evidence")
 
-    monkeypatch.setattr(ui_public_services, "load_catalog_snapshot", no_bootstrap)
+    monkeypatch.setattr(ui_public_services, "load_projected_snapshot", no_bootstrap)
     result = await ui_public_services._bootstrap_public_service_directory(None)
     assert result.boardState == "pending"
     assert [row.name for row in result.services] == ["Gatus", "TrueNAS"]
@@ -150,8 +151,8 @@ async def test_fresh_bootstrap_prefers_current_board_to_old_redis(monkeypatch) -
     )
     monkeypatch.setattr(
         ui_public_services,
-        "load_catalog_snapshot",
-        lambda: v2_catalog(entity("gatus", title="Gatus")),
+        "load_projected_snapshot",
+        lambda: project_site_catalog_v2(v2_catalog(entity("gatus", title="Gatus"))),
     )
     result = await ui_public_services._bootstrap_public_service_directory(None)
     assert result.boardState == "fresh"

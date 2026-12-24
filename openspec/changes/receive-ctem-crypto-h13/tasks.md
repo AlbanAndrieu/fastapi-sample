@@ -9,7 +9,8 @@
   - [x] 1.3b [CODE] Politique ZAP Cloud inopérante : l'action épinglée n'ajoutait pas `-c` (fichier sans règle `IGNORE`), donc 10021/10023/40018/90020 `FAIL` ne pouvaient pas bloquer. `-c` explicite et test de contrat. TrueNAS (`zap_access_scan.py`) n'était pas touché.
   - [x] 1.3c [CODE] 10020, 10021 et 10063 corrigés par `nabla/security_headers.py` (toutes les réponses, une route garde sa valeur plus stricte). HSTS laissé à la bordure TLS : le LAN est en HTTP et `.dev` est préchargé.
   - [x] 1.3g [CODE] [Run 51561572063](https://github.com/AlbanAndrieu/fastapi-sample/actions/runs/51561572063) (`08075ec8`, 24/12/2026) : `-c` présent, 0 `FAIL`, 10020/10021/10063/10023/40018/90020 absents, politique Cloud verte ; job rouge car le scan actif avait aussi visité `http://` et `zap_minimize.py` refusait tout le rapport. Origine `http://` rattachée à `https://`, sans perdre une alerte HIGH ; rapport réel rejoué. CODED/TESTED.
-  - [ ] 1.3d Après fusion : ZAP Cloud vert **avec** `-c` dans la commande du journal, 10020/10021/10063 absents ; relever `/v2/version` des deux runtimes au moment du scan.
+  - [x] 1.3d ZAP Cloud vert avec `-c`, 0 `FAIL`, 10020/10021/10063 absents, rapport DefectDojo produit ([run 51569565305](https://github.com/AlbanAndrieu/fastapi-sample/actions/runs/51569565305), `584b7315`, 24/12/2026 ; Cloud en 1.95.0 à 10:58 UTC). Les 100 réponses 5xx du premier scan étaient toutes des 503 « clé absente ».
+  - [ ] 1.3h TrueNAS, scan vert aussi : version servie pendant le scan non relevée (**RUNTIME_WAIT**, `/v2/version` depuis le LAN).
   - [ ] 1.3e TrueNAS : 25 réponses 5xx (règle 100000) sans code connu. Le prochain reçu porte `statuses` ; 503 = clé absente (cas des 27 de Cloud), 500 = défaut à corriger, à lire dans les journaux Apps depuis le LAN (**RUNTIME_WAIT**).
   - [ ] 1.3f Restent Nuclei, Trivy, Prowler et SSH/TLS/PQC par environnement.
 - [ ] 1.4 Conserver le rollback et les refus sans dégrader les contrôles de sécurité.
