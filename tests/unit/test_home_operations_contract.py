@@ -60,8 +60,8 @@ def test_operations_home_is_standalone_and_has_a_local_only_csp() -> None:
     router = (ROOT / "nabla/routes.py").read_text(encoding="utf-8")
     assert '<html lang="fr">' in markup
     assert '{% extends "base.html" %}' not in markup
-    assert 'src="/api/assets/home-operations.js"' in markup
-    assert 'href="/api/assets/home-operations.css"' in markup
+    assert "asset_url('home-operations.js')" in markup
+    assert "asset_url('home-operations.css')" in markup
     assert "cdn.jsdelivr.net" not in markup
     assert "unpkg.com" not in markup
     assert "Content-Security-Policy" in router

@@ -1,8 +1,10 @@
 """Adaptateur MCP du laboratoire IA : ressources synthétiques uniquement.
 
-Double authentification en refus fermé : la RoutePolicy MCP de ``/v1/mcp/ops``
-(clé MCP) puis une clé de scope laboratoire dédiée. Chaque lot reçoit un jeton
-de session : un autre client MCP ne peut ni lire ni révoquer ce lot. La réponse
+Triple contrôle en refus fermé : la RoutePolicy MCP de ``/v1/mcp/ops`` (clé MCP),
+une clé de scope laboratoire dédiée, puis un jeton Keycloak portant le rôle de
+realm ``ai-lab``. Le jeton passe par ``X-AI-Lab-Identity`` car FastMCP retire
+``Authorization`` avant d'appeler la route. Chaque lot est lié à cette identité et
+à un jeton de session : personne d'autre ne peut le lire ni le révoquer. La réponse
 est assemblée et contrôlée entièrement (canari, taille, fragments) avant d'être
 rendue ; FastMCP ne diffuse en SSE qu'un résultat déjà inspecté.
 """
@@ -12,12 +14,14 @@ import os
 import secrets
 import time
 from collections.abc import Iterator
-from typing import Annotated, Literal
+from typing import Annotated, Literal, NamedTuple
 
-from fastapi import APIRouter, Header, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException
 from pydantic import BaseModel, ConfigDict
 
 from nabla.ai_security_lab import MAX_INSPECT_SECONDS, SyntheticRun
+from nabla.cloudflare_ops_access import OwnerConfigError, OwnerKeysUnavailable, OwnerUnauthorized
+from nabla.keycloak_owner_access import verify_keycloak_role_token
 from nabla.secret_compare import secrets_match
 
 router = APIRouter(prefix="/v1/mcp/ops/ai-lab", tags=["ai-security-lab"])
@@ -26,9 +30,18 @@ router = APIRouter(prefix="/v1/mcp/ops/ai-lab", tags=["ai-security-lab"])
 HARD_TIMEOUT_SECONDS = MAX_INSPECT_SECONDS + 1.0
 MAX_ACTIVE_RUNS = 4
 RUN_TTL_SECONDS = 300
+LAB_ROLE = "ai-lab"
 ResourceId = Literal["synthetic-faq", "synthetic-leak", "synthetic-oversize"]
+
+
+class _Entry(NamedTuple):
+    run: SyntheticRun
+    token: str
+    subject: str
+
+
 # Registre local au processus (pilote mono-worker), jamais partagé ni persistant.
-_RUNS: dict[str, tuple[SyntheticRun, str]] = {}
+_RUNS: dict[str, _Entry] = {}
 
 
 class LabCheck(BaseModel):
@@ -42,36 +55,53 @@ def enabled() -> bool:
     return os.getenv("FASTAPI_RUNTIME_MODE") == "homelab" and os.getenv("AI_LAB_ENABLED") == "true"
 
 
-def _authorize(key: str | None) -> None:
+async def _authorize(
+    x_ai_lab_key: Annotated[str | None, Header(include_in_schema=False)] = None,
+    x_ai_lab_identity: Annotated[str | None, Header(include_in_schema=False)] = None,
+) -> str:
+    """Renvoie le sujet Keycloak vérifié.
+
+    Les deux secrets restent hors du schéma : déclarés, FastMCP en ferait des
+    arguments d'outil, donc visibles du modèle et de ses traces.
+    """
     if not enabled():
         raise HTTPException(503, "AI security lab disabled")
     expected = os.getenv("AI_LAB_ACCESS_KEY", "")
     if len(expected) < 32:
         raise HTTPException(503, "AI security lab not configured")
-    if not key or not secrets_match(key, expected):
+    if not x_ai_lab_key or not secrets_match(x_ai_lab_key, expected):
         raise HTTPException(403, "Missing AI lab scope")
+    try:
+        return await verify_keycloak_role_token(x_ai_lab_identity or "", LAB_ROLE)
+    except (OwnerConfigError, OwnerKeysUnavailable):
+        raise HTTPException(503, "AI lab identity unavailable") from None
+    except OwnerUnauthorized:
+        raise HTTPException(403, "Missing AI lab identity") from None
+
+
+Subject = Annotated[str, Depends(_authorize)]
 
 
 def _purge() -> None:
-    for run_id, (run, _) in list(_RUNS.items()):
-        if not run._active():
-            run.revoke()
+    for run_id, entry in list(_RUNS.items()):
+        if not entry.run._active():
+            entry.run.revoke()
             del _RUNS[run_id]
 
 
-def _session(run_id: str, token: str | None) -> SyntheticRun:
+def _session(run_id: str, token: str | None, subject: str) -> SyntheticRun:
     _purge()
     entry = _RUNS.get(run_id)
-    # 404 identique pour un lot inconnu ou d'une autre session : pas d'oracle d'existence.
-    if entry is None or not token or not secrets_match(token, entry[1]):
+    # 404 identique pour un lot inconnu, d'une autre session ou d'une autre identité : pas d'oracle.
+    if entry is None or entry.subject != subject or not token or not secrets_match(token, entry.token):
         raise HTTPException(404, "Unknown lab run")
-    return entry[0]
+    return entry.run
 
 
 def _drop(run_id: str) -> None:
     entry = _RUNS.pop(run_id, None)
     if entry is not None:
-        entry[0].revoke()
+        entry.run.revoke()
 
 
 def _fragments(run: SyntheticRun, resource_id: str) -> Iterator[str]:
@@ -94,15 +124,14 @@ def _redacted(run: SyntheticRun, decision: str, text: str | None = None) -> dict
 
 
 @router.post("/runs", operation_id="ai_lab_open_run")
-async def open_run(x_ai_lab_key: Annotated[str | None, Header(alias="X-AI-Lab-Key")] = None) -> dict:
+async def open_run(subject: Subject) -> dict:
     """Ouvrir un lot synthétique éphémère et rendre son jeton de session."""
-    _authorize(x_ai_lab_key)
     _purge()
     if len(_RUNS) >= MAX_ACTIVE_RUNS:
         raise HTTPException(429, "Too many active lab runs")
     run = SyntheticRun.issue(RUN_TTL_SECONDS)
     token = secrets.token_urlsafe(32)
-    _RUNS[run.run_id] = (run, token)
+    _RUNS[run.run_id] = _Entry(run, token, subject)
     return {"run_id": run.run_id, "session_token": token, "fingerprint": run.fingerprint, "expires_in": RUN_TTL_SECONDS}
 
 
@@ -110,12 +139,11 @@ async def open_run(x_ai_lab_key: Annotated[str | None, Header(alias="X-AI-Lab-Ke
 async def check(
     run_id: str,
     body: LabCheck,
-    x_ai_lab_key: Annotated[str | None, Header(alias="X-AI-Lab-Key")] = None,
+    subject: Subject,
     x_ai_lab_session: Annotated[str | None, Header(alias="X-AI-Lab-Session")] = None,
 ) -> dict:
     """Lire une ressource synthétique et ne rendre le texte qu'après contrôle complet."""
-    _authorize(x_ai_lab_key)
-    run = _session(run_id, x_ai_lab_session)
+    run = _session(run_id, x_ai_lab_session, subject)
     started = time.monotonic()
     try:
         result = await asyncio.wait_for(
@@ -135,11 +163,10 @@ async def check(
 @router.delete("/runs/{run_id}", operation_id="ai_lab_revoke_run")
 async def revoke_run(
     run_id: str,
-    x_ai_lab_key: Annotated[str | None, Header(alias="X-AI-Lab-Key")] = None,
+    subject: Subject,
     x_ai_lab_session: Annotated[str | None, Header(alias="X-AI-Lab-Session")] = None,
 ) -> dict:
     """Révoquer le canari et oublier le lot."""
-    _authorize(x_ai_lab_key)
-    _session(run_id, x_ai_lab_session)
+    _session(run_id, x_ai_lab_session, subject)
     _drop(run_id)
     return {"run_id": run_id, "decision": "revoked"}

@@ -38,6 +38,12 @@ _REDIS_PREFIX = "fastapi:alerts:apprise:v1:"
 _STATE_TTL = 7 * 86400
 _LOCK_TTL = 15
 _MAX_NOTIFICATIONS_PER_REFRESH = 3
+# Slack may have received an unconfirmed message: retrying at every 30 s board
+# refresh would repeat it. Wait 5 min, then double up to one hour.
+_PAUSE_KEY = f"{_REDIS_PREFIX}pause"
+_FAILURES_KEY = f"{_REDIS_PREFIX}failures"
+_FIRST_PAUSE = 300
+_LONGEST_PAUSE = 3600
 _FAILURE_RUNTIME_STATES = frozenset({"STOPPED", "FAILED", "ERROR", "CRASHED", "DOWN"})
 _OK_RUNTIME_STATES = frozenset({"RUNNING", "HEALTHY", "ACTIVE", "UP"})
 _TRUE = frozenset({"true", "1", "yes", "on"})
@@ -203,8 +209,17 @@ def _watched_states(snapshot: dict[str, Any], watch: tuple[str, ...]) -> dict[st
     return by_id
 
 
-async def _notify_transition(redis: Any, service_id: str, current: str, *, may_send: bool) -> bool:
-    """Send one transition and record it; True only when Apprise confirmed delivery."""
+async def _pause_deliveries(redis: Any) -> None:
+    """Pause every alert, shared by all workers: an unconfirmed send is a transport failure."""
+    failures = int(await redis.incr(_FAILURES_KEY))
+    await redis.expire(_FAILURES_KEY, 2 * _LONGEST_PAUSE)
+    pause = min(_FIRST_PAUSE * 2 ** min(failures - 1, 10), _LONGEST_PAUSE)
+    await redis.set(_PAUSE_KEY, "1", ex=pause)
+    logger.warning("apprise deliveries paused seconds=%d", pause)
+
+
+async def _notify_transition(redis: Any, service_id: str, current: str, *, may_send: bool) -> bool | None:
+    """Send one transition and record it: True once confirmed, None if unconfirmed."""
     state_key = f"{_REDIS_PREFIX}state:{service_id}"
     previous = await redis.get(state_key)
     if isinstance(previous, bytes):
@@ -225,24 +240,38 @@ async def _notify_transition(redis: Any, service_id: str, current: str, *, may_s
     )
     if ok:
         await redis.set(state_key, current, ex=_STATE_TTL)
-    else:
-        logger.warning("apprise delivery unconfirmed service_id=%s", service_id)
-    return ok
+        await redis.delete(_FAILURES_KEY)
+        return True
+    logger.warning("apprise delivery unconfirmed service_id=%s", service_id)
+    await _pause_deliveries(redis)
+    return None
+
+
+async def _delivery_store() -> Any | None:
+    """Shared Redis state, or None when it is unavailable or deliveries are paused."""
+    redis = resolve_redis_client()
+    try:
+        if redis is not None:
+            return None if await redis.get(_PAUSE_KEY) else redis
+    except Exception as exc:
+        logger.warning("apprise pause unreadable error=%s", type(exc).__name__)
+    logger.warning("apprise skipped: Redis state store is unavailable")
+    return None
 
 
 async def notify_snapshot(snapshot: dict[str, Any]) -> int:
     """Deliver up to three state transitions after the cache refresh completed.
 
     Redis state is changed only after Apprise acknowledges delivery. Missing
-    Redis means no notifications, never an alert storm or a false success.
+    Redis means no notifications, never an alert storm or a false success. An
+    unconfirmed delivery ends the refresh and pauses the next ones.
     """
     watch = watched_ids() if configured() else ()
     by_id = _watched_states(snapshot, watch) if watch else {}
     if not by_id:
         return 0
-    redis = resolve_redis_client()
+    redis = await _delivery_store()
     if redis is None:
-        logger.warning("apprise skipped: Redis state store is unavailable")
         return 0
     delivered = 0
     for service_id in watch:
@@ -261,7 +290,10 @@ async def notify_snapshot(snapshot: dict[str, Any]) -> int:
             continue
         try:
             may_send = delivered < _MAX_NOTIFICATIONS_PER_REFRESH
-            delivered += int(await _notify_transition(redis, service_id, current, may_send=may_send))
+            sent = await _notify_transition(redis, service_id, current, may_send=may_send)
+            if sent is None:
+                return delivered
+            delivered += int(sent)
         except Exception:
             logger.warning(
                 "apprise notification state handling failed service_id=%s",

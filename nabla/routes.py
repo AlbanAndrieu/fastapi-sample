@@ -3,9 +3,8 @@
 import html
 import os
 from datetime import datetime
-from pathlib import Path
 
-from fastapi import APIRouter, Depends, FastAPI, Request
+from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 from prometheus_client import REGISTRY
@@ -31,26 +30,14 @@ from nabla.api.runtime_environment import runtime_mode
 from nabla.api.topology_telemetry import fetch_topology_telemetry
 from nabla.api.topology_ui import render_topology_page
 from nabla.api.ui import render_api_root_page
+from nabla.api.ui_assets import asset_url, register_ui_assets
 from nabla.config_settings import get_settings
 from nabla.rate_limit import limiter
 from nabla.utils.logger import logger
 
 
 templates = Jinja2Templates(directory="templates")
-_API_ASSETS_DIR = Path(__file__).resolve().parent / "api" / "assets"
-
-
-def _no_store(response: Response) -> None:
-    """Assets must reflect the currently deployed application release."""
-    response.headers["Cache-Control"] = "no-store, max-age=0"
-    response.headers["Pragma"] = "no-cache"
-
-
-def _register_api_assets(app: FastAPI) -> None:
-    """Serve UI assets as a FastAPI frontend: routes win, no SPA fallback."""
-    assets = APIRouter(dependencies=[Depends(_no_store)])
-    assets.frontend("/api/assets", directory=_API_ASSETS_DIR, fallback=None)
-    app.include_router(assets)
+templates.env.globals["asset_url"] = asset_url
 
 
 def _move_root_mounts_last(app: FastAPI) -> None:
@@ -207,7 +194,7 @@ def _register_operations_dashboard(app: FastAPI, *, database: bool) -> None:
 
 def register_routes(app: FastAPI, *, database: bool = True) -> None:
     """Register all application routes; DB-backed pages require ``database``."""
-    _register_api_assets(app)
+    register_ui_assets(app)
 
     _register_operations_dashboard(app, database=database)
 

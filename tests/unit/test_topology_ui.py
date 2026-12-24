@@ -3,6 +3,7 @@
 from pathlib import Path
 
 from nabla.api.topology_ui import render_topology_page
+from nabla.api.ui_assets import asset_url
 
 ROOT = Path(__file__).resolve().parents[2]
 ASSETS = ROOT / "nabla" / "api" / "assets"
@@ -14,8 +15,8 @@ def test_topology_page_is_separate_from_health_dashboard() -> None:
     assert "Homelab topology" in page
     assert 'href="/api"' in page
     assert 'href="/api/public-topology"' in page
-    assert "/api/assets/api-topology.css?v=1.2.3" in page
-    assert "/api/assets/api-topology.js?v=1.2.3" in page
+    assert asset_url("api-topology.css") in page
+    assert asset_url("api-topology.js") in page
     assert 'id="health-board"' not in page
 
 

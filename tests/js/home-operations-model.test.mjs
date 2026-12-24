@@ -380,7 +380,7 @@ test("standalone home imports no remote CDN or inline script", () => {
     "utf8",
   );
   assert.match(root, /<html lang="fr">/);
-  assert.match(root, /src="\/api\/assets\/home-operations.js"/);
+  assert.match(root, /src="\{\{ asset_url\('home-operations\.js'\) \}\}"/);
   assert.doesNotMatch(
     root,
     /\{% extends|https:\/\/|cdn\.jsdelivr|unpkg|chart\.js/i,

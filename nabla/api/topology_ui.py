@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from html import escape
 
+from nabla.api.ui_assets import asset_url
+
 _CYTOSCAPE_VERSION = "3.33.1"
 _CYTOSCAPE_URL = f"https://cdnjs.cloudflare.com/ajax/libs/cytoscape/{_CYTOSCAPE_VERSION}/cytoscape.min.js"
 _CYTOSCAPE_INTEGRITY = "sha512-kHAY8XzRfLVMcLuowdk91552RD+Nb2/1uHamfHMdLejNqlZnbEJLl1wYnsNnqIFCEZ++WaOcOlfokC6p9JWrLw=="
@@ -21,14 +23,14 @@ def render_topology_page(*, title_suffix: str | None, app_version: str) -> str:
     <title>Homelab topology · {title}</title>
     <meta name="description" content="Interactive declared homelab service dependencies and network-flow relations.">
     <link rel="icon" type="image/x-icon" href="/favicon.ico">
-    <link rel="stylesheet" href="/api/assets/api-base.css?v={version}">
-    <link rel="stylesheet" href="/api/assets/api-topology.css?v={version}">
+    <link rel="stylesheet" href="{asset_url("api-base.css")}">
+    <link rel="stylesheet" href="{asset_url("api-topology.css")}">
     <script defer src="{_CYTOSCAPE_URL}"
         integrity="{_CYTOSCAPE_INTEGRITY}"
         crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-    <script defer src="/api/assets/api-topology-capture.js?v={version}"></script>
-    <script type="module" src="/api/assets/api-topology.js?v={version}"></script>
-    <script type="module" src="/api/assets/api-topology-operator.js?v={version}"></script>
+    <script defer src="{asset_url("api-topology-capture.js")}"></script>
+    <script type="module" src="{asset_url("api-topology.js")}"></script>
+    <script type="module" src="{asset_url("api-topology-operator.js")}"></script>
 </head>
 <body>
     <header>

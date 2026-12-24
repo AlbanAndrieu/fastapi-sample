@@ -5,11 +5,17 @@
 - [ ] 1.1 Vérifier montages privés RO, UID et droits 0600, puis ACL négatives 401/403/429.
 - [ ] 1.2 Exécuter deux cycles SARIF/DefectDojo avec réimport, déduplication et réouverture indépendamment contrôlés.
 - [ ] 1.3 Recetter ZAP 10023/40018, Nuclei, Trivy, Prowler et les sondes SSH/TLS/PQC par environnement sur SHA réel.
+  - [x] 1.3a ZAP sur `master` `3e1139dd`, 23/12/2026 22:57–23:05 UTC ([run 51457974234](https://github.com/AlbanAndrieu/fastapi-sample/actions/runs/51457974234)) : 10023 et 40018 absents de tous les rapports, TrueNAS via Access (racine, `/api`, OpenAPI active) et Cloud (`/api`, OpenAPI active) ; aucune alerte HIGH. **Limite** : image TrueNAS servie pendant le scan non relevée.
+  - [x] 1.3b [CODE] Politique ZAP Cloud inopérante : l'action épinglée n'ajoutait pas `-c` (fichier sans règle `IGNORE`), donc 10021/10023/40018/90020 `FAIL` ne pouvaient pas bloquer. `-c` explicite et test de contrat. TrueNAS (`zap_access_scan.py`) n'était pas touché.
+  - [x] 1.3c [CODE] 10020, 10021 et 10063 corrigés par `nabla/security_headers.py` (toutes les réponses, une route garde sa valeur plus stricte). HSTS laissé à la bordure TLS : le LAN est en HTTP et `.dev` est préchargé.
+  - [ ] 1.3d Après fusion : ZAP Cloud vert **avec** `-c` dans la commande du journal, 10020/10021/10063 absents ; relever `/v2/version` des deux runtimes au moment du scan.
+  - [ ] 1.3e TrueNAS : 25 réponses 5xx (règle 100000) sans code connu. Le prochain reçu porte `statuses` ; 503 = clé absente (cas des 27 de Cloud), 500 = défaut à corriger, à lire dans les journaux Apps depuis le LAN (**RUNTIME_WAIT**).
+  - [ ] 1.3f Restent Nuclei, Trivy, Prowler et SSH/TLS/PQC par environnement.
 - [ ] 1.4 Conserver le rollback et les refus sans dégrader les contrôles de sécurité.
 
 ## 2. Validation et clôture
 
-- [ ] 2.1 Valider ce changement avec `openspec validate receive-ctem-crypto-h13 --strict` (CLI épinglé dans `openspec/tooling`).
+- [x] 2.1 Valider ce changement avec `openspec validate receive-ctem-crypto-h13 --strict` (CLI épinglé dans `openspec/tooling`). Valide le 24/12/2026 ; le job « Validate OpenSpec contracts (strict) » rejoue ce contrôle à chaque modification.
 - [ ] 2.2 Enregistrer les statuts `CODED/TESTED/DEPLOYED/ACCEPTED/NOT_RUN` et leurs preuves au SHA exact ; n'archiver qu'après réception datée et décision humaine.
 
 Une tâche OpenSpec représente un reste à faire, pas un redéveloppement d'une PR déjà fusionnée.

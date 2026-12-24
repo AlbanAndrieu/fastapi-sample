@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import re
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -84,7 +85,7 @@ REPORT_JS = r"""
                 getComputedStyle(panel).display !== "none" && getComputedStyle(button).display !== "none");
         })(),
         richAssetLoaded: performance.getEntriesByType("resource").some(entry =>
-            new URL(entry.name).pathname === "/api/assets/api-health.js"),
+            /^\/api\/assets\/(r-[0-9a-f]+\/)?api-health\.js$/.test(new URL(entry.name).pathname)),
         statusFilterPresent: Boolean(document.getElementById("service-status-filter")),
         longTasks: window.__uiFreezeSample?.longTasks ?? null,
         longTaskTotalMs: Math.round(window.__uiFreezeSample?.longTaskTotalMs ?? 0),
@@ -92,6 +93,11 @@ REPORT_JS = r"""
     };
 }
 """
+
+
+def stable_path(url: str) -> str:
+    """Path without the content hash that versions UI assets."""
+    return re.sub(r"^/api/assets/r-[0-9a-f]+/", "/api/assets/", urlsplit(url).path)
 
 
 def classify_chromium_start_failure(exc: BaseException) -> str:
@@ -202,16 +208,16 @@ async def check(target: str) -> dict:
                 page.on(
                     "response",
                     lambda response: (
-                        http.append({"path": urlsplit(response.url).path, "status": response.status})
-                        if urlsplit(response.url).netloc == origin and urlsplit(response.url).path in ALLOWED and len(http) < MAX_RECORDS
+                        http.append({"path": stable_path(response.url), "status": response.status})
+                        if urlsplit(response.url).netloc == origin and stable_path(response.url) in ALLOWED and len(http) < MAX_RECORDS
                         else None
                     ),
                 )
                 page.on(
                     "requestfailed",
                     lambda request: (
-                        failures.append({"path": urlsplit(request.url).path, "kind": "request_failed"})
-                        if urlsplit(request.url).netloc == origin and urlsplit(request.url).path in ALLOWED and len(failures) < MAX_RECORDS
+                        failures.append({"path": stable_path(request.url), "kind": "request_failed"})
+                        if urlsplit(request.url).netloc == origin and stable_path(request.url) in ALLOWED and len(failures) < MAX_RECORDS
                         else None
                     ),
                 )

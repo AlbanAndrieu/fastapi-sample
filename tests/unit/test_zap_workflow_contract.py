@@ -75,11 +75,13 @@ def test_cloud_scans_are_independent_of_truenas_credentials() -> None:
     assert "environment" not in cloud
     assert not any(key.startswith("CF_ACCESS_") for key in cloud["env"])
     for job in (truenas, cloud):
-        assert job["if"] == "${{ github.ref == 'refs/heads/master' && (github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}"
+        assert (
+            job["if"] == "${{ github.ref == 'refs/heads/master' && (github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}"
+        )
     true_steps = {step["id"]: step for step in truenas["steps"] if "id" in step}
     cloud_steps = {step["id"]: step for step in cloud["steps"] if "id" in step}
     assert "zap_access_scan.py preflight" in true_steps["preflight_truenas"]["run"]
-    assert "id=\"health-board\"" in cloud_steps["preflight_cloud"]["run"]
+    assert 'id="health-board"' in cloud_steps["preflight_cloud"]["run"]
     assert "--location" not in WORKFLOW.read_text(encoding="utf-8")
     for key in ("zap_web_truenas_root", "zap_web_truenas_api", "zap_api_truenas"):
         assert true_steps[key]["if"] == "${{ steps.preflight_truenas.outcome == 'success' }}"
@@ -92,3 +94,15 @@ def test_cloud_scans_are_independent_of_truenas_credentials() -> None:
         if step.get("uses", "").startswith("actions/upload-artifact@"):
             assert step["with"]["path"].startswith("reports/dast/")
             assert "env" not in step
+
+
+def test_cloud_scans_load_the_blocking_rules_file() -> None:
+    """L'action épinglée ignore un fichier sans règle IGNORE : `-c` doit être explicite."""
+    steps = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))["jobs"]["dast_cloud"]["steps"]
+    scans = [step["with"] for step in steps if "zaproxy/" in step.get("uses", "")]
+
+    assert len(scans) == 2
+    for scan in scans:
+        assert f"-c {scan['rules_file_name']} " in scan["cmd_options"]
+        rules = (ROOT / scan["rules_file_name"]).read_text(encoding="utf-8")
+        assert "\tFAIL\t" in rules

@@ -67,6 +67,7 @@ test("cold Cloud page retries pending automatically without clicking Actualiser"
   const timers = [];
   const calls = [];
   const session = new Map();
+  const windowListeners = {};
   let reads = 0;
   let forcedState = null;
   const get = (id) => {
@@ -82,6 +83,9 @@ test("cold Cloud page retries pending automatically without clicking Actualiser"
       addEventListener() {},
     };
     globalThis.window = {
+      addEventListener: (type, handler) => {
+        windowListeners[type] = handler;
+      },
       sessionStorage: {
         getItem: (key) => session.get(key) || null,
         setItem: (key, value) => session.set(key, value),
@@ -193,6 +197,16 @@ test("cold Cloud page retries pending automatically without clicking Actualiser"
       "/api/ui/services",
       "/api/ui/session",
     ]);
+
+    // Network back: one read at once, without waiting for a tab switch.
+    calls.length = 0;
+    forcedState = "fresh";
+    windowListeners.online();
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.deepEqual(calls, ["/api/ui/services", "/api/ui/session"]);
+    globalThis.document.hidden = true;
+    windowListeners.online();
+    assert.equal(calls.length, 2);
   } finally {
     for (const [name, value] of Object.entries(previous)) {
       if (value === undefined) delete globalThis[name];

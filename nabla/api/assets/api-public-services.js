@@ -288,6 +288,11 @@ export async function installPublicServiceOverview({
       PENDING_RETRY_BASE_MS * 2 ** pendingRetries,
     );
     pendingRetries += 1;
+    loadIn(delay);
+  }
+
+  function loadIn(delay) {
+    clearRetry();
     retryTimer = window.setTimeout(() => {
       retryTimer = null;
       if (!document.hidden && !panel.hidden) void load();
@@ -403,7 +408,15 @@ export async function installPublicServiceOverview({
     expireLiveView();
     if (panel.hidden) return;
     const delay = immediate ? 5000 : awaitingFreshEvidence ? 9000 : recheckMs;
-    if (Date.now() - lastAttemptAt < delay || loading) return;
+    const wait = delay - (Date.now() - lastAttemptAt);
+    if (wait > 0 || loading) {
+      // Network back right after a failed read: defer the read, never drop it.
+      if (immediate) {
+        pendingRetries = 0;
+        if (!loading) loadIn(wait);
+      }
+      return;
+    }
     pendingRetries = 0;
     clearRetry();
     void load();

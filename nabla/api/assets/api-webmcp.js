@@ -76,6 +76,8 @@ export function projectVersion(payload) {
 }
 
 const result = { type: "object" };
+// Lecture seule déclarée à l'agent ; les autres indications restent « unknown ».
+const annotations = { effectHint: "none" };
 
 // Erreur réseau ou JSON invalide : même réponse qu'un refus.
 const readSafely = (fetchJson, path) => fetchJson(path).catch(() => null);
@@ -94,6 +96,7 @@ export function buildPublicTools(fetchJson = fetchPublicJson) {
           limit: { type: "integer", minimum: 1, maximum: MAX_RESULTS },
         }),
         outputSchema: result,
+        annotations,
       },
       execute: async (input = {}) =>
         projectServices(await readSafely(fetchJson, "/api/ui/services"), {
@@ -110,6 +113,7 @@ export function buildPublicTools(fetchJson = fetchPublicJson) {
           "Release version and build revision of this FastAPI Sample deployment.",
         inputSchema: objectSchema(),
         outputSchema: result,
+        annotations,
       },
       execute: async () =>
         projectVersion(await readSafely(fetchJson, "/v2/version")),
