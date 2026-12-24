@@ -12,6 +12,7 @@ import tempfile
 from collections import Counter
 from pathlib import Path
 from urllib.error import HTTPError, URLError
+from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
 try:
@@ -35,6 +36,12 @@ TARGETS = {
     "openapi": ("/openapi.json", "api", None),
 }
 HTTP_ERROR_RULE = 100000  # "A Server/Client Error response code was returned"
+HIGH_RISK = 3
+MAX_LOCATIONS = 10
+# Literal route segments and declared parameter names only: identifiers, payloads and tokens become "*".
+ROUTE_SEGMENT = re.compile(r"v[0-9]|[a-z][a-z_.-]{0,31}")
+PARAMETER_NAME = re.compile(r"[A-Za-z][A-Za-z_-]{0,31}")
+HTTP_METHODS = frozenset({"GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"})
 KEYS = ("CF_ACCESS_CLIENT_ID", "CF_ACCESS_CLIENT_SECRET")
 HEADERS = ("CF-Access-Client-Id", "CF-Access-Client-Secret")
 # Cloudflare may deny Python-urllib; both preflight and ZAP use the shared scan agent.
@@ -118,8 +125,27 @@ def error_statuses(alert: dict) -> dict[str, int]:
     return {code: count for code, count in sorted(codes.items()) if re.fullmatch(r"[45][0-9]{2}", code)}
 
 
-def alert_summary(payload: dict) -> list[dict]:
-    """Allowlist numeric scanner metadata only; no URI, evidence or raw headers."""
+def blocking_rules(kind: str) -> frozenset[int]:
+    """Rules that fail the job, read from the policy given to ZAP."""
+    rows = (line.split("\t") for line in (ROOT / ".zap" / f"{kind}-rules.tsv").read_text(encoding="utf-8").splitlines())
+    return frozenset(int(row[0]) for row in rows if len(row) > 1 and row[0].isdigit() and row[1] == "FAIL")
+
+
+def alert_locations(alert: dict) -> list[str]:
+    """Name the route and parameter of a blocking alert; never a value, query, payload or evidence."""
+    found = set()
+    for instance in alert.get("instances", []):
+        method = str(instance.get("method", ""))
+        segments = urlsplit(str(instance.get("uri", ""))).path.split("/")[1:]
+        route = "/" + "/".join(part if not part or ROUTE_SEGMENT.fullmatch(part) else "*" for part in segments)
+        parameter = str(instance.get("param", ""))
+        name = parameter if PARAMETER_NAME.fullmatch(parameter) else "*" if parameter else "-"
+        found.add(f"{method if method in HTTP_METHODS else '*'} {route} param={name}")
+    return sorted(found)[:MAX_LOCATIONS]
+
+
+def alert_summary(payload: dict, blocking: frozenset[int] = frozenset()) -> list[dict]:
+    """Allowlist scanner metadata: numbers, plus the route of alerts that block; no evidence or raw headers."""
     rows = []
     expected_sites = [site for site in payload["site"] if site.get("@name") in (ORIGIN, ORIGIN + ":443")]
     if not expected_sites:
@@ -136,6 +162,8 @@ def alert_summary(payload: dict) -> list[dict]:
                 raise ValueError("invalid alert metadata")
             if row["pluginId"] == HTTP_ERROR_RULE:
                 row["statuses"] = error_statuses(alert)
+            if row["risk"] == HIGH_RISK or row["pluginId"] in blocking:
+                row["locations"] = alert_locations(alert)
             rows.append(row)
     return rows
 
@@ -203,7 +231,7 @@ def scan(target: str, values: tuple[str, str]) -> int:
             if raw.stat().st_size > 20_000_000:
                 raise ValueError("report exceeds budget")
             payload = json.loads(raw.read_text(encoding="utf-8"))
-            result["alerts"] = alert_summary(payload)
+            result["alerts"] = alert_summary(payload, blocking_rules(kind))
             # Partie DefectDojo : seuls les IDs de règles HIGH par origine (profil partagé nabla-compose).
             dump_minimized(minimize(payload), report_dir / f"{target}.min.json")
             result["reportState"] = "sanitized"
@@ -224,6 +252,9 @@ def scan(target: str, values: tuple[str, str]) -> int:
                 result["reportState"] = "unavailable"
     (report_dir / f"{target}.json").write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     print(f"DAST {target}: exit={result['scanExitCode']} report={result['reportState']} alerts={len(result['alerts'])}")
+    for row in result["alerts"]:
+        for location in row.get("locations", ()):
+            print(f"DAST {target}: rule {row['pluginId']} risk={row['risk']} confidence={row['confidence']} at {location}")
     if result["reportState"] != "sanitized":
         return 3
     return int(result["scanExitCode"])

@@ -12,6 +12,8 @@
   - [x] 1.3d ZAP Cloud vert avec `-c`, 0 `FAIL`, 10020/10021/10063 absents, rapport DefectDojo produit ([run 51569565305](https://github.com/AlbanAndrieu/fastapi-sample/actions/runs/51569565305), `584b7315`, 24/12/2026 ; Cloud en 1.95.0 à 10:58 UTC). Les 100 réponses 5xx du premier scan étaient toutes des 503 « clé absente ».
   - [ ] 1.3h TrueNAS, scan vert aussi : version servie pendant le scan non relevée (**RUNTIME_WAIT**, `/v2/version` depuis le LAN).
   - [ ] 1.3e TrueNAS : 25 réponses 5xx (règle 100000) sans code connu. Le prochain reçu porte `statuses` ; 503 = clé absente (cas des 27 de Cloud), 500 = défaut à corriger, à lire dans les journaux Apps depuis le LAN (**RUNTIME_WAIT**).
+  - [x] 1.3i [CODE] Le reçu TrueNAS expurgé donnait la règle bloquante sans la route : alerte impossible à trier. `zap_access_scan.py` publie `locations` (méthode, route, nom du paramètre) pour les seules alertes HIGH ou `FAIL` ; identifiants, valeurs, requête, charge et preuve restent masqués. CODED/TESTED.
+  - [ ] 1.3j Trier 40018 (HIGH, confiance moyenne, 1 instance) sur l'OpenAPI TrueNAS, [run 51576455169](https://github.com/AlbanAndrieu/fastapi-sample/actions/runs/51576455169), deux tentatives sur deux, 24/12/2026 ; absente du run 51569565305 et de Cloud. **Probable faux positif, non prouvé** : aucun SQL construit depuis une entrée dans `nabla/`, et `/api/items/{item_id}` et `/api/health-board?refresh=` rejettent hors ligne 14 charges (422/404). Règle maintenue bloquante. Sortie : route lue dans `locations` du prochain scan `master`, puis correction, ou faux positif démontré sur cette route.
   - [ ] 1.3f Restent Nuclei, Trivy, Prowler et SSH/TLS/PQC par environnement.
 - [ ] 1.4 Conserver le rollback et les refus sans dégrader les contrôles de sécurité.
 
