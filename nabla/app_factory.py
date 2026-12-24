@@ -19,6 +19,7 @@ from fastapi.openapi.utils import get_openapi
 from starlette.routing import Route
 
 from nabla.access_control import operations_access_middleware
+from nabla.security_headers import SecurityHeadersMiddleware
 from nabla.asgi_transport_guard import OpsASGITransportGuard
 from nabla.api import demo, info, integration, keycloak, v1, v2
 from nabla.api import appwrite_route, ping, searxng_route, tavily_route
@@ -366,6 +367,8 @@ def create_app(features: AppFeatures | None = None) -> FastAPI:
     if selected.mcp:
         with startup_phase("mcp"):
             _configure_mcp(app)
+    # Last added runs outermost: refusals from the guards above carry it too.
+    app.add_middleware(SecurityHeadersMiddleware)
     return app
 
 

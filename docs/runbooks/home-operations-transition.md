@@ -30,6 +30,12 @@ jq '{boardState, catalogRevision, total:(.services|length),
     counts:(.services|group_by(.state)|map({state:.[0].state,count:length}))}'
 ```
 
+Rejouer les contrôles anonymes automatisables (première visite, mobile, coupure et reprise réseau, WebMCP), sans secret :
+
+```bash
+node scripts/check-public-ui-browser.mjs --base-url https://fastapi-sample.fastapicloud.dev
+```
+
 ## Recette OWNER — TrueNAS
 
 - Autoriser volontairement les diagnostics via `/api?operator=1&ui_full=1` ; vérifier `/api/ui/session` et la permission serveur. Sans session propriétaire, les endpoints privés doivent rester refusés.

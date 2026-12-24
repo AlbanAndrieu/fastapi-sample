@@ -20,12 +20,13 @@ import re
 import secrets
 import time
 from typing import Any, Callable
-from zoneinfo import ZoneInfo
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 import httpx
 
+from nabla.api.public_status_relay_clock import next_wake
+from nabla.api.public_status_relay_coverage import hold_reason
 from nabla.api.runtime_environment import fastapi_cloud_runtime_detected, homelab_runtime_detected
 from nabla.api.site_health_visibility import entity_row_ids, inactive_entity_refs
 from nabla.config_settings import get_settings
@@ -37,13 +38,6 @@ _REDIS_KEY = "nabla:public-status:v1:latest"
 # 64 Kio : lignes détaillées et images observées. Un Cloud plus ancien plafonne à
 # 32 Kio, mais il refuse de toute façon les détails (TRUENAS_SERVICE_STATUS_RELAY_SEND_DETAIL).
 MAX_BODY = 65536
-# FastAPI Cloud Hobby counts awake replica-hours (180 h Nano) and always
-# scales to zero; every accepted POST wakes Cloud. TrueNAS sends only at the
-# owner's wake slots (one retry each); the rolling daily cap is a safety net.
-# Décision propriétaire du 20/12 (F06/#458) : un créneau par heure au lieu de
-# 4 par jour, soit 24 réveils Cloud par jour au lieu de 4 (x6), hors retries.
-WAKE_HOURS = tuple(range(24))  # Europe/Paris, à chaque heure pile.
-_WAKE_ZONE = ZoneInfo("Europe/Paris")
 # Le plus long silence entre deux créneaux est 1 h (2 h la nuit du passage à
 # l'heure d'hiver). TTL inchangé (12,5 h) : une preuve survit au créneau suivant
 # et à ~11 créneaux manqués (panne TrueNAS), affichée "stale" puis UNKNOWN.
@@ -388,6 +382,21 @@ async def _bounded_body(request: Request) -> bytes | JSONResponse:
     return bytes(body)
 
 
+def _accepted_batch(raw: bytes) -> dict[str, Any] | JSONResponse:
+    """Authenticated body to a storable batch, or its refusal."""
+    try:
+        data = validate(json.loads(raw), now=datetime.now(timezone.utc))
+    except (ValueError, UnicodeError, RecursionError):
+        return _response(400, "invalid_json")
+    if data is None:
+        return _response(422, "invalid_payload")
+    # Same rule as the producer, for a TrueNAS image that predates it: keep the
+    # previous batch, which ages honestly, and let the slot retry.
+    if all(row["state"] == "inactive" for row in data["services"]):
+        return _response(422, "no_active_evidence")
+    return data
+
+
 def register_routes(app: FastAPI) -> None:
     @app.post(PATH, include_in_schema=False)
     async def receive(request: Request) -> JSONResponse:
@@ -403,12 +412,9 @@ def register_routes(app: FastAPI) -> None:
             return raw
         if not hmac.compare_digest(sign(raw, _secret()), signatures[0]):
             return _response(401, "bad_signature")
-        try:
-            data = validate(json.loads(raw), now=datetime.now(timezone.utc))
-        except (ValueError, UnicodeError, RecursionError):
-            return _response(400, "invalid_json")
-        if data is None:
-            return _response(422, "invalid_payload")
+        data = _accepted_batch(raw)
+        if isinstance(data, JSONResponse):
+            return data
         if not await _save(data):
             return _response(409, "stale_or_storage_unavailable")
         from nabla.utils.logger import logger
@@ -657,21 +663,9 @@ async def wake_once(app: Any) -> str:
         filtered_expired=exclusions["expired"],
         truncated=max(0, len(rows) - MAX_ROWS),
     )
+    if held := hold_reason(active_rows):
+        return held
     return await send(rows[:MAX_ROWS], catalog.catalogRevision, images=images)
-
-
-def next_wake(now: datetime) -> datetime:
-    """First wake slot strictly after ``now``, in Europe/Paris wall-clock time."""
-    local = now.astimezone(_WAKE_ZONE)
-    for offset in (0, 1):
-        day = local.date() + timedelta(days=offset)
-        for hour in WAKE_HOURS:
-            slot = datetime(day.year, day.month, day.day, hour, tzinfo=_WAKE_ZONE)
-            # Comparer des instants réels : la 02:00 inexistante du passage à
-            # l'heure d'été tombe sur l'instant de 03:00, sans double réveil.
-            if slot.astimezone(timezone.utc) > now.astimezone(timezone.utc):
-                return slot
-    raise AssertionError("WAKE_HOURS must not be empty")
 
 
 async def run_wake_slots(app: Any) -> None:

@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from html import escape
 
+from nabla.api.ui_assets import asset_url
+
 _PUBLIC_API_URL = "https://fastapi-sample.fastapicloud.dev/api"
 _OPEN_GRAPH_IMAGE_URL = f"{_PUBLIC_API_URL}/assets/open-graph.png"
 _PAGE_DESCRIPTION = "FastAPI sample application with health diagnostics, search integrations, MCP and homelab observability."
@@ -122,7 +124,7 @@ def render_api_root_page(
         <meta name="twitter:description" content="{description}">
         <meta name="twitter:image" content="{_OPEN_GRAPH_IMAGE_URL}">
         <link rel="icon" type="image/x-icon" href="/favicon.ico">
-        <link rel="stylesheet" href="/api/assets/api.css?v={app_version}">
+        <link rel="stylesheet" href="{asset_url("api.css")}">
     </head>
     <body>
         <header>
@@ -337,7 +339,7 @@ def render_api_root_page(
                 </div>
             </div>
         </main>
-        <script type="module" src="/api/assets/api-health-entry.js?v={app_version}"></script>
+        <script type="module" src="{asset_url("api-health-entry.js")}"></script>
     </body>
     </html>
     """

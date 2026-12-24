@@ -9,6 +9,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+from collections import Counter
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
@@ -33,6 +34,7 @@ TARGETS = {
     "api": ("/api", "web", b'id="health-board"'),
     "openapi": ("/openapi.json", "api", None),
 }
+HTTP_ERROR_RULE = 100000  # "A Server/Client Error response code was returned"
 KEYS = ("CF_ACCESS_CLIENT_ID", "CF_ACCESS_CLIENT_SECRET")
 HEADERS = ("CF-Access-Client-Id", "CF-Access-Client-Secret")
 # Cloudflare may deny Python-urllib; both preflight and ZAP use the shared scan agent.
@@ -110,6 +112,12 @@ def preflight(values: tuple[str, str]) -> int:
     return 0
 
 
+def error_statuses(alert: dict) -> dict[str, int]:
+    """Count HTTP codes: a fail-closed 503 and a crash 500 need different triage."""
+    codes = Counter(str(instance.get("evidence", "")) for instance in alert.get("instances", []))
+    return {code: count for code, count in sorted(codes.items()) if re.fullmatch(r"[45][0-9]{2}", code)}
+
+
 def alert_summary(payload: dict) -> list[dict]:
     """Allowlist numeric scanner metadata only; no URI, evidence or raw headers."""
     rows = []
@@ -126,6 +134,8 @@ def alert_summary(payload: dict) -> list[dict]:
             }
             if not (row["pluginId"] > 0 and 0 <= row["risk"] <= 3 and 0 <= row["confidence"] <= 4 and row["instances"] >= 0):
                 raise ValueError("invalid alert metadata")
+            if row["pluginId"] == HTTP_ERROR_RULE:
+                row["statuses"] = error_statuses(alert)
             rows.append(row)
     return rows
 

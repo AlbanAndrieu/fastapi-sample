@@ -2,11 +2,13 @@
 
 from importlib import import_module
 from pathlib import Path
+import re
 from struct import unpack
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from nabla.api.ui_assets import ASSETS_PATH, ASSETS_REVISION, VERSIONED_PATH, asset_url, assets_revision
 from nabla.routes import register_routes
 
 
@@ -39,8 +41,8 @@ def test_api_page_serves_external_assets() -> None:
     assert page.status_code == 200
     assert page.headers["cache-control"] == "no-store, max-age=0"
     assert page.headers["pragma"] == "no-cache"
-    assert 'href="/api/assets/api.css?v=test-version"' in page.text
-    assert 'type="module" src="/api/assets/api-health-entry.js?v=test-version"' in page.text
+    assert f'href="{asset_url("api.css")}"' in page.text
+    assert f'type="module" src="{asset_url("api-health-entry.js")}"' in page.text
     assert "function computeOverall" not in page.text
     assert 'property="og:type" content="website"' in page.text
     assert 'property="og:image" content="https://fastapi-sample.fastapicloud.dev/api/assets/open-graph.png"' in page.text
@@ -449,3 +451,45 @@ def _create_test_api_app() -> FastAPI:
     app = FastAPI(version="test")
     register_routes(app)
     return app
+
+
+def test_pages_load_every_module_from_one_content_address() -> None:
+    """An imported module must never come from the cache of an earlier release."""
+    app = FastAPI(version="test-version")
+    register_routes(app)
+    client = TestClient(app)
+
+    for page in ("/", "/api", "/api/topology"):
+        links = re.findall(r'(?:src|href)="(/api/assets/[^"]+)"', client.get(page).text)
+        assert links, page
+        assert all(link.startswith(f"{VERSIONED_PATH}/") for link in links), links
+
+    versioned = client.get(asset_url("home-operations.js"))
+    assert versioned.status_code == 200
+    assert versioned.headers["cache-control"] == "public, max-age=31536000, immutable"
+    assert "pragma" not in versioned.headers
+    assert versioned.content == client.get(f"{ASSETS_PATH}/home-operations.js").content
+    # Relative imports inherit the address; an absolute one would escape it.
+    for script in _ASSET_DIR.glob("*.js"):
+        assert ASSETS_PATH not in script.read_text(encoding="utf-8"), script.name
+
+
+def test_unknown_release_or_file_is_never_cached_as_immutable() -> None:
+    app = FastAPI(version="test-version")
+    register_routes(app)
+    client = TestClient(app)
+
+    for path in (f"{ASSETS_PATH}/r-{'0' * 16}/home-operations.js", asset_url("missing.js"), asset_url("../ui.py")):
+        response = client.get(path)
+        assert response.status_code == 404, path
+        assert "immutable" not in response.headers.get("cache-control", "")
+
+
+def test_revision_follows_names_and_contents(tmp_path: Path) -> None:
+    (tmp_path / "a.js").write_text("one", encoding="utf-8")
+    first = assets_revision(tmp_path)
+    assert first == assets_revision(tmp_path)
+    (tmp_path / "a.js").write_text("two", encoding="utf-8")
+    second = assets_revision(tmp_path)
+    (tmp_path / "a.js").rename(tmp_path / "b.js")
+    assert len({first, second, assets_revision(tmp_path), ASSETS_REVISION}) == 4

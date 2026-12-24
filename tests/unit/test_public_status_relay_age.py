@@ -8,6 +8,7 @@ import pytest
 
 from nabla.api import health_board, site_architecture_catalog, site_health_v2
 from nabla.api import public_status_relay as relay
+from nabla.api import public_status_relay_coverage as coverage
 
 
 REVISION = "sha256:" + "b" * 64
@@ -76,9 +77,8 @@ async def test_bad_snapshot_age_cannot_promote_active_or_inactive(
     board = {"state": "fresh", "age_seconds": invalid_age, "homelab": {"services": []}}
     sender = _producer(monkeypatch, board)
 
-    assert await relay.wake_once(None) == "sent"
-    args, _ = sender.await_args
-    assert args == ([], REVISION)
+    assert await relay.wake_once(None) == "no_evidence"
+    sender.assert_not_awaited()
 
 
 @pytest.mark.asyncio
@@ -106,9 +106,8 @@ async def test_old_snapshot_age_cannot_relay_inactive(monkeypatch):
     board = {"state": "stale", "age_seconds": relay.TTL, "homelab": {"services": []}}
     sender = _producer(monkeypatch, board)
 
-    assert await relay.wake_once(None) == "sent"
-    args, _ = sender.await_args
-    assert args == ([], REVISION)
+    assert await relay.wake_once(None) == "no_evidence"
+    sender.assert_not_awaited()
 
 
 @pytest.mark.asyncio
@@ -152,9 +151,8 @@ async def test_relay_filter_receipt_is_aggregated_and_does_not_log_names(
         SimpleNamespace(info=lambda event, **fields: recorded.append((event, fields))),
     )
 
-    assert await relay.wake_once(None) == "sent"
-    args, _ = sender.await_args
-    assert args[1] == REVISION
+    assert await relay.wake_once(None) == "no_evidence"
+    sender.assert_not_awaited()
     assert len(recorded) == 1
     event, fields = recorded[0]
     assert event == "public_status_relay_rows"
@@ -162,5 +160,43 @@ async def test_relay_filter_receipt_is_aggregated_and_does_not_log_names(
     assert fields["matched"] == 0
     assert fields[expected_filter] == 1
     assert fields["inactive_added"] == (0 if case == "expired" else 1)
-    assert fields["rows"] == len(args[0])
+    assert fields["rows"] == fields["matched"] + fields["inactive_added"]
     assert all(isinstance(value, int) and not isinstance(value, bool) for value in fields.values())
+
+
+def _services(monkeypatch, sender, count: int) -> None:
+    """Same producer, with ``count`` services observed as ``ok``."""
+    names = [f"service{index}" for index in range(count)]
+    catalog = SimpleNamespace(catalogRevision=REVISION, entities=[_entity(name, "production") for name in names])
+    view = {
+        "catalogRevision": REVISION,
+        "boardState": "fresh",
+        "catalogSource": "backstage-v2",
+        "services": [{"name": name.title(), "state": "ok"} for name in names],
+    }
+    observations = [SimpleNamespace(entityRef=f"component:default/{name}", state="ok", ageSeconds=1) for name in names]
+    monkeypatch.setattr(relay, "_local_public_view", AsyncMock(return_value=view))
+    monkeypatch.setattr(site_architecture_catalog, "fetch_site_catalog_v2", AsyncMock(return_value=catalog))
+    monkeypatch.setattr(site_health_v2, "project_site_health_v2", lambda *_: SimpleNamespace(observations=observations))
+    sender.reset_mock()
+
+
+@pytest.mark.asyncio
+async def test_a_sudden_drop_is_relayed_only_once_confirmed(monkeypatch):
+    """24/12/2026 04:00 UTC : 52 états actifs ont remplacé les 109 de l'heure précédente."""
+    monkeypatch.setattr(coverage, "_reference", coverage._Reference())
+    sender = _producer(monkeypatch, {"state": "fresh", "age_seconds": 1, "homelab": {"services": []}})
+
+    async def slot(count: int) -> str:
+        _services(monkeypatch, sender, count)
+        return await relay.wake_once(None)
+
+    assert await slot(109) == "sent"
+    assert await slot(107) == "sent"  # ordinary variation
+    assert await slot(52) == "partial_evidence"
+    sender.assert_not_awaited()
+    assert await slot(108) == "sent"  # the retry sees everything again
+    assert await slot(52) == "partial_evidence"
+    assert await slot(50) == "sent"  # confirmed: the relay is never blocked
+    assert len(sender.await_args.args[0]) == 50
+    assert await slot(50) == "sent"

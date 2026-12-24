@@ -5,9 +5,11 @@ from __future__ import annotations
 import asyncio
 from enum import StrEnum
 import hashlib
+import ipaddress
 import json
 import logging
 from pathlib import Path
+import re
 import time
 from typing import Any, Literal
 
@@ -265,6 +267,21 @@ class HomelabTopology(BaseModel):
         return self
 
 
+_IPV4 = re.compile(r"(?<![\d.])\d{1,3}(?:\.\d{1,3}){3}(?![\d.]*\d)")
+
+
+def _public_text(value: str) -> str:
+    """Mask private IPv4 addresses that operators write in free-text descriptions."""
+
+    def mask(match: re.Match[str]) -> str:
+        try:
+            return "[LAN]" if ipaddress.ip_address(match.group()).is_private else match.group()
+        except ValueError:
+            return match.group()
+
+    return _IPV4.sub(mask, value)
+
+
 def _add_public_node_descriptors(item: dict[str, object], node: HomelabTopologyNode) -> None:
     """Copy optional presentation descriptors in their stable public order."""
     if node.presentation_role is not None:
@@ -276,7 +293,7 @@ def _add_public_node_descriptors(item: dict[str, object], node: HomelabTopologyN
     if node.security_functions is not None:
         item["securityFunctions"] = list(node.security_functions)
     if node.description is not None:
-        item["description"] = node.description
+        item["description"] = _public_text(node.description)
     if node.icon is not None:
         item["icon"] = node.icon
 
@@ -313,7 +330,7 @@ def public_topology_payload(topology: HomelabTopology) -> dict[str, object]:
             "target": relation.target,
             "type": relation.type.value,
             "strength": relation.strength.value,
-            **({"description": relation.description} if relation.description is not None else {}),
+            **({"description": _public_text(relation.description)} if relation.description is not None else {}),
         }
         for relation in topology.relations
     ]

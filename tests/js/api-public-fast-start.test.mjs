@@ -89,9 +89,7 @@ const page = readFileSync(
 );
 
 test("HTML selects a lightweight module with no eager rich UI imports", () => {
-  assert.ok(
-    page.includes('src="/api/assets/api-health-entry.js?v={app_version}"'),
-  );
+  assert.ok(page.includes('src="{asset_url("api-health-entry.js")}"'));
   assert.ok(entry.includes('from "./api-public-services.js"'));
   assert.ok(entry.includes('import("./api-health.js")'));
   const topLevelImports = entry

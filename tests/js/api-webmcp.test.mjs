@@ -141,3 +141,19 @@ test("la version n'expose ni endpoint MCP ni consignes d'usage", async () => {
     buildRevision: null,
   });
 });
+
+test("chaque outil porte les champs exigés par l'IDL WebMCP et se déclare sans effet", () => {
+  for (const {
+    name,
+    execute,
+    naturalLanguageProperties,
+  } of buildPublicTools()) {
+    assert.match(name, /^[a-z_]+$/);
+    assert.equal(typeof execute, "function");
+    for (const field of ["description", "inputSchema", "outputSchema"])
+      assert.ok(naturalLanguageProperties[field], `${name}.${field}`);
+    assert.deepEqual(naturalLanguageProperties.annotations, {
+      effectHint: "none",
+    });
+  }
+});

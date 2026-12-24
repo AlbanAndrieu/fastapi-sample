@@ -3,13 +3,14 @@
 ## 1. Résidus à réceptionner
 
 - [ ] 1.1 Collecter quatre reçus datés du même déploiement, digests réels, entityRef, catalogRevision et identité hôte.
+  - [x] 1.1a Identité Cloud prouvée sans `build_revision` (nul sur Cloud) : `deployment_id` de `/v2/version` = `external_id` du contrôle GitHub « FastAPI Cloud - fastapi-sample », donc un commit exact. Le 23/12/2026 : `a207f7c0-fcaa-4cbc-93d9-0eec75cd8cc1` = `27139a65` (release 1.93.0). Commande : `gh api repos/AlbanAndrieu/fastapi-sample/commits/<sha>/check-runs --jq '.check_runs[]|select(.app.slug=="fastapi-cloud")|.external_id'`. Reste TrueNAS (digest) et le Site.
 - [ ] 1.2 Comparer /api/homelab/versions en OWNER à l'image déployée et inventorier les entrées sans digest/LTS côté Compose.
 - [ ] 1.3 Vérifier ACL négatives, divergences de révision, lecteurs V1 inter-dépôts et rollback documenté.
 - [x] 1.4 [OWNER] Obtenir la réception OWNER datée avant toute suppression V1 (catalogue V2 accepté par le propriétaire le 23/12/2026 ; 1.1 à 1.3 restent à recevoir).
 
 ## 2. Validation et clôture
 
-- [ ] 2.1 Valider ce changement avec `openspec validate receive-catalog-v2-h17 --strict` (CLI épinglé dans `openspec/tooling`).
+- [x] 2.1 Valider ce changement avec `openspec validate receive-catalog-v2-h17 --strict` (CLI épinglé dans `openspec/tooling`). Valide le 24/12/2026 ; le job « Validate OpenSpec contracts (strict) » rejoue ce contrôle à chaque modification.
 - [ ] 2.2 Enregistrer les statuts `CODED/TESTED/DEPLOYED/ACCEPTED/NOT_RUN` et leurs preuves au SHA exact ; n'archiver qu'après réception datée et décision humaine.
 
 Une tâche OpenSpec représente un reste à faire, pas un redéveloppement d'une PR déjà fusionnée.

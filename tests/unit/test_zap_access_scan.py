@@ -51,6 +51,19 @@ def test_report_drops_sensitive_requests_and_responses() -> None:
     assert MODULE.alert_summary(payload) == [{"pluginId": 10021, "risk": 1, "confidence": 2, "instances": 1}]
 
 
+def test_http_error_alert_keeps_only_status_codes() -> None:
+    instances = [
+        {"uri": "https://example.test/private", "evidence": "503"},
+        {"uri": "https://example.test/private", "evidence": "503"},
+        {"uri": "https://example.test/x", "evidence": "500"},
+        {"uri": "https://example.test/x", "evidence": "secret 500"},
+    ]
+    alert = {"pluginid": "100000", "riskcode": "1", "confidence": "3", "count": "4", "instances": instances}
+    summary = MODULE.alert_summary({"site": [{"@name": MODULE.ORIGIN, "alerts": [alert]}]})
+
+    assert summary == [{"pluginId": 100000, "risk": 1, "confidence": 3, "instances": 4, "statuses": {"500": 1, "503": 2}}]
+
+
 def test_invalid_report_cannot_be_treated_as_clean() -> None:
     with pytest.raises(KeyError):
         MODULE.alert_summary({"invalid": []})

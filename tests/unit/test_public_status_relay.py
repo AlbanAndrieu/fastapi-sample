@@ -17,6 +17,7 @@ from structlog.testing import capture_logs
 
 from nabla import lifespan
 from nabla.api import public_status_relay as relay
+from nabla.api.public_status_relay_clock import WAKE_HOURS
 from nabla.api import site_health_v2, site_health_visibility, ui_public_services
 from nabla.route_policy import Credential, Visibility, route_policy_for
 
@@ -114,6 +115,31 @@ def test_hmac_receiver_requires_optin_identity_and_valid_signature(monkeypatch):
     relay._received = None
 
 
+def test_receiver_keeps_the_last_batch_when_only_inactive_rows_arrive(monkeypatch):
+    """24/12/2026 02:00 UTC : un lot de lignes inactives a effacé une centaine de verdicts."""
+    monkeypatch.setenv("TRUENAS_SERVICE_STATUS_RELAY_ENABLED", "true")
+    monkeypatch.setattr(relay, "get_settings", lambda: SimpleNamespace(truenas_federation_secret=SecretStr(SECRET)))
+    monkeypatch.setattr(relay, "fastapi_cloud_runtime_detected", lambda _host=None: True)
+    monkeypatch.setattr(relay, "_redis", _no_redis)
+    monkeypatch.setattr(relay, "_received", None)
+    app = FastAPI()
+    relay.register_routes(app)
+    client = TestClient(app)
+    now = datetime.now(timezone.utc)
+
+    def post(rows, at):
+        raw = json.dumps(relay.build_payload(REVISION, rows, now=at)).encode()
+        return client.post(relay.PATH, content=raw, headers={relay.HEADER: relay.sign(raw, SECRET), "content-type": "application/json"})
+
+    good = [{"id": "gatus", "state": "ok", "age": 1}, {"id": "retired", "state": "inactive", "age": 1}]
+    assert post(good, now - timedelta(seconds=30)).status_code == 202
+    refused = post([{"id": "retired", "state": "inactive", "age": 1}], now)
+    assert refused.status_code == 422
+    assert relay._received["services"] == good
+    # Une panne générale reste une preuve : elle doit remplacer le lot précédent.
+    assert post([{"id": "gatus", "state": "fail", "age": 1}], now).status_code == 202
+
+
 async def _no_redis():
     return None
 
@@ -204,7 +230,7 @@ def test_send_budget_is_spaced_and_capped(monkeypatch):
     assert send(relay._MIN_GAP)
     # One rolling day of attempts every _MIN_GAP still sends at most the daily cap.
     assert sum(send(10_000.0 + i * relay._MIN_GAP) for i in range(int(86400 // relay._MIN_GAP))) <= relay._DAILY_SENDS
-    assert 2 * len(relay.WAKE_HOURS) <= relay._DAILY_SENDS  # every slot keeps its retry
+    assert 2 * len(WAKE_HOURS) <= relay._DAILY_SENDS  # every slot keeps its retry
 
 
 @pytest.mark.asyncio
@@ -284,7 +310,7 @@ def test_relayed_states_outlive_the_longest_gap_between_slots():
     assert max(gaps) == 2 * 3600
     assert min(gaps) == 3600
     assert max(gaps) + 1800 <= relay.TTL
-    assert len(relay.WAKE_HOURS) <= relay._DAILY_SENDS
+    assert len(WAKE_HOURS) <= relay._DAILY_SENDS
 
 
 @pytest.mark.asyncio
