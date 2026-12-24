@@ -37,6 +37,7 @@ CATALOG = {
         _entity("home-assistant", "truenas-app:home-assistant", "component"),
         _entity("postgresbackup", "job", "component"),
         _entity("cf-bouncer", "crowdsec-bouncer:cloudflare-worker-bouncer", "component"),
+        _entity("router", "gatus:r7000"),
         _entity("bad", 'prometheus:x"}or vector(1)'),
         {"entityRef": "component:default/plain", "metadata": {"name": "plain"}},
     ],
@@ -56,7 +57,7 @@ def test_planned_disabled_or_retired_entities_are_not_probed() -> None:
 
 def test_only_valid_declared_sources_are_read() -> None:
     sources = status_sources(CATALOG)
-    assert set(sources) == {"workstation", "docker", "cloudflare-tunnel", "home-assistant", "postgresbackup", "cf-bouncer"}
+    assert set(sources) == {"workstation", "docker", "cloudflare-tunnel", "home-assistant", "postgresbackup", "cf-bouncer", "router"}
     assert sources["workstation"] == {
         "kind": "prometheus",
         "target": "workstation_node",
@@ -114,6 +115,8 @@ async def test_prometheus_values_use_one_fixed_query_per_kind() -> None:
         seen.append(query)
         if query.startswith("min by (job)"):
             result = [{"metric": {"job": "workstation_node"}, "value": [0, "1"]}, {"metric": {"job": "other"}, "value": [0, "1"]}]
+        elif query.startswith("min by (nabla_service_id)"):
+            result = [{"metric": {"nabla_service_id": "r7000"}, "value": [0, "0"]}]
         else:
             result = [{"metric": {"bouncer": "cloudflare-worker-bouncer"}, "value": [0, "3"]}]
         return httpx.Response(200, json={"status": "success", "data": {"resultType": "vector", "result": result}})
@@ -122,9 +125,10 @@ async def test_prometheus_values_use_one_fixed_query_per_kind() -> None:
     sources = status_sources(CATALOG)
     async with httpx.AsyncClient(base_url=settings.base_url, transport=httpx.MockTransport(handler)) as client:
         values = await prometheus_values(sources, settings=settings, client=client)
-    assert values == {"prometheus:workstation_node": 1.0, "crowdsec-bouncer:cloudflare-worker-bouncer": 3.0}
+    assert values == {"prometheus:workstation_node": 1.0, "crowdsec-bouncer:cloudflare-worker-bouncer": 3.0, "gatus:r7000": 0.0}
     assert seen == [
         'sum by (bouncer) (increase(cs_lapi_bouncer_requests_total{bouncer=~"cloudflare-worker-bouncer"}[15m]))',
+        'min by (nabla_service_id) (gatus_results_endpoint_success{nabla_service_id=~"r7000"})',
         'min by (job) (up{job=~"workstation_node"})',
     ]
     unconfigured = HomelabPrometheusSettings(_env_file=None, homelab_prometheus_url=None)
@@ -158,3 +162,17 @@ def test_night_app_without_route_is_scheduled_off_window_only() -> None:
     assert apply_catalog_lifecycle(rows, {"entities": [entity]}, noon)[0]["state"] == "scheduled"
     # Inside its window a stopped night App is a real failure.
     assert apply_catalog_lifecycle(rows, {"entities": [entity]}, night)[0]["state"] == "fail"
+
+
+def test_gatus_monitors_confirm_only_services_without_a_probe() -> None:
+    sources = status_sources(CATALOG)
+
+    def router(rows: list[dict], values: dict[str, float]) -> dict:
+        return {row["id"]: row for row in apply_status_sources(rows, sources, values=values, runtime=RUNTIME)}.get("router", {})
+
+    passing = router([], {"gatus:r7000": 1.0})
+    assert (passing["state"], passing["status_source"]) == ("ok", "gatus monitors of r7000=1")
+    assert router([], {"gatus:r7000": 0.0})["state"] == "fail"
+    # No Gatus result is no evidence, and a direct probe always wins.
+    assert router([], {}) == {}
+    assert router([{"id": "router", "state": "fail"}], {"gatus:r7000": 1.0})["state"] == "fail"

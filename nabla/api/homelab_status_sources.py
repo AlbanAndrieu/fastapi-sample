@@ -3,6 +3,9 @@
 nabla-compose annotates such entities with ``albandrieu.com/status-source``:
 
 - ``prometheus:<job>``: ``up{job="<job>"}`` (every target up = ok, any down = fail);
+- ``gatus:<service id>``: last results of the Gatus monitors labelled ``nabla_service_id``
+    (every monitor passing = ok, any failing = fail), e.g. a site, a router or a VM
+    that only Gatus reaches; reachability, not workload health;
 - ``crowdsec-bouncer:<name>``: LAPI pulls in the last 15 min (``cs_lapi_bouncer_requests_total``),
     e.g. a Cloudflare Worker bouncer with no local metrics endpoint;
 - ``truenas-app:<app>``: TrueNAS App state from the runtime snapshot;
@@ -34,7 +37,7 @@ OPERATIONAL_STATE_LABEL = "albandrieu.com/operational-state"
 OPERATIONAL_SCHEDULE_LABEL = "albandrieu.com/operational-schedule"
 # A planned, disabled or retired entity is not deployed: its source (often an exporter at up=0) is not an outage.
 _NOT_RUNNING = frozenset({"planned", "disabled", "retired"})
-_SOURCE_RE = re.compile(r"^(?:(prometheus|crowdsec-bouncer|truenas-app):([A-Za-z0-9_.-]{1,80})|truenas:docker|job)$")
+_SOURCE_RE = re.compile(r"^(?:(prometheus|gatus|crowdsec-bouncer|truenas-app):([A-Za-z0-9_.-]{1,80})|truenas:docker|job)$")
 
 
 def status_sources(raw_catalog: dict[str, Any] | None) -> dict[str, dict[str, str]]:
@@ -106,6 +109,7 @@ def apply_catalog_lifecycle(
 _PROMETHEUS_KINDS = {
     # kind -> (label, PromQL template); names are validated by _SOURCE_RE ([A-Za-z0-9_.-]).
     "prometheus": ("job", 'min by (job) (up{{job=~"{selector}"}})'),
+    "gatus": ("nabla_service_id", 'min by (nabla_service_id) (gatus_results_endpoint_success{{nabla_service_id=~"{selector}"}})'),
     "crowdsec-bouncer": ("bouncer", 'sum by (bouncer) (increase(cs_lapi_bouncer_requests_total{{bouncer=~"{selector}"}}[15m]))'),
 }
 
@@ -167,6 +171,8 @@ def _source_state(
         now = datetime.now(timezone.utc).isoformat()
         if kind == "prometheus":
             return ("ok" if value >= 1 else "fail"), f"prometheus up{{job={target}}}={value:g}", now, False
+        if kind == "gatus":
+            return ("ok" if value >= 1 else "fail"), f"gatus monitors of {target}={value:g}", now, False
         return ("ok" if value > 0 else "fail"), f"crowdsec LAPI pulls by {target} in 15m={value:.0f}", now, False
     if runtime is None or not runtime.reachable:
         return None
