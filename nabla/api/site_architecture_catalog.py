@@ -262,6 +262,12 @@ def load_catalog_snapshot() -> dict[str, Any]:
     return raw
 
 
+@lru_cache(maxsize=1)
+def load_projected_snapshot() -> SiteArchitectureCatalogV2:
+    """The packaged file never changes: do not project it again on every degraded read."""
+    return project_site_catalog_v2(load_catalog_snapshot())
+
+
 def site_catalog_failure_stage(exc: Exception) -> str:
     """Classify origin failure without serializing URLs, tokens or stack traces."""
     if isinstance(exc, httpx.TimeoutException):

@@ -93,6 +93,7 @@ observation provenance, gates and rollback. No auto-merge.
 
 - Bootstrap hooks on an authorized local checkout with `mise run hooks`; use `uv` and `just` rather than introducing Poetry. Legacy `Makefile` stays for explicit specialty workflows.
 - For source changes run `just ui-quick` or relevant pytest first. Then `bash scripts/agent-quality-gate.sh --fix` (convergent L2); inspect formatter changes; `bash scripts/agent-publish.sh` only on a committed clean HEAD (strict L3).
+- The gates drop `SSL_CERT_FILE`. Behind a TLS-inspecting proxy (Claude cloud sessions), `uv` then fails with `UnknownIssuer`: put `system-certs = true` in `~/.config/uv/uv.toml`. Never disable certificate checks.
 - If Python code is over 400 lines, review extraction opportunities; over 700 lines normally requires modularization. Avoid unrelated refactoring and import-time API/network initialization.
 - Never force-delete a worktree quality lock. If dependencies or network are missing, `just offline-l1` provides syntax-only evidence and is not a security gate.
 - For a docs-only change, `just docs-links` checks active local Markdown without loading archived reports. When a change includes source, use its source test path instead of routing it as docs-only.

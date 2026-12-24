@@ -16,6 +16,9 @@
 - [x] 1.3 Valider la parité /api/public-topology avec contrat Compose sur une révision V2 identique : le 23/12/2026, projection du code contre nabla-compose `7fe0fef`, 191 nœuds et 395 relations identiques, même `catalogRevision` (`sha256:bf24bf9e2e13…`) que Cloud 1.93.0. Adresses LAN des descriptions masquées (`[LAN]`) ; test permanent sur l'instantané embarqué.
   - [ ] 1.3b Lire la réponse servie de `/api/public-topology` avec la clé diagnostics (Cloud puis TrueNAS) et comparer les mêmes comptes ; NOT_RUN sans clé.
 - [ ] 1.4 Profiler avant tout refactoring ; joindre mesures réelles et maintenir rollback des changements.
+  - [x] 1.4a Profil hors ligne (ASGI en processus, 60 appels, médiane CPU, 24/12/2026) : `/ping` 0,6 ms, `/` 1,7 ms, `/api` 0,9 ms, `/openapi.json` 0,8 ms, `/api/ui/services` 2,8 ms avec catalogue en cache. Cloud 1.95.0, 5 appels par route, médiane de premier octet : 134 à 160 ms, réseau dominant. Aucun refactoring général justifié.
+  - [x] 1.4b [CODE] Seul point chaud : catalogue GitHub injoignable, `/api/ui/services` anonyme revalidait tout l'instantané à chaque appel (7,9 ms CPU sur la boucle). Projection gardée en mémoire (`load_projected_snapshot`) : 2,87 ms. CODED/TESTED ; rollback par revert.
+  - [ ] 1.4c **RUNTIME_WAIT (LAN/SSH)** Mêmes routes sur TrueNAS sous charge réelle, avec CPU et RAM du conteneur.
 
 ## 2. Contrôle et clôture
 
