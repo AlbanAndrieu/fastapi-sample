@@ -1,3 +1,10 @@
+# [1.94.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.93.0...1.94.0) (2026-12-24)
+
+
+### Features
+
+* **security:** AI lab identity, enforced ZAP rules, relay, UI and alert fixes ([#651](https://github.com/AlbanAndrieu/fastapi-sample/issues/651)) ([e957cc0](https://github.com/AlbanAndrieu/fastapi-sample/commit/e957cc0afa7521e7de368feb9568844b1be94cd0))
+
 # [1.93.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.92.0...1.93.0) (2026-12-23)
 
 
