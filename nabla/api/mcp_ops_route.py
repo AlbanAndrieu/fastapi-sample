@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field
 from nabla.config_settings import get_settings
 from nabla.mcp.client import list_mcp_tools_for_server, mcp_call_tool
 from nabla.secret_compare import secrets_match
+from nabla.utils.logger import _redact_value
 
 router = APIRouter(prefix="/v1/mcp/ops")
 
@@ -43,10 +44,11 @@ def list_mcp_servers(
                 "name": c.name,
                 "transport": c.transport,
                 "command": c.command,
-                "args": list(c.args),
+                # Les arguments et l'URL peuvent porter un jeton (--token, user:pass@) : masqués.
+                "args": _redact_value(list(c.args)),
                 "enabled": c.enabled,
                 "cwd": c.cwd,
-                "url": c.url,
+                "url": _redact_value(c.url),
                 "env_keys": sorted(c.env.keys()) if c.env else [],
                 "header_keys": sorted(c.headers.keys()) if c.headers else [],
             },
@@ -88,4 +90,4 @@ async def call_tool_on_server(
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except Exception as exc:
-        raise HTTPException(status_code=502, detail=json.dumps({"error": str(exc)})) from exc
+        raise HTTPException(status_code=502, detail=json.dumps({"error": str(_redact_value(str(exc)))[:500]})) from exc
