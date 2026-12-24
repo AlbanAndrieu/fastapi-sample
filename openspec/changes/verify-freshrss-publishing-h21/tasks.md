@@ -9,7 +9,8 @@
 - [ ] 1.3 Valider HMAC, TTL, unicité du cron, couverture dimanche, refus d'accès et déduplication.
   - [x] 1.3a Refus d'accès sur Cloud le 24/12/2026 : `/federation/rss` GET 405, POST sans signature 401, POST avec signature invalide 401.
   - [x] 1.3b [CODE] Déduplication, anti-rejeu, TTL de 24 h, borne de 150 articles et changement de révision ou de prompt : script Lua exécuté sur un vrai Redis (`tests/integration/test_publication_scripts_redis.py`), job CI « Redis integration ». Deux producteurs simultanés : même seconde → 409, sinon fusion par identifiant sans doublon.
-  - [ ] 1.3c **nabla-compose** Couverture du dimanche absente : `fastapi-rss-publish` tourne `17 1-6 * * 1-6`, le TTL est de 24 h ; le flux expire donc au plus tard dimanche vers 06:17 et reste en 503 jusqu'à lundi 01:17 (heure de TrueNAS). FreshRSS tourne désormais 24/7 : la restriction n'a plus de motif connu. Défaut proposé, réversible : `dow` `0-6` dans `scripts/truenas/reconcile-cron-jobs.py`, sans allonger le TTL ici. Preuve : GET Cloud 200 un dimanche après 07:00.
+  - [x] 1.3c **nabla-compose** Couverture du dimanche : [#781](https://github.com/AlbanAndrieu/nabla-compose/pull/781) fusionnée le 24/12/2026, cron `fastapi-rss-publish` passé de `17 1-6 * * 1-6` à `17 1-6 * * *`, FreshRSS non nocturne, TTL inchangé à 24 h. CODED/TESTED (tests Compose rapportés), ne pas recoder.
+  - [ ] 1.3e **RUNTIME_WAIT (LAN/SSH)** Vérifier l'application du cron sur TrueNAS (configuration et unicité, 1.3d), puis GET Cloud 200 un dimanche après 07:00 (heure de TrueNAS), avec articles frais ; DEPLOYED/ACCEPTED NOT_RUN.
   - [ ] 1.3d **RUNTIME_WAIT (LAN/SSH)** Unicité du cron réellement installé : `sudo midclt call cronjob.query '[["command","~","rss_relevance_live"]]' | jq 'length'` → 1.
 - [x] 1.4 [OWNER] Recueillir la décision OWNER avant activation du consommateur Site Alban (activation décidée le 23/12/2026 ; variables Vercel et réception NOT_RUN).
 
