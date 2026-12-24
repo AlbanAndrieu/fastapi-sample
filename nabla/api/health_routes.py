@@ -222,6 +222,36 @@ def _register_owner_evidence_routes(app: FastAPI) -> None:
         return JSONResponse(read_sast_evidence(), headers=_PRIVATE_NO_STORE_HEADERS)
 
 
+def _register_deception_evidence_route(app: FastAPI) -> None:
+    """Register the OWNER-only projection of the latest Deception Lab receipt."""
+
+    @app.get("/api/homelab/deception-evidence", include_in_schema=False)
+    async def get_deception_evidence(request: Request) -> JSONResponse:
+        """Expose the latest redacted Deception Lab run to OWNER; never activate it."""
+        if not owner_ui_authenticated(request, get_settings()):
+            return JSONResponse(
+                {"detail": "OWNER session required"},
+                status_code=403,
+                headers=_PRIVATE_NO_STORE_HEADERS,
+            )
+        from nabla.api import deception_evidence
+
+        receipt = deception_evidence.read_receipt()
+        if isinstance(receipt, str):
+            return JSONResponse(deception_evidence.unavailable(receipt), headers=_PRIVATE_NO_STORE_HEADERS)
+        try:
+            catalog = await fetch_site_catalog_v2()
+        except SiteCatalogV2Unavailable:
+            payload = deception_evidence.project(receipt, None, ())
+        else:
+            payload = deception_evidence.project(
+                receipt,
+                catalog.catalogRevision,
+                {entity.entityRef for entity in catalog.entities},
+            )
+        return JSONResponse(payload, headers=_PRIVATE_NO_STORE_HEADERS)
+
+
 def _register_homelab_health_routes(app: FastAPI) -> None:
     """Register homelab status, health, probe and runtime-topology routes."""
 
@@ -498,5 +528,6 @@ def register_health_routes(app: FastAPI) -> None:
     _register_homelab_catalog_routes(app)
     _register_homelab_health_routes(app)
     _register_owner_evidence_routes(app)
+    _register_deception_evidence_route(app)
     _register_probe_routes(app)
     _register_health_board_routes(app)
