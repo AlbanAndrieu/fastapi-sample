@@ -114,6 +114,7 @@ export async function installPublicServiceOverview({
   let pendingRetries = 0;
   let loading = false;
   let retryTimer = null;
+  let expiryTimer = null;
   let lastAttemptAt = 0;
   let awaitingFreshEvidence = false;
 
@@ -299,14 +300,14 @@ export async function installPublicServiceOverview({
     }, delay);
   }
 
-  function expireLiveView() {
+  function expireLiveView(note = "Revalidating") {
     if (
       !historical &&
       receivedAt != null &&
       Date.now() - receivedAt > DISPLAY_FRESH_MS
     ) {
       historical = true;
-      updateSummary("Revalidating");
+      updateSummary(note);
     }
   }
 
@@ -364,6 +365,12 @@ export async function installPublicServiceOverview({
         awaitingFreshEvidence = false;
         clearRetry();
         updateSummary("Current public summary");
+        // Cloud never polls: an idle visible tab must not stay "current".
+        window.clearTimeout(expiryTimer);
+        expiryTimer = window.setTimeout(
+          () => expireLiveView("Refresh to confirm current states"),
+          DISPLAY_FRESH_MS + 1000,
+        );
       } else {
         awaitingFreshEvidence = true;
         if (catalogRevision !== payload.catalogRevision) {
