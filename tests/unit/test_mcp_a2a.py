@@ -91,7 +91,7 @@ def test_mcp_ops_fail_closed_when_required_key_is_missing(
 
     assert response.status_code == 503
     assert response.json() == {
-        "detail": "MCP Ops is disabled until MCP_OPS_KEY is configured"
+        "detail": "MCP Ops is disabled until MCP_OPS_KEY is configured",
     }
 
 
@@ -137,3 +137,41 @@ def test_mcp_operational_tools_do_not_bypass_diagnostics_protection() -> None:
     assert ("GET", "/api/homelab-topology") not in MCP_ALLOWED_ROUTES
     assert ("GET", "/healthz") not in MCP_ALLOWED_ROUTES
     assert ("GET", "/sickz") not in MCP_ALLOWED_ROUTES
+
+
+# Valeur synthétique construite à l'exécution pour ne pas déclencher le scan de secrets.
+_SYNTHETIC = "-".join(("synthetic", "mcp", "value"))
+
+
+def _open_ops(monkeypatch: pytest.MonkeyPatch, clients: list) -> TestClient:
+    fake = SimpleNamespace(mcp_ops_key=None, mcp_ops_require_key=False, mcp_clients=clients)
+    monkeypatch.setattr("nabla.api.mcp_ops_route.get_settings", lambda: fake)
+    mini = FastAPI()
+    mini.include_router(mcp_ops_route.router)
+    return TestClient(mini)
+
+
+def test_mcp_ops_servers_redacts_url_and_args(monkeypatch: pytest.MonkeyPatch) -> None:
+    cfg = McpServerConfig(
+        name="remote",
+        transport="streamable-http",
+        url="https://ops:" + _SYNTHETIC + "@mcp.example.test/mcp",
+        args=["--token=" + _SYNTHETIC],
+    )
+    body = _open_ops(monkeypatch, [cfg]).get("/v1/mcp/ops/servers").text
+    assert _SYNTHETIC not in body
+    assert "mcp.example.test" in body
+
+
+def test_mcp_ops_call_error_is_redacted(monkeypatch: pytest.MonkeyPatch) -> None:
+    async def _boom(*_args: object) -> dict:
+        raise RuntimeError("connect failed https://ops:" + _SYNTHETIC + "@mcp.example.test/mcp")
+
+    monkeypatch.setattr("nabla.api.mcp_ops_route.mcp_call_tool", _boom)
+    response = _open_ops(monkeypatch, []).post(
+        "/v1/mcp/ops/servers/remote/call",
+        json={"tool_name": "t"},
+    )
+    assert response.status_code == 502
+    assert _SYNTHETIC not in response.text
+    assert "mcp.example.test" in response.text

@@ -10,6 +10,8 @@ from typing import Any
 
 import httpx
 
+from nabla.utils.logger import _redact_value
+
 
 async def cancel_unfinished_tasks(*tasks: asyncio.Future[Any]) -> None:
     """Stop remaining probes and retrieve errors from every owned task."""
@@ -49,7 +51,9 @@ def normalize_probe_error(message: str) -> str:
     """Collapse noisy upstream errors to short, user-facing diagnostics."""
     if "cloudflare tunnel error" in message.lower():
         return "Cloudflare Tunnel error"
-    return message[:500]
+    # Expurger avant de tronquer : une coupe ne doit pas laisser un secret partiel.
+    # Les messages httpx citent l'URL sondée (identifiants, ?api_key=) et sortent dans les API santé.
+    return str(_redact_value(message))[:500]
 
 
 def normalize_probe_result_errors(result: dict[str, Any]) -> dict[str, Any]:
