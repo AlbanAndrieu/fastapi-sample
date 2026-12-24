@@ -37,6 +37,23 @@ def test_minimize_keeps_only_high_rule_ids_per_target_origin() -> None:
     }
 
 
+@pytest.mark.parametrize("port", ["", ":80", ":80/"])
+def test_plain_http_findings_join_the_https_origin(port: str) -> None:
+    """ZAP's active scan also visits http://: neither fail the report nor lose a HIGH."""
+    http = CLOUD.replace("https", "http") + port
+    raw = {"site": [{"@name": http, "alerts": [raw_alert("40018", "3"), raw_alert("100001", "1")]}, {"@name": CLOUD, "alerts": [raw_alert("40012", "3")]}]}
+    (site,) = zap_minimize.minimize(raw)["site"]
+    assert site["@name"] == CLOUD
+    assert [alert["pluginid"] for alert in site["alerts"]] == ["40018", "40012"]
+
+
+@pytest.mark.parametrize("suffix", [":8080", "/admin", "?x=1"])
+def test_unexpected_http_origin_is_still_refused(suffix: str) -> None:
+    raw = {"site": [{"@name": CLOUD.replace("https", "http") + suffix, "alerts": []}]}
+    with pytest.raises(ValueError, match="outside allowlist"):
+        zap_minimize.minimize(raw)
+
+
 def test_merge_aggregates_truenas_and_cloud_parts(tmp_path: Path) -> None:
     parts = []
     for name, origin, plugin in (("t.min.json", TRUENAS + ":443", "40012"), ("c.min.json", CLOUD, "40018")):

@@ -24,8 +24,8 @@ if (!/^https?:$/.test(base.protocol) || base.username || base.pathname !== "/")
 const { chromium, devices } = createRequire(import.meta.url)("playwright");
 const ASSETS = new URL("../nabla/api/assets/", import.meta.url);
 const ANONYMOUS_API = new Set(["/api/ui/services", "/api/ui/session"]);
-// Plus long que l'unique relance Cloud (15 s) : seule la reprise réseau peut agir.
-const OUTAGE_MS = 20_000;
+// Au-delà de 90 s, /api ne peut plus présenter sa dernière lecture comme actuelle.
+const OUTAGE_MS = 85_000;
 // /api espace ses lectures de 5 s : la reprise peut être différée d'autant.
 const RECOVERY_MS = 8_000;
 const STATES = ["ok", "warn", "fail", "unknown", "scheduled"];
@@ -139,6 +139,8 @@ async function firstVisit(browser, path, label, device) {
 
 async function networkLoss(browser, path) {
   const { context, page } = await open(browser, path);
+  await page.waitForTimeout(3000);
+  const online = await counts(page);
   await context.setOffline(true);
   await page.waitForTimeout(10_000);
   await page.evaluate(() =>
@@ -146,10 +148,21 @@ async function networkLoss(browser, path) {
   );
   await page.waitForTimeout(OUTAGE_MS);
   const offline = await counts(page);
+  const historical = await page.evaluate(
+    () =>
+      document.getElementById("public-services-summary")?.dataset
+        .snapshotKind === "historical" ||
+      /historical/.test(
+        document.getElementById("home-fleet-source")?.textContent ?? "",
+      ),
+  );
+  // Dernière lecture conservée si elle est annoncée historique, sinon inconnu.
+  const kept = STATES.every((state) => offline[state] === online[state]);
   check(
-    `perte réseau ${path} : tout inconnu, aucune panne`,
-    offline.total > 0 && offline.unknown === offline.total,
-    offline,
+    `perte réseau ${path} : tout inconnu ou dernier état daté, aucune panne ajoutée`,
+    offline.total > 0 &&
+      (offline.unknown === offline.total || (historical && kept)),
+    { historical, ...offline },
   );
   const started = Date.now();
   const reread = page
