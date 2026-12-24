@@ -26,6 +26,7 @@ from fastapi.responses import JSONResponse
 import httpx
 
 from nabla.api.public_status_relay_clock import next_wake
+from nabla.api.public_status_relay_coverage import hold_reason
 from nabla.api.runtime_environment import fastapi_cloud_runtime_detected, homelab_runtime_detected
 from nabla.api.site_health_visibility import entity_row_ids, inactive_entity_refs
 from nabla.config_settings import get_settings
@@ -662,10 +663,8 @@ async def wake_once(app: Any) -> str:
         filtered_expired=exclusions["expired"],
         truncated=max(0, len(rows) - MAX_ROWS),
     )
-    # Inactive rows alone prove nothing about running services: sending them would
-    # replace the last useful batch on Cloud. The slot retries instead.
-    if not active_rows:
-        return "no_evidence"
+    if held := hold_reason(active_rows):
+        return held
     return await send(rows[:MAX_ROWS], catalog.catalogRevision, images=images)
 
 
