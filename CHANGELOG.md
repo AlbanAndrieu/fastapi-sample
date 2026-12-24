@@ -1,3 +1,10 @@
+# [1.96.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.95.2...1.96.0) (2026-12-24)
+
+
+### Features
+
+* **health:** read Gatus monitors and keep red security scans due ([#658](https://github.com/AlbanAndrieu/fastapi-sample/issues/658)) ([bdeac5f](https://github.com/AlbanAndrieu/fastapi-sample/commit/bdeac5f5d546e6082328d579629c205555c52865))
+
 ## [1.95.2](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.95.1...1.95.2) (2026-12-24)
 
 
