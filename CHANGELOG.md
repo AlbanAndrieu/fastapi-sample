@@ -1,3 +1,10 @@
+# [1.97.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.96.0...1.97.0) (2026-12-25)
+
+
+### Features
+
+* **agents:** prioritize autonomous offline roadmap work ([#660](https://github.com/AlbanAndrieu/fastapi-sample/issues/660)) ([eb77f1e](https://github.com/AlbanAndrieu/fastapi-sample/commit/eb77f1e63009fbd1d7ed50ec1eef81a1115fa223))
+
 # [1.96.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.95.2...1.96.0) (2026-12-24)
 
 
