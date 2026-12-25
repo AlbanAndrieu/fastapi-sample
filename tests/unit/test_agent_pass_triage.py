@@ -169,7 +169,7 @@ sys.exit(int(os.environ.get('FAKE_JUST_EXIT','0')))
             "  - [ ] 1.1a [OWNER] Action réservée\n"
             "  - [x] 1.1b [CODE] Déjà fait\n"
             "  - [ ] 1.1c [CODE] Vérifier le contrat hors ligne\n"
-            "  - [ ] 1.1d RUNTIME_WAIT [CODE] mention sans étiquette initiale\n"
+            "  - [ ] 1.1d RUNTIME_WAIT [CODE] mention sans étiquette initiale\n",
         )
         self.git("commit", "-am", "nested task")
         result = self.cmd("start")
