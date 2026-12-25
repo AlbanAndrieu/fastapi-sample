@@ -322,7 +322,9 @@ def gate_command(gate: str) -> tuple[str, ...]:
         if changed and all(p.startswith("docs/") and p.endswith(".md") for p in changed):
             return ("just", "docs-links")
         ui = any(p.startswith(("nabla/api/assets/", "tests/js/")) for p in changed)
-        agent = any(p.startswith(("scripts/agent", "tests/unit/test_agent", ".agents/", "openspec/")) or p in ("AGENTS.md", "justfile", "docs/engineering-roadmap.md") for p in changed)
+        agent = any(
+            p.startswith(("scripts/agent", "tests/unit/test_agent", ".agents/", "openspec/")) or p in ("AGENTS.md", "justfile", "docs/engineering-roadmap.md") for p in changed
+        )
         if ui:
             return ("just", "test-local-first", "ui-quick") if agent else ("just", "ui-quick")
     return REPOSITORY_GATES["fastapi-sample"][gate]

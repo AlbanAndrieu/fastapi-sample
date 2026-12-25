@@ -36,8 +36,6 @@ def pass_class(item: str) -> str:
     return "MAINTENANCE"
 
 
-
-
 def remember_pass(path: Path, sha: str, baseline: str, branch: str, item: str, lane: str, task: tuple[str, str, str] | None, budget: int) -> None:
     atomic_state(
         path,
@@ -82,6 +80,7 @@ def functional_tasks(state: dict, branch: str, sha: str, l1: str, root: Path) ->
     if not re.fullmatch(r"\d+(?:\.\d+)*[a-z]?", number):
         return 0
     try:
+
         def git(*args: str) -> str:
             return subprocess.run(
                 ("git", *args),
@@ -111,6 +110,7 @@ def pass_receipt(path: Path, root: Path, sha: str, branch: str, gate_status: dic
     state = safe_state(path) or {}
     remaining = remaining_seconds(state)
     kind = pass_class(str(state["item"])) if "item" in state else "UNKNOWN"
+
     # Ces données viennent uniquement de l'exécutant ; ne jamais déduire le
     # modèle exécuté de la configuration, ni inventer tokens/coût.
     def metadata(name: str) -> str | None:

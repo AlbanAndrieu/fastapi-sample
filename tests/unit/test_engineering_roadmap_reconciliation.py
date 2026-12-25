@@ -53,7 +53,6 @@ def test_archived_snapshot_is_pinned_to_previous_commit() -> None:
     assert "E01, E07" in archive and "E14" in archive
 
 
-
 def test_receptions_stay_in_openspec() -> None:
     text = (ROOT / "docs/engineering-roadmap.md").read_text(encoding="utf-8")
     assert "receive-ctem-crypto-h13/tasks.md" in text
