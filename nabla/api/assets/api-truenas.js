@@ -202,7 +202,6 @@ function renderIngressBlock(data, target) {
     )
   ) {
     container.hidden = true;
-    container.open = false;
     container.innerHTML = "";
     container.className = "truenas-ingress-block";
     return;
@@ -219,6 +218,7 @@ function renderIngressBlock(data, target) {
     container.className =
       "truenas-ingress-block truenas-ingress-block--warning";
     container.hidden = false;
+    container.dataset.disclosureInitialized = "true";
     container.open = wasOpen;
     container.innerHTML =
       "<summary><strong>⚠ pfSense security telemetry temporarily unavailable</strong></summary>" +
@@ -242,6 +242,7 @@ function renderIngressBlock(data, target) {
     container.className =
       "truenas-ingress-block truenas-ingress-block--warning";
     container.hidden = false;
+    container.dataset.disclosureInitialized = "true";
     container.open = wasOpen;
     container.innerHTML =
       "<summary><strong>⚠ Snort telemetry stale · last-known-good table retained</strong></summary>" +
@@ -257,6 +258,7 @@ function renderIngressBlock(data, target) {
     container.className =
       "truenas-ingress-block truenas-ingress-block--warning";
     container.hidden = false;
+    container.dataset.disclosureInitialized = "true";
     container.open = wasOpen;
     container.innerHTML =
       "<summary><strong>⚠ Snort telemetry available · egress attribution unavailable</strong></summary>" +
@@ -268,7 +270,6 @@ function renderIngressBlock(data, target) {
 
   if (block?.state !== "blocked") {
     container.hidden = true;
-    container.open = false;
     container.innerHTML = "";
     container.className = "truenas-ingress-block";
     return;
@@ -282,7 +283,8 @@ function renderIngressBlock(data, target) {
   const evidence = escapeText(block?.evidence || "");
   container.className = "truenas-ingress-block";
   container.hidden = false;
-  container.open = true;
+  if (container.dataset.disclosureInitialized !== "true") container.open = true;
+  container.dataset.disclosureInitialized = "true";
   container.innerHTML =
     `<summary><strong>💀 Ingress blocked by ${engine} → ${firewall}</strong></summary>` +
     '<div class="truenas-ingress-detail">' +

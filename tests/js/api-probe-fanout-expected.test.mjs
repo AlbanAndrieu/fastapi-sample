@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { runInNewContext } from "node:vm";
+import { createDisclosureState } from "../../nabla/api/assets/api-disclosure-state.js";
 
 const source = readFileSync(
   fileURLToPath(
@@ -17,6 +18,7 @@ const source = readFileSync(
 const { classifyKnownRows, stateClass, matchesOperatorFilter, operatorFilter } =
   runInNewContext(
     `${source.replace(/^import[\s\S]*?;\n/gm, "").replace(/^export /gm, "")}\n({ classifyKnownRows, stateClass, matchesOperatorFilter, operatorFilter })`,
+    { createDisclosureState },
   );
 
 const disabled = {
@@ -65,6 +67,7 @@ test("legend and filter name the expected state", () => {
 
 const { relayRows } = runInNewContext(
   `${source.replace(/^import[\s\S]*?;\n/gm, "").replace(/^export /gm, "")}\n({ relayRows })`,
+  { createDisclosureState },
 );
 
 test("a real outage seen by the Relay stays red with its provenance", () => {

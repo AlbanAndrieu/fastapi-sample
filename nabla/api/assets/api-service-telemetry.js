@@ -14,6 +14,7 @@ const EXPORTERS = Object.freeze({
   "fastapi-sample": "fastapi_sample",
   pyroscope: "pyroscope",
   grafana: "grafana",
+  keycloak: "keycloak",
   prometheus: "prometheus",
   gatus: "gatus",
   "akvorado-inlet": "akvorado_inlet",

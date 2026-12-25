@@ -366,12 +366,26 @@ function isFiltering() {
   );
 }
 
+// A new filter selection may reveal matching groups once. Reapplying the
+// same filter after a refresh must not override a manual collapse.
+let lastGroupFilterSignature = "";
+const groupsRevealedByFilter = new Set();
+
 function updateGroupVisibility() {
+  const signature = JSON.stringify(filters);
+  if (signature !== lastGroupFilterSignature) {
+    lastGroupFilterSignature = signature;
+    groupsRevealedByFilter.clear();
+  }
   for (const group of document.querySelectorAll("[data-service-group]")) {
     const rows = [...group.querySelectorAll("[data-service-filter-target]")];
     const visible = rows.some((row) => !row.hidden);
     if (group.hidden !== !visible) group.hidden = !visible;
-    if (isFiltering() && visible && !group.open) group.open = true;
+    const key = group.dataset.serviceGroup;
+    if (isFiltering() && visible && !groupsRevealedByFilter.has(key)) {
+      groupsRevealedByFilter.add(key);
+      group.open = true;
+    }
   }
 }
 

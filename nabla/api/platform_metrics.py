@@ -84,6 +84,7 @@ _FIXED_QUERY = " or ".join(
         *_SYNTHETIC_METRICS.values(),
         'up{job="gatus"}',
         'up{job=~"akvorado_inlet|akvorado_outlet"}',
+        'up{job="keycloak"}',
     ),
 )
 _UP_SIGNALS = (
@@ -176,6 +177,7 @@ async def _query_fixed_metrics(
         elif metric == "up" and labels.get("job") in {
             "akvorado_inlet",
             "akvorado_outlet",
+            "keycloak",
         }:
             # Fixed-name raw fallback while the Compose recording rule rolls out.
             # A DOWN target must override a conflicting recorded UP sample.

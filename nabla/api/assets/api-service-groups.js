@@ -1,3 +1,4 @@
+import { createDisclosureState } from "./api-disclosure-state.js";
 import { isRetiredCheck } from "./api-retired-check.js";
 import {
   analyzeTopology,
@@ -6,6 +7,9 @@ import {
 } from "./api-service-classification.js";
 import { expectedAnonymousAuth } from "./api-service-http-auth.js";
 import { fetchTopology } from "./api-topology-data.js";
+
+const disclosureState = createDisclosureState();
+let groupRenderGeneration = 0;
 
 const GROUPS = [
   {
@@ -359,7 +363,10 @@ function serviceGroupSection(definition, rows) {
   const section = document.createElement("details");
   section.className = "service-group";
   section.dataset.serviceGroup = definition.key;
-  section.open = Boolean(definition.openWhenHealthy || issueCount > 0);
+  section.open = disclosureState.resolve(
+    definition.key,
+    definition.openWhenHealthy || issueCount > 0,
+  );
 
   const heading = document.createElement("summary");
   heading.className = "service-group-heading";
@@ -542,9 +549,15 @@ export async function organizeHealthRows(data, platformMetrics = null) {
     ...list.querySelectorAll(":scope > [data-service-filter-target]"),
   ];
   for (const row of rows) row.remove();
-  target.innerHTML = "";
-
+  const generation = ++groupRenderGeneration;
   const topologyData = await fetchTopology();
+  if (generation !== groupRenderGeneration) return;
+  // Capture the current preference after the asynchronous lookup, not before:
+  // the user may have toggled a disclosure while the lookup was pending.
+  for (const group of target.querySelectorAll("[data-service-group]")) {
+    disclosureState.remember(group.dataset.serviceGroup, group);
+  }
+  target.replaceChildren();
   const buckets = assignRows(rows, data?.checks || {}, topologyData);
   updateOverview(
     buckets,

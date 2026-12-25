@@ -545,10 +545,11 @@ async def test_gatus_raw_up_conflicting_series_are_order_independent() -> None:
 
 
 @pytest.mark.asyncio
-async def test_akvorado_scrape_jobs_use_fixed_bounded_raw_fallback() -> None:
+async def test_akvorado_and_keycloak_scrape_jobs_use_fixed_bounded_raw_fallback() -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         query = request.url.params["query"]
         assert 'up{job=~"akvorado_inlet|akvorado_outlet"}' in query
+        assert 'up{job="keycloak"}' in query
         rows = [
             {
                 "metric": {"__name__": "up", "job": job},
@@ -557,6 +558,7 @@ async def test_akvorado_scrape_jobs_use_fixed_bounded_raw_fallback() -> None:
             for job, value in (
                 ("akvorado_inlet", "1"),
                 ("akvorado_outlet", "0"),
+                ("keycloak", "1"),
                 ("not_approved", "1"),
             )
         ]
@@ -581,6 +583,7 @@ async def test_akvorado_scrape_jobs_use_fixed_bounded_raw_fallback() -> None:
     assert result["exporter_jobs"] == {
         "akvorado_inlet": 1.0,
         "akvorado_outlet": 0.0,
+        "keycloak": 1.0,
     }
     assert result["state"] == "degraded"
 

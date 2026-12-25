@@ -309,8 +309,6 @@ function render(data, platformMetrics = null) {
     (key) => key !== "truenas_api",
   );
   listEl.innerHTML = "";
-  const groupedEl = document.getElementById("health-services-groups");
-  if (groupedEl) groupedEl.innerHTML = "";
   keys.forEach((key) => {
     const check = checks[key];
     const tier = isRetiredCheck(key, check)

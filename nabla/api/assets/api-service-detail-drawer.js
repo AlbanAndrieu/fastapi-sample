@@ -1,3 +1,4 @@
+import { createDisclosureState } from "./api-disclosure-state.js";
 import { fetchHealthBoard } from "./api-health-board.js";
 import {
   EVIDENCE_GROUPS,
@@ -31,6 +32,7 @@ let latestTopology = null;
 let latestSnapshot = null;
 let nextTopologyRetryAt = 0;
 let evidenceIssuesOnly = false;
+const evidenceDisclosures = createDisclosureState();
 const navigationTrail = [];
 
 function normalizedStatus(row) {
@@ -345,13 +347,12 @@ function renderEvidence(drawer, row) {
     catalogueRouteId(row) || String(row.dataset.serviceKey || "");
   const preserving = host.dataset.selectedService === selectedId;
   const existing = [...host.querySelectorAll(".service-detail-evidence-group")];
-  const openCategories = new Set(
-    preserving
-      ? existing
-          .filter((group) => group.open)
-          .map((group) => group.dataset.group)
-      : [],
-  );
+  for (const group of existing) {
+    evidenceDisclosures.remember(
+      host.dataset.selectedService + "|" + group.dataset.group,
+      group,
+    );
+  }
   const hadGroups = preserving && existing.length > 0;
   const probes = probeEntries(row);
   // Keep the previous evidence while a refresh rebuilds the row's badges.
@@ -469,11 +470,11 @@ function renderEvidence(drawer, row) {
     const section = document.createElement("details");
     section.className = "service-detail-evidence-group";
     section.dataset.group = category;
-    section.open =
+    section.open = evidenceDisclosures.resolve(
+      selectedId + "|" + category,
       evidenceIssuesOnly ||
-      openCategories.has(category) ||
-      (!hadGroups &&
-        grouped.some((probe) => ["fail", "warn"].includes(probe.tone)));
+        grouped.some((probe) => ["fail", "warn"].includes(probe.tone)),
+    );
     const summary = document.createElement("summary");
     const failures = grouped.filter(
       (probe) => probe.tone === "fail" && !probe.disabled,

@@ -175,6 +175,10 @@ function render() {
   scheduled = false;
   const container = ensureContainer();
   if (!container || !latestSnapshot) return;
+  const existingHistory = container.querySelector(
+    ".pfsense-security-posture-history",
+  );
+  if (existingHistory) historyOpen = existingHistory.open;
   const dns = latestSnapshot?.homelab?.pfsense?.dns;
   if (
     dns?.operational_state === "disabled" &&
@@ -194,10 +198,6 @@ function render() {
   }
 
   const directLan = posture.pathMode === "direct_lan";
-  const existingHistory = container.querySelector(
-    ".pfsense-security-posture-history",
-  );
-  if (existingHistory) historyOpen = existingHistory.open;
   container.hidden = false;
   container.dataset.pathMode = posture.pathMode;
   container.replaceChildren();

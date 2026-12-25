@@ -1,3 +1,4 @@
+import { createDisclosureState } from "./api-disclosure-state.js";
 import { escapeText } from "./api-health-ui.js";
 import { fetchHomelabProbeMatrix } from "./api-homelab-health.js";
 import {
@@ -665,6 +666,15 @@ function sortedRows(rows, previous = false) {
   });
 }
 
+const fanoutDisclosures = createDisclosureState();
+
+function replaceDisclosure(host, html) {
+  fanoutDisclosures.remember(host.id, host.querySelector("details"));
+  host.innerHTML = html;
+  const detail = host.querySelector("details");
+  if (detail) detail.open = fanoutDisclosures.resolve(host.id, detail.open);
+}
+
 function groupHtml(
   title,
   description,
@@ -978,7 +988,7 @@ function renderDashboard(data) {
     scopeCard("public HTTPS", "🌐", model.publicScope) +
     scopeCard("LAN/TCP", "🏠", model.internalScope, relayNote(lastRelay));
   if (connections)
-    connections.innerHTML = connectionMatrixHtml(lastConnectionMatrix);
+    replaceDisclosure(connections, connectionMatrixHtml(lastConnectionMatrix));
 
   const visibleRows = model.rows.filter(matchesOperatorFilter);
   const latestRows = visibleRows.filter(
@@ -989,32 +999,44 @@ function renderDashboard(data) {
   );
   const relay = document.getElementById("probe-dashboard-relay");
   if (relay) {
-    relay.innerHTML = lastRelay
-      ? groupHtml(
-          "Relayed by TrueNAS · via Relay",
-          `Signed TrueNAS verdicts, not probes from this observer · ${relayNote(lastRelay)} · fresh under ${humanSeconds(finiteNumber(lastRelay.fresh_seconds, 900))}, older evidence is stale and never green.`,
-          relayRows(lastRelay).filter(matchesOperatorFilter),
-        )
-      : "";
+    replaceDisclosure(
+      relay,
+      lastRelay
+        ? groupHtml(
+            "Relayed by TrueNAS · via Relay",
+            `Signed TrueNAS verdicts, not probes from this observer · ${relayNote(lastRelay)} · fresh under ${humanSeconds(finiteNumber(lastRelay.fresh_seconds, 900))}, older evidence is stale and never green.`,
+            relayRows(lastRelay).filter(matchesOperatorFilter),
+          )
+        : "",
+    );
   }
-  latest.innerHTML = groupHtml(
-    "Latest rotating wave",
-    "Rows sampled by the most recent bounded window; deadlines are attempts without current evidence.",
-    latestRows,
+  replaceDisclosure(
+    latest,
+    groupHtml(
+      "Latest rotating wave",
+      "Rows sampled by the most recent bounded window; deadlines are attempts without current evidence.",
+      latestRows,
+    ),
   );
-  previous.innerHTML = groupHtml(
-    "Retained previous evidence",
-    "Last-known observations kept across rotating windows until cadence/staleness rules expire.",
-    previousRows,
-    true,
-    true,
+  replaceDisclosure(
+    previous,
+    groupHtml(
+      "Retained previous evidence",
+      "Last-known observations kept across rotating windows until cadence/staleness rules expire.",
+      previousRows,
+      true,
+      true,
+    ),
   );
-  unobserved.innerHTML = groupHtml(
-    "Eligible without evidence",
-    "No current or retained observation in this worker. A rotation estimate is not a guaranteed execution deadline.",
-    visibleRows.filter((row) => row?.probe_source === "unobserved"),
-    false,
-    false,
+  replaceDisclosure(
+    unobserved,
+    groupHtml(
+      "Eligible without evidence",
+      "No current or retained observation in this worker. A rotation estimate is not a guaranteed execution deadline.",
+      visibleRows.filter((row) => row?.probe_source === "unobserved"),
+      false,
+      false,
+    ),
   );
   renderActivity(
     `${cacheText(data)} · refresh ${finiteNumber(data?.refresh_elapsed_ms)} ms · showing ${visibleRows.length}/${model.rows.length} rows`,
