@@ -7,12 +7,7 @@ description: >-
 ---
 # Passe roadmap — adaptateur fastapi-sample
 
-Le comportement commun (aucune question, décisions contestées, défauts,
-`RUNTIME_WAIT`, publication, compte rendu) est le skill canonique
-[`nabla-roadmap-pass`](https://github.com/AlbanAndrieu/nabla-openclaw/blob/master/workspaces/coder/skills/nabla-roadmap-pass/SKILL.md)
-de nabla-openclaw. `AGENTS.md` reste prioritaire. Ce fichier ne garde que ce
-qui est propre à ce dépôt ; ne pas suivre l'adaptateur de nabla-compose
-(options `--repo-root`/`--run-id` inconnues ici).
+Comportement commun : [nabla-roadmap-pass](https://github.com/AlbanAndrieu/nabla-openclaw/blob/master/workspaces/coder/skills/nabla-roadmap-pass/SKILL.md). `AGENTS.md` reste prioritaire ; ne pas utiliser l'adaptateur Compose (`--repo-root`/`--run-id`).
 
 ## Triage
 
@@ -24,7 +19,7 @@ python3 scripts/agent-pass-triage.py check --gate l1   # puis l2, l3
 python3 scripts/agent-pass-triage.py report
 ```
 
-- Un seul `ITEM` par passe ; suivre ses `COMMANDE=` exactes. `auto` conserve la priorité CI ; le scheduler doit réserver une passe `delivery` indépendante de `maintenance`. Sur PR Ready : lecture seule, prochaine tâche indépendante si CI verte ou passe de livraison dédiée ; ne pas toucher à la PR en revue. Ne jamais annuler Ready automatiquement. Une tâche OpenSpec
+- Un `ITEM` par passe, suivre ses `COMMANDE=`. `auto` conserve la priorité CI ; le scheduler doit réserver une passe `delivery` indépendante de `maintenance`. Sur PR Ready : lecture seule, prochaine tâche indépendante si CI verte ou passe de livraison dédiée ; ne pas toucher à la PR en revue. Ne jamais annuler Ready automatiquement. Une tâche OpenSpec
   `[CODE]` libre (même indentée) est prioritaire. Les recettes H05/H17 et autres
   `RUNTIME_WAIT`/`[OWNER]` restent NOT_RUN : aucun SSH/LAN, aucune question,
   aucun ordre d'exécution au propriétaire. Sans tâche libre, `IMPROVEMENT` exige
@@ -45,7 +40,7 @@ même `--root` et même `--plugin` à chaque appel :
 pass-triage start --root "$(git rev-parse --show-toplevel)" --plugin fastapi-roadmap-v1
 ```
 
-L'orchestrateur canonique doit encore transmettre les deux files et enlever l'attente globale sur Ready sans toucher aux PR en revue. Cette PR FastAPI n'installe ni le scheduler ni le moteur commun. Garder le CLI natif tant que la recette PT-01 (passes réelles, bascule) n'est
+Recette canonique : transmettre les files et lever l'attente globale Ready sans muter les PR. FastAPI n'installe pas OpenClaw. Garder le CLI natif tant que la recette PT-01 (passes réelles, bascule) n'est
 pas reçue : [recette](https://github.com/AlbanAndrieu/nabla-openclaw/blob/master/docs/recettes/pt-01.md).
 
 ## Réécrire la branche de la passe

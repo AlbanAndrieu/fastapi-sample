@@ -18,7 +18,7 @@
 
 ### Agent pass (scheduled or delegated)
 
-In a clean, dedicated worktree, action 1 reads this policy and action 2 **calls a tool** to execute `python3 scripts/agent-pass-triage.py start` from the **repository worktree root**. Use the script's single ITEM and exact commands; invoke `check` identically again when it reports EN_COURS. Use `start --lane maintenance` for CI debt and `start --lane delivery` for an independent OpenSpec item; a Ready PR is read-only. Reserve the final 240 s for checks/report. Its `report` owns the icon, SILENCE and PASS_RECEIPT; a CI/doc fix does not count as a functional delivery. Never infer green or silence from partial results. Until the final report, every continuation must include an actual tool call. Use explicit cwd for worktree or clone. Never merge. Unexecuted workstation gates stay NOT_RUN and never block delivery: a pass pushes its **Draft** PR on `NEXT_ACTION=PUBLISH_DRAFT`. Ask nothing; apply the reversible default of the [decision register](https://github.com/AlbanAndrieu/nabla-openclaw/blob/master/docs/owner-blockers.md). No Claude model for passes (owner's manual sessions excepted).
+In a clean worktree, action 1 reads this policy and action 2 **calls a tool**: `python3 scripts/agent-pass-triage.py start` from the repository root. Follow its single ITEM and exact commands; repeat `check` on EN_COURS. Use `--lane maintenance` for CI, `--lane delivery` for independent CODE; Ready is read-only. Reserve 240 s for finalization. `report` owns SILENCE, gates and PASS_RECEIPT; CI/docs ≠ functional delivery. Every continuation calls a tool with explicit cwd; never auto-merge. Runtime unavailable = NOT_RUN, publish Draft only on NEXT_ACTION=PUBLISH_DRAFT. No questions; use the [decision register](https://github.com/AlbanAndrieu/nabla-openclaw/blob/master/docs/owner-blockers.md). No Claude model for passes (manual sessions excepted).
 
 ## Mandatory execution protocol
 
@@ -48,8 +48,8 @@ Skills live in `.agents/skills/<name>/SKILL.md`, never override safety. Quick ro
 
 ## Pass-triage integration
 
-For agent passes, use the reviewed [canonical engine](https://github.com/AlbanAndrieu/nabla-openclaw/blob/master/scripts/coder/devbox-pass-triage.py); [extension roadmap and contract](https://github.com/AlbanAndrieu/nabla-openclaw/pull/57).
-Target: FastAPI as a registered extension of the common engine; never a second autonomous engine. Keep existing checks and workflows until parity at the exact SHA is proven. Do not fetch or install extension code automatically; local repo policy remains authoritative. Pilot (after reviewed core protocol 3 installation and adapter merge): from the isolated clone root, `pass-triage start --root "$(git rev-parse --show-toplevel)" --plugin fastapi-roadmap-v1`; use the identical root and plugin ID for `check` and `report`. Both engines share H05/H17 facts and preserve required CI and L1/L2/L3. Keep native scheduling until real parity; pilot/runtime `NOT_RUN`.
+Use the reviewed [canonical engine](https://github.com/AlbanAndrieu/nabla-openclaw/blob/master/scripts/coder/devbox-pass-triage.py); [extension roadmap and contract](https://github.com/AlbanAndrieu/nabla-openclaw/pull/57).
+FastAPI is an extension, not a second autonomous engine. Keep checks/workflows until exact-SHA parity; no automatic fetch/install. Reviewed pilot from the isolated clone (protocol 3 and adapter installed): `pass-triage start --root "$(git rev-parse --show-toplevel)" --plugin fastapi-roadmap-v1`; same root/plugin for `check` and `report`. Preserve H05/H17 facts, CI/L1/L2/L3. Native scheduling until real parity; pilot/runtime NOT_RUN.
 
 ## OpenSpec — périmètre DECEPTION et AISEC
 

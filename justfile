@@ -71,6 +71,7 @@ test-local-first:
     python3 -m unittest discover -s tests -p 'test_agent_task_context.py' -q
     python3 -m unittest discover -s tests/unit -p 'test_agent_pass_*.py' -q
     python3 tests/unit/test_engineering_roadmap_reconciliation.py
+    python3 tests/unit/test_agent_prompt_budget.py
     bash scripts/run-pytest-compact.sh tests/unit/test_agent_source_snapshot.py tests/unit/test_compact_pytest_runner.py tests/unit/test_quality_log_tail_contract.py tests/unit/test_quality_failure_log_retention.py tests/unit/test_dagger_pilot_preflight.py
 
 # P1 Dagger pilot reference: native deterministic checks only, not a release gate.
