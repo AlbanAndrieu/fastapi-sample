@@ -51,3 +51,17 @@ def test_archived_snapshot_is_pinned_to_previous_commit() -> None:
     assert "dd44c23c9ad365d06ef60b6b326633769b3f2311" in archive
     assert "aucune procédure à relancer" in archive
     assert "E01, E07" in archive and "E14" in archive
+
+
+def test_receptions_stay_in_openspec() -> None:
+    text = (ROOT / "docs/engineering-roadmap.md").read_text(encoding="utf-8")
+    assert "receive-ctem-crypto-h13/tasks.md" in text
+    assert "roadmap-recettage.md" not in text
+    assert "recettes/h13-p2.md" not in text
+
+
+if __name__ == "__main__":
+    test_active_roadmap_is_short_acceptance_backlog_not_legacy_history()
+    test_archived_snapshot_is_pinned_to_previous_commit()
+    test_receptions_stay_in_openspec()
+    print("Roadmap contracts: 3 PASS")

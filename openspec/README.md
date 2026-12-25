@@ -53,11 +53,16 @@ La [roadmap FastAPI](../docs/engineering-roadmap.md) demeure la source de vérit
 | P2 — RoutePolicy/CI/contrat de topologie | [harden-routepolicy-ci-p2](changes/harden-routepolicy-ci-p2/tasks.md) | FastAPI / Compose |
 | WEBMCP-01 — Outils WebMCP publics (P2) | [add-webmcp-public-tools](changes/add-webmcp-public-tools/tasks.md) | FastAPI |
 
-**Étiquettes des tâches (23/12)** : `[CODE]` après le numéro = livrable hors
-ligne, avec test, par une passe ; `[OWNER]` = décision du
-[registre](https://github.com/AlbanAndrieu/nabla-openclaw/blob/master/docs/owner-blockers.md) ; sans étiquette = recette runtime.
-La passe prend la première `[CODE]` ouverte dans l'ordre du tableau ci-dessus ;
-les autres restent ouvertes sans l'arrêter.
+**Étiquettes des tâches (24/12)** : `[CODE]` immédiatement après le numéro =
+livrable testable hors ligne, même sous une tâche parent de réception ; `[OWNER]`
+ou sans étiquette = décision réservée ou recette runtime, non imposée aux passes.
+L'index fixe l'ordre de sélection ; un `[CODE]` doit être indépendant du LAN, d'un
+secret et de toute action du propriétaire. Ne pas étiqueter un lot `BLOCKED`.
+La passe de livraison prend la première `[CODE]` ouverte, libre et non déjà tentée ; la maintenance CI est une file distincte et ne compte pas comme livraison. Si aucune tâche libre,
+`IMPROVEMENT` (défaut reproductible ou mesure ; sinon aucun changement). Les recettes
+`NOT_RUN` restent dans leurs tâches et ne sont ni reproposées ni dupliquées en fiches.
+Aucune sollicitation du propriétaire ni relance SSH/LAN ; une preuve reçue ultérieurement
+par une voie autorisée pourra être rapprochée sans modifier ces règles.
 
 **Ordre global conservé** : H17 → H05 (résidu d'une porte déjà acceptée) → H13 → H10 → H16 → H04 → H19 → H18 ; H10 conditionne H04/H16, H19 précède H18. P1/P2 sont des lots conditionnels, jamais une autorisation d'activation. IPv6 Freebox/R7000, médias et upgrades non indispensables restent différés dans Compose, sans nouvelle spec active ici.
 

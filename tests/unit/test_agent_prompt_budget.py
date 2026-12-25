@@ -32,3 +32,9 @@ def test_claude_adapter_and_skills_are_loaded_only_when_relevant() -> None:
         assert len(contents.encode("utf-8")) <= 4000
         assert "NOT_RUN" in contents
     assert (ROOT / "docs/agent-execution-playbook.md").is_file()
+
+
+if __name__ == "__main__":
+    test_root_policy_budget_and_security_contract()
+    test_claude_adapter_and_skills_are_loaded_only_when_relevant()
+    print("Agent prompt budget contracts: 2 PASS")

@@ -21,6 +21,7 @@ Never trade away security controls. Batch only related changes.
 
 ## Agent judgement
 
+- Agent/roadmap changes: `just test-local-first` covers triage, plugin parity and the dated roadmap contract; docs-only `just docs-links` also validates that contract.
 - Choose the minimal robust code correction for the imposed failure. Check
   callers and closest unit/contract tests, including adverse cases.
 - When the deterministic gate fails, inspect the bounded **failed** step and
