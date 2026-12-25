@@ -339,7 +339,8 @@ async def test_exporter_job_inventory_is_bounded_and_does_not_change_health() ->
             ("cloudflare_exporter", "1"),
             ("dependency_track", "0"),
             ("netbox", "1"),
-            ("unexpected_job", "1"),
+            ("new_native_job", "1"),
+            ("invalid job", "1"),
         ):
             samples.append(
                 {
@@ -369,8 +370,9 @@ async def test_exporter_job_inventory_is_bounded_and_does_not_change_health() ->
         "cloudflare_exporter": 1.0,
         "dependency_track": 0.0,
         "netbox": 1.0,
+        "new_native_job": 1.0,
     }
-    assert "unexpected_job" not in payload["exporter_jobs"]
+    assert "invalid job" not in payload["exporter_jobs"]
     assert payload["summary"]["signals_total"] == 6
 
 
@@ -548,18 +550,18 @@ async def test_gatus_raw_up_conflicting_series_are_order_independent() -> None:
 async def test_akvorado_and_keycloak_scrape_jobs_use_fixed_bounded_raw_fallback() -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         query = request.url.params["query"]
-        assert 'up{job=~"akvorado_inlet|akvorado_outlet"}' in query
-        assert 'up{job="keycloak"}' in query
+        assert "min by (job) (up)" in query
+        assert "nabla:telemetry:raw_job_up" in query
         rows = [
             {
-                "metric": {"__name__": "up", "job": job},
+                "metric": {"__name__": "nabla:telemetry:raw_job_up", "job": job},
                 "value": [1, value],
             }
             for job, value in (
                 ("akvorado_inlet", "1"),
                 ("akvorado_outlet", "0"),
                 ("keycloak", "1"),
-                ("not_approved", "1"),
+                ("new_native_job", "1"),
             )
         ]
         return httpx.Response(
@@ -584,6 +586,7 @@ async def test_akvorado_and_keycloak_scrape_jobs_use_fixed_bounded_raw_fallback(
         "akvorado_inlet": 1.0,
         "akvorado_outlet": 0.0,
         "keycloak": 1.0,
+        "new_native_job": 1.0,
     }
     assert result["state"] == "degraded"
 
@@ -600,7 +603,7 @@ async def test_akvorado_recorded_and_raw_conflicts_fail_closed() -> None:
                 "value": [1, "1"],
             },
             {
-                "metric": {"__name__": "up", "job": "akvorado_inlet"},
+                "metric": {"__name__": "nabla:telemetry:raw_job_up", "job": "akvorado_inlet"},
                 "value": [1, "0"],
             },
         ]

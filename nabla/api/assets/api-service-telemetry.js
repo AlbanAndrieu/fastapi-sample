@@ -5,22 +5,6 @@ import {
 
 // Read the ONE fixed Prometheus snapshot already present on /api/health-board.
 // Never issue one Prometheus or Gatus request per service card.
-const EXPORTERS = Object.freeze({
-  pfsense: "pfsense_exporter",
-  postgres: "postgres_exporter",
-  postgresql: "postgres_exporter",
-  redis: "redis_exporter",
-  truenas: "truenas_node",
-  "fastapi-sample": "fastapi_sample",
-  pyroscope: "pyroscope",
-  grafana: "grafana",
-  keycloak: "keycloak",
-  prometheus: "prometheus",
-  gatus: "gatus",
-  "akvorado-inlet": "akvorado_inlet",
-  "akvorado-outlet": "akvorado_outlet",
-});
-
 const ID_ALIASES = Object.freeze({ postgres: "postgresql" });
 
 function observedBinary(value) {
@@ -51,25 +35,34 @@ function serviceIds(row) {
   // nabla_service_id in Gatus. Never join merely by a display label.
   return [
     ...new Set(
-      [clean, topology, key, ID_ALIASES[clean], ID_ALIASES[key]].filter(
+      [topology, clean, ID_ALIASES[clean], key, ID_ALIASES[key]].filter(
         Boolean,
       ),
     ),
   ];
 }
 
-function serviceId(row) {
+function serviceDeclaration(snapshot, row) {
   const ids = serviceIds(row);
-  const matched =
-    ids.find((id) => Object.hasOwn(EXPORTERS, id)) || ids[0] || "";
-  return ID_ALIASES[matched] || matched;
+  const declarations = snapshot?.homelab?.telemetry_catalogue || {};
+  const matched = ids.find((id) => Object.hasOwn(declarations, id));
+  const id = matched || ID_ALIASES[ids[0]] || ids[0] || "";
+  return { id, declaration: matched ? declarations[matched] : null };
 }
 
 export function serviceTelemetry(snapshot, row) {
   const metrics = snapshot?.platform_metrics;
-  const id = serviceId(row);
+  const { id, declaration } = serviceDeclaration(snapshot, row);
   const sourceState = metrics?.state || "unavailable";
   const promValue = metrics?.metrics?.prometheus_up?.value;
+  const jobs = declaration?.prometheusJobs || [];
+  const sampleAge =
+    (Date.now() - Date.parse(metrics?.generated_at || "")) / 1000;
+  const fresh =
+    Number.isFinite(sampleAge) && sampleAge >= -60 && sampleAge <= 180;
+  const configuredGatus = declaration
+    ? declaration.gatusMonitorIds.length > 0
+    : null;
   const prom = signal(
     "Prometheus",
     promValue,
@@ -83,27 +76,35 @@ export function serviceTelemetry(snapshot, row) {
     observations[0] || { status: "unverified", probes: [] };
   const monitored = perService.status !== "unverified";
   const probes = perService.probes;
-  const gatus = {
-    label: "Gatus",
-    tone:
-      !monitored || probes.length === 0
-        ? "unknown"
-        : probes.every((p) => p.success === 1)
-          ? "ok"
-          : "fail",
-    status: !monitored
-      ? "unavailable"
-      : probes.length === 0
-        ? "no_metric"
-        : probes.every((p) => p.success === 1)
-          ? "up"
-          : "down",
-    detail: !monitored
-      ? "Gatus via Prometheus unavailable, truncated or stale; no direct Gatus request"
-      : probes.length === 0
-        ? `Gatus UP but no labeled per-service metrics for ${id}; inspect nabla_service_id and recording rules`
-        : `Gatus via Prometheus: ${probes.map((p) => `${p.type}=${p.success === 1 ? "up" : "down"}${typeof p.availability === "number" ? ` (5m ${(p.availability * 100).toFixed(0)}%)` : ""}${typeof p.durationMs === "number" ? ` · ${p.durationMs.toFixed(0)} ms` : ""}`).join(", ")}`,
-  };
+  const gatus =
+    configuredGatus === false
+      ? {
+          label: "Gatus",
+          tone: "neutral",
+          status: "not_configured",
+          detail: "No active Gatus monitor declared in the canonical catalogue",
+        }
+      : {
+          label: "Gatus",
+          tone:
+            !monitored || probes.length === 0
+              ? "unknown"
+              : probes.every((p) => p.success === 1)
+                ? "ok"
+                : "fail",
+          status: !monitored
+            ? "unavailable"
+            : probes.length === 0
+              ? "no_metric"
+              : probes.every((p) => p.success === 1)
+                ? "up"
+                : "down",
+          detail: !monitored
+            ? "Gatus via Prometheus unavailable, truncated or stale; no direct Gatus request"
+            : probes.length === 0
+              ? `Gatus UP but no labeled per-service metrics for ${id}; inspect nabla_service_id and recording rules`
+              : `Gatus via Prometheus: ${probes.map((p) => `${p.type}=${p.success === 1 ? "up" : "down"}${typeof p.availability === "number" ? ` (5m ${(p.availability * 100).toFixed(0)}%)` : ""}${typeof p.durationMs === "number" ? ` · ${p.durationMs.toFixed(0)} ms` : ""}`).join(", ")}`,
+        };
   // Gatus itself is the scheduler, not the proof that every monitored
   // endpoint is green. Present observed failures and unknown coverage.
   const fleet = id === "gatus" ? gatusCoverage(snapshot) : null;
@@ -134,18 +135,21 @@ export function serviceTelemetry(snapshot, row) {
             : `Monitored endpoints (not Gatus service health): ${fleet.up} UP · ${fleet.down} DOWN across ${fleet.observedServices} observed services. Failed monitors belong to their target services. Catalogue-wide coverage and freshness not proven.`,
       }
     : null;
-  const job = EXPORTERS[id];
-  let exporter = null;
-  if (job) {
-    const observed =
-      job === "prometheus" ? promValue : metrics?.exporter_jobs?.[job];
-    exporter = signal(
-      "Exporter",
-      observed,
-      `Prometheus scrape job=${job}`,
-      "scrape status only; does not establish application readiness",
-    );
-  }
+  const values = jobs.map((job) =>
+    fresh ? metrics?.exporter_jobs?.[job] : null,
+  );
+  const exporter = jobs.length
+    ? signal(
+        "Exporter",
+        values.includes(0)
+          ? 0
+          : values.every((value) => value === 1)
+            ? 1
+            : null,
+        `Prometheus scrape ${jobs.map((job, index) => `${job}=${observedBinary(values[index]) ? values[index] : "not observed"}`).join(", ")}`,
+        "scrape status only; does not establish application readiness",
+      )
+    : null;
   const inlet = metrics?.exporter_jobs?.akvorado_inlet;
   const outlet = metrics?.exporter_jobs?.akvorado_outlet;
   const flowServices = new Set([
@@ -216,7 +220,8 @@ export function serviceTelemetry(snapshot, row) {
         }
       : null;
   return {
-    prometheus: prom,
+    prometheus:
+      declaration && !configuredGatus && jobs.length === 0 ? null : prom,
     gatus,
     gatusFleet,
     exporter,

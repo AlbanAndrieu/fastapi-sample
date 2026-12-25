@@ -691,10 +691,15 @@ function renderGatusFleet(drawer, row) {
         catalogue.withSamples +
         "/" +
         catalogue.catalogueTotal +
-        " visible cards · " +
+        (catalogue.declaredMonitors === null
+          ? " visible cards · "
+          : " cards with configured monitors · ") +
         catalogue.withoutSamples.length +
         " with no labelled sample. " +
-        "Gatus monitor configuration parity has not been verified."
+        (catalogue.declaredMonitors === null
+          ? "Gatus monitor configuration unknown."
+          : catalogue.declaredMonitors +
+            " monitors declared; per-monitor runtime parity not verified.")
       : "Catalogue coverage unknown: " +
         catalogue.reason +
         ". No monitor can be marked UP from this snapshot.";

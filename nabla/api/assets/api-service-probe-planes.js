@@ -436,7 +436,10 @@ function decorateTelemetry(strip, snapshot, row) {
     ["functional", "🗄️", evidence.functional],
     ["resource", "🧠", evidence.resource],
   ]) {
-    if (!entry) continue;
+    if (!entry) {
+      strip.querySelector(`[data-probe-kind="${kind}"]`)?.remove();
+      continue;
+    }
     const badge = ensureProbe(strip, kind, icon, entry.label);
     toneClass(badge, entry.tone);
     badge.title = entry.detail;

@@ -14,3 +14,12 @@
 - [ ] 2.2 Enregistrer les statuts `CODED/TESTED/DEPLOYED/ACCEPTED/NOT_RUN` et leurs preuves au SHA exact ; n'archiver qu'après réception datée et décision humaine.
 
 Une tâche OpenSpec représente un reste à faire, pas un redéveloppement d'une PR déjà fusionnée.
+
+## 3. Capacités de supervision
+
+- [x] 3.1 (25/12) Consommer les capacités de supervision déclarées dans les
+  entités V2 vérifiées, sans mapping de jobs dans l'UI. Distinguer absent,
+  non configuré et scrape observé. Conserver exclusivement les deux caches V2
+  octet pour octet (démarrage à froid et fallback) ; aucun lecteur V1.
+- [ ] 3.2 NOT_RUN : réception de la révision Compose et observations réelles
+  Keycloak (TCP, ready, scrape) depuis OWNER ; aucune sonde supplémentaire.

@@ -139,6 +139,14 @@ class HomelabTopologyMonitoring(BaseModel):
         raise ValueError("monitoring requires target/url or host+port")
 
 
+class HomelabTelemetryCapabilities(BaseModel):
+    """Catalogue monitoring intent, not observed reachability."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True, populate_by_name=True)
+    gatus_monitor_ids: list[str] = Field(alias="gatusMonitorIds", max_length=128)
+    prometheus_jobs: list[str] = Field(alias="prometheusJobs", max_length=128)
+
+
 class HomelabTopologyNode(BaseModel):
     """One component participating in the declared topology."""
 
@@ -189,6 +197,7 @@ class HomelabTopologyNode(BaseModel):
     runtime: HomelabTopologyRuntime | None = None
     lifecycle: HomelabTopologyLifecycle | None = None
     monitoring: HomelabTopologyMonitoring | None = None
+    telemetry: HomelabTelemetryCapabilities | None = None
 
     @model_validator(mode="after")
     def require_unique_security_functions(self) -> HomelabTopologyNode:
@@ -362,7 +371,27 @@ def project_operator_inventory(raw: dict[str, Any], catalog: dict[str, Any]) -> 
         raise ValueError("operator graph identity crosswalk mismatch")
     if set(raw["operationalOnlyNodeIds"]) != {node["id"] for node in raw["nodes"]} - ids:
         raise ValueError("operator-only node classification mismatch")
-    return HomelabTopology.model_validate(raw)
+    # The canonical V2 entity digest already covers monitoring intent. Add it
+    # to the local typed view after verifying the unmodified operator graph.
+    by_ref = {entity["entityRef"]: entity for entity in catalog["entities"]}
+    resources: dict[str, list[dict[str, Any]]] = {}
+    for entity in catalog["entities"]:
+        if entity.get("kind") == "Resource":
+            resources.setdefault(entity["metadata"]["name"], []).append(entity)
+    nodes = []
+    for node in raw["nodes"]:
+        source = by_ref.get(bindings.get(node["id"], ""))
+        if source is None:
+            matches = resources.get(node["id"], [])
+            source = matches[0] if len(matches) == 1 else None
+        telemetry = ((source or {}).get("x-nabla") or {}).get("telemetry")
+        nodes.append({**node, **({"telemetry": telemetry} if telemetry is not None else {})})
+    return HomelabTopology.model_validate({**raw, "nodes": nodes})
+
+
+def telemetry_catalogue(topology: HomelabTopology | None) -> dict[str, dict[str, Any]]:
+    """Only explicit declarations from the verified graph; no new fetch or probe."""
+    return {node.id: node.telemetry.model_dump(mode="json", by_alias=True) for node in topology.nodes if node.telemetry is not None} if topology is not None else {}
 
 
 def _load_packaged_topology() -> HomelabTopology:

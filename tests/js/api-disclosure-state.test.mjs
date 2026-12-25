@@ -47,7 +47,16 @@ test("reapplying filters leaves manually closed matching groups closed", () => {
 test("Keycloak native scrape distinguishes missing, UP and DOWN from Prometheus itself", () => {
   const row = { dataset: { serviceKey: "albandrieu_keycloak" } };
   const snapshot = {
+    homelab: {
+      telemetry_catalogue: {
+        keycloak: {
+          gatusMonitorIds: ["keycloak-ready"],
+          prometheusJobs: ["keycloak"],
+        },
+      },
+    },
     platform_metrics: {
+      generated_at: new Date().toISOString(),
       metrics: { prometheus_up: { value: 1 } },
       exporter_jobs: {},
     },
@@ -60,4 +69,36 @@ test("Keycloak native scrape distinguishes missing, UP and DOWN from Prometheus 
   assert.equal(result.prometheus.status, "up");
   assert.equal(result.exporter.status, "down");
   assert.equal(result.gatus.status, "unavailable");
+});
+
+test("catalogue declares capability separately from observed scrape status", () => {
+  const snapshot = {
+    homelab: {
+      telemetry_catalogue: {
+        "new-service": {
+          gatusMonitorIds: [],
+          prometheusJobs: ["dynamic_job", "other_job"],
+        },
+        "no-telemetry": { gatusMonitorIds: [], prometheusJobs: [] },
+      },
+    },
+    platform_metrics: {
+      generated_at: new Date().toISOString(),
+      exporter_jobs: { dynamic_job: 1 },
+    },
+  };
+  const row = { dataset: { topologyId: "new-service" } };
+  assert.equal(serviceTelemetry(snapshot, row).exporter.status, "unknown");
+  assert.equal(serviceTelemetry(snapshot, row).gatus.status, "not_configured");
+  snapshot.platform_metrics.exporter_jobs.other_job = 0;
+  assert.equal(serviceTelemetry(snapshot, row).exporter.status, "down");
+  snapshot.platform_metrics.exporter_jobs.other_job = 1;
+  assert.equal(serviceTelemetry(snapshot, row).exporter.status, "up");
+  snapshot.platform_metrics.generated_at = "2020-01-01T00:00:00Z";
+  assert.equal(serviceTelemetry(snapshot, row).exporter.status, "unknown");
+  const noTelemetry = serviceTelemetry(snapshot, {
+    dataset: { topologyId: "no-telemetry" },
+  });
+  assert.equal(noTelemetry.exporter, null);
+  assert.equal(noTelemetry.prometheus, null);
 });
