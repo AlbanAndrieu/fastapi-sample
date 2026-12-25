@@ -4,6 +4,8 @@
 > Ordre validé le 13/12 : **H17 → H05 → H13 → H10 → H16 → H04 → H19 → H18**.
 > Préflight H05 accepté le 18/12 ; catalogue V2 accepté par le propriétaire le 23/12. Priorité aux reçus résiduels H17/H05, puis H13 ; conserver l'ordre du [portefeuille Compose](https://github.com/AlbanAndrieu/nabla-compose/blob/master/docs/roadmap-portfolio.md).
 
+[Index des réceptions différées](roadmap-recettage.md) : preuves manquantes uniquement, sans sollicitation opérateur.
+
 ## Règles de réception et nettoyage
 
 **Traçabilité OpenSpec :** [index des chantiers actifs](../openspec/README.md). Les exigences et tâches non closes résident dans les changements associés ; la roadmap conserve priorités, preuves, dépendances et états de réception.
@@ -18,7 +20,7 @@
 
 | Lot | Acquis (ne pas rejouer) | Réception restante |
 | --- | --- | --- |
-| H13 / P2 | #626, #633, #637, #638, #642, #648, #651, #652, #654, #657, #658 : inventaire RoutePolicy, refus fermés, séparation des scopes, expurgation des erreurs, en-têtes et règles ZAP réellement bloquantes, traces expurgées et relance des scans dus. | H13 40018 historique non reproduite au dernier scan vert ; cause non prouvée. Recette ACL TrueNAS et chaîne SARIF/DefectDojo/crypto. |
+| H13 / P2 | #626, #633, #637, #638, #642, #648, #651, #652, #654, #657, #658 : inventaire RoutePolicy, refus fermés, séparation des scopes, expurgation des erreurs, en-têtes et règles ZAP réellement bloquantes, traces expurgées et relance des scans dus. | H13 40018 non reproduite au scan vert historique ; run master `51644291085` ultérieur rouge sur la politique ZAP TrueNAS, cause exacte non prouvée. 37 tests ZAP/RoutePolicy PASS hors ligne le 25/12 ; réception ACL et chaîne SARIF/DefectDojo/crypto [NOT_RUN](recettes/h13-p2.md). |
 | H05 / RUN-01 / UI | #651, #654, #656, #658 : relais vide/partiel protégé, cache asset versionné, état historique à 90 s, projection catalogue en mémoire (7,9 → 2,9 ms CPU médian hors ligne, fallback), lecture Gatus et états job/scheduled. | Cause des incidents TrueNAS, mesure réelle, UI OWNER et rapprochement Gatus/Prometheus. Cloud 1.95.0 : recette navigateur 24/24. |
 | H04 / AISEC / DAST | #630, #646, #649, #650, #651, #655 : tests SARIF et matrice MCP simulée, adaptateur synthétique isolé Keycloak, API OWNER de reçu HP-07. | UI OWNER HP-07 ; TP-08 attend son contrat distinct ; benchmark réel et worker Strix NOT_RUN. DECEPTION reste BLOCKED. |
 | H21 | #651 : essais Redis réels, reçu Cloud publié (4 articles sans doublon) et refus HMAC ; Compose #781 : code du cron dimanche fusionné. | Application du cron TrueNAS, preuve du dimanche, Langfuse et Vercel. |
