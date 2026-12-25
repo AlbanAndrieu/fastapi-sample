@@ -58,7 +58,7 @@ livrable testable hors ligne, même sous une tâche parent de réception ; `[OWN
 ou sans étiquette = décision réservée ou recette runtime, non imposée aux passes.
 L'index fixe l'ordre de sélection ; un `[CODE]` doit être indépendant du LAN, d'un
 secret et de toute action du propriétaire. Ne pas étiqueter un lot `BLOCKED`.
-La passe prend la première `[CODE]` ouverte, libre et non déjà tentée ; si aucune,
+La passe de livraison prend la première `[CODE]` ouverte, libre et non déjà tentée ; la maintenance CI est une file distincte et ne compte pas comme livraison. Si aucune tâche libre,
 `IMPROVEMENT` (défaut reproductible ou mesure ; sinon aucun changement). Les recettes
 `NOT_RUN` restent dans leurs tâches et ne sont ni reproposées ni dupliquées en fiches.
 Aucune sollicitation du propriétaire ni relance SSH/LAN ; une preuve reçue ultérieurement

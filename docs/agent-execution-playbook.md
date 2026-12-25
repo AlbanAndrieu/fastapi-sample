@@ -116,3 +116,24 @@ observation provenance, gates and rollback. No auto-merge.
 - [Runtime endpoints and cutovers](../.agents/skills/homelab-runtime-status/references/runtime-inspection.md)
 - [Service catalog DTO contract](../.agents/skills/homelab-service-contract/SKILL.md)
 - [Documents/incident index](README.md)
+
+## Receipts for autonomous passes (PT-01)
+
+Use independent bounded maintenance and delivery invocations; do not turn a
+Ready PR into a Draft or mutate it from an autonomous pass. A green waiting
+PR offers the next free task in a separate branch; a red Ready PR remains
+read-only and a dedicated delivery can select an independent task. A dedicated delivery may prepare isolated code on a known red
+master, without concealing that status or authorizing merge.
+
+The native `start --lane auto|maintenance|delivery --budget-seconds 1440`
+records a private baseline in Git's worktree metadata. Reserve the last 240 s
+for gates and reporting. `report` writes/prints `PASS_RECEIPT` (class, pass ID,
+HEAD, elapsed time, stop reason, exact-HEAD gates and count of locally tested
+functional tasks). A closed checkbox without implementation/test delta is
+not a delivery. A local count is not acceptance, merge or deployment.
+Optional envelope variables `AGENT_PASS_MODEL`, `AGENT_PASS_SKILLS`,
+`AGENT_PASS_INPUT_TOKENS`, `AGENT_PASS_OUTPUT_TOKENS`, `AGENT_PASS_COST_USD`
+must contain actual execution facts, not configured defaults. Unknown values
+remain null. No prompt, secret, task text or raw provider log is written.
+The external OpenClaw scheduler/telemetry needs its own integration receipt;
+FastAPI cannot change the installed cron or globally unblock Ready from this PR.

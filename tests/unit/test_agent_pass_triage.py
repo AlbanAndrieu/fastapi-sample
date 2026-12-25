@@ -50,7 +50,8 @@ class AgentPassContract(unittest.TestCase):
         (top / "empty.gitconfig").write_text("", encoding="utf-8")
         (self.repo / "scripts").mkdir()
         shutil.copy2(SOURCE, self.repo / "scripts/agent-pass-triage.py")
-        shutil.copy2(SOURCE.parent / "agent_pass_claims.py", self.repo / "scripts/agent_pass_claims.py")
+        for name in ("agent_pass_claims.py", "agent_pass_receipt.py", "agent_pass_inventory.py"):
+            shutil.copy2(SOURCE.parent / name, self.repo / "scripts" / name)
         (self.repo / "scripts/agent_plugins").mkdir()
         shutil.copy2(
             SOURCE.parent / "agent_plugins/fastapi_roadmap.py",
@@ -270,6 +271,78 @@ sys.exit(int(os.environ.get('FAKE_JUST_EXIT','0')))
         self.assertIn("SUIVANT=openspec/changes/auth-h16/tasks.md : 1.2", self.cmd("start").stdout)
         self.env["RED_CI"] = "1"
         self.assertNotIn("SUIVANT=", self.cmd("start").stdout)
+
+    def test_delivery_lane_can_prepare_an_isolated_task_when_master_red(self) -> None:
+        self.add_tasks()
+        self.env.update(HAS_PR="0", RED_MASTER="1")
+        self.assertIn("ITEM=MASTER_RED", self.cmd("start", "--lane", "maintenance").stdout)
+        result = self.cmd("start", "--lane", "delivery")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("MASTER=RED", result.stdout)
+        self.assertIn("ITEM=CODE", result.stdout)
+        self.assertIn("PASS_CLASS=DELIVERY", result.stdout)
+        out = self.cmd("report").stdout
+        self.assertIn('"functional_tasks_local_tested": 0', out)
+        self.assertNotIn("NEXT_ACTION=FIX_MASTER_RED", out)
+
+    def test_ready_review_is_not_changed_and_does_not_hide_next_task(self) -> None:
+        self.add_tasks()
+        self.env["OPEN_PR"] = "0"
+        result = self.cmd("start")
+        self.assertIn("ITEM=PR_REVIEW PR=#42", result.stdout)
+        self.assertIn("SUIVANT=openspec/changes/auth-h16/tasks.md : 1.2", result.stdout)
+        self.assertNotIn("gh pr ready --undo", result.stdout)
+        self.assertNotIn("RESERVATION=", result.stdout)
+        self.env["RED_CI"] = "1"
+        self.assertNotIn("SUIVANT=", self.cmd("start").stdout)
+        self.assertNotIn("PUBLISH_DRAFT", self.cmd("report").stdout)
+        self.assertIn("NEXT_ACTION=WAIT_REVIEW", self.cmd("report").stdout)
+        self.assertIn("SUIVANT=openspec/changes/auth-h16/tasks.md : 1.2", self.cmd("start", "--lane", "delivery").stdout)
+
+    def test_maintenance_receipt_is_not_a_functional_delivery(self) -> None:
+        self.env["RED_CI"] = "1"
+        result = self.cmd("start", "--lane", "maintenance")
+        self.assertIn("PASS_CLASS=MAINTENANCE", result.stdout)
+        self.assertNotIn("SUIVANT=", result.stdout)
+        self.env.update(AGENT_PASS_MODEL="litellm-coder/example", AGENT_PASS_SKILLS="nabla-roadmap-pass", AGENT_PASS_INPUT_TOKENS="123")
+        result = self.cmd("report")
+        receipt = json.loads(next(line.removeprefix("PASS_RECEIPT=") for line in result.stdout.splitlines() if line.startswith("PASS_RECEIPT=")))
+        self.assertEqual(receipt["functional_tasks_local_tested"], 0)
+        self.assertEqual(receipt["class"], "MAINTENANCE")
+        self.assertEqual(receipt["model_reported"], "litellm-coder/example")
+        self.assertEqual(receipt["input_tokens"], 123)
+        self.assertIsNone(receipt["output_tokens"])
+
+    def test_delivery_credit_requires_closed_task_code_tests_and_exact_head_gate(self) -> None:
+        self.add_tasks()
+        self.env["HAS_PR"] = "0"
+        self.git("switch", "-c", "pass/auth-h16-1.2")
+        self.assertIn("ITEM=CODE", self.cmd("start", "--lane", "delivery").stdout)
+        path = self.repo / "openspec/changes/auth-h16/tasks.md"
+        path.write_text(path.read_text().replace("- [ ] 1.2 [CODE]", "- [x] 1.2 [CODE]"))
+        self.git("commit", "-am", "mark task")
+        self.assertEqual(self.cmd("check", "--gate", "l1").returncode, 0)
+        self.assertIn('"functional_tasks_local_tested": 0', self.cmd("report").stdout)
+        (self.repo / "scripts/example.py").write_text("VALUE = 1\n")
+        (self.repo / "tests").mkdir()
+        (self.repo / "tests/test_example.py").write_text("def test_value():\n    assert 1 == 1\n")
+        self.git("add", "scripts/example.py", "tests/test_example.py")
+        self.git("commit", "-m", "implement and test")
+        self.assertIn('"functional_tasks_local_tested": 0', self.cmd("report").stdout)
+        self.assertEqual(self.cmd("check", "--gate", "l1").returncode, 0)
+        self.assertIn('"functional_tasks_local_tested": 1', self.cmd("report").stdout)
+
+    def test_budget_reserve_stops_new_work_even_at_review(self) -> None:
+        self.add_tasks()
+        self.assertEqual(self.cmd("start", "--budget-seconds", "240").returncode, 2)
+        self.assertEqual(self.cmd("start", "--budget-seconds", "241").returncode, 0)
+        state_path = self.repo / self.git("rev-parse", "--git-path", "agent-pass-triage") / "pass.json"
+        state = json.loads(state_path.read_text())
+        state["started_at"] -= 2
+        state_path.write_text(json.dumps(state))
+        result = self.cmd("report")
+        self.assertIn('"stop_reason": "BUDGET"', result.stdout)
+        self.assertIn("ne pas démarrer une nouvelle tâche", result.stdout)
 
     def test_stale_base_does_not_report_merged_workflows_as_ours(self) -> None:
         old = self.git("rev-parse", "origin/master")

@@ -9,6 +9,8 @@
   - [ ] 1.3d **RUNTIME_WAIT (LAN/SSH)** TrueNAS : `sudo docker exec fastapi-sample /code/.venv/bin/python -m nabla.api.apprise_notifications --check` → `APPRISE_STATUS_OK` ; puis arrêter Apprise pendant une vraie alerte et vérifier un seul `apprise deliveries paused` par pause dans les journaux. `--send-test` envoie un vrai message Slack : à lancer par le propriétaire.
 - [x] 1.3a [CODE] Livrer sans attendre dans le CLI natif : base rafraîchie, repli REST, première tâche `[CODE]` sans PR ouverte, publication en Draft avec runtime NOT_RUN, [registre de décisions](https://github.com/AlbanAndrieu/nabla-openclaw/blob/master/docs/owner-blockers.md), aucun modèle Claude.
 - [ ] 1.3b OpenClaw : sélection `[CODE]` (nabla-openclaw#126) et `pass-gate.sh` sans Claude (#129) codés ; reste la preuve : une PR Draft ouverte par une passe planifiée.
+- [x] 1.3e [CODE] CLI natif : files maintenance/livraison, Ready en lecture seule et prochaine tâche indépendante, budget de finalisation et reçu distinguant tâches code/test L1 des corrections CI/docs. Contrats hermétiques ; moteur installé NOT_RUN.
+- [ ] 1.3f OpenClaw : recevoir l'alternance effective des files, suppression de l'attente globale Ready (sans mutation d'une PR en revue), modèle/skills/tokens/coût réellement mesurés et reçu de passe ; dépend du scheduler et de l'orchestrateur distincts, aucun accès supplémentaire ni action opérateur.
 - [ ] 1.4 Ne remplacer le CLI natif ou activer l'agent autonome qu'après réception indépendante.
 
 ## 2. Contrôle et clôture
