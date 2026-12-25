@@ -18,6 +18,9 @@ SOURCE = Path(__file__).resolve().parents[2] / "scripts/agent-pass-triage.py"
 HOURS_ENV = "AGENT_PASS_UNCHANGED_HOURS"
 OWNER_ENV = "AGENT_PASS_OWNER"
 CLAIM_HOURS_ENV = "AGENT_PASS_CLAIM_HOURS"
+MODEL_ENV = "AGENT_PASS_MODEL"
+SKILLS_ENV = "AGENT_PASS_SKILLS"
+INPUT_COUNT_ENV = "AGENT_PASS_INPUT_TOKENS"
 
 
 class AgentPassContract(unittest.TestCase):
@@ -304,7 +307,7 @@ sys.exit(int(os.environ.get('FAKE_JUST_EXIT','0')))
         result = self.cmd("start", "--lane", "maintenance")
         self.assertIn("PASS_CLASS=MAINTENANCE", result.stdout)
         self.assertNotIn("SUIVANT=", result.stdout)
-        self.env.update(AGENT_PASS_MODEL="litellm-coder/example", AGENT_PASS_SKILLS="nabla-roadmap-pass", AGENT_PASS_INPUT_TOKENS="123")
+        self.env.update({MODEL_ENV: "litellm-coder/example", SKILLS_ENV: "nabla-roadmap-pass", INPUT_COUNT_ENV: "123"})
         result = self.cmd("report")
         receipt = json.loads(next(line.removeprefix("PASS_RECEIPT=") for line in result.stdout.splitlines() if line.startswith("PASS_RECEIPT=")))
         self.assertEqual(receipt["functional_tasks_local_tested"], 0)

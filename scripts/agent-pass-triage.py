@@ -427,12 +427,14 @@ def print_next_task() -> None:
         print("SUIVANT=IMPROVEMENT (hors ligne, défaut mesuré ou aucun changement)")
 
 
-def print_code_commands(branch: str, task: tuple[str, str, str]) -> None:
+def print_code_commands(branch: str, task: tuple[str, str, str], master: str) -> None:
     print(f"TACHE={task[1]} : {task[2]}")
     if branch != task[0]:
         print(f"COMMANDE=git switch -c {task[0]} origin/master")
     print(f"REGLE=aucune question : défaut réversible noté dans `## Questions` de la PR, décisions déjà classées dans {DECISIONS} ; runtime absent = NOT_RUN, jamais un arrêt")
     print("REGLE=coder avec un test négatif, cocher la tâche si la part code est complète, committer")
+    if master == "RED":
+        print("REGLE=master rouge : livraison isolée en Draft ; aucun PASS master ni fusion")
     for gate in REPOSITORY_GATES["fastapi-sample"]:
         print(f"COMMANDE=python3 scripts/agent-pass-triage.py check --gate {gate}")
     print("COMMANDE=python3 scripts/agent-pass-triage.py report")
@@ -462,9 +464,7 @@ def start(lane: str = "auto", budget: int = DEFAULT_PASS_BUDGET) -> int:
     elif item == "MAINTENANCE_IDLE":
         print("REGLE=aucun incident CI : fin de maintenance, prochaine passe livraison indépendante")
     elif item == "CODE" and task is not None:
-        print_code_commands(branch, task)
-        if master == "RED":
-            print("REGLE=master rouge : livraison isolée en Draft ; aucun PASS master ni fusion")
+        print_code_commands(branch, task, master)
     elif item in ("MASTER_RED", "MASTER_EVIDENCE"):
         print("COMMANDE=gh run list --branch master --limit 20 --json headSha,status,conclusion,workflowName")
     elif item == "PR_DISCOVERY_BLOCKED":
@@ -579,6 +579,20 @@ def publication(branch: str, number: int | None) -> list[str]:
     return commands
 
 
+def print_next_action(item: str, number: int | None, master: str, ci: str, icon: str, lane: str, gate_status: dict) -> None:
+    if item == "PR_REVIEW":
+        print("NEXT_ACTION=WAIT_REVIEW (PR Ready en lecture seule)")
+    elif icon != "✅":
+        if ci == "RED" and number:
+            print(f"NEXT_ACTION=FIX_CI COMMANDE=gh pr checks {number} --json name,state,bucket")
+        elif "FAIL" in gate_status.values():
+            print("NEXT_ACTION=FIX_GATE; corriger la cause et committer avant un nouveau check")
+        elif master == "RED" and lane != "delivery":
+            print("NEXT_ACTION=FIX_MASTER_RED")
+        elif master == "RED":
+            print("MASTER_RED=maintenance indépendante requise ; livraison isolée seulement")
+
+
 def report(allow_silence: bool) -> int:
     sha, branch, directory = snapshot()
     check_guard()
@@ -612,17 +626,7 @@ def report(allow_silence: bool) -> int:
     print("PASS_RECEIPT=" + json.dumps(receipt, sort_keys=True))
     if receipt["remaining_seconds"] is not None and receipt["remaining_seconds"] <= FINALIZE_SECONDS:
         print("REGLE=réserve de finalisation atteinte : ne pas démarrer une nouvelle tâche ; publier uniquement si autorisé")
-    if item == "PR_REVIEW":
-        print("NEXT_ACTION=WAIT_REVIEW (PR Ready en lecture seule)")
-    elif icon != "✅":
-        if ci == "RED" and number:
-            print(f"NEXT_ACTION=FIX_CI COMMANDE=gh pr checks {number} --json name,state,bucket")
-        elif "FAIL" in gate_status.values():
-            print("NEXT_ACTION=FIX_GATE; corriger la cause et committer avant un nouveau check")
-        elif master == "RED" and lane != "delivery":
-            print("NEXT_ACTION=FIX_MASTER_RED")
-        elif master == "RED":
-            print("MASTER_RED=maintenance indépendante requise ; livraison isolée seulement")
+    print_next_action(item, number, master, ci, icon, lane, gate_status)
     # Livrer sans attendre : L1 vert, aucune gate rouge. L2/L3 sans outil et recette runtime restent
     # NOT_RUN dans la PR Draft ; la CI requise les rejoue et la fusion reste au propriétaire.
     if item != "PR_REVIEW" and changed and gate_status["l1"] == "TESTED" and "FAIL" not in gate_status.values() and (commands := publication(branch, number)):
