@@ -74,3 +74,11 @@ def test_refresh_is_atomic_verifies_digest_and_skips_unchanged(tmp_path: Path) -
     assert unchanged.returncode == 0, unchanged.stderr
     assert "already current" in unchanged.stdout
     assert target.stat().st_mtime_ns == before
+
+
+def test_canonical_snapshots_are_excluded_from_biome_formatting() -> None:
+    # The refresh script copies both canonical artifacts byte-for-byte.
+    config = json.loads((SCRIPT.parents[1] / "biome.json").read_text(encoding="utf-8"))
+    includes = config["files"]["includes"]
+    assert "!nabla/api/data/catalog-snapshot.json" in includes
+    assert "!nabla/api/data/operator-inventory.json" in includes
