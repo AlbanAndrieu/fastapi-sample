@@ -34,7 +34,9 @@ class AgentPassContract(unittest.TestCase):
         self.bin = top / "bin"
         self.bin.mkdir()
         subprocess.run(
-            ["git", "init", "--bare", str(self.origin)], check=True, capture_output=True
+            ["git", "init", "--bare", str(self.origin)],
+            check=True,
+            capture_output=True,
         )
         subprocess.run(
             ["git", "init", "-b", "master", str(self.repo)],
@@ -77,7 +79,8 @@ class AgentPassContract(unittest.TestCase):
         )
         for name in ("agent-quality-gate.sh", "agent-publish.sh"):
             (self.repo / "scripts" / name).write_text(
-                "#!/bin/sh\nexit 0\n", encoding="utf-8"
+                "#!/bin/sh\nexit 0\n",
+                encoding="utf-8",
             )
         self.fake(
             "gh",
@@ -168,7 +171,7 @@ sys.exit(int(os.environ.get('FAKE_JUST_EXIT','0')))
         for status in ("CODED", "TESTED", "ACCEPTED"):
             roadmap = self.repo / "docs/engineering-roadmap.md"
             roadmap.write_text(
-                f"## P0 — Priorités\n| H05 | {status} | preuve |\n| H17 | CODED | preuve |\n"
+                f"## P0 — Priorités\n| H05 | {status} | preuve |\n| H17 | CODED | preuve |\n",
             )
             self.git("commit", "--allow-empty", "-am", "roadmap moved")
             out = self.cmd("start").stdout
@@ -201,7 +204,8 @@ sys.exit(int(os.environ.get('FAKE_JUST_EXIT','0')))
             result.stdout,
         )
         self.assertIn(
-            "git switch -c pass/receive-h17-1.1c origin/master", result.stdout
+            "git switch -c pass/receive-h17-1.1c origin/master",
+            result.stdout,
         )
         self.assertNotIn("Action réservée", result.stdout)
         self.assertNotIn("test-runtime-evidence", result.stdout)
@@ -210,7 +214,7 @@ sys.exit(int(os.environ.get('FAKE_JUST_EXIT','0')))
         self.add_tasks()
         self.env["HAS_PR"] = "0"
         (self.repo / "openspec/changes/auth-h16/tasks.md").write_text(
-            "- [x] 1.1 [CODE] Fait\n- [ ] 1.2 Recette LAN\n"
+            "- [x] 1.1 [CODE] Fait\n- [ ] 1.2 Recette LAN\n",
         )
         self.git("commit", "-am", "only runtime remains")
         self.assertIn("ITEM=IMPROVEMENT", self.cmd("start").stdout)
@@ -239,7 +243,8 @@ sys.exit(int(os.environ.get('FAKE_JUST_EXIT','0')))
         out = self.cmd("start").stdout
         self.assertIn("ITEM=CODE", out)
         self.assertIn(
-            "TACHE=openspec/changes/auth-h16/tasks.md : 1.2 Tester le refus", out
+            "TACHE=openspec/changes/auth-h16/tasks.md : 1.2 Tester le refus",
+            out,
         )
         self.assertIn("git switch -c pass/auth-h16-1.2 origin/master", out)
         self.assertNotIn("H17", out)
@@ -271,7 +276,8 @@ sys.exit(int(os.environ.get('FAKE_JUST_EXIT','0')))
         self.assertEqual(other.returncode, 3, other.stdout)
         self.assertIn("RESERVEE=pass/auth-h16-1.2 PAR=session-a", other.stdout)
         self.assertEqual(
-            self.cmd("release", "--key", "pass/auth-h16-1.2").returncode, 3
+            self.cmd("release", "--key", "pass/auth-h16-1.2").returncode,
+            3,
         )
         self.assertIn("1.3 Suite", self.cmd("start").stdout)
         self.env[CLAIM_HOURS_ENV] = "0"
@@ -306,7 +312,8 @@ sys.exit(int(os.environ.get('FAKE_JUST_EXIT','0')))
     def test_green_draft_waiting_for_merge_gives_the_next_task(self) -> None:
         self.add_tasks()
         self.assertIn(
-            "SUIVANT=openspec/changes/auth-h16/tasks.md : 1.2", self.cmd("start").stdout
+            "SUIVANT=openspec/changes/auth-h16/tasks.md : 1.2",
+            self.cmd("start").stdout,
         )
         self.env["RED_CI"] = "1"
         self.assertNotIn("SUIVANT=", self.cmd("start").stdout)
@@ -315,7 +322,8 @@ sys.exit(int(os.environ.get('FAKE_JUST_EXIT','0')))
         self.add_tasks()
         self.env.update(HAS_PR="0", RED_MASTER="1")
         self.assertIn(
-            "ITEM=MASTER_RED", self.cmd("start", "--lane", "maintenance").stdout
+            "ITEM=MASTER_RED",
+            self.cmd("start", "--lane", "maintenance").stdout,
         )
         result = self.cmd("start", "--lane", "delivery")
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -353,7 +361,7 @@ sys.exit(int(os.environ.get('FAKE_JUST_EXIT','0')))
                 MODEL_ENV: "litellm-coder/example",
                 SKILLS_ENV: "nabla-roadmap-pass",
                 INPUT_COUNT_ENV: "123",
-            }
+            },
         )
         result = self.cmd("report")
         receipt = json.loads(
@@ -361,7 +369,7 @@ sys.exit(int(os.environ.get('FAKE_JUST_EXIT','0')))
                 line.removeprefix("PASS_RECEIPT=")
                 for line in result.stdout.splitlines()
                 if line.startswith("PASS_RECEIPT=")
-            )
+            ),
         )
         self.assertEqual(receipt["functional_tasks_local_tested"], 0)
         self.assertEqual(receipt["class"], "MAINTENANCE")
@@ -378,7 +386,7 @@ sys.exit(int(os.environ.get('FAKE_JUST_EXIT','0')))
         self.assertIn("ITEM=CODE", self.cmd("start", "--lane", "delivery").stdout)
         path = self.repo / "openspec/changes/auth-h16/tasks.md"
         path.write_text(
-            path.read_text().replace("- [ ] 1.2 [CODE]", "- [x] 1.2 [CODE]")
+            path.read_text().replace("- [ ] 1.2 [CODE]", "- [x] 1.2 [CODE]"),
         )
         self.git("commit", "-am", "mark task")
         self.assertEqual(self.cmd("check", "--gate", "l1").returncode, 0)
@@ -386,7 +394,7 @@ sys.exit(int(os.environ.get('FAKE_JUST_EXIT','0')))
         (self.repo / "scripts/example.py").write_text("VALUE = 1\n")
         (self.repo / "tests").mkdir()
         (self.repo / "tests/test_example.py").write_text(
-            "def test_value():\n    assert 1 == 1\n"
+            "def test_value():\n    assert 1 == 1\n",
         )
         self.git("add", "scripts/example.py", "tests/test_example.py")
         self.git("commit", "-m", "implement and test")
@@ -424,7 +432,8 @@ sys.exit(int(os.environ.get('FAKE_JUST_EXIT','0')))
         result = self.cmd("start")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(
-            self.git("rev-parse", "origin/master"), self.git("rev-parse", "HEAD")
+            self.git("rev-parse", "origin/master"),
+            self.git("rev-parse", "HEAD"),
         )
 
     def test_unreachable_origin_is_reported_and_does_not_stop(self) -> None:
@@ -484,7 +493,8 @@ sys.exit(int(os.environ.get('FAKE_JUST_EXIT','0')))
         self.assertIn("STATE=PASS", third.stdout)
         self.cmd("check", "--gate", "l1", "--wait", "0")
         self.assertEqual(
-            (Path(self.env["FAKE_CALLS"])).read_text().count("just test-local-first"), 1
+            (Path(self.env["FAKE_CALLS"])).read_text().count("just test-local-first"),
+            1,
         )
 
     def test_wait_comes_from_environment_and_stays_bounded(self) -> None:
@@ -526,7 +536,8 @@ os.execvp(sys.argv[3], sys.argv[3:])
         publish.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
         self.git("commit", "-am", "lock free")
         self.assertIn(
-            "STATE=PASS", self.cmd("check", "--gate", "l3", "--wait", "5").stdout
+            "STATE=PASS",
+            self.cmd("check", "--gate", "l3", "--wait", "5").stdout,
         )
 
     def test_red_gate_must_not_be_downgraded_to_suggestion(self) -> None:
@@ -657,7 +668,8 @@ os.execvp(sys.argv[3], sys.argv[3:])
         self.assertIn("workflow edits", p.stderr)
         self.env["AGENT_WORKFLOW_CHANGE_APPROVED"] = "YES"
         self.assertEqual(
-            self.cmd("start").returncode, 2
+            self.cmd("start").returncode,
+            2,
         )  # agent cannot self-grant review
         (self.repo / ".env.test").write_text("SECRET=not-a-real-secret")
         self.git("add", ".env.test")

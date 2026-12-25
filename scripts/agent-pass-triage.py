@@ -34,6 +34,8 @@ refresh_base = _remote["refresh_base"]
 master_state = _remote["master_state"]
 pr_state = _remote["pr_state"]
 pr_ci = _remote["pr_ci"]
+gate_command = _remote["gate_command"]
+check_guard = _remote["check_guard"]
 _receipt = runpy.run_path(str(Path(__file__).with_name("agent_pass_receipt.py")))
 safe_state = _receipt["safe_state"]
 atomic_state = _receipt["atomic_state"]
@@ -43,13 +45,7 @@ DEFAULT_PASS_BUDGET = (
     1440  # aligné sur le cron FastAPI ; réserver la fin aux gates et au rapport
 )
 FINALIZE_SECONDS = 240
-REPOSITORY_GATES = {
-    "fastapi-sample": {
-        "l1": ("just", "test-local-first"),
-        "l2": ("bash", "scripts/agent-quality-gate.sh", "--fix"),
-        "l3": ("bash", "scripts/agent-publish.sh"),
-    },
-}
+REPOSITORY_GATES = _remote["REPOSITORY_GATES"]
 # Ordre des chantiers : l'index OpenSpec. Seule une tâche ouverte `[CODE]` est livrable hors ligne ;
 # `[OWNER]` et les tâches sans étiquette (recettes runtime) restent ouvertes sans arrêter la passe.
 OPENSPEC_INDEX = "openspec/README.md"
@@ -199,44 +195,6 @@ def selection(branch: str, lane: str = "auto") -> tuple[str, int | None, str]:
     return ("CODE" if next_code_task(branch) else "IMPROVEMENT"), None, master
 
 
-def gate_command(gate: str) -> tuple[str, ...]:
-    if gate == "l1":
-        changed = git("diff", "--name-only", "origin/master...HEAD").splitlines()
-        if changed and all(
-            p.startswith("docs/") and p.endswith(".md") for p in changed
-        ):
-            return ("just", "docs-links")
-        ui = any(p.startswith(("nabla/api/assets/", "tests/js/")) for p in changed)
-        agent = any(
-            p.startswith(
-                ("scripts/agent", "tests/unit/test_agent", ".agents/", "openspec/")
-            )
-            or p in ("AGENTS.md", "justfile", "docs/engineering-roadmap.md")
-            for p in changed
-        )
-        if ui:
-            return (
-                ("just", "test-local-first", "ui-quick")
-                if agent
-                else ("just", "ui-quick")
-            )
-    return REPOSITORY_GATES["fastapi-sample"][gate]
-
-
-def check_guard() -> None:
-    base = git("rev-parse", "origin/master")
-    changed = git("diff", "--name-only", f"{base}...HEAD").splitlines()
-    if any(
-        p == ".env" or p.startswith(".env.") or p.endswith((".pem", ".key"))
-        for p in changed
-    ):
-        raise ValueError("BLOCKED: secrets-like files included in PR")
-    if any(p.startswith(".github/workflows/") for p in changed):
-        raise ValueError(
-            "BLOCKED: workflow edits require manual review outside the agent pass"
-        )
-
-
 def pass_path() -> Path:
     path = Path(git("rev-parse", "--git-path", "agent-pass-triage"))
     return (path if path.is_absolute() else ROOT / path).resolve() / "pass.json"
@@ -290,12 +248,16 @@ def worker(path: Path, sha: str, gate: str) -> int:
 
 
 def print_pr_commands(
-    item: str, pr: int | None, *, allow_next: bool = True, delivery: bool = False
+    item: str,
+    pr: int | None,
+    *,
+    allow_next: bool = True,
+    delivery: bool = False,
 ) -> None:
     print(f"COMMANDE=gh pr checks {pr} --json name,state,bucket")
     if item == "PR_REVIEW":
         print(
-            "REGLE=PR Ready en revue : aucune modification, réservation ou conversion en Draft"
+            "REGLE=PR Ready en revue : aucune modification, réservation ou conversion en Draft",
         )
         if allow_next and (delivery or pr_ci(pr) == "GREEN"):
             print_next_task()
@@ -325,14 +287,14 @@ def print_code_commands(branch: str, task: tuple[str, str, str], master: str) ->
     if branch != task[0]:
         print(f"COMMANDE=git switch -c {task[0]} origin/master")
     print(
-        f"REGLE=aucune question : défaut réversible noté dans `## Questions` de la PR, décisions déjà classées dans {DECISIONS} ; runtime absent = NOT_RUN, jamais un arrêt"
+        f"REGLE=aucune question : défaut réversible noté dans `## Questions` de la PR, décisions déjà classées dans {DECISIONS} ; runtime absent = NOT_RUN, jamais un arrêt",
     )
     print(
-        "REGLE=coder avec un test négatif, cocher la tâche si la part code est complète, committer"
+        "REGLE=coder avec un test négatif, cocher la tâche si la part code est complète, committer",
     )
     if master == "RED":
         print(
-            "REGLE=master rouge : livraison isolée en Draft ; aucun PASS master ni fusion"
+            "REGLE=master rouge : livraison isolée en Draft ; aucun PASS master ni fusion",
         )
     for gate in REPOSITORY_GATES["fastapi-sample"]:
         print(f"COMMANDE=python3 scripts/agent-pass-triage.py check --gate {gate}")
@@ -352,11 +314,18 @@ def start(lane: str = "auto", budget: int = DEFAULT_PASS_BUDGET) -> int:
     baseline = git("rev-parse", "origin/master") if task and branch != task[0] else sha
     receipter = receipt_module()
     receipter["remember_pass"](
-        pass_path(), sha, baseline, branch, item, lane, task, budget
+        pass_path(),
+        sha,
+        baseline,
+        branch,
+        item,
+        lane,
+        task,
+        budget,
     )
     print(f"HEAD={sha} BRANCH={branch} MASTER={master}")
     print(
-        f"PASS_LANE={lane} PASS_CLASS={receipter['pass_class'](item)} BUDGET_SECONDS={budget} FINALIZE_SECONDS={FINALIZE_SECONDS}"
+        f"PASS_LANE={lane} PASS_CLASS={receipter['pass_class'](item)} BUDGET_SECONDS={budget} FINALIZE_SECONDS={FINALIZE_SECONDS}",
     )
     if not fresh:
         print("BASE=STALE (git fetch origin master impossible)")
@@ -368,25 +337,25 @@ def start(lane: str = "auto", budget: int = DEFAULT_PASS_BUDGET) -> int:
         print_pr_commands(item, pr, allow_next=allow_next, delivery=lane == "delivery")
     elif item == "MAINTENANCE_IDLE":
         print(
-            "REGLE=aucun incident CI : fin de maintenance, prochaine passe livraison indépendante"
+            "REGLE=aucun incident CI : fin de maintenance, prochaine passe livraison indépendante",
         )
     elif item == "CODE" and task is not None:
         print_code_commands(branch, task, master)
     elif item in ("MASTER_RED", "MASTER_EVIDENCE"):
         print(
-            "COMMANDE=gh run list --branch master --limit 20 --json headSha,status,conclusion,workflowName"
+            "COMMANDE=gh run list --branch master --limit 20 --json headSha,status,conclusion,workflowName",
         )
     elif item == "PR_DISCOVERY_BLOCKED":
         print(
-            "COMMANDE=gh pr list --state open --json number,title,headRefName,baseRefName,isDraft"
+            "COMMANDE=gh pr list --state open --json number,title,headRefName,baseRefName,isDraft",
         )
     elif item == "IMPROVEMENT":
         print(f"FOCUS={IMPROVEMENT_FOCUS}")
         print(
-            "REGLE=un défaut reproductible ou une mesure justifiant un changement réversible avec test négatif ; sinon aucun changement, aucune PR cosmétique"
+            "REGLE=un défaut reproductible ou une mesure justifiant un changement réversible avec test négatif ; sinon aucun changement, aucune PR cosmétique",
         )
         print(
-            "REGLE=recettes LAN/SSH/OWNER indisponibles : NOT_RUN, ni demande au propriétaire ni nouvelle tentative ; sélectionner une amélioration hors ligne"
+            "REGLE=recettes LAN/SSH/OWNER indisponibles : NOT_RUN, ni demande au propriétaire ni nouvelle tentative ; sélectionner une amélioration hors ligne",
         )
         print("COMMANDE=python3 scripts/agent-pass-triage.py check --gate l1")
         print("COMMANDE=python3 scripts/agent-pass-triage.py report")
@@ -511,17 +480,17 @@ def print_next_action(
     elif icon != "✅":
         if ci == "RED" and number:
             print(
-                f"NEXT_ACTION=FIX_CI COMMANDE=gh pr checks {number} --json name,state,bucket"
+                f"NEXT_ACTION=FIX_CI COMMANDE=gh pr checks {number} --json name,state,bucket",
             )
         elif "FAIL" in gate_status.values():
             print(
-                "NEXT_ACTION=FIX_GATE; corriger la cause et committer avant un nouveau check"
+                "NEXT_ACTION=FIX_GATE; corriger la cause et committer avant un nouveau check",
             )
         elif master == "RED" and lane != "delivery":
             print("NEXT_ACTION=FIX_MASTER_RED")
         elif master == "RED":
             print(
-                "MASTER_RED=maintenance indépendante requise ; livraison isolée seulement"
+                "MASTER_RED=maintenance indépendante requise ; livraison isolée seulement",
             )
 
 
@@ -576,7 +545,15 @@ def report(allow_silence: bool) -> int:
     )
     print("GATES=" + json.dumps(gate_status, sort_keys=True))
     receipt = receipt_module()["pass_receipt"](
-        pass_path(), ROOT, sha, branch, gate_status, ci, master, item, FINALIZE_SECONDS
+        pass_path(),
+        ROOT,
+        sha,
+        branch,
+        gate_status,
+        ci,
+        master,
+        item,
+        FINALIZE_SECONDS,
     )
     print("PASS_RECEIPT=" + json.dumps(receipt, sort_keys=True))
     if (
@@ -584,7 +561,7 @@ def report(allow_silence: bool) -> int:
         and receipt["remaining_seconds"] <= FINALIZE_SECONDS
     ):
         print(
-            "REGLE=réserve de finalisation atteinte : ne pas démarrer une nouvelle tâche ; publier uniquement si autorisé"
+            "REGLE=réserve de finalisation atteinte : ne pas démarrer une nouvelle tâche ; publier uniquement si autorisé",
         )
     print_next_action(item, number, master, ci, icon, lane, gate_status)
     # Livrer sans attendre : L1 vert, aucune gate rouge. L2/L3 sans outil et recette runtime restent
@@ -607,7 +584,9 @@ def main(argv: list[str] | None = None) -> int:
     sub = parser.add_subparsers(dest="action", required=True)
     start_parser = sub.add_parser("start")
     start_parser.add_argument(
-        "--lane", choices=PASS_LANES, default=os.environ.get("AGENT_PASS_LANE", "auto")
+        "--lane",
+        choices=PASS_LANES,
+        default=os.environ.get("AGENT_PASS_LANE", "auto"),
     )
     start_parser.add_argument(
         "--budget-seconds",
@@ -615,7 +594,8 @@ def main(argv: list[str] | None = None) -> int:
         default=os.environ.get("AGENT_PASS_BUDGET_SECONDS", str(DEFAULT_PASS_BUDGET)),
     )
     route = sub.add_parser(
-        "route", help="read-only canonical PT-01/R2 plan; no native fallback"
+        "route",
+        help="read-only canonical PT-01/R2 plan; no native fallback",
     )
     route.add_argument("--lane", choices=PASS_LANES, default="auto")
     sub.add_parser("inventory")
@@ -628,23 +608,30 @@ def main(argv: list[str] | None = None) -> int:
         )
     ch = sub.add_parser("check")
     ch.add_argument(
-        "--gate", choices=tuple(REPOSITORY_GATES["fastapi-sample"]), required=True
+        "--gate",
+        choices=tuple(REPOSITORY_GATES["fastapi-sample"]),
+        required=True,
     )
     ch.add_argument(
-        "--wait", type=float, default=os.environ.get("AGENT_PASS_WAIT", DEFAULT_WAIT)
+        "--wait",
+        type=float,
+        default=os.environ.get("AGENT_PASS_WAIT", DEFAULT_WAIT),
     )
     rep = sub.add_parser("report")
     rep.add_argument("--allow-silence", action="store_true")
     w = sub.add_parser("_worker")
     w.add_argument(
-        "--gate", choices=tuple(REPOSITORY_GATES["fastapi-sample"]), required=True
+        "--gate",
+        choices=tuple(REPOSITORY_GATES["fastapi-sample"]),
+        required=True,
     )
     w.add_argument("--sha", required=True)
     w.add_argument("--state-path", required=True)
     args = parser.parse_args(argv)
     try:
         if os.environ.get(
-            "AGENT_PASS_ROUTING", "legacy"
+            "AGENT_PASS_ROUTING",
+            "legacy",
         ) != "legacy" and args.action in ("start", "claim", "release"):
             print("PASS_ROUTING=NOT_RUN LEGACY_WRITER_REFUSED", file=sys.stderr)
             return 2
@@ -663,7 +650,7 @@ def main(argv: list[str] | None = None) -> int:
             return worker(Path(args.state_path), args.sha, args.gate)
         if args.action == "inventory":
             return runpy.run_path(
-                str(Path(__file__).with_name("agent_pass_inventory.py"))
+                str(Path(__file__).with_name("agent_pass_inventory.py")),
             )["inventory"](ROOT, git)
         if args.action in ("claim", "release"):
             return claims()["claim"](args.action, args.key)
@@ -673,7 +660,7 @@ def main(argv: list[str] | None = None) -> int:
                 or not FINALIZE_SECONDS < args.budget_seconds <= 3600
             ):
                 raise ValueError(
-                    f"invalid lane or budget (must be {FINALIZE_SECONDS + 1}..3600 seconds)"
+                    f"invalid lane or budget (must be {FINALIZE_SECONDS + 1}..3600 seconds)",
                 )
             return start(args.lane, args.budget_seconds)
         if args.action == "check":

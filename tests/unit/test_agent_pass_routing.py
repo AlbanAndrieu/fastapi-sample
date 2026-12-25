@@ -49,7 +49,7 @@ class CanonicalTransport(unittest.TestCase):
                 "import json, os, sys\nfrom pathlib import Path\n"
                 "Path(os.environ['CALLS']).write_text(json.dumps(sys.argv))\n"
                 "print(json.dumps({'schema':'pass-routing/v1','type':'IDLE'}))\n"
-                "sys.exit(int(os.environ.get('FIXTURE_RC', 0)))\n"
+                "sys.exit(int(os.environ.get('FIXTURE_RC', 0)))\n",
             )
         self.git("add", ".")
         self.git("commit", "-qm", "fixture")
@@ -57,7 +57,9 @@ class CanonicalTransport(unittest.TestCase):
 
     def git(self, *args):
         return subprocess.check_output(
-            ["git", "-C", str(self.source), *args], env=self.env, text=True
+            ["git", "-C", str(self.source), *args],
+            env=self.env,
+            text=True,
         ).strip()
 
     def invoke(self, mode="plan", lane="maintenance"):
@@ -88,7 +90,8 @@ class CanonicalTransport(unittest.TestCase):
                 args = json.loads(self.calls.read_text())
                 self.assertEqual(Path(args[0]).name, "pass-routing-execute.py")
                 self.assertEqual(
-                    args[1:], [str(self.clone), "--lane", "delivery", *tail]
+                    args[1:],
+                    [str(self.clone), "--lane", "delivery", *tail],
                 )
 
     def test_refusals_never_execute_or_fallback(self):
@@ -99,13 +102,16 @@ class CanonicalTransport(unittest.TestCase):
         self.assertFalse(self.calls.exists())
         self.env["PASS_ROUTING_OPENCLAW_SHA"] = self.git("rev-parse", "HEAD")
         (self.source / "scripts/coder/devbox-pass-triage.py").write_text(
-            "raise SystemExit(99)\n"
+            "raise SystemExit(99)\n",
         )
         self.assertEqual(self.invoke().returncode, 2)
         self.assertFalse(self.calls.exists())
         self.git("restore", "scripts/coder/devbox-pass-triage.py")
         self.git(
-            "remote", "set-url", "origin", "https://github.com/other/nabla-openclaw.git"
+            "remote",
+            "set-url",
+            "origin",
+            "https://github.com/other/nabla-openclaw.git",
         )
         self.assertEqual(self.invoke().returncode, 2)
         self.assertFalse(self.calls.exists())

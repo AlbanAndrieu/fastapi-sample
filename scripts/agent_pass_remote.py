@@ -1,6 +1,6 @@
-"""Remote evidence and exact-HEAD checkout checks for the native compatibility CLI.
+"""Remote evidence, exact-HEAD checkout checks and native gate selection for the native compatibility CLI.
 
-No routing policy, claims, worker, publication or deployment. The canonical
+No task routing policy, claims, worker, publication or deployment. The canonical
 PT-01/R2 execution path does not use this legacy evidence collector.
 """
 
@@ -12,6 +12,14 @@ import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+
+REPOSITORY_GATES = {
+    "fastapi-sample": {
+        "l1": ("just", "test-local-first"),
+        "l2": ("bash", "scripts/agent-quality-gate.sh", "--fix"),
+        "l3": ("bash", "scripts/agent-publish.sh"),
+    },
+}
 
 # master-red-remediation.yml re-runs the Python/package, CodeQL and Production Smoke gates after each merge.
 REQUIRED_MASTER_RUNS = frozenset(("Master red remediation",))
@@ -55,7 +63,9 @@ CHECK_BUCKETS = {
 
 
 def run(
-    args: tuple[str, ...] | list[str], *, timeout: float = 12
+    args: tuple[str, ...] | list[str],
+    *,
+    timeout: float = 12,
 ) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         args,
@@ -86,7 +96,7 @@ def snapshot() -> tuple[str, str, Path]:
         raise ValueError("BLOCKED: HEAD must be on a dedicated non-default branch")
     if git("status", "--porcelain", "--untracked-files=normal"):
         raise ValueError(
-            "BLOCKED: uncommitted or untracked worktree; commit/review first"
+            "BLOCKED: uncommitted or untracked worktree; commit/review first",
         )
     path = Path(git("rev-parse", "--git-path", "agent-pass-triage"))
     if not path.is_absolute():
@@ -104,7 +114,7 @@ def gh_value(command: tuple[str, ...]) -> object:
 
 def rest_open_prs() -> list[dict] | None:
     pulls = gh_value(
-        ("gh", "api", f"repos/{GITHUB_REPO}/pulls?state=open&per_page=100")
+        ("gh", "api", f"repos/{GITHUB_REPO}/pulls?state=open&per_page=100"),
     )
     if not isinstance(pulls, list):
         return None
@@ -176,7 +186,8 @@ def master_candidates() -> list[str]:
     for _ in range(SKIP_CI_LOOKBACK):
         # Les fusions Dependabot (jeton GitHub) ne déclenchent aucun workflow : on lit le commit dessous.
         subject, author = git("log", "-1", "--format=%s%x00%an", shas[-1]).split(
-            "\0", 1
+            "\0",
+            1,
         )
         if "[skip ci]" not in subject and author != "dependabot[bot]":
             break
@@ -251,3 +262,41 @@ def pr_ci(number: int | None) -> str:
         if buckets - {"skipping"} == {"pass"}
         else "PENDING"
     )
+
+
+def gate_command(gate: str) -> tuple[str, ...]:
+    if gate == "l1":
+        changed = git("diff", "--name-only", "origin/master...HEAD").splitlines()
+        if changed and all(
+            p.startswith("docs/") and p.endswith(".md") for p in changed
+        ):
+            return ("just", "docs-links")
+        ui = any(p.startswith(("nabla/api/assets/", "tests/js/")) for p in changed)
+        agent = any(
+            p.startswith(
+                ("scripts/agent", "tests/unit/test_agent", ".agents/", "openspec/"),
+            )
+            or p in ("AGENTS.md", "justfile", "docs/engineering-roadmap.md")
+            for p in changed
+        )
+        if ui:
+            return (
+                ("just", "test-local-first", "ui-quick")
+                if agent
+                else ("just", "ui-quick")
+            )
+    return REPOSITORY_GATES["fastapi-sample"][gate]
+
+
+def check_guard() -> None:
+    base = git("rev-parse", "origin/master")
+    changed = git("diff", "--name-only", f"{base}...HEAD").splitlines()
+    if any(
+        p == ".env" or p.startswith(".env.") or p.endswith((".pem", ".key"))
+        for p in changed
+    ):
+        raise ValueError("BLOCKED: secrets-like files included in PR")
+    if any(p.startswith(".github/workflows/") for p in changed):
+        raise ValueError(
+            "BLOCKED: workflow edits require manual review outside the agent pass",
+        )
