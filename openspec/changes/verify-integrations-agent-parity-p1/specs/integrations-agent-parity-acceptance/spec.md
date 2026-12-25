@@ -26,3 +26,15 @@ Apprise/Slack et les rapports SHALL transporter statuts et identifiants de run s
 
 - **WHEN** un appel Slack échoue ou une limite budgétaire est atteinte
 - **THEN** l'échec est visible sans fuite de secrets ni relance non bornée.
+
+### Requirement: Parité des files et des tâches FastAPI
+
+L'extension FastAPI SHALL fournir au moteur commun les tâches, claims, priorités et gates natifs sans choisir de modèle ni réactiver une recette H05/H17 inaccessible.
+
+#### Scenario: Livraison indépendante
+- **WHEN** une PR Ready, une recette H05/H17 sans preuve et une tâche CODE indentée HP-07 ou DAST indépendante coexistent
+- **THEN** la file livraison retient la tâche éligible, ne modifie pas la Ready, laisse les recettes NOT_RUN et conserve 1 440 s avec réserve 240 s.
+
+#### Scenario: Reçu de maintenance sans progression
+- **WHEN** une passe ferme seulement une correction de format, de docs ou de CI non liée à la tâche CODE
+- **THEN** elle ne compte pas une livraison fonctionnelle et ne coche pas cette tâche ; conserver les gates et le reçu SHA existants.

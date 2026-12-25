@@ -25,3 +25,7 @@ Propriétaires : FastAPI supervise ses routes ; Compose sécurise secrets/MCP ; 
 Dépendances : Règles AGENTS.md, identité Keycloak, L1/L2/L3 et GitHub App dont scopes vérifiés.
 
 Références : `AGENTS.md`, `docs/engineering-roadmap.md`.
+
+## PT-01/R2 — architecture des passes (25/12/2026)
+
+Recevoir la déclinaison propre au dépôt du [contrat canonique OpenClaw](https://github.com/AlbanAndrieu/nabla-openclaw/blob/master/openspec/changes/complete-factory-pass-triage/design.md) : triage unique, FORMAT CPU, DOC GPT-4.1, CODE Astra sous OpenHands, preuve exacte et absence de double writer. Ne pas recopier la politique ni réouvrir les acquis. Aucun déploiement implicite.

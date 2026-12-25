@@ -13,6 +13,12 @@
 - [ ] 1.3f OpenClaw : recevoir l'alternance effective des files, suppression de l'attente globale Ready (sans mutation d'une PR en revue), modèle/skills/tokens/coût réellement mesurés et reçu de passe ; dépend du scheduler et de l'orchestrateur distincts, aucun accès supplémentaire ni action opérateur.
 - [ ] 1.4 Ne remplacer le CLI natif ou activer l'agent autonome qu'après réception indépendante.
 
+## PT-01/R2 — delta de conformité (25/12/2026)
+
+- [ ] 1.5 [CODE] Étendre les fixtures de parité natives et de l'extension avec HP-07/DAST indentés, H05/H17 runtime, Ready indépendante, claim par tâche/change, budget/réserve et diff docs seul pour CODE ; oracle des routes attendues et des gates exact SHA. `just test-local-first` ; pas de nouveau triage.
+- [ ] 1.6 Après disponibilité du contrat commun PT-01/R2 validé, raccorder les faits/receipts existants au protocole versionné, tester deux files et comparer natif/commun. Promouvoir la part codable lorsque la dépendance est satisfaite, ne pas recopier le routeur.
+- [ ] 1.7 Recevoir les passes réelles, modèle/skills/coût attestés et recette PT-01 ; conserver CLI natif, runtime NOT_RUN et aucune demande opérateur jusqu'à parité. Complète 1.1/1.3f/1.4.
+
 ## 2. Contrôle et clôture
 
 - [x] 2.1 Valider `openspec validate verify-integrations-agent-parity-p1 --strict` avec le CLI épinglé. Valide le 24/12/2026 ; le job « Validate OpenSpec contracts (strict) » rejoue ce contrôle à chaque modification.
