@@ -100,13 +100,14 @@ def _global_dns(row: dict[str, Any]) -> bool:
 
 
 def _axes(row: dict[str, Any], route: CatalogRoute) -> Axes:
-    dns = {"ok": "pass", "fail": "fail"}.get(row.get("dns_state"), "not_run")
+    dns_state = row.get("dns_state")
+    dns: State = "pass" if dns_state == "ok" else "fail" if dns_state == "fail" else "not_run"
     if dns != "pass":
         # Without a verified global DNS answer, never export HTTP/TLS success.
         return Axes(dns=dns)
-    tls = "pass" if row.get("tls_trusted") is True else "fail" if row.get("tls_trusted") is False else "not_run"
-    access = "unknown" if route.access_required else "not_applicable"
-    service_auth_state = "unknown" if route.access_required else "not_applicable"
+    tls: State = "pass" if row.get("tls_trusted") is True else "fail" if row.get("tls_trusted") is False else "not_run"
+    access: State = "unknown" if route.access_required else "not_applicable"
+    service_auth_state: State = "unknown" if route.access_required else "not_applicable"
     if route.access_required:
         if row.get("cloudflare_default_deny") is True:
             access = "warn"
@@ -121,7 +122,7 @@ def _axes(row: dict[str, Any], route: CatalogRoute) -> Axes:
 
 
 def _http_axis(row: dict[str, Any], route: CatalogRoute, tls: State) -> State:
-    http = "not_run"
+    http: State = "not_run"
     status = row.get("http_status")
     if not route.access_required or row.get("origin_reached") is True:
         if type(status) is int and 200 <= status < 400:
@@ -164,7 +165,9 @@ def _slot(route: CatalogRoute, rows: list[dict[str, Any]], now: datetime) -> Slo
         if row.get("probe_stale") is True:
             reason = "stale"
         elif row.get("probe_source") != "origin" or row.get("probe_stale") is not False:
-            reason = {"memory": "cached", "deadline": "deadline", "relay": "relayed"}.get(row.get("probe_source"), "not_sampled")
+            reasons: dict[str, Reason] = {"memory": "cached", "deadline": "deadline", "relay": "relayed"}
+            source = row.get("probe_source")
+            reason = reasons.get(source if isinstance(source, str) else "", "not_sampled")
         else:
             reason, observed, axes = _origin_observation(route, row, now)
     return Slot(entity_ref=route.entity_ref, route=route.route, service_id=route.service_id, access_expected=route.access_required, reason=reason, observed_at=observed, axes=axes)
