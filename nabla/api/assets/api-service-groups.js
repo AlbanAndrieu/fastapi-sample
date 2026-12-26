@@ -643,7 +643,8 @@ export async function organizeSickzRows(data, pfsenseKey, pendingRows = null) {
   const buckets = assignRows(rows, checks, topologyData);
   const ordered = [];
   for (const definition of [...GROUPS, EXTRA_GROUP]) {
-    ordered.push(...sortRows(buckets.get(definition.key) || []));
+    const groupRows = buckets.get(definition.key) || [];
+    ordered.push(...sortRows(groupRows));
   }
   reconcileChildren(list, ordered);
 }
