@@ -1,3 +1,10 @@
+## [1.98.1](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.98.0...1.98.1) (2026-12-26)
+
+
+### Bug Fixes
+
+* **operator:** preserve drill-down state and Keycloak evidence ([#662](https://github.com/AlbanAndrieu/fastapi-sample/issues/662)) ([013514a](https://github.com/AlbanAndrieu/fastapi-sample/commit/013514a4cbc7647b0797a7e7d469cb0bc46b918a))
+
 # [1.98.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.97.0...1.98.0) (2026-12-26)
 
 
