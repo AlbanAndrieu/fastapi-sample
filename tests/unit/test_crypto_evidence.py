@@ -44,7 +44,7 @@ class CryptoEvidenceTests(unittest.TestCase):
                 {"id": "compose-trivy", "scan_validated": True, "freshness": "FRESH", "findings": {"critical": 1, "high": 4}},
                 {"id": "fastapi-zap", "scan_validated": False, "freshness": "FRESH", "findings": {"critical": 0, "high": 0}},
                 {"id": "fastapi-trivy", "scan_validated": True, "freshness": "STALE", "findings": {"critical": 0, "high": 0}},
-            ]
+            ],
         )
         self.assertEqual(MODULE["project"](data, NOW)["scan_findings"], {"compose-trivy": {"critical": 1, "high": 4}})
 
