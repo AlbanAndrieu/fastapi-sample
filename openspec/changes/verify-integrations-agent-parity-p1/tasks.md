@@ -16,7 +16,8 @@
 ## PT-01/R2 — delta de conformité (25/12/2026)
 
 - [ ] 1.5 [CODE] Étendre les fixtures de parité natives et de l'extension avec HP-07/DAST indentés, H05/H17 runtime, Ready indépendante, claim par tâche/change, budget/réserve et diff docs seul pour CODE ; oracle des routes attendues et des gates exact SHA. `just test-local-first` ; pas de nouveau triage.
-- [ ] 1.6 Après disponibilité du contrat commun PT-01/R2 validé, raccorder les faits/receipts existants au protocole versionné, tester deux files et comparer natif/commun. Promouvoir la part codable lorsque la dépendance est satisfaite, ne pas recopier le routeur.
+- [ ] 1.6 Comparer les reçus natif/commun au même SHA avec les deux files et les gates natives. Contrat commun disponible depuis nabla-openclaw#150 ; qualification complète et télémétrie réelle NOT_RUN.
+  - [x] 1.6.1 [CODE] Raccord source `route --lane` vers `pass-routing/v1` (checkout épinglé, aucun fallback ni publication dans l'adaptateur). Tests hermétiques de transport, conservant start/check/report pour parité.
 - [ ] 1.7 Recevoir les passes réelles, modèle/skills/coût attestés et recette PT-01 ; conserver CLI natif, runtime NOT_RUN et aucune demande opérateur jusqu'à parité. Complète 1.1/1.3f/1.4.
 
 ## 2. Contrôle et clôture

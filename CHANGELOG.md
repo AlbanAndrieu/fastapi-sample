@@ -1,3 +1,10 @@
+# [1.98.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.97.0...1.98.0) (2026-12-26)
+
+
+### Features
+
+* **agents:** migrate to canonical PT-01/R2 routing pilot ([#663](https://github.com/AlbanAndrieu/fastapi-sample/issues/663)) ([cd9655b](https://github.com/AlbanAndrieu/fastapi-sample/commit/cd9655baf96b0dcfbfa211cd39433b35289bffdc))
+
 # [1.97.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.96.0...1.97.0) (2026-12-25)
 
 

@@ -48,8 +48,7 @@ Skills live in `.agents/skills/<name>/SKILL.md`, never override safety. Quick ro
 
 ## Pass-triage integration
 
-Use the reviewed [canonical engine](https://github.com/AlbanAndrieu/nabla-openclaw/blob/master/scripts/coder/devbox-pass-triage.py); [extension roadmap and contract](https://github.com/AlbanAndrieu/nabla-openclaw/pull/57).
-FastAPI is an extension, not a second autonomous engine. Keep checks/workflows until exact-SHA parity; no automatic fetch/install. Reviewed pilot from the isolated clone (protocol 3 and adapter installed): `pass-triage start --root "$(git rev-parse --show-toplevel)" --plugin fastapi-roadmap-v1`; same root/plugin for `check` and `report`. Preserve H05/H17 facts, CI/L1/L2/L3. Native scheduling until real parity; pilot/runtime NOT_RUN.
+OpenClaw owns [pass-routing/v1](https://github.com/AlbanAndrieu/nabla-openclaw/blob/master/openspec/changes/complete-factory-pass-triage/design.md). Read-only pilot: `python3 scripts/agent-pass-triage.py route --lane delivery` (or `maintenance`); the transport checks the reviewed OpenClaw SHA and refuses missing/drifted source without fetching or falling back. Its JSON plan is not permission to execute a model. Only the canonical executor may launch OpenHands and publish a Draft. Preserve H05/H17 facts and L1/L2/L3; native start/check/report are compatibility and parity oracles until the installed scheduler is received. See [playbook](docs/agent-execution-playbook.md#receipts-for-autonomous-passes-pt-01). No new writer or activation; runtime NOT_RUN.
 
 ## OpenSpec — périmètre DECEPTION et AISEC
 

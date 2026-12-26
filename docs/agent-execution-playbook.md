@@ -125,7 +125,20 @@ PR offers the next free task in a separate branch; a red Ready PR remains
 read-only and a dedicated delivery can select an independent task. A dedicated delivery may prepare isolated code on a known red
 master, without concealing that status or authorizing merge.
 
-The native `start --lane auto|maintenance|delivery --budget-seconds 1440`
+The PT-01/R2 opt-in plan is `python3 scripts/agent-pass-triage.py route --lane delivery`
+(or `maintenance`, `auto`). It calls the existing canonical engine with
+`start --root <clone> --lane <lane> --json`; no local choice, model, claim,
+gate, acknowledgement or publication. The transport requires a clean OpenClaw
+checkout under `PASS_ROUTING_OPENCLAW_ROOT` (default `~/w/nabla-openclaw`),
+at the reviewed `PASS_ROUTING_OPENCLAW_SHA` (default: already observed local
+`origin/master` containing merged PT-01/R2 revision
+`e4d6621c6324c4467af431ff0d3153253083b429`). No download or legacy fallback.
+For execution, the canonical OpenClaw gate alone handles worker, locks, cost,
+bundle and receipts; it enforces pilot/scheduler admission. This PR adds no
+scheduler. Gates remain `just test-local-first`, L2 and `scripts/agent-publish.sh`;
+model selection remains in OpenClaw. Missing source or access is NOT_RUN.
+
+For comparison only, the native `start --lane auto|maintenance|delivery --budget-seconds 1440`
 records a private baseline in Git's worktree metadata. Reserve the last 240 s
 for gates and reporting. `report` writes/prints `PASS_RECEIPT` (class, pass ID,
 HEAD, elapsed time, stop reason, exact-HEAD gates and count of locally tested
