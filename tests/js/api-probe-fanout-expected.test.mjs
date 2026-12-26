@@ -161,7 +161,11 @@ test("Relay provenance is labelled in the fan-out and the LAN/TCP card", () => {
 
 const { coverageGap, progressModel } = runInNewContext(
   `${source.replace(/^import[\s\S]*?;\n/gm, "").replace(/^export /gm, "")}\n({ coverageGap, progressModel })`,
-  { createDisclosureState, sanitizedPhaseTiming: () => null, sanitizedDeadlinePhaseCounts: () => null },
+  {
+    createDisclosureState,
+    sanitizedPhaseTiming: () => null,
+    sanitizedDeadlinePhaseCounts: () => null,
+  },
 );
 
 test("94% coverage has six mutually exclusive missing slots, not nine", () => {
@@ -177,7 +181,9 @@ test("94% coverage has six mutually exclusive missing slots, not nine", () => {
   assert.equal(gap.unobserved, 4);
   assert.equal(gap.rows.length, 3);
   assert.equal(gap.stale + gap.deadline + gap.unobserved, 6);
-  const model = progressModel({ probe_summary: { public: { eligible: 100, evidence: { known: 94 } } } });
+  const model = progressModel({
+    probe_summary: { public: { eligible: 100, evidence: { known: 94 } } },
+  });
   assert.equal(model.coverage, 94);
   assert.equal(model.unknown, 6);
 });

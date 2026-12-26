@@ -205,8 +205,14 @@ function coverageGap(rows, unknown) {
     const state = stateLabel(row);
     return ["stale", "deadline", "not_executed"].includes(state);
   });
-  const stale = Math.min(unknown, missing.filter((row) => stateLabel(row) === "stale").length);
-  const deadline = Math.min(unknown - stale, missing.filter((row) => stateLabel(row) === "deadline").length);
+  const stale = Math.min(
+    unknown,
+    missing.filter((row) => stateLabel(row) === "stale").length,
+  );
+  const deadline = Math.min(
+    unknown - stale,
+    missing.filter((row) => stateLabel(row) === "deadline").length,
+  );
   const unobserved = Math.max(0, unknown - stale - deadline);
   return { stale, deadline, unobserved, rows: missing };
 }
@@ -297,8 +303,18 @@ function progressBar(model) {
       `${counts.expected} expected (catalogue planned/disabled)`,
     ) +
     progressSegment(gap.stale, eligible, "stale", `${gap.stale} stale`) +
-    progressSegment(gap.deadline, eligible, "deadline", `${gap.deadline} deadline without evidence`) +
-    progressSegment(gap.unobserved, eligible, "unknown", `${gap.unobserved} not yet observed`) +
+    progressSegment(
+      gap.deadline,
+      eligible,
+      "deadline",
+      `${gap.deadline} deadline without evidence`,
+    ) +
+    progressSegment(
+      gap.unobserved,
+      eligible,
+      "unknown",
+      `${gap.unobserved} not yet observed`,
+    ) +
     "</div>"
   );
 }
