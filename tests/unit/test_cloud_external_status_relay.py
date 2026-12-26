@@ -4,13 +4,14 @@ from datetime import UTC, datetime, timedelta
 import json
 import secrets
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request, Response
 from fastapi.testclient import TestClient
 import httpx
 import pytest
 
 from nabla.api import cloud_external_status_consumer as consumer
 from nabla.api import cloud_external_status_relay as relay
+from nabla.api import health_routes
 from nabla.api.catalog_routes import CatalogRoute
 from nabla.api.public_status_relay import sign
 from nabla.route_policy import Credential, Visibility, route_policy_for
@@ -232,3 +233,27 @@ async def test_consumer_rejects_redirect_invalid_signature_and_concurrent_write(
     redis.race = True
     assert await consumer.pull_once(routes=[target], transport=valid) == "superseded"
     assert redis.raw is None
+
+
+@pytest.mark.asyncio
+async def test_wan_projection_is_owner_only_and_does_not_mutate_shared_snapshot(monkeypatch):
+    snapshot = {"catalog_revision": REVISION, "services": [{"id": "keycloak", "state": "ok"}]}
+    request = Request({"type": "http", "headers": []})
+    response = Response()
+    calls = []
+
+    async def operator_view(revision):
+        calls.append(revision)
+        return {"state": "fresh", "slots": [{"id": "keycloak", "axes": {"http": "fail"}}]}
+
+    monkeypatch.setattr(consumer, "operator_view", operator_view)
+    monkeypatch.setattr(health_routes, "owner_ui_authenticated", lambda *_args: False)
+    assert await health_routes._project_owner_cloud_wan(request, response, snapshot) is snapshot
+    assert calls == []
+    monkeypatch.setattr(health_routes, "owner_ui_authenticated", lambda *_args: True)
+    projected = await health_routes._project_owner_cloud_wan(request, response, snapshot)
+    assert calls == [REVISION]
+    assert projected["cloudExternalRelay"]["slots"][0]["axes"]["http"] == "fail"
+    assert projected["services"][0]["state"] == "ok"
+    assert "cloudExternalRelay" not in snapshot
+    assert "no-store" in response.headers["cache-control"]

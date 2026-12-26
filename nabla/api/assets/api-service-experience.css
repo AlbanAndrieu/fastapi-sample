@@ -410,8 +410,8 @@
   overflow-wrap: anywhere;
 }
 
-/* One protocol presentation: icons grouped by network, edge and service.
-   Never size this region from the telemetry column or fixed track widths. */
+/* One protocol presentation: icons grouped by network, edge and service. */
+/* Never size this region from the telemetry column or fixed track widths. */
 .health-row[data-probe-grid-ready="true"] .service-probe-path-phase {
   display: grid;
   grid-template-columns: minmax(0, 4.5rem) minmax(0, 1fr);

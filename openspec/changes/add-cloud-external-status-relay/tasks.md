@@ -14,6 +14,6 @@
 ## Reçu de développement — 26/12/2026
 
 - CODED : lecture GET sortante bornée après un POST forward réussi (zéro second ordonnanceur, aucun réveil à l'UI), Redis signé CAS et projection OWNER séparée.
-- TESTED : contrats UI Node hermétiques ; tests Python dédiés ajoutés, suite pytest locale NOT_RUN (dépendances manquantes), CI à recevoir.
+- TESTED : 192 tests UI Node et 45 tests pytest ciblés (relais, frontière OWNER, contrats UI) PASS ; Ruff check/format et Biome check des fichiers modifiés PASS ; quality gate intégrale et CI à recevoir.
 - RUNTIME_WAIT : stockage Redis TrueNAS AOF + fsync always à vérifier/recevoir (ne pas modifier le Redis partagé implicitement) ; clés distinctes, egress et images compatibles avant activation. Le flag reste désactivé.
 - Recette [OWNER] : LAN opérationnel / WAN HTTP fail, refus Access attendu, absence de slot, lot expiré, redémarrage Redis, rejeu, révision divergente et absence de nouveaux réveils. Aucun DEPLOYED ni ACCEPTED.
