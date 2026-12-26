@@ -112,13 +112,13 @@ def test_probe_dashboard_treats_protected_matrix_as_auth_flow() -> None:
 
 def test_probe_dashboard_identifies_protected_access_and_missing_slots() -> None:
     javascript = DASHBOARD.read_text(encoding="utf-8")
-    assert 'row?.cloudflare_service_token_rejected === true' in javascript
+    assert "row?.cloudflare_service_token_rejected === true" in javascript
     assert '"AUTH_FAILED"' in javascript
     assert '"ACCESS_PROTECTED"' in javascript
     assert '"ORIGIN_UNVERIFIED"' in javascript
     assert '"TIMEOUT"' in javascript
     assert '"NO_EVIDENCE"' in javascript
-    assert 'unobserved_slots' in javascript
+    assert "unobserved_slots" in javascript
     assert "Eligible without evidence" in javascript
     assert "not deadlines" in javascript
 
