@@ -10,6 +10,7 @@ import {
   resetHealthBoardRequest,
 } from "./api-health-board.js";
 import { loadHealth } from "./api-health-core.js";
+import { setCloudWanEvidence } from "./api-health-ui-probe-grid.js";
 import { decorateHttpProbeStatuses } from "./api-http-probe-status.js";
 import { installOwnerLastKnown } from "./api-owner-last-known.js";
 import {
@@ -145,6 +146,7 @@ function loadHealthBoards({
       decorateCloudflareProbeStatuses(snapshot.sickz);
       decorateLocalManagedTunnelWording(snapshot?.homelab?.cloudflare);
       decorateProbeTelemetry(snapshot);
+      setCloudWanEvidence(snapshot);
       decorateDnsStatuses(snapshot);
       decorateHttpProbeStatuses(snapshot);
       announceRefreshComplete(snapshot, { forceRefresh, includeTechnical });

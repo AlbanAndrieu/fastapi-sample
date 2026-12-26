@@ -19,8 +19,15 @@ import {
 import { isRetiredCheck, scopeClass } from "./api-retired-check.js";
 import { organizeHealthRows } from "./api-service-groups.js";
 import { expectedAnonymousAuth } from "./api-service-http-auth.js";
+import {
+  createServiceInventory,
+  healthRowsSignature,
+} from "./api-service-inventory.js";
 
 let lastHealthRowsSignature = null;
+const serviceInventory = createServiceInventory();
+let inventoryListeners = false;
+let renderGeneration = 0;
 
 const LABELS = {
   redis: "Redis",
@@ -247,49 +254,6 @@ function renderSnapshotFreshness(snapshot) {
   element.textContent = parts.join(" · ");
 }
 
-function healthRowsSignature(checks) {
-  return JSON.stringify(
-    Object.keys(checks)
-      .sort()
-      .map((key) => {
-        const check = checks[key] || {};
-        return [
-          key,
-          check.name,
-          check.display_label,
-          check.service_id,
-          check.reachable,
-          check.api_reachable,
-          check.status_confirmed,
-          check.state,
-          check.tunnel_count,
-          check.healthy_tunnels,
-          check.inactive_tunnels,
-          check.degraded_or_down_tunnels,
-          check.local_state,
-          check.dependency_state,
-          check.effective_state,
-          check.risk_state,
-          check.risk_reasons,
-          check.exposure?.state,
-          check.exposure?.risk_state,
-          check.http_status,
-          check.skipped,
-          check.warning,
-          check.error_kind,
-          check.stage,
-          check.error,
-          check.path,
-          check.host,
-          check.port,
-          check.url,
-          check.tls_trusted,
-          check.dependency_detail,
-        ];
-      }),
-  );
-}
-
 function render(data, platformMetrics = null) {
   const summaryEl = document.getElementById("health-summary");
   const summaryText = document.getElementById("health-summary-text");
@@ -328,8 +292,10 @@ function render(data, platformMetrics = null) {
           : "Required health check"
         : "Optional health check";
     const cls = classify(key, check);
-    const item = document.createElement("li");
-    item.className = `health-row${cls === "pink" ? " health-row--retired" : ""}`;
+    const item = retained || document.createElement("li");
+    item.classList.add("health-row");
+    item.classList.toggle("health-row--retired", cls === "pink");
+    item.dataset.retainedCard = String(check.retained_card === true);
     item.dataset.serviceFilterTarget = "";
     item.dataset.serviceKey = key;
     item.dataset.coreSignature = rowSignature;
@@ -351,7 +317,8 @@ function render(data, platformMetrics = null) {
     ]
       .join(" ")
       .toLowerCase();
-    item.innerHTML =
+    const freshItem = document.createElement("li");
+    freshItem.innerHTML =
       rowIcon(check, key, cls) +
       `<span class="health-row-led-wrap"><span class="health-led health-led--${cls}" title="${cls}"></span></span>` +
       '<div class="health-row-main">' +
@@ -360,6 +327,28 @@ function render(data, platformMetrics = null) {
       `<div class="health-row-detail">${escapeText(detailText(key, check))}</div></div>` +
       `<div class="health-row-tags">${tier}</div>` +
       "</div>";
+    if (retained) {
+      // Keep mounted cards, probes, drawers and telemetry: patch only the core
+      // HTML owned by this renderer, not child nodes owned by decorators.
+      const current = item.querySelector(".health-row-primary");
+      const next = freshItem.querySelector(".health-row-primary");
+      const oldLed = item.querySelector(".health-row-led-wrap");
+      const newLed = freshItem.querySelector(".health-row-led-wrap");
+      if (oldLed && newLed) oldLed.replaceWith(newLed);
+      if (current && next) {
+        for (const selector of [".health-row-name", ".health-row-detail"]) {
+          const old = current.querySelector(selector);
+          const replacement = next.querySelector(selector);
+          if (old && replacement && old.outerHTML !== replacement.outerHTML)
+            old.replaceWith(replacement);
+        }
+        for (const name of [...current.classList]) {
+          if (name.startsWith("health-row-primary--"))
+            current.classList.remove(name);
+        }
+        current.classList.add(`health-row-primary--${cls}`);
+      }
+    } else item.append(...freshItem.children);
     item.dataset.baseSearchText = item.dataset.searchText;
     return item;
   });
@@ -367,8 +356,19 @@ function render(data, platformMetrics = null) {
 }
 
 export function loadHealth() {
+  if (!inventoryListeners) {
+    inventoryListeners = true;
+    document.addEventListener("health-board-history-invalidated", () =>
+      serviceInventory.clear(),
+    );
+    document.addEventListener("owner-session-changed", (event) => {
+      if (event.detail?.authenticated !== true) serviceInventory.clear();
+    });
+  }
+  const generation = ++renderGeneration;
   return fetchHealthBoard()
     .then((snapshot) => {
+      if (generation !== renderGeneration) return;
       renderSnapshotFreshness(snapshot);
       const data = snapshot.healthz;
       if (!data) throw new Error("health snapshot is missing /healthz data");
@@ -377,9 +377,14 @@ export function loadHealth() {
       const visible = homelab
         ? includeObservedGarageChecks(merged, homelab, snapshot.state)
         : merged;
-      render(visible, snapshot.platform_metrics);
+      render(
+        serviceInventory.reconcile(visible, snapshot),
+        snapshot.platform_metrics,
+      );
     })
     .catch((error) => {
+      if (generation !== renderGeneration) return;
+      if (error?.code === "owner_session_required") serviceInventory.clear();
       showFetchError(String(error.message || error), () => {
         lastHealthRowsSignature = null;
       });

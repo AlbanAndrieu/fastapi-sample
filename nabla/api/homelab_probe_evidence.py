@@ -173,7 +173,11 @@ def merge_probe_evidence(
         target_changed = (
             scope == "internal"
             and service is not None
-            and (("host" in entry.row and entry.row["host"] != service.backend_host) or ("port" in entry.row and entry.row["port"] != service.backend_port))
+            and (
+                ("host" in entry.row and entry.row["host"] != service.backend_host)
+                or ("port" in entry.row and entry.row["port"] != service.backend_port)
+                or ("api_probe_url" in entry.row and entry.row["api_probe_url"] != service.internal_api_probe_url)
+            )
         )
         if service is None or expired or target_changed:
             del store[service_id]

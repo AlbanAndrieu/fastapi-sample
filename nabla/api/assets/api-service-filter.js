@@ -37,6 +37,7 @@ const EXPOSURE_OPTIONS = [
   ["unknown", "Policy unknown"],
   ["unobserved", "No exposure evidence"],
   ["external", "External services"],
+  ["external-hosted", "Hosted outside homelab"],
   ["internal", "Internal-only services"],
   ["cloudflare", "Cloudflare protected"],
   ["direct", "Direct / no tunnel"],
@@ -54,7 +55,9 @@ const PROBE_OPTIONS = [
   ["access", "Cloudflare Access"],
   ["service-token", "Service Token"],
   ["policy", "Exposure security policy"],
-  ["metrics", "Prometheus / metrics"],
+  ["metrics", "Metrics / exporter"],
+  ["gatus", "Gatus"],
+  ["prometheus", "Prometheus"],
 ];
 
 const PROTOCOL_SHORTCUTS = [
@@ -78,7 +81,9 @@ const LEGEND_ITEMS = [
   ["🛡️", "Access / policy"],
   ["🔑", "Service Token"],
   ["🛡️", "Exposure / ingress policy"],
-  ["📈", "Prometheus / metrics"],
+  ["📊", "Metrics / exporter"],
+  ["🩺", "Gatus"],
+  ["📈", "Prometheus"],
 ];
 
 const FILTER_URL_PARAMS = {
@@ -318,6 +323,9 @@ function exposureMatches(row) {
   if (filters.exposure === "cloudflare") {
     return row.dataset.exposureMode === "cloudflare";
   }
+  if (filters.exposure === "external-hosted") {
+    return row.dataset.exposureMode === "external-hosted";
+  }
   if (filters.exposure === "direct") {
     return row.dataset.exposureMode === "direct";
   }
@@ -421,7 +429,8 @@ function updateCollapseButton() {
     ...document.querySelectorAll("[data-service-group]:not([hidden])"),
   ];
   const anyOpen = groups.some((group) => group.open);
-  button.textContent = anyOpen ? "Collapse" : "Expand";
+  const label = anyOpen ? "Collapse" : "Expand";
+  if (button.textContent !== label) button.textContent = label;
   button.setAttribute("aria-expanded", String(anyOpen));
   button.title = anyOpen
     ? "Collapse all visible service groups"
@@ -432,7 +441,8 @@ function syncIssuesButton() {
   const button = document.getElementById("service-expand-issues");
   if (!button) return;
   const active = filters.status === "issues";
-  button.textContent = active ? "All" : "Issues";
+  const label = active ? "All" : "Issues";
+  if (button.textContent !== label) button.textContent = label;
   button.setAttribute("aria-pressed", String(active));
 }
 

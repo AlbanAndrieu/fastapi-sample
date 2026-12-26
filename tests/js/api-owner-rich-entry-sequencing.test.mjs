@@ -34,6 +34,8 @@ function boot(query, { authenticated = false, readable = false } = {}) {
       elements.set(id, {
         id,
         hidden: true,
+        open: true,
+        dataset: {},
         disabled: false,
         textContent: "",
         parentElement: {
@@ -195,7 +197,7 @@ test("safe mode always avoids OWNER module and rich dashboard", async () => {
   assert.equal(page.timers.length, 0);
 });
 
-test("public fallback stays visible until advanced board confirms refresh", async () => {
+test("public directory collapses once and remains accessible after a fresh rich board", async () => {
   const page = boot("?ui_full=1", { readable: true });
   await flush();
   assert.equal(page.element("public-services-panel").hidden, false);
@@ -215,7 +217,15 @@ test("public fallback stays visible until advanced board confirms refresh", asyn
     refreshing: false,
     serviceEvidenceCount: 3,
   });
-  assert.equal(page.element("public-services-panel").hidden, true);
+  assert.equal(page.element("public-services-panel").hidden, false);
+  assert.equal(page.element("public-services-panel").open, false);
+  page.element("public-services-panel").open = true;
+  page.emit("health-board-refreshed", {
+    state: "fresh",
+    refreshing: false,
+    serviceEvidenceCount: 3,
+  });
+  assert.equal(page.element("public-services-panel").open, true);
 });
 
 test("advanced bootstrap rejection leaves the public catalogue visible", async () => {

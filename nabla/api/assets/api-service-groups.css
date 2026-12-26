@@ -445,3 +445,22 @@
 .service-health-overview[data-historical="true"] .service-overview-card {
   border-color: #303744;
 }
+
+.public-services-panel > summary {
+  cursor: pointer;
+  font-weight: 700;
+  padding: 0.4rem 0;
+}
+.public-services-panel > summary:focus-visible {
+  outline: 2px solid #9cc7ff;
+  outline-offset: 3px;
+}
+@media (max-width: 720px) {
+  .public-services-panel > summary,
+  .public-services-heading button {
+    min-height: 44px;
+  }
+  .public-services-heading {
+    flex-wrap: wrap;
+  }
+}

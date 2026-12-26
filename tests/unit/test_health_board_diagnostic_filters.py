@@ -79,6 +79,7 @@ def test_diagnostic_filters_cover_exposure_and_probe_type() -> None:
         "Policy violation",
         "No exposure evidence",
         "External services",
+        "Hosted outside homelab",
         "Internal-only services",
         "Cloudflare protected",
         "Direct / no tunnel",
@@ -94,7 +95,9 @@ def test_diagnostic_filters_cover_exposure_and_probe_type() -> None:
         "Cloudflare Tunnel",
         "Cloudflare Access",
         "Service Token",
-        "Prometheus / metrics",
+        "Prometheus",
+        "Gatus",
+        "Metrics / exporter",
     ]:
         assert probe in javascript
 
@@ -149,7 +152,8 @@ def test_probe_tooltips_keep_diagnostic_provenance() -> None:
 def test_collapse_control_toggles_to_expand_after_groups_are_closed() -> None:
     javascript = (ASSETS / "api-service-filter.js").read_text(encoding="utf-8")
 
-    assert 'button.textContent = anyOpen ? "Collapse" : "Expand";' in javascript
+    assert 'const label = anyOpen ? "Collapse" : "Expand";' in javascript
+    assert "if (button.textContent !== label) button.textContent = label;" in javascript
     assert 'button.setAttribute("aria-expanded", String(anyOpen));' in javascript
     assert "const shouldOpen = !groups.some((group) => group.open);" in javascript
 
@@ -167,7 +171,8 @@ def test_issues_button_tracks_status_filter_and_clear_state() -> None:
     javascript = (ASSETS / "api-service-filter.js").read_text(encoding="utf-8")
 
     assert "function syncIssuesButton()" in javascript
-    assert 'button.textContent = active ? "All" : "Issues";' in javascript
+    assert 'const label = active ? "All" : "Issues";' in javascript
+    assert "if (button.textContent !== label) button.textContent = label;" in javascript
     assert 'button.setAttribute("aria-pressed", String(active));' in javascript
     assert "syncIssuesButton();" in javascript
 

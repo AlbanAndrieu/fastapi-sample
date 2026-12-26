@@ -256,9 +256,11 @@ test("a stale or empty rich board keeps the dated public fallback visible", () =
     ),
     "utf8",
   );
-  assert.ok(entry.includes("function shouldHidePublicFallback(detail)"));
+  assert.ok(entry.includes("function shouldCollapsePublicFallback(detail)"));
   assert.ok(
-    entry.includes("detailedShown ||= shouldHidePublicFallback(event.detail)"),
+    entry.includes(
+      "if (detailedShown || !shouldCollapsePublicFallback(event.detail)) return;",
+    ),
   );
   assert.ok(!entry.includes("}, { once: true });\n  // An import may resolve"));
   assert.ok(controller.includes('state: snapshot?.state || "unknown"'));
@@ -276,10 +278,10 @@ test("a stale or empty rich board keeps the dated public fallback visible", () =
     [{ state: "fresh", refreshing: false, serviceEvidenceCount: 10 }, true],
   ];
   const helper = entry.slice(
-    entry.indexOf("function shouldHidePublicFallback(detail)"),
+    entry.indexOf("function shouldCollapsePublicFallback(detail)"),
     entry.indexOf("\nfunction startRichDashboard()"),
   );
-  const predicate = runInNewContext(`${helper}\nshouldHidePublicFallback;`);
+  const predicate = runInNewContext(`${helper}\nshouldCollapsePublicFallback;`);
   for (const [detail, expected] of checks) {
     assert.equal(predicate(detail), expected);
   }
@@ -299,20 +301,20 @@ test("rich fallback never registers a second public directory controller", () =>
   assert.ok(
     entry.includes('document.addEventListener("health-board-refreshed"'),
   );
-  assert.ok(entry.includes("if (fallback) fallback.hidden = detailedShown;"));
+  assert.ok(entry.includes("fallback.open = false;"));
   assert.ok(!entry.includes("if (fallback) fallback.hidden = true"));
 });
 
-test("the directory stays hidden once a complete owner board was shown", () => {
+test("the directory collapses once and never overrides manual reopening", () => {
   const predicate = entry.slice(
-    entry.indexOf("function shouldHidePublicFallback(detail)"),
+    entry.indexOf("function shouldCollapsePublicFallback(detail)"),
     entry.indexOf("\nfunction startRichDashboard()"),
   );
   const listener = entry.slice(
     entry.indexOf("  let detailedShown = false;"),
     entry.indexOf("  // An import may resolve"),
   );
-  const panel = { hidden: false };
+  const panel = { hidden: false, open: true, dataset: {} };
   let onRefresh = null;
   const document = {
     getElementById: () => panel,
@@ -330,8 +332,11 @@ test("the directory stays hidden once a complete owner board was shown", () => {
     { state: "fresh", refreshing: false, serviceEvidenceCount: 10 },
   ]) {
     onRefresh({ detail });
-    seen.push(panel.hidden);
+    seen.push(panel.open);
+    if (seen.length === 2) panel.open = true;
   }
-  // Visible while nothing is proven, then hidden for good: no blinking.
-  assert.deepEqual(seen, [false, true, true, true, true]);
+  // Collapse once; manual reopening persists through background refresh.
+  assert.deepEqual(seen, [true, false, true, true, true]);
+  assert.equal(panel.hidden, false);
+  assert.equal(panel.dataset.richReady, "true");
 });

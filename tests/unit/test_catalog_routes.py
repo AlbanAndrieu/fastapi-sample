@@ -9,7 +9,7 @@ from pydantic import ValidationError
 
 from nabla.api import catalog_routes
 from nabla.api import site_architecture_catalog as v2
-from nabla.api.catalog_routes import routes_from_catalog, sickz_targets
+from nabla.api.catalog_routes import CatalogRoute, routes_from_catalog, sickz_targets
 from nabla.api.homelab_probe_policy import select_probe_subset
 from tests.unit.catalog_v2_fixture import catalog, entity, route, routes, service
 
@@ -248,6 +248,7 @@ def test_external_hosted_sites_from_canonical_snapshot() -> None:
         assert item.public_https_probe_url == url
         assert item.public
         assert item.cloudflare_edge is None
+        assert item.external_hosted is True
         assert not item.access_required
 
 
@@ -263,3 +264,18 @@ def test_external_environment_projection_preserves_private_intent() -> None:
         },
     }
     assert not routes_from_catalog(catalog(raw))
+
+
+def test_declared_api_probe_uses_http_backend_only() -> None:
+    service = CatalogRoute(
+        entity_ref="component:default/gatus",
+        service_id="gatus",
+        name="Gatus",
+        backend_host="172.17.0.24",
+        backend_port=8085,
+        backend_http=True,
+        probe_path="/api/v1/endpoints/statuses",
+    )
+    assert service.internal_api_probe_url == "http://172.17.0.24:8085/api/v1/endpoints/statuses"
+    assert service.model_copy(update={"backend_http": False}).internal_api_probe_url is None
+    assert service.model_copy(update={"probe_path": "/"}).internal_api_probe_url is None

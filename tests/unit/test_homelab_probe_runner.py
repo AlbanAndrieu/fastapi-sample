@@ -186,3 +186,31 @@ async def test_probe_fanout_budget_returns_partial_results(monkeypatch) -> None:
     assert results[0]["state"] == "ok"
     assert results[1]["timed_out"] is True
     assert results[1]["error_kind"] == "deadline"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("status", "content_type", "expected"),
+    [
+        (200, "application/json", "ok"),
+        (200, "text/html", "unknown"),
+        (401, "application/json", "expected"),
+        (403, "application/json", "expected"),
+        (302, "text/html", "unknown"),
+        (503, "application/json", "fail"),
+    ],
+)
+async def test_declared_api_requires_real_json_and_never_redirects(status, content_type, expected):
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.method == "GET"
+        assert request.url.path == "/api/v1/endpoints/statuses"
+        assert "authorization" not in request.headers
+        return httpx.Response(status, headers={"Content-Type": content_type, "Location": "/login"}, request=request)
+
+    result = await homelab_health.homelab_probe_runner._probe_declared_internal_api(
+        "http://gatus:8085/api/v1/endpoints/statuses",
+        timeout_seconds=1,
+        transport=httpx.MockTransport(handler),
+    )
+    assert result["api_probe_state"] == expected
+    assert result["api_http_status"] == status

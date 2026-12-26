@@ -1,14 +1,17 @@
 """Contract tests for the isolated reverse relay (no live network or credentials)."""
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 import json
 import secrets
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request, Response
 from fastapi.testclient import TestClient
+import httpx
 import pytest
 
+from nabla.api import cloud_external_status_consumer as consumer
 from nabla.api import cloud_external_status_relay as relay
+from nabla.api import health_routes
 from nabla.api.catalog_routes import CatalogRoute
 from nabla.api.public_status_relay import sign
 from nabla.route_policy import Credential, Visibility, route_policy_for
@@ -135,3 +138,122 @@ def test_cloud_read_is_cache_only_and_dedicated(monkeypatch):
     assert client.get(relay.PATH, headers=headers).status_code == 404
     policy = route_policy_for(relay.PATH, method="GET")
     assert (policy.visibility, policy.credential) == (Visibility.SERVICE, Credential.WAN_RELAY_READ)
+
+
+class FakeWanRedis:
+    def __init__(self):
+        self.raw = None
+        self.fail = False
+        self.durable = True
+        self.race = False
+
+    async def config_get(self, name):
+        return {name: ("yes" if name == "appendonly" else "always") if self.durable else "no"}
+
+    async def get(self, _key):
+        if self.fail:
+            raise OSError("private failure")
+        return self.raw
+
+    async def eval(self, _script, count, _key, mode, old, updated):
+        assert count == 1
+        if self.fail:
+            raise OSError("private failure")
+        if self.race or (mode == "missing" and self.raw is not None) or (mode == "present" and self.raw != old):
+            return 0
+        self.raw = updated
+        return 1
+
+
+@pytest.mark.asyncio
+async def test_consumer_persists_signed_watermark_rejects_replay_and_preserves_failures(monkeypatch):
+    target = route(access_required=True)
+    key, token = secrets.token_hex(32), secrets.token_hex(32)
+    redis = FakeWanRedis()
+    monkeypatch.setattr(consumer, "_credentials", lambda: (token, key))
+    monkeypatch.setattr(consumer, "_redis", lambda: redis)
+    now = datetime.now(UTC) - timedelta(seconds=2)
+    batch = relay.build_batch([target], [row(target, probe_observed_at=now.isoformat(), http_status=503, state="fail", origin_reached=True)], now=now)
+    assert batch is not None
+    raw, signature = relay.encode(batch, key)
+    requests = []
+
+    def respond(request):
+        requests.append(request)
+        assert request.url == httpx.URL("https://fastapi-sample.fastapicloud.dev" + relay.PATH)
+        assert request.headers["Authorization"] == f"Bearer {token}"
+        return httpx.Response(200, content=raw, headers={relay.HEADER: signature})
+
+    transport = httpx.MockTransport(respond)
+    assert await consumer.pull_once(routes=[target], transport=transport) == "accepted"
+    stored = redis.raw
+    assert stored and token not in stored and key not in stored
+    # Another invocation (including an app restart) recovers its watermark from Redis.
+    assert await consumer.pull_once(routes=[target], transport=transport) == "rejected_or_unavailable"
+    assert redis.raw == stored
+    view = consumer.project_batch(batch, now=now, revision=REVISION)
+    assert view["freshObserved"] == 1 and view["slots"][0]["axes"]["http"] == "fail"
+    stale = consumer.project_batch(batch, now=now + relay.TTL, revision=REVISION)
+    assert stale["state"] == "stale" and stale["freshObserved"] == 0
+    assert stale["slots"][0]["axes"]["http"] == "fail" and stale["slots"][0]["stale"] is True
+    assert consumer.project_batch(batch, now=now, revision="sha256:" + "b" * 64)["slots"] == []
+    redis.fail = True
+    assert await consumer.pull_once(routes=[target], transport=transport) == "storage_unavailable"
+    redis.fail = False
+    redis.durable = False
+    assert await consumer.pull_once(routes=[target], transport=transport) == "storage_unavailable"
+    assert len(requests) == 2 and redis.raw == stored
+
+
+@pytest.mark.asyncio
+async def test_consumer_rejects_redirect_invalid_signature_and_concurrent_write(monkeypatch):
+    target = route()
+    key, token = secrets.token_hex(32), secrets.token_hex(32)
+    redis = FakeWanRedis()
+    monkeypatch.setattr(consumer, "_credentials", lambda: (token, key))
+    monkeypatch.setattr(consumer, "_redis", lambda: redis)
+    now = datetime.now(UTC)
+    batch = relay.build_batch([target], [row(target, probe_observed_at=now.isoformat())], now=now)
+    assert batch is not None
+    raw, signature = relay.encode(batch, key)
+    calls = []
+
+    def redirect(request):
+        calls.append(request)
+        return httpx.Response(302, headers={"Location": "https://other.invalid/private"})
+
+    assert await consumer.pull_once(routes=[target], transport=httpx.MockTransport(redirect)) == "unavailable"
+    assert len(calls) == 1 and redis.raw is None
+
+    invalid = httpx.MockTransport(lambda _request: httpx.Response(200, content=raw, headers={relay.HEADER: sign(raw, secrets.token_hex(32), domain=relay.DOMAIN)}))
+    assert await consumer.pull_once(routes=[target], transport=invalid) == "rejected_or_unavailable"
+    assert redis.raw is None
+
+    valid = httpx.MockTransport(lambda _request: httpx.Response(200, content=raw, headers={relay.HEADER: signature}))
+    redis.race = True
+    assert await consumer.pull_once(routes=[target], transport=valid) == "superseded"
+    assert redis.raw is None
+
+
+@pytest.mark.asyncio
+async def test_wan_projection_is_owner_only_and_does_not_mutate_shared_snapshot(monkeypatch):
+    snapshot = {"catalog_revision": REVISION, "services": [{"id": "keycloak", "state": "ok"}]}
+    request = Request({"type": "http", "headers": []})
+    response = Response()
+    calls = []
+
+    async def operator_view(revision):
+        calls.append(revision)
+        return {"state": "fresh", "slots": [{"id": "keycloak", "axes": {"http": "fail"}}]}
+
+    monkeypatch.setattr(consumer, "operator_view", operator_view)
+    monkeypatch.setattr(health_routes, "owner_ui_authenticated", lambda *_args: False)
+    assert await health_routes._project_owner_cloud_wan(request, response, snapshot) is snapshot
+    assert calls == []
+    monkeypatch.setattr(health_routes, "owner_ui_authenticated", lambda *_args: True)
+    projected = await health_routes._project_owner_cloud_wan(request, response, snapshot)
+    assert calls == [REVISION]
+    assert projected["cloudExternalRelay"]["slots"][0]["axes"]["http"] == "fail"
+    assert projected["services"][0]["state"] == "ok"
+    assert "cloudExternalRelay" not in snapshot
+    assert "no-store" in response.headers["cache-control"]

@@ -606,7 +606,7 @@ main {
   }
 
   body.health-ui--workstation.health-ui-filter-docked
-    .service-filter--global[data-stuck="true"][data-expanded="true"] {
+    .service-filter--global[data-expanded="true"] {
     max-height: none;
   }
 

@@ -132,6 +132,8 @@ function computeOverall(data) {
 }
 
 function exposureTags(check) {
+  if (check.external_hosted === true)
+    return "Externally hosted · homelab Tunnel/Access not applicable";
   if (!check.policy_status) {
     return check.alias_results
       ? "Equivalent URLs (any alias reachable fails the legacy check)"
@@ -293,16 +295,18 @@ function showFetchError(message) {
   const summaryLed = document.getElementById("sickz-summary-led");
   const errEl = document.getElementById("sickz-fetch-error");
   const wrapPf = document.getElementById("sickz-pfsense-wrap");
-  if (wrapPf) {
-    wrapPf.hidden = true;
-    wrapPf.innerHTML = "";
-  }
-  document.getElementById("sickz-checks").innerHTML = "";
   const restricted =
     message.includes("Owner diagnostics require sign-in") ||
     message.includes("Owner diagnostics session unavailable") ||
     message.includes("Detailed diagnostics access unavailable") ||
     message.includes("Detailed diagnostics are unavailable");
+  if (restricted) {
+    if (wrapPf) {
+      wrapPf.hidden = true;
+      wrapPf.innerHTML = "";
+    }
+    document.getElementById("sickz-checks").innerHTML = "";
+  }
   summaryEl.className = restricted
     ? "health-summary health-summary--neutral"
     : "health-summary health-summary--red";
@@ -311,7 +315,7 @@ function showFetchError(message) {
     : "health-led health-led--red";
   summaryText.textContent = restricted
     ? "Exposure evidence is currently unavailable; access or backend configuration may have changed."
-    : "Could not load /sickz.";
+    : "Refresh unavailable; displayed exposure evidence is historical.";
   errEl.hidden = false;
   errEl.textContent = message;
 }

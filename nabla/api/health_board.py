@@ -464,8 +464,10 @@ async def build_health_board_snapshot(request: Request) -> dict[str, Any]:
         internal_probe_comparison,
     )
     sickz = await build_sickz_snapshot(request)
+    revisions = {route.catalog_revision for route in services}
     return {
         "schema_version": 1,
+        "catalog_revision": next(iter(revisions)) if len(revisions) == 1 else None,
         "generated_at": _utc_now(),
         "runtime": runtime,
         "healthz": healthz,

@@ -24,7 +24,13 @@ export function showFetchError(message, resetRowsSignature) {
   const pending = message.includes("Health board still computing");
   const listEl = document.getElementById("health-checks");
   // Stale-while-revalidate : un board en calcul garde les dernières lignes affichées.
-  const keepRows = pending && listEl.childElementCount > 0;
+  const keepRows =
+    !restricted &&
+    Boolean(
+      document.querySelector(
+        "#health-services-groups [data-service-key], #health-checks [data-service-key]",
+      ),
+    );
   if (!keepRows) {
     resetRowsSignature();
     listEl.innerHTML = "";
@@ -40,7 +46,7 @@ export function showFetchError(message, resetRowsSignature) {
   document.getElementById("health-summary-led").className =
     `health-led health-led--${led}`;
   document.getElementById("health-summary-text").textContent = keepRows
-    ? "Showing the last loaded evidence; the health board is refreshing."
+    ? "Showing the last loaded evidence; current refresh is unavailable (historical)."
     : text;
   // Un visiteur anonyme ou un board en calcul n'est pas une panne applicative.
   const errEl = document.getElementById("health-fetch-error");

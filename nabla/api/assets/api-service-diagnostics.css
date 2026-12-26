@@ -18,16 +18,10 @@
 
 /* Déplié et collé : au plus 60 % de l'écran, et le défilement se propage à la page.
   Plein écran avec overscroll-behavior: contain, il piégeait la molette et masquait la page. */
-.service-filter--global[data-stuck="true"][data-expanded="true"] {
+.service-filter--global[data-expanded="true"] {
   max-height: 60dvh;
   overflow: auto;
   overscroll-behavior: auto;
-}
-
-.service-filter-sticky-sentinel {
-  width: 100%;
-  height: 1px;
-  pointer-events: none;
 }
 
 .service-filter-global-heading {
@@ -467,8 +461,8 @@
   }
 
   /* Mobile : un peu plus haut, mais la page reste visible et défilable. */
-  .service-filter--global[data-stuck="true"][data-expanded="true"] {
-    max-height: 70dvh;
+  .service-filter--global[data-expanded="true"] {
+    max-height: 48dvh;
   }
 
   .service-filter-global-heading {

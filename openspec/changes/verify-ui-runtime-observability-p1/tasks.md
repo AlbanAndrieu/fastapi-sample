@@ -43,3 +43,21 @@ Les changements de code déjà fusionnés n'ont pas à être réimplémentés.
 - [x] [CODE] Lire l'historique Redis OWNER même lorsque la collecte est partielle ; montrer les états LAN/WAN historiques sans les promouvoir en preuves vivantes ni persister de données OWNER sur le navigateur.
 - [ ] **RUNTIME_WAIT (LAN/OWNER)** Vérifier l'éventuel objet Access/Tunnel résiduel LiteLLM côté Cloudflare (hostname exact et origine), la présence des deux sites avec q=Alban, les régressions mobile/desktop et le rafraîchissement/purge.
 - [ ] Mesurer cold/warm/revisit (p50/p95 du premier verdict et de la couverture), et étendre si nécessaire la projection Redis aux preuves minimales par protocole avec révision, TTL et portée OWNER ; jamais de télémétrie privée dans localStorage.
+
+
+## Correctifs OWNER du 26/12/2026 (CODED / TESTED UI hermétique)
+
+- [x] Conserver le répertoire public dans un panneau replié après la première observation détaillée réelle ; une réouverture manuelle survit aux rafraîchissements.
+- [x] Supprimer le changement de densité du filtre déclenché par le scroll, utiliser le choix explicite et un défaut compact sur mobile.
+- [x] Une seule projection des sondes par phase Network / Edge / Service : icônes + état, liens HTTP/API/Cloudflare/Gatus/Prometheus/politique lorsqu'une destination sûre est disponible, toutes les colonnes sur la largeur de la carte.
+- [ ] RUNTIME_WAIT : valider session Keycloak réelle, défilement/veille sur téléphone et première peinture cache froid/chaud sur le SHA déployé. Aucun accès LAN/OWNER dans cette passe.
+
+
+## Inventaire stable et applicabilité des sondes — 26/12/2026
+
+- [x] Conserver les identifiants de routes du catalogue entre échantillons partiels, les nœuds DOM et l'ordre indépendant de la sévérité ; remplacer l'inventaire à la nouvelle révision fraîche.
+- [x] Conserver le dernier verdict pendant 180 secondes avec marqueur historique ; expirer vers Unknown, garder la carte ; invalider explicitement ou à la perte de session. Pas de stockage navigateur privé supplémentaire.
+- [x] Différencier hébergement externe Vercel et ingress direct homelab ; afficher Tunnel/Access/Token N/A hors homelab sauf dérive observée.
+- [x] Distinguer preuves API HTTP, Redis natif, S3 authentifié, TCP et TLS. GET borné uniquement pour un chemin API déclaré ; pas de déduction de succès depuis un port ouvert.
+- [x] Audit de couverture statique des 102 routes : [rapport](../../../docs/catalog-probe-coverage-20261226.md).
+- [ ] **RUNTIME_WAIT** : comparer trois refreshs OWNER consécutifs, vérifier Redis/Garage/Gatus, HTTP/TLS Vercel, et les cibles Gatus/Prometheus non échantillonnées ; mesurer les latences cache. Aucun changement de runtime ni activation de relais.

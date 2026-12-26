@@ -282,6 +282,32 @@ async def probe_public_service(
     return result
 
 
+async def _probe_declared_internal_api(url: str, *, timeout_seconds: float, transport: httpx.AsyncBaseTransport | None = None) -> dict[str, Any]:
+    """One bounded read-only GET, no redirects, credentials or body retention."""
+    result: dict[str, Any] = {"api_probe_url": url, "api_probe_state": "unknown"}
+    try:
+        async with (
+            asyncio.timeout(timeout_seconds),
+            httpx.AsyncClient(
+                timeout=timeout_seconds,
+                follow_redirects=False,
+                trust_env=False,
+                transport=transport,
+            ) as client,
+            client.stream("GET", url, headers={"Accept": "application/json"}) as response,
+        ):
+            status = response.status_code
+            result["api_http_status"] = status
+            # A login HTML page with status 200 is not functional API evidence.
+            content_type = response.headers.get("content-type", "").lower()
+            json_response = "application/json" in content_type or "+json" in content_type
+            result["api_probe_state"] = "ok" if 200 <= status < 300 and json_response else "expected" if status in {401, 403} else "fail" if status >= 500 else "unknown"
+    except (TimeoutError, httpx.HTTPError, OSError):
+        # A TCP pass is still valid; no invented API verdict on budget expiry.
+        result["api_probe_state"] = "unknown"
+    return result
+
+
 async def probe_internal_service(
     semaphore: asyncio.Semaphore,
     service: CatalogRoute,
@@ -320,5 +346,13 @@ async def probe_internal_service(
             "state": "fail",
             "error": short_error(exc),
         }
+    if result["reachable"] and (api_url := service.internal_api_probe_url):
+        remaining = timeout_seconds - (time.perf_counter() - started)
+        if remaining > 0:
+            try:
+                async with asyncio.timeout(remaining), semaphore:
+                    result.update(await _probe_declared_internal_api(api_url, timeout_seconds=remaining))
+            except TimeoutError:
+                result.update(api_probe_url=api_url, api_probe_state="unknown")
     result["latency_ms"] = elapsed_ms(started)
     return result

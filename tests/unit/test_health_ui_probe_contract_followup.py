@@ -24,21 +24,24 @@ PROBE_KINDS = (
     "api",
     "websocket",
     "metrics",
+    "gatus",
+    "prometheus",
     "policy",
 )
 
 
-def test_probe_grid_pins_one_canonical_column_per_evidence_kind() -> None:
+def test_probe_grid_has_one_canonical_cell_per_evidence_kind() -> None:
     source = (ASSETS / "api-health-ui-probe-grid.js").read_text(encoding="utf-8")
 
     positions = [source.index(f'["{kind}",') for kind in PROBE_KINDS]
     assert positions == sorted(positions)
     assert "export const PROBE_COLUMNS" in source
-    assert "cell.dataset.probeColumn" in source
-    assert "cell.style.gridColumn" in source
-    # #370 exposes the grid as a list; aria-colcount is invalid on role=list.
-    assert 'grid.setAttribute("role", "list")' in source
-    assert 'cell.setAttribute("role", "listitem")' in source
+    assert "replacement.dataset.probeColumnKind = kind" in source
+    assert "replacement.dataset.probeGridCopy" in source
+    assert 'grid.setAttribute("role", "group")' in source
+    assert "cell.replaceWith(replacement)" in source
+    assert "renderProbePath(visuals, row, sources)" in source
+    assert "grid.replaceChildren(fragment)" not in source
     assert 'return "neutral"' in source
 
 

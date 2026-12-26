@@ -95,6 +95,8 @@ def _access_by_hostname(
 
 
 def _declared_edge_mode(service: CatalogRoute) -> str:
+    if service.external_hosted:
+        return "external-hosted"
     if service.cloudflare_edge is True:
         return "cloudflare"
     if service.cloudflare_edge is False:
@@ -380,6 +382,19 @@ def _service_exposure(
             "reasons": private_exposure,
             "risk_state": "at_risk" if private_exposure else "none",
             "risk_reasons": private_exposure,
+            "declared": declared,
+            "observed": observed,
+        }
+
+    if service.external_hosted:
+        # A CDN/proxy is not a homelab Tunnel. Only a genuinely observed
+        # matching Tunnel is drift; missing Tunnel/Access is by design.
+        reasons = ["Unexpected homelab Tunnel for externally hosted service"] if tunnel else []
+        return {
+            "state": "mismatch" if reasons else "not_applicable",
+            "reasons": reasons,
+            "risk_state": "at_risk" if reasons else "none",
+            "risk_reasons": reasons,
             "declared": declared,
             "observed": observed,
         }

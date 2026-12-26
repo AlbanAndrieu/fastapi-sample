@@ -47,10 +47,12 @@ def test_readonly_public_directory_stays_visible_until_detailed_snapshot_arrives
     bootstrap = read("api-health.js")
     fallback = read("api-health-visibility.js")
     assert "if (!authenticated) await visibility.installReadOnlyPublicFallback();" in bootstrap
-    assert 'document.addEventListener("health-board-refreshed"' in fallback
+    entry = read("api-health-entry.js")
+    assert 'document.addEventListener("health-board-refreshed"' in entry
     assert "ownerAuthenticated: false" in fallback
-    assert "detailedReady = true" in fallback
-    assert "fallback.hidden = true" in fallback
+    assert "detailedShown = true" in entry
+    assert "fallback.open = false" in entry
+    assert "fallback.hidden = true" not in fallback
 
 
 def test_optional_lan_data_is_lazy_and_tickers_do_not_rewrite_all_rows_each_second():

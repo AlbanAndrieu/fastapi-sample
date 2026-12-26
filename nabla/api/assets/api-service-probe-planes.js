@@ -45,13 +45,15 @@ function checkMatchesRow(check, row) {
   const ids = [check.id, check.service_id, check.serviceId]
     .map(normalize)
     .filter(Boolean);
-  if (key && ids.includes(key)) return true;
+  if (ids.length) return Boolean(key && ids.includes(key));
   const names = [check.name, check.display_label]
     .map(normalize)
     .filter(Boolean);
   if (name && names.includes(name)) return true;
 
   const rowHost = hostOf(row.dataset.serviceUrl);
+  if (!rowHost || /^\d+\.\d+\.\d+\.\d+$/.test(rowHost) || rowHost.includes(":"))
+    return false;
   const aliases = Array.isArray(check.aliases_probed)
     ? check.aliases_probed
     : [];
@@ -62,10 +64,24 @@ function checkMatchesRow(check, row) {
 }
 
 function findCheck(collection, row) {
-  return (
-    collectionValues(collection).find((check) => checkMatchesRow(check, row)) ||
-    null
+  const values = collectionValues(collection);
+  const canonical = (value) =>
+    normalize(value)
+      .replace(/^albandrieu_/, "")
+      .replaceAll("_", "-");
+  const ids = new Set(
+    [row.dataset.serviceKey, row.dataset.topologyId?.split("/").at(-1)]
+      .filter(Boolean)
+      .map(canonical),
   );
+  const exact = values.find((check) =>
+    [check?.id, check?.service_id, check?.serviceId]
+      .filter(Boolean)
+      .some((id) => ids.has(canonical(id))),
+  );
+  if (exact) return exact;
+  const matches = values.filter((check) => checkMatchesRow(check, row));
+  return matches.length === 1 ? matches[0] : null;
 }
 
 function exposureForRow(snapshot, row) {
@@ -240,6 +256,13 @@ function decoratePublicEvidence(strip, check, url) {
     ensureProbe(strip, "http", "🌐", "HTTP");
   }
 
+  // Do not overwrite a TLS verdict already emitted by service diagnostics.
+  if (
+    strip.querySelector(
+      '[data-probe-kind="tls"]:not([data-probe-placeholder="true"])',
+    )
+  )
+    return;
   const tls = ensureProbe(strip, "tls", "🔒", "TLS");
   const tlsTone =
     check.tls_trusted === true
@@ -258,8 +281,20 @@ function decoratePublicEvidence(strip, check, url) {
   tls.setAttribute("aria-label", tlsDetail);
 }
 
-function decorateCloudflare(strip, summary, exposure, hostname) {
+function decorateCloudflare(
+  strip,
+  summary,
+  exposure,
+  hostname,
+  externalHosted,
+) {
   const matchedRoute = cloudflareRoute(summary, hostname);
+  if (
+    externalHosted &&
+    !matchedRoute &&
+    exposure?.cloudflare_tunnel_observed !== true
+  )
+    return;
   const tunnelState =
     matchedRoute?.tunnel?.status ||
     exposure?.cloudflare_tunnel_status ||
@@ -522,6 +557,8 @@ function decorateRow(row, snapshot) {
     snapshot?.homelab?.cloudflare,
     exposure,
     hostname,
+    row.dataset.exposureMode === "external-hosted" ||
+      findCheck(snapshot?.homelab?.services, row)?.external_hosted === true,
   );
   cleanLegacyText(row, exposure);
 

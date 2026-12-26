@@ -686,5 +686,15 @@ async def run_wake_slots(app: Any) -> None:
                 result = f"error_{type(exc).__name__}"
             logger.info("public_status_relay_wake", result=result, attempt=attempt)
             if result == "sent":
+                # Reverse WAN read shares the existing authorized wake window.
+                # It never creates a second scheduler or retries a Cloud wake.
+                from nabla.api.cloud_external_status_consumer import pull_once
+
+                try:
+                    wan_result = await pull_once()
+                except Exception as exc:
+                    wan_result = f"error_{type(exc).__name__}"
+                if wan_result != "disabled":
+                    logger.info("cloud_external_status_relay_pull", result=wan_result)
                 break
             await asyncio.sleep(_MIN_GAP)

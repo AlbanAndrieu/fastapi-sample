@@ -92,7 +92,7 @@ function showUnavailable(message) {
 }
 
 // Do not hide the last-known public view for a pending or empty OWNER board.
-function shouldHidePublicFallback(detail) {
+function shouldCollapsePublicFallback(detail) {
   return (
     detail?.state === "fresh" &&
     detail?.refreshing === false &&
@@ -113,15 +113,17 @@ function startRichDashboard() {
       button.disabled = false;
     });
   }
-  // Keep the public directory visible until a complete health-board
-  // refresh is observed. Import success alone is not an operational result.
-  // Then keep it hidden: re-showing it on each background or stale refresh
-  // made the directory blink (owner, 28/11); the rich board shows its own age.
+  // Keep the independent public directory accessible. Collapse it once the
+  // detailed board has actual evidence; subsequently respect manual toggles.
   let detailedShown = false;
   document.addEventListener("health-board-refreshed", (event) => {
+    if (detailedShown || !shouldCollapsePublicFallback(event.detail)) return;
+    detailedShown = true;
     const fallback = document.getElementById("public-services-panel");
-    detailedShown ||= shouldHidePublicFallback(event.detail);
-    if (fallback) fallback.hidden = detailedShown;
+    if (fallback) {
+      fallback.open = false;
+      fallback.dataset.richReady = "true";
+    }
   });
   // An import may resolve even if the asynchronous dashboard bootstrap fails.
   // Never expose the rejected error or hide the public fallback.
