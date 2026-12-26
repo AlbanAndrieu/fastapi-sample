@@ -48,6 +48,21 @@ class CryptoEvidenceTests(unittest.TestCase):
         )
         self.assertEqual(MODULE["project"](data, NOW)["scan_findings"], {"compose-trivy": {"critical": 1, "high": 4}})
 
+    def test_indexed_counts_require_fresh_verification_separate_from_scan(self):
+        data = source()
+        row = {
+            "id": "compose-trivy",
+            "scan_validated": False,
+            "freshness": "FRESH",
+            "findings": {"critical": 1, "high": 4},
+            "findings_verified": True,
+            "findings_observed_at": NOW.isoformat(),
+        }
+        data["controls"].append(row)
+        self.assertEqual(MODULE["project"](data, NOW)["scan_findings"], {"compose-trivy": {"critical": 1, "high": 4}})
+        row["findings_observed_at"] = (NOW - timedelta(hours=25)).isoformat()
+        self.assertEqual(MODULE["project"](data, NOW)["scan_findings"], {})
+
     def test_stale_and_duplicate_rejected(self):
         self.assertEqual(MODULE["project"](source(), NOW + timedelta(days=2))["status"], "STALE_OR_MISSING_REPORT")
         data = source()

@@ -200,11 +200,11 @@ function render(panel, data) {
         count >= 0;
       const cell = item(row, confirmed ? String(count) : "—", "td");
       cell.title = confirmed
-        ? "Validated aggregate report"
-        : "No fresh validated finding count";
+        ? "Fresh verified aggregate (indexed findings, not scan completeness)"
+        : "No fresh verified indexed finding count";
     }
   }
-  item(body, "— = no validated finding count (not zero).", "p");
+  item(body, "— = no verified finding count (not zero).", "p");
 
   if (evidence.status !== "REPORT_AVAILABLE") return;
   item(body, `Observed UTC: ${evidence.observedAt || "unverified"}`, "p");

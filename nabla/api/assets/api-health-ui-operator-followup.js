@@ -5,7 +5,6 @@ const CLOUDFLARE_ICON =
   "https://cdn.jsdelivr.net/gh/selfhst/icons@main/svg/cloudflare.svg";
 
 let latestSnapshot = null;
-const catalogPromise = null;
 let runtimeDiagnosticsState = null;
 let scheduled = false;
 
