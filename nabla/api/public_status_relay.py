@@ -167,8 +167,8 @@ def _secret() -> str:
     return value if isinstance(value, str) and len(value) >= 32 else ""
 
 
-def sign(raw: bytes, secret: str) -> str:
-    return "sha256=" + hmac.new(secret.encode(), _DOMAIN + raw, hashlib.sha256).hexdigest()
+def sign(raw: bytes, secret: str, *, domain: bytes = _DOMAIN) -> str:
+    return "sha256=" + hmac.new(secret.encode(), domain + raw, hashlib.sha256).hexdigest()
 
 
 def _iso(value: datetime) -> str:

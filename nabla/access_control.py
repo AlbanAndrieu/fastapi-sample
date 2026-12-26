@@ -177,8 +177,8 @@ async def _policy_without_static_key(
                 headers=_DENY_HEADERS,
             )
         return await call_next(request)
-    if policy.credential in {Credential.GITHUB_WEBHOOK, Credential.FEDERATION_HMAC}:
-        # The exact POST handler verifies the signature over bounded raw bytes.
+    if policy.credential in {Credential.GITHUB_WEBHOOK, Credential.FEDERATION_HMAC, Credential.WAN_RELAY_READ}:
+        # Exact federation/webhook handlers verify their dedicated credentials.
         return await call_next(request)
     if policy.credential is Credential.ACCESS_JWT:
         denied = await _authorize_owner(request, settings)

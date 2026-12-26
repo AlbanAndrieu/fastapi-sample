@@ -9,7 +9,7 @@ node = "24"
 go = "1.25.5"
 ruby = "3.4.7"
 kube-score = "1.20.0"
-ruff = "latest"
+ruff = "0.17.7"
 just = "latest"
 betterleaks = "1.9.0"
 shellcheck = "0.11.0"
@@ -25,7 +25,7 @@ sops = "latest"
 # azure-cli) also runs this uv and requires >= 0.12.10.
 uv = "0.12.22"
 # Git hook runner; keep in step with uv.lock and the CI installs in .github/workflows.
-prek = "0.5.10"
+prek = "0.6.1"
 docker-compose = "latest"
 
 [settings]

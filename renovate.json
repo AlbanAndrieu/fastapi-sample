@@ -10,8 +10,8 @@
     "group:recommended"
   ],
   "timezone": "Europe/Paris",
-  "prConcurrentLimit": 2,
-  "branchConcurrentLimit": 2,
+  "prConcurrentLimit": 4,
+  "branchConcurrentLimit": 4,
   "rebaseWhen": "conflicted",
   "minimumReleaseAge": "7 days",
   "customManagers": [
@@ -23,6 +23,15 @@
         "#\\s*renovate:\\s*(datasource=(?<datasource>.*?) )?depName=(?<depName>.*?)( versioning=(?<versioning>.*?))?\\s*\\w*:\\s*(?<currentValue>.*)\\s"
       ],
       "versioningTemplate": "{{#if versioning}}{{{versioning}}}{{else}}semver{{/if}}"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^(?:biome\\.json)$/"],
+      "matchStrings": [
+        "https://biomejs\\.dev/schemas/(?<currentValue>[^/]+)/schema\\.json"
+      ],
+      "depNameTemplate": "@biomejs/biome",
+      "datasourceTemplate": "npm"
     }
   ],
   "customDatasources": {
@@ -75,7 +84,7 @@
       "matchDatasources": ["docker"],
       "matchUpdateTypes": ["minor", "patch", "digest", "pinDigest"],
       "groupName": "Docker images",
-      "schedule": ["* 0-8 * * 1"],
+      "schedule": ["* 0-8 * * 1,3,5"],
       "automerge": true
     },
     {
@@ -99,6 +108,21 @@
       "matchPackageNames": ["ajv"],
       "matchCurrentValue": "/^\\^6\\./",
       "enabled": false
+    },
+    {
+      "description": "Keep the CI and local formatter toolchain in one reviewed update; check_quality_toolchain.py rejects version drift",
+      "matchPackageNames": [
+        "ruff",
+        "prek",
+        "astral-sh/ruff-pre-commit",
+        "@biomejs/biome",
+        "biomejs/pre-commit"
+      ],
+      "groupName": "Quality toolchain",
+      "groupSlug": "quality-toolchain",
+      "schedule": ["* 0-8 * * 1,3,5"],
+      "automerge": false,
+      "dependencyDashboardApproval": true
     }
   ],
   "lockFileMaintenance": {
@@ -112,8 +136,8 @@
   "minimumReleaseAgeBehaviour": "timestamp-optional",
   "internalChecksFilter": "strict",
   "automerge": false,
-  "prHourlyLimit": 1,
-  "commitHourlyLimit": 1,
+  "prHourlyLimit": 2,
+  "commitHourlyLimit": 2,
   "rebaseLabel": "rebase",
   "osvVulnerabilityAlerts": false,
   "vulnerabilityAlerts": {

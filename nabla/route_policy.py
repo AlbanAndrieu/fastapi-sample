@@ -23,6 +23,7 @@ class Credential(StrEnum):
     ACCESS_JWT = "access_jwt"
     GITHUB_WEBHOOK = "github_webhook"
     FEDERATION_HMAC = "federation_hmac"
+    WAN_RELAY_READ = "wan_relay_read"
 
 
 @dataclass(frozen=True, slots=True)
@@ -161,11 +162,18 @@ _SESSION_ROUTES = frozenset(
 )
 
 
+_MACHINE_ROUTES = {
+    ("/webhooks/github", "POST"): RoutePolicy(Visibility.SERVICE, Credential.GITHUB_WEBHOOK),
+    ("/federation/services", "POST"): RoutePolicy(Visibility.SERVICE, Credential.FEDERATION_HMAC),
+    ("/federation/rss", "POST"): RoutePolicy(Visibility.SERVICE, Credential.FEDERATION_HMAC),
+    ("/federation/cloud-external-status", "GET"): RoutePolicy(Visibility.SERVICE, Credential.WAN_RELAY_READ),
+}
+
+
 def _http_route_policy(path: str, method: str) -> RoutePolicy:
-    if path == "/webhooks/github" and method == "POST":
-        return RoutePolicy(Visibility.SERVICE, Credential.GITHUB_WEBHOOK)
-    if path in {"/federation/services", "/federation/rss"} and method == "POST":
-        return RoutePolicy(Visibility.SERVICE, Credential.FEDERATION_HMAC)
+    machine = _MACHINE_ROUTES.get((path, method))
+    if machine is not None:
+        return machine
     if path == "/metrics" and method in _READ_METHODS:
         return METRICS
     if (path, method) in _SESSION_ROUTES:

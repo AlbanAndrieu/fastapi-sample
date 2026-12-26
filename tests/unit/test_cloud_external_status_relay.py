@@ -1,0 +1,131 @@
+"""Contract tests for the isolated reverse relay (no live network or credentials)."""
+
+from datetime import UTC, datetime
+import json
+import secrets
+
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+import pytest
+
+from nabla.api import cloud_external_status_relay as relay
+from nabla.api.catalog_routes import CatalogRoute
+from nabla.api.public_status_relay import sign
+from nabla.route_policy import Credential, Visibility, route_policy_for
+
+NOW = datetime(2026, 12, 26, 10, tzinfo=UTC)
+REVISION = "sha256:" + "a" * 64
+
+
+def route(name: str = "keycloak", **kwargs) -> CatalogRoute:
+    return CatalogRoute(
+        entity_ref=f"component:default/{name}", service_id=name, name=name, hostnames=(f"{name}.example.org",), visibility="public", catalog_revision=REVISION, **kwargs
+    )
+
+
+def row(target: CatalogRoute, **updates) -> dict:
+    return {
+        "id": target.service_id,
+        "url": target.public_https_probe_url,
+        "probe_observed_at": NOW.isoformat(),
+        "probe_source": "origin",
+        "probe_stale": False,
+        "dns_state": "ok",
+        "dns_resolved": ["1.1.1.1"],
+        "tls_trusted": True,
+        "http_status": 200,
+        "state": "ok",
+        "error": "must not leave Cloud",
+        **updates,
+    }
+
+
+def test_projection_has_every_public_slot_and_no_private_or_relayed_evidence():
+    keycloak = route(access_required=True)
+    private = route("private").model_copy(update={"visibility": "lan"})
+    relay_only = route("storage")
+    blocked = route("blocked")
+    missing = route("missing")
+    tasks = [keycloak, private, relay_only, blocked, missing]
+    batch = relay.build_batch(
+        tasks,
+        [
+            row(keycloak, cloudflare_access_signal=True, cloudflare_service_token_rejected=True, origin_reached=False),
+            row(private),
+            row(relay_only, probe_source="relay"),
+            row(blocked, dns_resolved=["172.17.0.24"]),
+        ],
+        now=NOW,
+    )
+    assert batch is not None
+    assert (batch.eligible, batch.observed) == (4, 1)
+    assert [slot.reason for slot in batch.slots] == ["observed", "relayed", "blocked", "not_sampled"]
+    axes = batch.slots[0].axes
+    assert (axes.dns, axes.tls, axes.access, axes.token, axes.http) == ("pass", "pass", "denied", "fail", "not_run")
+    assert axes.tunnel == axes.policy == "unknown"
+    raw, signature = relay.encode(batch, secrets.token_hex(32))
+    assert signature.startswith("sha256=")
+    for forbidden in (b"example.org", b"172.17.0.24", b"1.1.1.1", b"must not leave Cloud", b"component:default/private"):
+        assert forbidden not in raw
+
+
+def test_signature_revision_expiry_replay_and_strict_schema():
+    target = route()
+    key = secrets.token_hex(32)
+    batch = relay.build_batch([target], [row(target)], now=NOW)
+    assert batch is not None
+    raw, signature = relay.encode(batch, key)
+    assert relay.verify_batch(raw, signature, key, routes=[target], now=NOW) == batch
+    for wrong_signature in (sign(raw, key), sign(raw, secrets.token_hex(32), domain=relay.DOMAIN)):
+        with pytest.raises(ValueError):
+            relay.verify_batch(raw, wrong_signature, key, routes=[target], now=NOW)
+    with pytest.raises(ValueError):
+        relay.verify_batch(raw, signature, key, routes=[target], now=NOW + relay.TTL)
+    with pytest.raises(ValueError):
+        relay.verify_batch(raw, signature, key, routes=[target], now=NOW, previous=batch)
+    with pytest.raises(ValueError):
+        relay.verify_batch(raw, signature, key, routes=[target.model_copy(update={"catalog_revision": "sha256:" + "b" * 64})], now=NOW)
+    data = json.loads(raw)
+    for invalid in ({**data, "audience": "cloud"}, {**data, "slots": data["slots"] * 2}, {**data, "secret": "not allowed"}):
+        tampered = json.dumps(invalid).encode()
+        with pytest.raises(ValueError):
+            relay.verify_batch(tampered, sign(tampered, key, domain=relay.DOMAIN), key, routes=[target], now=NOW)
+
+
+def test_no_fresh_or_unverified_catalog_batch():
+    target = route()
+    assert relay.build_batch([target], [row(target, probe_source="memory")], now=NOW) is None
+    assert relay.build_batch([target], [row(target), row(target)], now=NOW) is None
+    assert relay.build_batch([target.model_copy(update={"catalog_revision": None})], [row(target)], now=NOW) is None
+    assert relay.build_batch([target], [row(target, probe_observed_at=(NOW - relay.TTL).isoformat())], now=NOW) is None
+
+
+def test_cloud_read_is_cache_only_and_dedicated(monkeypatch):
+    app = FastAPI()
+    relay.register_routes(app)
+    client = TestClient(app)
+    monkeypatch.delenv("CLOUD_EXTERNAL_STATUS_RELAY_ENABLED", raising=False)
+    assert client.get(relay.PATH).status_code == 404
+    monkeypatch.setenv("CLOUD_EXTERNAL_STATUS_RELAY_ENABLED", "true")
+    monkeypatch.setattr(relay, "fastapi_cloud_runtime_detected", lambda: True)
+    monkeypatch.setattr(relay, "homelab_runtime_detected", lambda: False)
+    bearer, key = secrets.token_hex(32), secrets.token_hex(32)
+    monkeypatch.setenv("CLOUD_EXTERNAL_RELAY_READ_TOKEN", bearer)
+    monkeypatch.setenv("CLOUD_EXTERNAL_RELAY_SIGNING_KEY", key)
+    monkeypatch.setattr(relay, "_cache", {})
+    headers = {"Authorization": f"Bearer {bearer}"}
+    assert client.get(relay.PATH).status_code == 401
+    assert client.get(relay.PATH, headers=headers).status_code == 503
+    target = route()
+    now = datetime.now(UTC)
+    relay.capture([target], [row(target, probe_observed_at=now.isoformat())], checked_at=now.isoformat())
+    response = client.get(relay.PATH, headers=headers)
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "no-store"
+    verified = relay.verify_batch(response.content, response.headers[relay.HEADER], key, routes=[target], now=now)
+    assert verified.observed_at == now
+    assert client.get(relay.PATH, headers=headers).content == response.content
+    monkeypatch.setattr(relay, "homelab_runtime_detected", lambda: True)
+    assert client.get(relay.PATH, headers=headers).status_code == 404
+    policy = route_policy_for(relay.PATH, method="GET")
+    assert (policy.visibility, policy.credential) == (Visibility.SERVICE, Credential.WAN_RELAY_READ)

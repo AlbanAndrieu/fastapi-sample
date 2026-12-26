@@ -95,7 +95,8 @@ jobs:
       - name: Create minimal quality environment
         run: |
           uv venv --python "${PYTHON_VERSION}"
-          uv pip install --python .venv/bin/python prek==0.5.10
+          python scripts/check_quality_toolchain.py
+          uv pip install --python .venv/bin/python "prek==$(python scripts/check_quality_toolchain.py --prek-version)"
 
       - name: Run agent CI preflight before project dependency sync
         timeout-minutes: 20

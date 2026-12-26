@@ -119,9 +119,9 @@ def test_agent_quality_gate_wraps_tests_and_canonical_gate() -> None:
     assert 'CI_SCOPE_SCRIPT="${SCRIPT_DIR}/ci-scope.sh"' in text
     assert 'bash "${CI_SCOPE_SCRIPT}" --mode-only' in text
     assert "QG_SCOPE_INVALID" in text
-    assert "uv run prek run shfmt" in text
-    assert "uv run prek run shell-lint" in text
-    assert "uv run prek run bashate" in text
+    assert "prek run shfmt" in text
+    assert "prek run shell-lint" in text
+    assert "prek run bashate" in text
     assert 'uv run pytest -q --disable-warnings --maxfail="${PYTEST_MAXFAIL}" --junit-xml=junit.xml' in text
     assert 'PYTEST_MAXFAIL="${QUALITY_PYTEST_MAXFAIL:-1}"' in text
     assert "quality-gate contract pytest (isolated fail-fast)" in text
@@ -173,7 +173,7 @@ def test_python_ci_runs_fast_gate_before_heavy_dependency_sync() -> None:
     assert "Fast deterministic quality gate" in workflow
     assert "Create minimal quality environment" in workflow
     assert "uv venv --python" in workflow
-    assert "prek==0.5.10" in workflow
+    assert "scripts/check_quality_toolchain.py --prek-version" in workflow
     assert "enable-cache: false" in workflow
     assert 'UV_NO_SYNC: "1"' in workflow
     assert 'SKIP: "uv-sync,uv-lock,uv-export,pytest-collect"' in workflow
@@ -500,3 +500,21 @@ def test_local_gates_never_rewrite_the_uv_lockfile() -> None:
         text = (ROOT / script).read_text(encoding="utf-8")
         head = text.split("\n", 8)
         assert 'export UV_FROZEN="${UV_FROZEN:-1}"' in "\n".join(head), script
+
+
+def test_formatter_toolchain_matches_lock_and_ci() -> None:
+    result = subprocess.run(
+        ["python3", str(ROOT / "scripts/check_quality_toolchain.py")],
+        cwd=ROOT,
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    hooks = yaml.safe_load((ROOT / ".pre-commit-config.yaml").read_text(encoding="utf-8"))
+    biome = next(repo for repo in hooks["repos"] if repo["repo"] == "https://github.com/biomejs/pre-commit")
+    assert "additional_dependencies" not in biome["hooks"][0]
+    gate = (ROOT / "scripts/agent-quality-gate.sh").read_text(encoding="utf-8")
+    assert "for hook in ruff-check ruff-format biome-check" in gate
+    assert "uv run prek run" not in gate
+    assert "--installed-prek" in gate

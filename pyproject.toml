@@ -281,7 +281,7 @@ format = [
     "flake8-formatter-junit-xml>=0.0.6",
     "pylint>=2.15.6",
     "pylint-junit>=0.3.2",
-    "ruff>=0.12.10",
+    "ruff==0.17.7",
 ]
 ci = [
     "bandit>=1.8.3",
@@ -303,7 +303,7 @@ extra = [
     "mdurl>=0.1.2",
     "numpy>=2.1",
     "packaging>=24.2",
-    "prek>=0.5.4",
+    "prek==0.6.1",
     "pip-upgrader>=1.4.15",
     "python-keystoneclient>=0.0.18",
     "readme-renderer[md]>=43.0",
