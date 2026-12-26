@@ -81,9 +81,7 @@ function renderHistoricalCards() {
   for (const card of document.querySelectorAll?.(
     "[data-service-filter-target]",
   ) || []) {
-    const key = String(
-      card.dataset.topologyId || card.dataset.serviceKey || "",
-    )
+    const key = String(card.dataset.topologyId || card.dataset.serviceKey || "")
       .split("/")
       .at(-1)
       .replace(/^albandrieu_/, "")
