@@ -19,7 +19,7 @@ def test_garage_cards_are_wired_to_health_board_without_hidden_network_fetch() -
     projection = (ASSETS / "api-health-garage.js").read_text(encoding="utf-8")
     assert 'import { includeObservedGarageChecks } from "./api-health-garage.js";' in page
     assert "includeObservedGarageChecks(merged, homelab, snapshot.state)" in page
-    assert "render(visible, snapshot.platform_metrics)" in page
+    assert "serviceInventory.reconcile(visible, snapshot)" in page
     assert "fetch(" not in projection
     assert "garage-admin" in projection and "garage-webui" in projection
 

@@ -151,7 +151,7 @@ def _runtime_app_for_service(
     runtime: TrueNASRuntimeSnapshot | None,
     binding: RuntimeBinding | None,
 ) -> ObservedApp | None:
-    if runtime is None or not runtime.reachable:
+    if service.external_hosted or runtime is None or not runtime.reachable:
         return None
     if binding is not None and binding.provider == "truenas-app":
         matches = [app for app in runtime.apps if match_runtime_binding(app, binding)[0]]
@@ -356,7 +356,7 @@ def _enrich_service_row(
     """Attach optional notes/provider fields without inflating reconciliation complexity."""
     if runtime is not None:
         row["runtime_stale"] = runtime.stale
-    if service.public and cloudflare_status_confirmed is False:
+    if service.public and not service.external_hosted and cloudflare_status_confirmed is False:
         row["cloudflare_status_confirmed"] = False
         row["cloudflare_warning"] = cloudflare_warning or "⚠️ Cloudflare global status could not be confirmed"
     if tunnel_evidence is not None:
@@ -435,7 +435,7 @@ def build_reconciled_service_health(
         )
         tunnel_evidence = tunnels_by_host.get(_hostname(endpoint_url) or "")
         tunnel_status = str(tunnel_evidence.get("tunnel_status")) if tunnel_evidence and tunnel_evidence.get("tunnel_status") is not None else None
-        tunnel_health = None if not service.public or cloudflare_stale or cloudflare_status_confirmed is False else _tunnel_state(tunnel_status)
+        tunnel_health = None if not service.public or service.external_hosted or cloudflare_stale or cloudflare_status_confirmed is False else _tunnel_state(tunnel_status)
         direct_stale = bool(direct_result and direct_result.get("probe_stale") is True)
         direct_health = str(direct_result.get("state")) if direct_result and not direct_stale else None
         internal_stale = bool(internal_result and internal_result.get("probe_stale") is True)
@@ -502,6 +502,9 @@ def build_reconciled_service_health(
             "direct_probe_stale": direct_stale,
             "exposure_intent": "public" if service.public else "internal",
             "tunnel_secure": service.cloudflare_edge,
+            "external_hosted": service.external_hosted,
+            "api_declared": service.api_declared,
+            "protocol": service.protocol,
             "access_required": service.access_required,
             "unexpected_tunnel_route": bool(not service.public and tunnel_evidence is not None),
             "runtime_state": app.state if app else None,

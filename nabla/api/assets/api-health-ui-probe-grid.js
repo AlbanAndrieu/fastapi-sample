@@ -117,7 +117,8 @@ function probeStateLabel(probe) {
   if (!probe || probe.dataset.probePlaceholder === "true") {
     return "Not sampled";
   }
-  if (probe.dataset.probeDisabled === "true") return "Disabled";
+  if (probe.dataset.probeDisabled === "true")
+    return probe.dataset.probeNotApplicable === "true" ? "N/A" : "Disabled";
   return {
     ok: "Pass",
     warn: "Warning",
@@ -154,8 +155,29 @@ function sourceProbes(row) {
   return byKind;
 }
 
-function probeDetail(probe, label) {
+function probeDetail(probe, label, row, kind) {
   if (!probe) {
+    if (kind === "api")
+      return row?.dataset.declaredApi === "true"
+        ? "API declared; no fresh functional sample (credentials, endpoint or probe budget may be required)."
+        : "No API probe endpoint declared or observed; service may still provide an API.";
+    if (kind === "tcp" && row?.dataset.internalProbeExecution)
+      return `LAN TCP probe: ${row.dataset.internalProbeExecution}; public transport evidence is separate.`;
+    if (
+      kind === "tls" &&
+      row?.dataset.declaredProtocol &&
+      row.dataset.declaredProtocol !== "HTTPS"
+    )
+      return "No declared HTTPS route; TLS needs a separately configured endpoint or actual handshake.";
+    if (kind === "http" && row?.dataset.declaredProtocol === "TCP")
+      return "Native TCP service; HTTP is not the declared protocol.";
+    if (
+      ["cloudflare", "access", "service-token"].includes(kind) &&
+      row?.dataset.externalHosted === "true"
+    )
+      return "Hosted externally; homelab Tunnel / Access do not apply.";
+    if (["gatus", "prometheus", "metrics"].includes(kind))
+      return "No fresh matching monitoring result; inspect provider target/series configuration and collector availability.";
     return `${label} probe evidence is not available in the current snapshot.`;
   }
   return (
@@ -224,7 +246,7 @@ function updateCell(grid, row, kind, source) {
   const href = probeHref(source, row, kind);
   const state = probeStateLabel(source);
   const tone = probeTone(source);
-  const detail = probeDetail(source, label);
+  const detail = probeDetail(source, label, row, kind);
   const accessibleName = `${label}: ${state}: ${detail}${href ? " · open in new tab" : ""}`;
   let cell = grid.querySelector(`[data-probe-column-kind="${kind}"]`);
   if (!cell || (cell.getAttribute("href") || "") !== href) {

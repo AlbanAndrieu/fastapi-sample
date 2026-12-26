@@ -38,10 +38,7 @@ test("a board still computing is neutral, never 'Could not load /healthz'", () =
   );
   // Un vrai échec (HTTP 5xx…) reste rouge ; un board en calcul garde ses lignes.
   assert.match(view, /failed: \["red", "red", "Could not load \/healthz\."\]/);
-  assert.match(
-    view,
-    /const keepRows = pending && listEl\.childElementCount > 0/,
-  );
+  assert.match(view, /const keepRows =\s*!restricted &&\s*Boolean/);
   // Relire à la cadence « refreshing », pas après le délai d'erreur de 180 s.
   assert.match(
     controller,

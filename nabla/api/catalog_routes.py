@@ -34,6 +34,14 @@ _HOSTNAME = r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,6
 _FAILURE_RETRY_SECONDS = 60.0
 
 
+def _is_api_path(path: str | None) -> bool:
+    """Recognize only explicit API/version/discovery paths, not a guessed endpoint."""
+    if not path:
+        return False
+    segments = urlsplit(path).path.strip("/").split("/")
+    return segments[0] == "api" or (segments[0].startswith("v") and segments[0][1:].isdigit()) or segments == [".well-known", "openid-configuration"]
+
+
 class CatalogRoute(BaseModel):
     """One desired route of one Backstage entity; never a runtime observation."""
 
@@ -52,11 +60,14 @@ class CatalogRoute(BaseModel):
     port: int | None = Field(default=None, ge=1, le=65535)
     gateway_ref: str | None = None
     access_required: bool = False
+    external_hosted: bool = False
+    api_declared: bool = False
     probe_path: str | None = None
     risk_reason: str | None = None
     backend_host: str | None = None
     backend_port: int | None = Field(default=None, ge=1, le=65535)
     backend_tls: bool = False
+    backend_http: bool = False
     probe_rank: int | None = Field(default=None, ge=0, le=1000, strict=True)
     probe_position: int = Field(default=0, ge=0, strict=True)
     # Backstage label albandrieu.com/operational-schedule; "night" Apps run 01:00-07:00 only.
@@ -95,6 +106,16 @@ class CatalogRoute(BaseModel):
         if self.url is None:
             return None
         return self.url + (self.probe_path or "/")
+
+    @property
+    def internal_api_probe_url(self) -> str | None:
+        """Only explicit API probe paths on declared HTTP backends; never guess."""
+        if not self.backend_http or not self.backend_host or self.backend_port is None or not self.probe_path:
+            return None
+        if not _is_api_path(self.probe_path):
+            return None
+        host = f"[{self.backend_host}]" if ":" in self.backend_host else self.backend_host
+        return f"{'https' if self.backend_tls else 'http'}://{host}:{self.backend_port}{self.probe_path}"
 
     @property
     def public_https_probe_url(self) -> str | None:
@@ -154,6 +175,7 @@ def _external_environment_routes(spec: Mapping[str, Any]) -> list[dict[str, Any]
                 "hostnames": [parsed.hostname],
                 "port": port,
                 "probePath": parsed.path or "/",
+                "externalHosted": True,
             },
         )
     return result
@@ -190,11 +212,21 @@ def routes_from_catalog(raw: Mapping[str, Any]) -> tuple[CatalogRoute, ...]:
                     port=item.get("port"),
                     gateway_ref=item.get("gatewayRef"),
                     access_required=(item.get("access") or {}).get("required") is True,
+                    external_hosted=item.get("externalHosted") is True,
+                    api_declared=(
+                        entity.get("kind") == "API"
+                        or str((entity.get("spec") or {}).get("type", "")).lower() in {"api", "object-storage", "ai-gateway", "model-runtime"}
+                        or bool((entity.get("spec") or {}).get("providesApis"))
+                        or (entity_name == "redis" and item.get("protocol") == "TCP")
+                        or item.get("backendPort") == "s3"
+                        or _is_api_path(item.get("probePath"))
+                    ),
                     probe_path=item.get("probePath"),
                     risk_reason=(item.get("riskAcceptance") or {}).get("reason"),
                     backend_host=backend.get("host"),
                     backend_port=backend.get("port"),
                     backend_tls=backend.get("appProtocol") == "https",
+                    backend_http=backend.get("appProtocol") in {"http", "https"},
                     probe_rank=policy.get("rank"),
                     probe_position=policy.get("position") or 0,
                     schedule=(metadata.get("labels") or {}).get("albandrieu.com/operational-schedule"),
@@ -266,6 +298,7 @@ def sickz_targets(
         expectations[key] = {
             "external": route.public,
             "tunnel_secure": route.cloudflare_edge,
+            **({"external_hosted": True} if route.external_hosted else {}),
             "expected_reachable": route.public and not route.retired,
             **({"lifecycle_state": "retired"} if route.retired else {}),
         }
