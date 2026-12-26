@@ -260,6 +260,6 @@ def test_external_environment_projection_preserves_private_intent() -> None:
                 {"name": "production", "url": "https://private.example.com", "external": False, "cloudflareTunnel": False},
                 {"name": "preview", "url": "https://other.example.com", "external": True, "cloudflareTunnel": True},
             ],
-        }
+        },
     }
     assert not routes_from_catalog(catalog(raw))

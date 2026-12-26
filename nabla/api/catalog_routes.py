@@ -154,7 +154,7 @@ def _external_environment_routes(spec: Mapping[str, Any]) -> list[dict[str, Any]
                 "hostnames": [parsed.hostname],
                 "port": port,
                 "probePath": parsed.path or "/",
-            }
+            },
         )
     return result
 
