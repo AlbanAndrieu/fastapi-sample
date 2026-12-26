@@ -279,3 +279,47 @@ def test_declared_api_probe_uses_http_backend_only() -> None:
     assert service.internal_api_probe_url == "http://172.17.0.24:8085/api/v1/endpoints/statuses"
     assert service.model_copy(update={"backend_http": False}).internal_api_probe_url is None
     assert service.model_copy(update={"probe_path": "/"}).internal_api_probe_url is None
+
+
+def test_explicit_api_path_preserves_public_readiness() -> None:
+    raw = route("https://prometheus.example.com", public=True, backend=("172.17.0.24", 9090), probe_path="/-/ready")
+    raw["backend"]["appProtocol"] = "http"
+    raw["apiProbePath"] = "/api/v1/status/buildinfo"
+    projected = routes(entity("prometheus", raw))[0]
+    assert projected.api_declared
+    assert projected.public_https_probe_url == "https://prometheus.example.com/-/ready"
+    assert projected.internal_api_probe_url == "http://172.17.0.24:9090/api/v1/status/buildinfo"
+
+
+@pytest.mark.parametrize("path", ["https://example.com/api", "//example.com/api", "/api?token=secret", "/api#foo", "/a/../b", "/a/%2e%2e/b", "/"])
+def test_explicit_api_path_rejects_unsafe_paths(path: str) -> None:
+    with pytest.raises(ValidationError, match="apiProbePath"):
+        CatalogRoute(entity_ref="component:default/api", service_id="api", name="API", backend_host="172.17.0.24", backend_port=8080, backend_http=True, api_probe_path=path)
+
+
+@pytest.mark.parametrize("backend_http,external_hosted", [(False, False), (True, True)])
+def test_explicit_api_path_requires_local_http_backend(backend_http: bool, external_hosted: bool) -> None:
+    with pytest.raises(ValidationError, match="apiProbePath"):
+        CatalogRoute(
+            entity_ref="component:default/api",
+            service_id="api",
+            name="API",
+            backend_host="172.17.0.24",
+            backend_port=8080,
+            backend_http=backend_http,
+            external_hosted=external_hosted,
+            api_probe_path="/api/version",
+        )
+
+
+def test_explicit_non_api_prefix_is_supported() -> None:
+    service = CatalogRoute(
+        entity_ref="component:default/keycloak",
+        service_id="keycloak",
+        name="Keycloak",
+        backend_host="172.17.0.50",
+        backend_port=30238,
+        backend_http=True,
+        api_probe_path="/realms/nabla/.well-known/openid-configuration",
+    )
+    assert service.internal_api_probe_url == "http://172.17.0.50:30238/realms/nabla/.well-known/openid-configuration"

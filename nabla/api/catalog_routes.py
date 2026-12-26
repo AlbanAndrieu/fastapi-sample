@@ -8,6 +8,7 @@ nabla-compose. Observations (probes, Cloudflare, TrueNAS) stay separate.
 from __future__ import annotations
 
 import logging
+import re
 import time
 from collections.abc import Mapping, Sequence
 from ipaddress import ip_address
@@ -63,6 +64,7 @@ class CatalogRoute(BaseModel):
     external_hosted: bool = False
     api_declared: bool = False
     probe_path: str | None = None
+    api_probe_path: str | None = None
     risk_reason: str | None = None
     backend_host: str | None = None
     backend_port: int | None = Field(default=None, ge=1, le=65535)
@@ -110,12 +112,13 @@ class CatalogRoute(BaseModel):
     @property
     def internal_api_probe_url(self) -> str | None:
         """Only explicit API probe paths on declared HTTP backends; never guess."""
-        if not self.backend_http or not self.backend_host or self.backend_port is None or not self.probe_path:
+        if not self.backend_http or self.external_hosted or not self.backend_host or self.backend_port is None:
             return None
-        if not _is_api_path(self.probe_path):
+        path = self.api_probe_path or (self.probe_path if _is_api_path(self.probe_path) else None)
+        if path is None:
             return None
         host = f"[{self.backend_host}]" if ":" in self.backend_host else self.backend_host
-        return f"{'https' if self.backend_tls else 'http'}://{host}:{self.backend_port}{self.probe_path}"
+        return f"{'https' if self.backend_tls else 'http'}://{host}:{self.backend_port}{path}"
 
     @property
     def public_https_probe_url(self) -> str | None:
@@ -129,6 +132,16 @@ class CatalogRoute(BaseModel):
             parsed = urlsplit(self.probe_path)
             if not self.probe_path.startswith("/") or self.probe_path.startswith("//") or parsed.scheme or parsed.netloc:
                 raise ValueError("probePath must be a relative URL path")
+        if self.api_probe_path is not None and (
+            not re.fullmatch(r"/[A-Za-z0-9._~/-]+", self.api_probe_path)
+            or "//" in self.api_probe_path
+            or any(part in {".", ".."} for part in self.api_probe_path.split("/"))
+            or not self.backend_http
+            or not self.backend_host
+            or self.backend_port is None
+            or self.external_hosted
+        ):
+            raise ValueError("apiProbePath requires a safe relative HTTP(S) backend path")
         if not self.public:
             return self
         if not self.hostnames:
@@ -219,9 +232,11 @@ def routes_from_catalog(raw: Mapping[str, Any]) -> tuple[CatalogRoute, ...]:
                         or bool((entity.get("spec") or {}).get("providesApis"))
                         or (entity_name == "redis" and item.get("protocol") == "TCP")
                         or item.get("backendPort") == "s3"
+                        or item.get("apiProbePath") is not None
                         or _is_api_path(item.get("probePath"))
                     ),
                     probe_path=item.get("probePath"),
+                    api_probe_path=item.get("apiProbePath"),
                     risk_reason=(item.get("riskAcceptance") or {}).get("reason"),
                     backend_host=backend.get("host"),
                     backend_port=backend.get("port"),
