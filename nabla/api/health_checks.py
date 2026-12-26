@@ -168,9 +168,9 @@ async def check_redis_ping(redis_client: Any) -> dict[str, Any]:
         return {"reachable": False, "error": "redis client not initialized"}
     try:
         ok = await redis_client.ping()
-        return {"reachable": bool(ok)}
+        return {"reachable": bool(ok), "probe": "redis-ping", "protocol": "redis"}
     except Exception as exc:
-        return {"reachable": False, "error": _normalize_probe_error(str(exc))}
+        return {"reachable": False, "probe": "redis-ping", "protocol": "redis", "error": _normalize_probe_error(str(exc))}
 
 
 def check_postgres_sql(engine: Engine) -> dict[str, Any]:

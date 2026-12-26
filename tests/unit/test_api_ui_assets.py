@@ -186,7 +186,7 @@ def test_health_board_explains_dependency_propagation() -> None:
     assert 'from "./api-health-board.js"' in health
     assert enrichment in health
     assert 'fetchJson("/api/homelab/health"' not in health
-    merged_render = "render(visible, snapshot.platform_metrics);"
+    merged_render = "serviceInventory.reconcile(visible, snapshot),"
     assert "const merged = homelab ? mergeHomelabEvidence(data, homelab) : data;" in health
     assert "includeObservedGarageChecks(merged, homelab, snapshot.state)" in health
     assert merged_render in health
@@ -201,7 +201,7 @@ def test_health_board_explains_dependency_propagation() -> None:
     assert 'parts.push(`dependency cycle: ${cycle.join(" ↔ ")}`)' in dependency
     assert '"local_state"' in dependency
     assert '"effective_state"' in dependency
-    assert "indexes.byHost.has(host)" in dependency
+    assert "indexes.byHost.get(host)" in dependency
     assert "indexes.byName.has(name)" in dependency
 
 

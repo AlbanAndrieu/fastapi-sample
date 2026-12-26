@@ -69,7 +69,8 @@ def test_each_card_badge_has_one_status_writer() -> None:
 
 def test_refresh_updates_nodes_in_place() -> None:
     grid = read("api-health-ui-probe-grid.js")
-    assert "refreshDetails(grid.children, sources" in grid
+    assert "if (cell.className !== className)" in grid
+    assert "if (stateNode.textContent !== state)" in grid
     assert "probeDetail(probe, label)," not in grid
     planes = read("api-service-probe-planes.js")
     assert "strip.replaceChildren();" not in planes

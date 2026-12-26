@@ -409,3 +409,85 @@
   font-size: 0.65rem;
   overflow-wrap: anywhere;
 }
+
+/* One protocol presentation: icons grouped by network, edge and service. */
+/* Never size this region from the telemetry column or fixed track widths. */
+.health-row[data-probe-grid-ready="true"] .service-probe-path-phase {
+  display: grid;
+  grid-template-columns: minmax(0, 4.5rem) minmax(0, 1fr);
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.2rem 0;
+}
+.health-row[data-probe-grid-ready="true"]
+  .service-probe-path-phase
+  .service-probe-table {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 4rem), 1fr));
+  min-width: 0;
+  max-width: 100%;
+  width: 100%;
+  overflow: visible;
+  margin: 0;
+}
+.service-probe-path .service-probe-table-cell {
+  box-sizing: border-box;
+  min-height: 3.4rem;
+  grid-template-rows: auto auto auto;
+  text-decoration: none;
+  gap: 0.12rem;
+}
+.service-probe-path .service-probe-table-state {
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.service-probe-path a.service-probe-table-cell:focus-visible {
+  outline: 2px solid #9cc7ff;
+  outline-offset: 2px;
+}
+.service-probe-path a.service-probe-table-cell:hover {
+  border-color: currentColor;
+  text-decoration: underline;
+}
+.health-row[data-probe-grid-ready="true"] .health-row-primary {
+  overflow-x: visible;
+  scrollbar-gutter: auto;
+  min-width: 0;
+}
+@media (max-width: 720px) {
+  .health-row[data-probe-grid-ready="true"] .service-probe-path-phase {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .health-row[data-probe-grid-ready="true"]
+    .service-probe-path-phase
+    .service-probe-table {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 4.25rem), 1fr));
+  }
+  .service-probe-path .service-probe-table-cell {
+    min-height: 44px;
+  }
+  .health-row[data-probe-grid-ready="true"] .health-row-detail,
+  .health-row[data-probe-grid-ready="true"] .health-row-tags {
+    block-size: auto;
+    overflow: visible;
+  }
+}
+
+.service-cloud-wan {
+  margin: 0.3rem 0 0;
+  padding: 0.3rem 0.45rem;
+  border-inline-start: 2px solid #8794a5;
+  color: #aab7c8;
+  font-size: 0.69rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.service-cloud-wan[data-tone="fail"] {
+  border-inline-start-color: #ff9999;
+  color: #ff9999;
+}
+.service-cloud-wan[data-tone="warn"] {
+  border-inline-start-color: #ffd966;
+  color: #ffd966;
+}

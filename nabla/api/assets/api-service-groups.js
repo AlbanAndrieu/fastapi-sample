@@ -79,7 +79,8 @@ function topologyIndexes(topology) {
     byId.set(node.id, node);
     byName.set(normalize(node.name), node);
     const host = hostOf(node.url);
-    if (host && !byHost.has(host)) byHost.set(host, node);
+    if (host && !/^\d+\.\d+\.\d+\.\d+$/.test(host) && !host.includes(":"))
+      byHost.set(host, byHost.has(host) ? null : node);
   }
   return { byId, byName, byHost };
 }
@@ -122,7 +123,7 @@ function findTopologyNode(row, check, indexes) {
     ...(Array.isArray(check?.aliases_probed) ? check.aliases_probed : []),
   ]) {
     const host = hostOf(value);
-    if (host && indexes.byHost.has(host)) return indexes.byHost.get(host);
+    if (host && indexes.byHost.get(host)) return indexes.byHost.get(host);
   }
   return null;
 }
@@ -145,8 +146,8 @@ function resolvedEnvironments(node) {
   return { names: ["production"], source: "default" };
 }
 
-function rowSeverity(row) {
-  const semantic = row.dataset.semanticStatus || "";
+function rowSeverity(row, ignoreSemantic = false) {
+  const semantic = ignoreSemantic ? "" : row.dataset.semanticStatus || "";
   if (semantic === "retired") return 5;
   if (semantic === "out-of-reach") return 4;
   if (semantic === "down") return 0;
@@ -215,7 +216,7 @@ export function rowStatus(row, check = {}) {
   // no evidence either way, never a degradation.
   if (check?.skipped === true) return "Unknown";
 
-  const severity = rowSeverity(row);
+  const severity = rowSeverity(row, true);
   if (severity === 0) return "Down";
   if (severity === 1 || severity === 2) return "Degraded";
   if (severity === 3) return "Unknown";
@@ -277,6 +278,7 @@ function decorateRow(row, presentation, check, node) {
     presentation.securityFunctions,
     presentation.transitiveDependents,
     probeLatencyMs(check),
+    check.retained_card,
   ]);
   if (tags.dataset.presentationSignature === tagSignature) return;
   tags.dataset.presentationSignature = tagSignature;
@@ -286,7 +288,11 @@ function decorateRow(row, presentation, check, node) {
     tags.textContent?.trim() ||
     "";
   tags.textContent = "";
-  addBadge(tags, status, `status-${statusKind}`);
+  addBadge(
+    tags,
+    check.retained_card ? `Last ${status} · historical` : status,
+    `status-${statusKind}`,
+  );
   addBadge(tags, presentation.role, "role");
   if (["critical", "high"].includes(presentation.criticality)) {
     addBadge(tags, presentation.criticality, presentation.criticality);
@@ -360,7 +366,6 @@ function securityFrameworkReference(rows) {
 function sortRows(rows) {
   return rows.sort(
     (left, right) =>
-      rowSeverity(left) - rowSeverity(right) ||
       (CRITICALITY_WEIGHT[left.dataset.criticality] ?? 9) -
         (CRITICALITY_WEIGHT[right.dataset.criticality] ?? 9) ||
       Number(right.dataset.downstreamCount || 0) -

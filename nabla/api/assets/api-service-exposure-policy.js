@@ -139,6 +139,26 @@ export function exposurePolicyPresentation(
     };
   }
 
+  if (exposure.external_hosted === true) {
+    if (exposure.cloudflare_tunnel_observed === true || policy === "warn")
+      return {
+        state: "warn",
+        tone: "warn",
+        label: "External review",
+        summary: "Unexpected externally hosted routing evidence",
+        detail:
+          "Review observed mismatch; Vercel hosting does not require the homelab Tunnel.",
+      };
+    return {
+      state: policy === "ok" ? "ok" : "expected",
+      tone: policy === "ok" ? "ok" : "expected",
+      label: "External hosting",
+      summary: "Homelab Tunnel/Access not applicable",
+      detail:
+        "DNS, HTTPS and TLS are independent external-provider observations. A hosting declaration does not certify external security.",
+    };
+  }
+
   if (external === true && mode === false) {
     return {
       state: "warn",

@@ -235,6 +235,16 @@ def _direct_external_policy(
     return "warn", " ".join(bits)
 
 
+def _external_hosted_policy(reachable: bool, tls_trusted: bool | None, http_status: int | None, tunnel_evidence: dict[str, Any] | None) -> tuple[str, str]:
+    if tunnel_evidence is not None:
+        return "warn", "Unexpected homelab Tunnel for an externally hosted website."
+    if tls_trusted is False:
+        return "fail", "Externally hosted HTTPS certificate validation failed."
+    if reachable and tls_trusted is True and http_status is not None and 200 <= http_status < 400:
+        return "ok", "Externally hosted HTTPS observed; homelab Tunnel/Access not applicable."
+    return "unknown", "Externally hosted HTTPS not confirmed; homelab Tunnel/Access not applicable."
+
+
 def _classify_service(
     service: CatalogRoute,
     check: dict[str, Any],
@@ -276,6 +286,9 @@ def _classify_service(
                 "external=false but the endpoint is reachable from the external probe; it should not be exposed externally.",
             )
         return "ok", "external=false and the endpoint is not reachable from the external probe."
+
+    if service.external_hosted:
+        return _external_hosted_policy(reachable, tls_trusted, http_status, tunnel_evidence)
 
     if service.cloudflare_edge is False:
         return _direct_external_policy(
@@ -390,6 +403,7 @@ async def enrich_sickz_policy(payload: dict[str, Any]) -> dict[str, Any]:
             {
                 "external": service.public,
                 "tunnel_secure": service.cloudflare_edge,
+                "external_hosted": service.external_hosted,
                 "cloudflare_access_required": service.access_required,
                 "security_exception": service.risk_reason,
                 "policy_status": policy_status,

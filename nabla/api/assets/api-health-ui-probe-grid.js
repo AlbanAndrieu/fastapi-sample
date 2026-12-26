@@ -9,7 +9,9 @@ export const PROBE_COLUMNS = [
   ["service-token", "🔑", "Token"],
   ["api", "⚙️", "API"],
   ["websocket", "↔", "WebSocket"],
-  ["metrics", "📈", "Metrics"],
+  ["metrics", "📊", "Metrics"],
+  ["gatus", "🩺", "Gatus"],
+  ["prometheus", "📈", "Prometheus"],
   ["policy", "🛡️", "Policy"],
 ];
 
@@ -41,12 +43,13 @@ export function retainProbeSlots(previous, current, now = Date.now()) {
   return result;
 }
 
-function sourceSnapshot(probe) {
+function sourceSnapshot(probe, row, kind) {
   const tone = probeTone(probe);
   return {
     tone,
     state: probeStateLabel(probe),
     detail: probeDetail(probe, probe.dataset.probeKind),
+    href: probeHref(probe, row, kind),
     disabled: probe.dataset.probeDisabled === "true",
     // "LAN only by design" describes intent, not a new policy observation.
     observed:
@@ -62,7 +65,10 @@ function rememberedProbes(row, sources) {
     row.dataset.serviceUrl,
   ].join("|");
   const current = new Map(
-    [...sources].map(([kind, probe]) => [kind, sourceSnapshot(probe)]),
+    [...sources].map(([kind, probe]) => [
+      kind,
+      sourceSnapshot(probe, row, kind),
+    ]),
   );
   const history = retainProbeSlots(
     historyInvalidated ? null : probeHistory.get(identity),
@@ -85,6 +91,7 @@ function rememberedProbes(row, sources) {
     placeholder.className = `service-probe service-probe--${evidence.tone || "unknown"}`;
     placeholder.dataset.probeKind = kind;
     placeholder.dataset.probeRetained = evidence.state;
+    if (evidence.href) placeholder.dataset.probeHref = evidence.href;
     placeholder.title = `Last observed: ${evidence.detail}; current observation missing (historical, not live).`;
     slots.set(kind, placeholder);
   }
@@ -110,7 +117,8 @@ function probeStateLabel(probe) {
   if (!probe || probe.dataset.probePlaceholder === "true") {
     return "Not sampled";
   }
-  if (probe.dataset.probeDisabled === "true") return "Disabled";
+  if (probe.dataset.probeDisabled === "true")
+    return probe.dataset.probeNotApplicable === "true" ? "N/A" : "Disabled";
   return {
     ok: "Pass",
     warn: "Warning",
@@ -147,8 +155,29 @@ function sourceProbes(row) {
   return byKind;
 }
 
-function probeDetail(probe, label) {
+function probeDetail(probe, label, row, kind) {
   if (!probe) {
+    if (kind === "api")
+      return row?.dataset.declaredApi === "true"
+        ? "API declared; no fresh functional sample (credentials, endpoint or probe budget may be required)."
+        : "No API probe endpoint declared or observed; service may still provide an API.";
+    if (kind === "tcp" && row?.dataset.internalProbeExecution)
+      return `LAN TCP probe: ${row.dataset.internalProbeExecution}; public transport evidence is separate.`;
+    if (
+      kind === "tls" &&
+      row?.dataset.declaredProtocol &&
+      row.dataset.declaredProtocol !== "HTTPS"
+    )
+      return "No declared HTTPS route; TLS needs a separately configured endpoint or actual handshake.";
+    if (kind === "http" && row?.dataset.declaredProtocol === "TCP")
+      return "Native TCP service; HTTP is not the declared protocol.";
+    if (
+      ["cloudflare", "access", "service-token"].includes(kind) &&
+      row?.dataset.externalHosted === "true"
+    )
+      return "Hosted externally; homelab Tunnel / Access do not apply.";
+    if (["gatus", "prometheus", "metrics"].includes(kind))
+      return "No fresh matching monitoring result; inspect provider target/series configuration and collector availability.";
     return `${label} probe evidence is not available in the current snapshot.`;
   }
   return (
@@ -158,91 +187,53 @@ function probeDetail(probe, label) {
   );
 }
 
-function probeHref(probe) {
-  if (!(probe instanceof HTMLAnchorElement)) return "";
+// Links only navigate from the existing diagnostics view; never issue probes.
+const PROVIDER_LINKS = {
+  cloudflare: "https://one.dash.cloudflare.com/",
+  access: "https://one.dash.cloudflare.com/",
+  "service-token": "https://one.dash.cloudflare.com/",
+  gatus: "https://gatus.albandrieu.com/",
+  prometheus: "https://prometheus.albandrieu.com/",
+  policy:
+    "https://github.com/AlbanAndrieu/nabla-compose/blob/master/catalog/catalog-info.yaml",
+};
+
+export function safeProbeHref(raw) {
   try {
-    const url = new URL(probe.href, window.location.href);
-    return ["http:", "https:"].includes(url.protocol) ? url.href : "";
+    const url = new URL(raw);
+    if (
+      !["http:", "https:"].includes(url.protocol) ||
+      url.username ||
+      url.password
+    )
+      return "";
+    // Probe query strings may contain credentials. Link to the read-only path.
+    url.search = "";
+    url.hash = "";
+    return url.href;
   } catch {
     return "";
   }
 }
 
-// Hover details (ages, latency) change on every refresh; they are updated in
-// place by refreshDetails so the cells are rebuilt only when a state changes.
-function probeSignature(byKind) {
-  return JSON.stringify(
-    PROBE_COLUMNS.map(([kind]) => {
-      const probe = byKind.get(kind);
-      return [kind, probeTone(probe), probeStateLabel(probe), probeHref(probe)];
-    }),
+function probeHref(probe, row, kind) {
+  const available = probe && probe.dataset.probePlaceholder !== "true";
+  if (!available && kind !== "policy") return "";
+  return (
+    safeProbeHref(probe?.dataset.probeHref || probe?.getAttribute("href")) ||
+    safeProbeHref(PROVIDER_LINKS[kind]) ||
+    (["http", "tls"].includes(kind)
+      ? safeProbeHref(row.dataset.serviceUrl)
+      : "")
   );
-}
-
-function refreshDetails(nodes, sources, separator) {
-  for (const node of nodes) {
-    const column = PROBE_COLUMNS.find(
-      ([id]) => id === node.dataset.probeColumnKind,
-    );
-    if (!column) continue;
-    const probe = sources.get(column[0]);
-    const detail = probeDetail(probe, column[2]);
-    if (node.title === detail) continue;
-    node.title = detail;
-    node.setAttribute(
-      "aria-label",
-      `${column[2]}${separator}${probeStateLabel(probe)}: ${detail}`,
-    );
-  }
-}
-
-function pinColumn(cell, columnIndex) {
-  const column = columnIndex + 1;
-  cell.dataset.probeColumn = String(column);
-  cell.style.gridColumn = String(column);
-  cell.setAttribute("role", "listitem");
-}
-
-function makeCardCell(kind, icon, label, source, columnIndex) {
-  const tone = probeTone(source);
-  const cell = document.createElement("div");
-  cell.className = `service-probe-table-cell service-probe-table-cell--${tone}`;
-  cell.dataset.probeKind = kind;
-  cell.dataset.probeGridCopy = "true";
-  cell.dataset.probeColumnKind = kind;
-  cell.title = probeDetail(source, label);
-  cell.dataset.probeAvailable = String(
-    Boolean(source && source.dataset.probePlaceholder !== "true"),
-  );
-  cell.setAttribute(
-    "aria-label",
-    `${label}: ${probeStateLabel(source)}: ${cell.title}`,
-  );
-  pinColumn(cell, columnIndex);
-
-  const iconNode = document.createElement("span");
-  iconNode.className = "service-probe-table-icon";
-  iconNode.setAttribute("aria-hidden", "true");
-  iconNode.textContent = icon;
-
-  const labelNode = document.createElement("span");
-  labelNode.className = "service-probe-table-label";
-  labelNode.textContent = label;
-
-  const state = document.createElement("span");
-  state.className = "service-probe-table-state";
-  state.textContent = probeStateLabel(source);
-  cell.append(iconNode, labelNode, state);
-  return cell;
 }
 
 const PROBE_PHASES = [
   ["Network", ["dns", "tcp", "tls"]],
   ["Edge", ["http", "cloudflare", "access", "service-token"]],
-  ["Service", ["api", "websocket", "metrics", "policy"]],
+  ["Service", ["api", "websocket", "metrics", "gatus", "prometheus", "policy"]],
 ];
 
-// Every phase always has the complete set of protocol slots.
 export function observedProbes(byKind) {
   return PROBE_PHASES.map(([name, kinds]) => [
     name,
@@ -250,64 +241,148 @@ export function observedProbes(byKind) {
   ]);
 }
 
-function renderProbePath(primary, sources, signature) {
-  let path = primary.querySelector(":scope > .service-probe-path");
+function updateCell(grid, row, kind, source) {
+  const [, icon, label] = PROBE_COLUMNS.find(([id]) => id === kind);
+  const href = probeHref(source, row, kind);
+  const state = probeStateLabel(source);
+  const tone = probeTone(source);
+  const detail = probeDetail(source, label, row, kind);
+  const accessibleName = `${label}: ${state}: ${detail}${href ? " · open in new tab" : ""}`;
+  let cell = grid.querySelector(`[data-probe-column-kind="${kind}"]`);
+  if (!cell || (cell.getAttribute("href") || "") !== href) {
+    const replacement = document.createElement(href ? "a" : "div");
+    replacement.dataset.probeColumnKind = kind;
+    replacement.dataset.probeGridCopy = "true";
+    replacement.dataset.probeKind = kind;
+    if (href) {
+      replacement.href = href;
+      replacement.target = "_blank";
+      replacement.rel = "noopener noreferrer";
+    }
+    const iconNode = document.createElement("span");
+    iconNode.className = "service-probe-table-icon";
+    iconNode.setAttribute("aria-hidden", "true");
+    iconNode.textContent = icon;
+    const labelNode = document.createElement("span");
+    labelNode.className = "service-probe-table-label";
+    labelNode.textContent = label;
+    const stateNode = document.createElement("span");
+    stateNode.className = "service-probe-table-state";
+    replacement.append(iconNode, labelNode, stateNode);
+    if (cell) cell.replaceWith(replacement);
+    else grid.appendChild(replacement);
+    cell = replacement;
+  }
+  const className = `service-probe-table-cell service-probe-table-cell--${tone}`;
+  if (cell.className !== className) cell.className = className;
+  if (cell.title !== accessibleName) cell.title = accessibleName;
+  if (cell.getAttribute("aria-label") !== accessibleName)
+    cell.setAttribute("aria-label", accessibleName);
+  const stateNode = cell.querySelector(".service-probe-table-state");
+  if (stateNode.textContent !== state) stateNode.textContent = state;
+}
+
+function renderProbePath(visuals, row, sources) {
+  let path = visuals.querySelector(":scope > .service-probe-path");
   if (!path) {
     path = document.createElement("div");
     path.className = "service-probe-path";
     path.setAttribute("role", "group");
     path.setAttribute("aria-label", "Observed diagnostic protocol path");
-    const grid = primary.querySelector(":scope > .service-probe-table");
-    if (grid) grid.insertAdjacentElement("beforebegin", path);
-    else primary.appendChild(path);
+    const heading = document.createElement("strong");
+    heading.className = "service-probe-path-heading";
+    heading.textContent = "Observed protocol path";
+    path.appendChild(heading);
+    visuals.appendChild(path);
   }
-  if (path.dataset.signature === signature) {
-    refreshDetails(
-      path.querySelectorAll(".service-probe-path-step"),
-      sources,
-      " · ",
-    );
+  for (const [phase, entries] of observedProbes(sources)) {
+    let section = path.querySelector(`[data-probe-phase="${phase}"]`);
+    if (!section) {
+      section = document.createElement("div");
+      section.className = "service-probe-path-phase";
+      section.dataset.probePhase = phase;
+      const label = document.createElement("strong");
+      label.className = "service-probe-path-phase-label";
+      label.textContent = phase;
+      const grid = document.createElement("div");
+      grid.className = "service-probe-table";
+      grid.setAttribute("role", "group");
+      grid.setAttribute("aria-label", phase + " probe evidence");
+      section.append(label, grid);
+      path.appendChild(section);
+    }
+    const grid = section.querySelector(".service-probe-table");
+    for (const [kind, source] of entries) updateCell(grid, row, kind, source);
+  }
+}
+
+let cloudWan = null;
+let cloudWanById = new Map();
+
+export function cloudWanSummary(slot) {
+  if (!slot) return "WAN not sampled";
+  if (slot.reason !== "observed")
+    return `WAN ${slot.reason.replaceAll("_", " ")}`;
+  const axes = Object.entries(slot.axes || {}).map(
+    ([axis, state]) =>
+      `${axis.toUpperCase()} ${state === "denied" && axis === "access" && slot.accessExpected ? "expected denial" : state.replaceAll("_", " ")}`,
+  );
+  const age = Number.isFinite(slot.ageSeconds)
+    ? ` · ${Math.floor(slot.ageSeconds / 60)} min ago`
+    : "";
+  return `Cloud WAN${slot.stale ? " · historical" : ""}${age} · ${axes.join(" · ")}`;
+}
+
+export function setCloudWanEvidence(snapshot) {
+  cloudWan = snapshot?.cloudExternalRelay || null;
+  cloudWanById = new Map(
+    (cloudWan?.slots || []).map((slot) => [slot.id, slot]),
+  );
+  const anchor = document.getElementById("health-board-freshness");
+  let summary = document.getElementById("cloud-wan-relay-summary");
+  if (cloudWan && anchor?.parentElement) {
+    if (!summary) {
+      summary = document.createElement("p");
+      summary.id = "cloud-wan-relay-summary";
+      summary.className = "health-board-meta";
+      anchor.parentElement.appendChild(summary);
+    }
+    const coverage = Number.isInteger(cloudWan.eligible)
+      ? ` · ${cloudWan.freshObserved}/${cloudWan.eligible} fresh samples`
+      : "";
+    const text = `Cloud → TrueNAS WAN relay · ${cloudWan.state.replaceAll("_", " ")}${coverage}`;
+    if (summary.textContent !== text) summary.textContent = text;
+  } else summary?.remove();
+  schedule();
+}
+
+function renderCloudWan(visuals, row) {
+  const slot =
+    cloudWanById.get(row.dataset.topologyId) ||
+    cloudWanById.get(row.dataset.serviceKey);
+  let panel = visuals.querySelector(":scope > .service-cloud-wan");
+  if (!cloudWan || (!slot && row.dataset.exposureScope !== "external")) {
+    panel?.remove();
     return;
   }
-  const groups = observedProbes(sources);
-  const fragment = document.createDocumentFragment();
-  const heading = document.createElement("strong");
-  heading.className = "service-probe-path-heading";
-  heading.textContent = "Observed protocol path";
-  fragment.appendChild(heading);
-  for (const [phase, entries] of groups) {
-    if (!entries.length) continue;
-    const section = document.createElement("div");
-    section.className = "service-probe-path-phase";
-    const label = document.createElement("span");
-    label.className = "service-probe-path-phase-label";
-    label.textContent = phase;
-    section.appendChild(label);
-    for (const [kind, probe] of entries) {
-      const column = PROBE_COLUMNS.find(([id]) => id === kind);
-      const chip = document.createElement("span");
-      const tone = probeTone(probe);
-      chip.className =
-        "service-probe-path-step service-probe-path-step--" + tone;
-      chip.dataset.probeColumnKind = kind;
-      const name = document.createElement("span");
-      name.textContent = column?.[2] || kind;
-      // Fixed-width state: "Pass" and "Warning" occupy the same space.
-      const state = document.createElement("span");
-      state.className = "service-probe-path-step-state";
-      state.textContent = probeStateLabel(probe);
-      chip.append(name, " · ", state);
-      chip.title = probeDetail(probe, column?.[2] || kind);
-      chip.setAttribute(
-        "aria-label",
-        `${name.textContent} · ${state.textContent}: ${chip.title}`,
-      );
-      section.appendChild(chip);
-    }
-    fragment.appendChild(section);
+  if (!panel) {
+    panel = document.createElement("p");
+    panel.className = "service-cloud-wan";
+    visuals.appendChild(panel);
   }
-  path.replaceChildren(fragment);
-  path.dataset.signature = signature;
+  const text = cloudWanSummary(slot);
+  const local = row.dataset.semanticStatus || "unknown";
+  const label = `Local · ${local} | ${text}`;
+  if (panel.textContent !== label) panel.textContent = label;
+  const tone =
+    slot?.stale || slot?.reason !== "observed"
+      ? "unknown"
+      : Object.values(slot.axes || {}).includes("fail")
+        ? "fail"
+        : Object.values(slot.axes || {}).includes("warn")
+          ? "warn"
+          : "observed";
+  if (panel.dataset.tone !== tone) panel.dataset.tone = tone;
 }
 
 function renderCardGrid(row) {
@@ -315,46 +390,21 @@ function renderCardGrid(row) {
   if (!primary) return;
   const current = sourceProbes(row);
   const sources = rememberedProbes(row, current);
-  const signature = probeSignature(sources);
   let visuals = row.querySelector(":scope > .service-probe-visuals");
   if (!visuals) {
     visuals = document.createElement("div");
     visuals.className = "service-probe-visuals";
     row.appendChild(visuals);
   }
-  let grid = visuals.querySelector(":scope > .service-probe-table");
-  if (!grid) {
-    grid = document.createElement("div");
-    grid.className = "service-probe-table";
-    grid.dataset.probeGrid = "card";
-    grid.setAttribute("role", "list");
-    grid.setAttribute(
-      "aria-label",
-      "Diagnostics by protocol and evidence state",
-    );
-    visuals.appendChild(grid);
-  }
-  renderProbePath(visuals, sources, signature);
-  // Do not index placeholders as supported protocols for the filter.
+  renderProbePath(visuals, row, sources);
+  renderCloudWan(visuals, row);
   const kinds = [...current.entries()]
     .filter(([, probe]) => probe.dataset.probePlaceholder !== "true")
-    .map(([kind]) => kind);
-  row.dataset.probeKinds = kinds.join(" ");
-  if (grid.dataset.signature === signature) {
-    refreshDetails(grid.children, sources, ": ");
+    .map(([kind]) => kind)
+    .join(" ");
+  if (row.dataset.probeKinds !== kinds) row.dataset.probeKinds = kinds;
+  if (row.dataset.probeGridReady !== "true")
     row.dataset.probeGridReady = "true";
-    return;
-  }
-
-  const fragment = document.createDocumentFragment();
-  for (const [columnIndex, [kind, icon, label]] of PROBE_COLUMNS.entries()) {
-    fragment.appendChild(
-      makeCardCell(kind, icon, label, sources.get(kind), columnIndex),
-    );
-  }
-  grid.replaceChildren(fragment);
-  grid.dataset.signature = signature;
-  row.dataset.probeGridReady = "true";
 }
 
 // The detail drawer owns #service-detail-evidence; a second writer there made
@@ -378,7 +428,13 @@ function observe() {
       childList: true,
       subtree: true,
       attributes: true,
-      attributeFilter: ["class", "data-probe-kind", "data-probe-disabled"],
+      attributeFilter: [
+        "class",
+        "data-probe-kind",
+        "data-probe-disabled",
+        "data-probe-href",
+        "href",
+      ],
     });
   }
 }
@@ -395,7 +451,10 @@ export function installHealthUiProbeGrid() {
     schedule();
   });
   document.addEventListener("owner-session-changed", (event) => {
-    if (event.detail?.authenticated !== true) probeHistory.clear();
+    if (event.detail?.authenticated !== true) {
+      probeHistory.clear();
+      setCloudWanEvidence(null);
+    }
   });
   document.addEventListener("service-filter-changed", schedule);
   schedule();

@@ -38,9 +38,7 @@ const ACTIVE_FILTERS = [
   ["probe", "Probe", "service-probe-filter"],
 ];
 
-const STICKY_HYSTERESIS_PX = 8;
 let refreshScheduled = false;
-let stickyRefreshScheduled = false;
 
 function normalizedStatus(row) {
   const explicit = String(row?.dataset?.semanticStatus || "").trim();
@@ -327,9 +325,7 @@ function installKeyboardShortcuts() {
       event.preventDefault();
       const host = document.querySelector(".service-filter--global");
       if (host?.classList.contains("service-filter--compact")) {
-        if (mobileFilterViewport()) host.dataset.mobileExpanded = "true";
-        else host.dataset.userCompact = "false";
-        host.dataset.stuckExpanded = "true";
+        host.dataset.userCompact = "false";
         syncCompactState(host);
       }
       document.getElementById("service-filter")?.focus();
@@ -349,33 +345,32 @@ function mobileFilterViewport() {
 }
 
 function syncCompactState(host) {
-  const stuck = host.dataset.stuck === "true";
-  const userCompact = host.dataset.userCompact === "true";
-  const stuckExpanded = host.dataset.stuckExpanded === "true";
   const mobile = mobileFilterViewport();
-  const mobileCompact = mobile && host.dataset.mobileExpanded !== "true";
-  // Respect an operator-opened panel on touch devices after it sticks.
-  const compact = mobile
-    ? userCompact || mobileCompact
-    : userCompact || (stuck && !stuckExpanded);
+  // Never change sticky toolbar height in response to scroll position.
+  // Scroll anchoring otherwise moves the trigger and repeatedly flips density.
+  const compact =
+    host.dataset.userCompact === undefined
+      ? mobile
+      : host.dataset.userCompact === "true";
   host.classList.toggle("service-filter--compact", compact);
-  host.dataset.expanded = String(!compact);
+  setDatasetValueIfChanged(host, "expanded", String(!compact));
   const advanced = document.getElementById("service-filter-advanced");
-  if (advanced) advanced.hidden = compact;
+  if (advanced && advanced.hidden !== compact) advanced.hidden = compact;
   const state = currentFilterState();
   const activeCount = Object.entries(state).filter(([key, value]) =>
     key === "query" ? Boolean(value.trim()) : value !== "all",
   ).length;
   const button = document.getElementById("service-filter-density-toggle");
   if (button) {
-    button.textContent = mobile
+    const label = mobile
       ? compact
         ? "Filters"
         : "Hide filters"
       : compact
         ? "Expand"
         : "Collapse";
-    if (activeCount) button.textContent += ` (${activeCount})`;
+    const text = label + (activeCount ? ` (${activeCount})` : "");
+    if (button.textContent !== text) button.textContent = text;
     button.setAttribute("aria-expanded", String(!compact));
     button.setAttribute(
       "aria-label",
@@ -386,75 +381,25 @@ function syncCompactState(host) {
   if (resetAll) resetAll.hidden = activeCount === 0;
 }
 
-function refreshStickyState(host, sentinel) {
-  const parsedTop = Number.parseFloat(window.getComputedStyle(host).top);
-  const stickyTop = Number.isFinite(parsedTop) ? parsedTop : 0;
-  const sentinelTop = sentinel.getBoundingClientRect().top;
-  const wasStuck = host.dataset.stuck === "true";
-  const stuck = wasStuck
-    ? sentinelTop <= stickyTop + STICKY_HYSTERESIS_PX
-    : sentinelTop < stickyTop - STICKY_HYSTERESIS_PX;
-  if (stuck !== wasStuck) {
-    host.dataset.stuck = String(stuck);
-    if (!stuck) host.dataset.stuckExpanded = "false";
-  }
-  syncCompactState(host);
-}
-
-function scheduleStickyRefresh(host, sentinel) {
-  if (stickyRefreshScheduled) return;
-  stickyRefreshScheduled = true;
-  window.requestAnimationFrame(() => {
-    stickyRefreshScheduled = false;
-    refreshStickyState(host, sentinel);
-  });
-}
-
 function installCompactStickyMode(host) {
-  const sentinel = document.createElement("div");
-  sentinel.className = "service-filter-sticky-sentinel";
-  sentinel.setAttribute("aria-hidden", "true");
-  host.insertAdjacentElement("beforebegin", sentinel);
-  host.dataset.stuck = "false";
-  host.dataset.userCompact = "false";
-  host.dataset.stuckExpanded = "false";
-  host.dataset.mobileExpanded = "false";
-
   const toggle = document.getElementById("service-filter-density-toggle");
   toggle?.addEventListener("click", () => {
-    const compact = host.classList.contains("service-filter--compact");
-    if (mobileFilterViewport()) {
-      host.dataset.mobileExpanded = String(compact);
-      host.dataset.userCompact = "false";
-      host.dataset.stuckExpanded = String(
-        compact && host.dataset.stuck === "true",
-      );
-      syncCompactState(host);
-      return;
-    }
-    if (compact) {
-      host.dataset.userCompact = "false";
-      host.dataset.stuckExpanded =
-        host.dataset.stuck === "true" ? "true" : "false";
-    } else {
-      host.dataset.userCompact = "true";
-      host.dataset.stuckExpanded = "false";
-    }
+    host.dataset.userCompact = String(
+      !host.classList.contains("service-filter--compact"),
+    );
     syncCompactState(host);
   });
-
-  const refreshSticky = () => scheduleStickyRefresh(host, sentinel);
-  window.addEventListener("scroll", refreshSticky, { passive: true });
-  window.addEventListener("resize", refreshSticky, { passive: true });
-  window.addEventListener("pageshow", refreshSticky);
+  window.matchMedia("(max-width: 720px)").addEventListener("change", () => {
+    syncCompactState(host);
+  });
   syncCompactState(host);
-  refreshSticky();
 }
 
 export function installGlobalServiceFilter() {
   const host = document.querySelector(".service-filter");
   const board = document.getElementById("health-board");
-  if (!host || !board) return;
+  if (!host || !board || host.dataset.globalFilterInstalled === "true") return;
+  host.dataset.globalFilterInstalled = "true";
 
   host.classList.add("service-filter--global");
   host.setAttribute("aria-labelledby", "service-filter-global-heading");

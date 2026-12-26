@@ -51,7 +51,9 @@ def test_probe_grid_has_fixed_order_and_neutral_startup_slots() -> None:
         '["service-token", "🔑", "Token"]',
         '["api", "⚙️", "API"]',
         '["websocket", "↔", "WebSocket"]',
-        '["metrics", "📈", "Metrics"]',
+        '["metrics", "📊", "Metrics"]',
+        '["gatus", "🩺", "Gatus"]',
+        '["prometheus", "📈", "Prometheus"]',
         '["policy", "🛡️", "Policy"]',
     ]
     positions = [source.index(item) for item in expected]

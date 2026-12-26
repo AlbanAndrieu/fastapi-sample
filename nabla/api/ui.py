@@ -204,10 +204,10 @@ def render_api_root_page(
                     <div class="service-overview-card service-overview-card--neutral"><span>Observability</span><strong>Loading…</strong><small>Telemetry coverage</small></div>
                 </div>
 
-                <section id="public-services-panel" class="public-services-panel" aria-labelledby="public-services-title" hidden>
+                <details id="public-services-panel" class="public-services-panel" aria-labelledby="public-services-title" open hidden>
+                    <summary id="public-services-title">Service directory · public service status</summary>
                     <div class="public-services-heading">
                         <div>
-                            <h3 id="public-services-title">Service directory · public service status</h3>
                             <p class="health-board-meta">Temporary public read-only service directory, available from home or mobile without sign-in. When the authoritative catalog is unavailable, last-known names are shown with UNKNOWN status. Operator controls remain protected.</p>
                         </div>
                         <button type="button" id="public-services-refresh">Refresh statuses</button>
@@ -215,7 +215,7 @@ def render_api_root_page(
                     <p id="public-services-summary" class="health-board-meta" role="status">Loading service directory…</p>
                     <ul id="public-services-list" class="public-services-list" aria-label="Services and verified states"></ul>
                     <button type="button" id="public-services-show-all" hidden>Show all services</button>
-                </section>
+                </details>
 
                 <div id="owner-readonly-detail" hidden>
                 <ul class="health-checks" id="health-checks"></ul>

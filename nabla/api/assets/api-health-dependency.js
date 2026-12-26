@@ -57,7 +57,8 @@ function evidenceIndexes(rows) {
   for (const row of rows) {
     if (row?.id) byId.set(String(row.id), row);
     const host = hostOf(row?.url);
-    if (host && !byHost.has(host)) byHost.set(host, row);
+    if (host && !/^\d+\.\d+\.\d+\.\d+$/.test(host) && !host.includes(":"))
+      byHost.set(host, byHost.has(host) ? null : row);
     const name = normalize(row?.name);
     if (name && !byName.has(name)) byName.set(name, row);
   }
@@ -82,7 +83,7 @@ function evidenceForCheck(key, check, indexes) {
     check?.href,
   ]) {
     const host = hostOf(value);
-    if (host && indexes.byHost.has(host)) return indexes.byHost.get(host);
+    if (host && indexes.byHost.get(host)) return indexes.byHost.get(host);
   }
   for (const value of [check?.name, check?.display_label]) {
     const name = normalize(value);
@@ -94,14 +95,20 @@ function evidenceForCheck(key, check, indexes) {
 export function mergeHomelabEvidence(data, homelab) {
   const rows = Array.isArray(homelab?.services) ? homelab.services : [];
   const indexes = evidenceIndexes(rows);
-  for (const [key, check] of Object.entries(data?.checks || {})) {
+  const checks = Object.fromEntries(
+    Object.entries(data?.checks || {}).map(([key, check]) => [
+      key,
+      { ...check },
+    ]),
+  );
+  for (const [key, check] of Object.entries(checks)) {
     const evidence = evidenceForCheck(key, check, indexes);
     if (!evidence) continue;
     for (const field of HOMELAB_EVIDENCE_FIELDS) {
       if (Object.hasOwn(evidence, field)) check[field] = evidence[field];
     }
   }
-  return data;
+  return { ...data, checks };
 }
 
 export function dependencyHealthClass(check) {

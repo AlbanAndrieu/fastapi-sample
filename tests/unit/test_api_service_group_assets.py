@@ -211,7 +211,7 @@ def test_health_board_renders_merged_homelab_evidence_once() -> None:
 
     assert "const merged = homelab ? mergeHomelabEvidence(data, homelab) : data;" in health
     assert "includeObservedGarageChecks(merged, homelab, snapshot.state)" in health
-    assert "render(visible, snapshot.platform_metrics);" in health
+    assert "serviceInventory.reconcile(visible, snapshot)," in health
     assert "render(data, snapshot.platform_metrics);" not in health
     assert health.count("mergeHomelabEvidence(data, homelab)") == 1
 

@@ -209,14 +209,20 @@ def _unique_pairs(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
     return result
 
 
-def verify_batch(raw: bytes, signature: str, key: str, *, routes: Sequence[CatalogRoute], now: datetime, previous: Batch | None = None) -> Batch:
-    """Validate before storage, including direction, completeness, revision and replay watermark."""
+def decode_signed_batch(raw: bytes, signature: str, key: str) -> Batch:
+    """Validate a signed envelope without resetting its original timestamps."""
     if len(key) < 32 or len(raw) > MAX_BODY or not hmac.compare_digest(sign(raw, key, domain=DOMAIN), signature):
         raise ValueError("invalid signature or size")
     decoded = json.loads(raw, object_pairs_hook=_unique_pairs)
     batch = Batch.model_validate_json(raw, strict=True)
     if set(decoded) != set(Batch.model_fields) or any(set(slot) != set(Slot.model_fields) or set(slot["axes"]) != set(Axes.model_fields) for slot in decoded["slots"]):
         raise ValueError("incomplete schema")
+    return batch
+
+
+def verify_batch(raw: bytes, signature: str, key: str, *, routes: Sequence[CatalogRoute], now: datetime, previous: Batch | None = None) -> Batch:
+    """Validate before storage, including direction, completeness, revision and replay watermark."""
+    batch = decode_signed_batch(raw, signature, key)
     expected = {(route.entity_ref, route.route, route.service_id, route.access_required) for route in routes if route.public_https_probe_url}
     revisions = {route.catalog_revision for route in routes if route.public_https_probe_url}
     actual = {(slot.entity_ref, slot.route, slot.service_id, slot.access_expected) for slot in batch.slots}

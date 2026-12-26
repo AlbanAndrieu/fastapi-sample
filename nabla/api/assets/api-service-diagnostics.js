@@ -96,10 +96,15 @@ function findCheck(checks, row) {
   if (!checks || !row) return null;
   const key = row.dataset.serviceKey;
   if (key && checks[key]) return checks[key];
-  for (const check of Object.values(checks)) {
-    if (checkMatchesRow(check, row)) return check;
-  }
-  return null;
+  const values = Object.values(checks);
+  const known = values.find(
+    (check) =>
+      (check?.id || check?.service_id || check?.serviceId) &&
+      checkMatchesRow(check, row),
+  );
+  if (known) return known;
+  const matches = values.filter((check) => checkMatchesRow(check, row));
+  return matches.length === 1 ? matches[0] : null;
 }
 
 function normalizedPolicy(check) {
@@ -161,6 +166,23 @@ function probeBadge(
   const badge = document.createElement(linkedMetrics ? "a" : "span");
   badge.className = `service-probe service-probe--${disabled ? "neutral" : tone}`;
   badge.dataset.probeKind = kind;
+  if (!disabled && ["http", "tls", "api", "websocket"].includes(kind)) {
+    const target = evidence?.observed_probe_url || evidence?.url;
+    try {
+      const url = new URL(target);
+      if (
+        ["http:", "https:"].includes(url.protocol) &&
+        !url.username &&
+        !url.password
+      ) {
+        url.search = "";
+        url.hash = "";
+        badge.dataset.probeHref = url.href;
+      }
+    } catch {
+      // A host/port alone does not establish a navigable read-only URL.
+    }
+  }
   if (disabled) {
     badge.dataset.probeDisabled = "true";
     badge.setAttribute("aria-disabled", "true");
@@ -314,7 +336,7 @@ function addTcpEvidence(target, check, kinds) {
 // Inspect the actual read-only HTTP target, not a site's root or guessed URLs.
 export function isApiProbe(check) {
   const probe = normalize(check?.probe);
-  if (/api|websocket|openid/.test(probe)) return true;
+  if (/api|websocket|openid|redis-ping/.test(probe)) return true;
   let path = String(
     check?.path || (!check?.observed_probe_url && check?.probe_path) || "",
   );
@@ -336,7 +358,42 @@ function addApiEvidence(target, key, check, kinds) {
   if (!check) return;
   const probe = normalize(check.probe);
   const path = String(check.path || check.probe_path || "");
-  if (!isApiProbe(check) || check.skipped === true) return;
+  if (check.skipped === true) return;
+  if (check.api_probe_state && check.api_probe_url) {
+    const tone =
+      check.probe_stale === true || check.timed_out === true
+        ? "unknown"
+        : check.api_probe_state;
+    target.appendChild(
+      probeBadge(
+        "api",
+        tone,
+        "API",
+        `Declared LAN API GET · HTTP ${check.api_http_status || "unconfirmed"}; authentication and functional readiness are separate`,
+        { ...check, observed_probe_url: check.api_probe_url },
+      ),
+    );
+    kinds.add("api");
+    return;
+  }
+  if (!isApiProbe(check)) return;
+  if (check.probe === "redis-ping") {
+    target.appendChild(
+      probeBadge(
+        "api",
+        check.reachable === true
+          ? "ok"
+          : check.reachable === false
+            ? "fail"
+            : "unknown",
+        "API",
+        "Native Redis PING/RESP; Redis is not an HTTP API",
+        check,
+      ),
+    );
+    kinds.add("api");
+    return;
+  }
   if (
     !check.probe &&
     !check.observed_probe_url &&
@@ -353,7 +410,21 @@ function addApiEvidence(target, key, check, kinds) {
 
   const detail = `Read-only API endpoint evidence${path ? ` via ${path}` : ""}; connectivity does not certify authentication`;
   target.appendChild(
-    probeBadge("api", reachabilityTone(check), "API", detail, check),
+    probeBadge(
+      "api",
+      check.origin_reached === false || check.probe_stale === true
+        ? "unknown"
+        : Number(check.http_status) >= 200 && Number(check.http_status) < 300
+          ? "ok"
+          : [401, 403].includes(Number(check.http_status))
+            ? "expected"
+            : Number(check.http_status) >= 500 || check.reachable === false
+              ? "fail"
+              : "unknown",
+      "API",
+      detail,
+      check,
+    ),
   );
   kinds.add("api");
 
@@ -428,6 +499,25 @@ function accessEvidence(exposure) {
 
 function addCloudflareEvidence(target, exposure, kinds, snapshot) {
   if (!exposure) return;
+  if (
+    exposure.external_hosted === true &&
+    exposure.cloudflare_tunnel_observed !== true
+  ) {
+    for (const kind of ["cloudflare", "access", "service-token"]) {
+      const badge = probeBadge(
+        kind,
+        "neutral",
+        kind,
+        "Not applicable: hosted outside the homelab; no declared Tunnel or Access requirement",
+        null,
+        { disabled: true },
+      );
+      badge.dataset.probeNotApplicable = "true";
+      target.appendChild(badge);
+      kinds.add(kind);
+    }
+    return;
+  }
   const hasTunnel =
     exposure.tunnel_secure != null ||
     exposure.cloudflare_tunnel_observed != null ||
@@ -569,7 +659,9 @@ function setExposureMetadata(row, exposure, verdict = null) {
   else if (exposure.external === false) row.dataset.exposureScope = "internal";
   else row.dataset.exposureScope = "unknown";
 
-  if (exposure.tunnel_secure === true) {
+  if (exposure.external_hosted === true) {
+    row.dataset.exposureMode = "external-hosted";
+  } else if (exposure.tunnel_secure === true) {
     row.dataset.exposureMode = "cloudflare";
   } else if (exposure.tunnel_secure === false) {
     row.dataset.exposureMode = "direct";
@@ -633,6 +725,7 @@ function decorateRow(row, snapshot) {
     declaredExternal !== null
       ? {
           external: declaredExternal,
+          external_hosted: declared.external_hosted === true,
           tunnel_secure: declared.tunnel_secure,
           policy_status: "unknown",
           // V2 synthesizes a URL when no hostname is declared.
@@ -650,6 +743,9 @@ function decorateRow(row, snapshot) {
           ...providerEvidence,
           ...liveExposure,
           external: liveExposure?.external ?? declaredExternal,
+          external_hosted:
+            declared?.external_hosted === true ||
+            liveExposure?.external_hosted === true,
           tunnel_secure: liveExposure?.tunnel_secure ?? declared?.tunnel_secure,
           // A LAN control-plane match is not outside-in policy enforcement.
           control_plane_match: reconciledExposure?.state === "match",
@@ -670,6 +766,11 @@ function decorateRow(row, snapshot) {
     cloudflareConfirmed: control.confirmed,
   });
   setExposureMetadata(row, effectiveExposure, verdict);
+  row.dataset.declaredProtocol = declared?.protocol || "";
+  row.dataset.declaredApi = declared?.api_declared === true ? "true" : "";
+  row.dataset.internalProbeExecution = declared?.internal_probe_execution || "";
+  row.dataset.externalHosted = String(declared?.external_hosted === true);
+
   const kinds = new Set();
   const strip = document.createElement("div");
   strip.className = "service-probe-strip";
@@ -691,20 +792,37 @@ function decorateRow(row, snapshot) {
     serviceId: rowId,
     privateS3: rowId === "garage" && effectiveExposure?.external === false,
   });
-  addTlsEvidence(strip, exposure || mainEvidence, kinds);
+  // Exposure metadata is not the HTTPS observation (and often has no URL).
+  // Use the actual public TLS/HTTP sample, including externally hosted sites.
+  addTlsEvidence(strip, httpEvidence || declaredHere || exposure, kinds);
   addTcpEvidence(strip, mainEvidence, kinds);
   addApiEvidence(
     strip,
     key,
     [
-      httpEvidence,
       findCheck(snapshot?.homelab?.internal_services, row),
+      httpEvidence,
       mainEvidence,
       health,
       declaredHere,
-    ].find((candidate) => candidate?.skipped !== true && isApiProbe(candidate)),
+    ].find(
+      (candidate) =>
+        candidate?.skipped !== true &&
+        (candidate?.api_probe_url || isApiProbe(candidate)),
+    ),
     kinds,
   );
+  if (!kinds.has("api") && declared?.api_declared === true) {
+    strip.appendChild(
+      probeBadge(
+        "api",
+        "neutral",
+        "API",
+        "API declared; functional application probe not sampled. TCP and anonymous authorization responses do not prove API readiness.",
+      ),
+    );
+    kinds.add("api");
+  }
   addCloudflareEvidence(strip, exposure, kinds, snapshot);
   addMetricEvidence(strip, health, kinds);
 
@@ -756,6 +874,7 @@ function decorateRow(row, snapshot) {
     );
     // Decorators own these badges' status: keep their last state in place.
     for (const kind of ["http", "cloudflare"]) {
+      if (kind === "cloudflare" && exposure?.external_hosted === true) continue;
       const owned = existing.querySelector(
         `:scope > [data-probe-kind="${kind}"]`,
       );

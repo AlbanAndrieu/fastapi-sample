@@ -14,15 +14,22 @@ const source = readFileSync(
   ),
   "utf8",
 );
-const { retainProbeSlots, observedProbes, probeStateLabel } = runInNewContext(
-  `${source.replace(/^export /gm, "")}\n({ retainProbeSlots, observedProbes, probeStateLabel })`,
+const {
+  retainProbeSlots,
+  observedProbes,
+  probeStateLabel,
+  safeProbeHref,
+  cloudWanSummary,
+} = runInNewContext(
+  `${source.replace(/^export /gm, "")}\n({ retainProbeSlots, observedProbes, probeStateLabel, safeProbeHref, cloudWanSummary })`,
+  { URL },
 );
 
-test("missing and partial refreshes always expose the eleven slots in phase order", () => {
+test("missing and partial refreshes always expose the thirteen slots in phase order", () => {
   const phases = observedProbes(new Map());
   assert.equal(
     phases.reduce((count, phase) => count + phase[1].length, 0),
-    11,
+    13,
   );
   assert.equal(phases[0][1][0][0], "dns");
   assert.equal(phases[2][1].at(-1)[0], "policy");
@@ -113,4 +120,31 @@ test("shared hosts or labels cannot attach another service's exposure evidence",
     false,
   );
   assert.equal(checkMatchesRow({ url: "http://172.17.0.24:9000" }, row), false);
+});
+
+test("probe links reject executable URLs and credentials and strip secret queries", () => {
+  assert.equal(
+    safeProbeHref("https://example.test/api?token=secret#x"),
+    "https://example.test/api",
+  );
+  assert.equal(safeProbeHref("javascript:alert(1)"), "");
+  assert.equal(safeProbeHref("https://user:pass@example.test/api"), "");
+  assert.equal(
+    safeProbeHref("https://prometheus.example.test/"),
+    "https://prometheus.example.test/",
+  );
+  assert.equal(safeProbeHref("tcp://host:42"), "");
+});
+
+test("relayed WAN failure and expected denial stay distinct from stale or missing proof", () => {
+  const snapshot = {
+    reason: "observed",
+    ageSeconds: 120,
+    accessExpected: true,
+    axes: { http: "fail", access: "denied" },
+  };
+  assert.match(cloudWanSummary(snapshot), /HTTP fail/);
+  assert.match(cloudWanSummary(snapshot), /ACCESS expected denial/);
+  assert.match(cloudWanSummary({ ...snapshot, stale: true }), /historical/);
+  assert.equal(cloudWanSummary({ reason: "not_sampled" }), "WAN not sampled");
 });

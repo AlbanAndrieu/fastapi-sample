@@ -417,6 +417,18 @@ def _register_probe_routes(app: FastAPI) -> None:
             return await cached_sickz_snapshot(request, build_sickz_snapshot)
 
 
+async def _project_owner_cloud_wan(request: Request, response: Response, snapshot: dict[str, Any]) -> dict[str, Any]:
+    """Add the private cache-only WAN projection outside the shared snapshot."""
+    if owner_ui_authenticated(request, get_settings()):
+        from nabla.api.cloud_external_status_consumer import operator_view
+
+        wan = await operator_view(snapshot.get("catalog_revision"))
+        if wan is not None:
+            response.headers.update(_PRIVATE_NO_STORE_HEADERS)
+            return {**snapshot, "cloudExternalRelay": wan}
+    return snapshot
+
+
 def _register_health_board_routes(app: FastAPI) -> None:
     """Register health-board cache, refresh-event and Sentry debug routes."""
 
@@ -452,10 +464,11 @@ def _register_health_board_routes(app: FastAPI) -> None:
         # outbound probes on every request. Normal stale refresh still runs.
         if force_refresh and public_diagnostics_readonly_enabled():
             force_refresh = owner_ui_authenticated(request, get_settings())
-        return await get_health_board_snapshot(
+        snapshot = await get_health_board_snapshot(
             request,
             force_refresh=force_refresh,
         )
+        return await _project_owner_cloud_wan(request, response, snapshot)
 
     @app.post(
         "/api/health-board/cache/reset",

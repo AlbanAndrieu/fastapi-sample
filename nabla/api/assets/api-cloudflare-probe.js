@@ -28,7 +28,11 @@ function matchesRow(check, row) {
   const ids = [check?.service_id, check?.serviceId, check?.id]
     .map(normalize)
     .filter(Boolean);
-  if (key && ids.includes(key)) return true;
+  if (ids.length)
+    return (
+      ids.includes(key.replace(/^albandrieu_/, "").replaceAll("_", "-")) ||
+      ids.includes(normalize(row.dataset.topologyId))
+    );
   const names = [check?.name, check?.display_label]
     .map(normalize)
     .filter(Boolean);
@@ -40,7 +44,12 @@ function matchesRow(check, row) {
   const hosts = [check?.url, check?.tunnel_url, check?.tunnelUrl, ...aliases]
     .map(hostOf)
     .filter(Boolean);
-  return Boolean(rowHost && hosts.includes(rowHost));
+  return Boolean(
+    rowHost &&
+      !/^\d+\.\d+\.\d+\.\d+$/.test(rowHost) &&
+      !rowHost.includes(":") &&
+      hosts.includes(rowHost),
+  );
 }
 
 function tunnelState(check) {
@@ -157,7 +166,13 @@ function apply() {
     );
     if (!badge) continue;
     const check = checks.find((candidate) => matchesRow(candidate, row));
-    if (!check) continue;
+    if (
+      !check ||
+      check.external_hosted === true ||
+      check.tunnel_secure !== true ||
+      row.dataset.exposureMode === "external-hosted"
+    )
+      continue;
 
     const [tone, label, detail] = tunnelState(check);
     // This /sickz verdict owns the badge; api-service-probe-planes defers to it.

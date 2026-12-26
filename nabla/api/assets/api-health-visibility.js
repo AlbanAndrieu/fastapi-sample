@@ -77,15 +77,6 @@ export function enterReadOnlyInventory() {
 // The public projection is the independent fallback for a read-only
 // dashboard when its private/aggregated health snapshots are stalled.
 export async function installReadOnlyPublicFallback() {
-  let detailedReady = false;
-  document.addEventListener("health-board-refreshed", () => {
-    detailedReady = true;
-    const fallback = document.getElementById("public-services-panel");
-    if (fallback) fallback.hidden = true;
-  });
+  // The entry module alone owns disclosure state, even in read-only mode.
   await installPublicServiceOverview({ ownerAuthenticated: false });
-  if (detailedReady) {
-    const fallback = document.getElementById("public-services-panel");
-    if (fallback) fallback.hidden = true;
-  }
 }
