@@ -19,3 +19,11 @@ La flèche de données WAN est inverse, mais la connexion part de TrueNAS. Aucun
 ## Recette et responsabilités
 
 FastAPI : contrats et tests hermétiques, intégrité, comparaison UI fixe et erreur de stockage. Compose : coffre, contrôle réseau et configuration opérateur. Recette après H17 : même révision, horodatage réel, source WAN, cas LAN OK/WAN KO, identité inconnue, politique déclarée mais non vérifiée, clé erronée, lot expiré et absence de boucle. Les reçus distinguent CODED, TESTED, DEPLOYED et ACCEPTED.
+
+
+## Première tranche implémentée
+
+- `GET /federation/cloud-external-status` est une lecture de cache Cloud seulement ; 404 si désactivé/hors Cloud, 401 si mauvaise identité machine, 503 si aucun lot valide. Aucun appel réseau, ni nouvelle sonde, ni rafraîchissement à la lecture.
+- Le producteur se greffe sur un refresh WAN existant ; seuls les résultats directs de la fenêtre courante sont exportés. Redis/mémoire, relay LAN et slots manquants ne sont pas comptés comme observations directes. Les axes non observés et les raisons de non-échantillonnage sont explicites ; aucun indicateur Tunnel/Policy n'est inventé.
+- `CLOUD_EXTERNAL_STATUS_RELAY_ENABLED=true` est off par défaut ; `CLOUD_EXTERNAL_RELAY_READ_TOKEN` et `CLOUD_EXTERNAL_RELAY_SIGNING_KEY` sont deux secrets distincts dédiés (au moins 32 caractères). Ne pas les activer tant que le consommateur et le stockage durable ne sont pas livrés. Les lots sont bornés à 300 slots, 128 Kio et 4 500 s ; leur horodatage ne change pas à la lecture.
+- Le validateur compare le lot signé à la révision et à toutes les identités de routes publiques du catalogue du consommateur ; le watermark du dernier lot fourni empêche le rejeu. La persistance transactionnelle, l'ordonnanceur TrueNAS, le contrôle d'egress, les scans négatifs autorisés, les preuves Cloudflare control-plane, version/image et l'UI comparative restent à implémenter. Aucun déploiement n'a été activé.

@@ -33,6 +33,10 @@ else
     exit 2
 fi
 
+if [[ -f "${ROOT}/uv.lock" ]]; then
+    python3 scripts/check_quality_toolchain.py --installed-prek "$("${PRE_COMMIT_CMD[@]}" --version)"
+fi
+
 EDITORCONFIG_CMD=()
 if [[ -f "${ROOT}/.editorconfig" ]]; then
     if command -v ec >/dev/null 2>&1; then

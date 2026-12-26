@@ -18,6 +18,7 @@ let scheduled = false;
 const HISTORY_TTL_MS = 180000;
 const MAX_SERVICE_HISTORY = 512;
 const probeHistory = new Map();
+let historyInvalidated = false;
 
 // A missing sample is not a new verdict. Preserve its last observed label,
 // visibly mark it historical, and expire it rather than showing stale green.
@@ -28,7 +29,10 @@ export function retainProbeSlots(previous, current, now = Date.now()) {
     const old = previous?.get(kind);
     if (next && (next.disabled || next.observed)) {
       result.set(kind, { ...next, seenAt: now });
-    } else if (old?.observed && now - old.seenAt <= HISTORY_TTL_MS) {
+    } else if (
+      old?.observed &&
+      (kind === "policy" || now - old.seenAt <= HISTORY_TTL_MS)
+    ) {
       result.set(kind, { ...old, retained: true });
     } else if (next) {
       result.set(kind, next);
@@ -44,7 +48,10 @@ function sourceSnapshot(probe) {
     state: probeStateLabel(probe),
     detail: probeDetail(probe, probe.dataset.probeKind),
     disabled: probe.dataset.probeDisabled === "true",
-    observed: !["neutral", "unknown"].includes(tone),
+    // "LAN only by design" describes intent, not a new policy observation.
+    observed:
+      !["neutral", "unknown"].includes(tone) &&
+      !(probe.dataset.probeKind === "policy" && tone === "expected"),
   };
 }
 
@@ -57,8 +64,11 @@ function rememberedProbes(row, sources) {
   const current = new Map(
     [...sources].map(([kind, probe]) => [kind, sourceSnapshot(probe)]),
   );
-  const history = retainProbeSlots(probeHistory.get(identity), current);
-  if (identity !== "||") {
+  const history = retainProbeSlots(
+    historyInvalidated ? null : probeHistory.get(identity),
+    current,
+  );
+  if (!historyInvalidated && identity !== "||") {
     probeHistory.delete(identity);
     probeHistory.set(identity, history);
     if (probeHistory.size > MAX_SERVICE_HISTORY)
@@ -72,10 +82,10 @@ function rememberedProbes(row, sources) {
       continue;
     }
     const placeholder = document.createElement("span");
-    placeholder.className = "service-probe service-probe--unknown";
+    placeholder.className = `service-probe service-probe--${evidence.tone || "unknown"}`;
     placeholder.dataset.probeKind = kind;
     placeholder.dataset.probeRetained = evidence.state;
-    placeholder.title = `Last observed: ${evidence.detail}; current observation missing.`;
+    placeholder.title = `Last observed: ${evidence.detail}; current observation missing (historical, not live).`;
     slots.set(kind, placeholder);
   }
   return slots;
@@ -306,7 +316,13 @@ function renderCardGrid(row) {
   const current = sourceProbes(row);
   const sources = rememberedProbes(row, current);
   const signature = probeSignature(sources);
-  let grid = primary.querySelector(":scope > .service-probe-table");
+  let visuals = row.querySelector(":scope > .service-probe-visuals");
+  if (!visuals) {
+    visuals = document.createElement("div");
+    visuals.className = "service-probe-visuals";
+    row.appendChild(visuals);
+  }
+  let grid = visuals.querySelector(":scope > .service-probe-table");
   if (!grid) {
     grid = document.createElement("div");
     grid.className = "service-probe-table";
@@ -316,9 +332,9 @@ function renderCardGrid(row) {
       "aria-label",
       "Diagnostics by protocol and evidence state",
     );
-    primary.appendChild(grid);
+    visuals.appendChild(grid);
   }
-  renderProbePath(primary, sources, signature);
+  renderProbePath(visuals, sources, signature);
   // Do not index placeholders as supported protocols for the filter.
   const kinds = [...current.entries()]
     .filter(([, probe]) => probe.dataset.probePlaceholder !== "true")
@@ -369,7 +385,18 @@ function observe() {
 
 export function installHealthUiProbeGrid() {
   observe();
-  document.addEventListener("health-board-refreshed", schedule);
+  document.addEventListener("health-board-refreshed", () => {
+    historyInvalidated = false;
+    schedule();
+  });
+  document.addEventListener("health-board-history-invalidated", () => {
+    historyInvalidated = true;
+    probeHistory.clear();
+    schedule();
+  });
+  document.addEventListener("owner-session-changed", (event) => {
+    if (event.detail?.authenticated !== true) probeHistory.clear();
+  });
   document.addEventListener("service-filter-changed", schedule);
   schedule();
 }

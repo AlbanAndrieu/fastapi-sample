@@ -173,3 +173,10 @@ def test_owner_last_known_endpoint_requires_verified_owner_session(
     assert response.status_code == 200
     assert response.json()["state"] == "historical"
     assert response.headers["cache-control"].startswith("no-store")
+
+
+def test_owner_history_prefers_actual_public_probe_over_reconciled_lan_state() -> None:
+    now = datetime.now(timezone.utc)
+    sample = {"id": "litellm", "state": "ok", "probe_source": "origin", "probe_observed_at": now.isoformat()}
+    snapshot = {"homelab": {"services": [sample], "public_probe_results": [], "internal_services": [sample]}}
+    assert set(history._from_snapshot(snapshot, now.timestamp())) == {"internal:litellm"}

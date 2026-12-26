@@ -41,6 +41,7 @@ class CatalogRoute(BaseModel):
 
     entity_ref: str = Field(pattern=r"^(?:api|component|domain|group|resource|system):[a-z0-9-]+/[a-z0-9]+(?:-[a-z0-9]+)*$")
     route: str = Field(default="default", pattern=_SLUG)
+    catalog_revision: str | None = Field(default=None, pattern=r"^sha256:[0-9a-f]{64}$")
     # Health-board row id: entity name, plus ``-<route>`` beyond its first route.
     service_id: str = Field(pattern=_SLUG, max_length=128)
     name: str = Field(min_length=1, max_length=160)
@@ -125,12 +126,45 @@ class CatalogRoute(BaseModel):
         return self
 
 
+def _external_environment_routes(spec: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """Project explicit external-hosted HTTPS environments from the same V2 entity.
+
+    Never infer a public route from a repository link, a private environment, or
+    an arbitrary URL. Explicit exposure routes take precedence.
+    """
+    topology = spec.get("topology") or {}
+    if (topology.get("runtime") or {}).get("provider") != "external":
+        return []
+    result: list[dict[str, Any]] = []
+    for env in topology.get("environments") or []:
+        if env.get("external") is not True or env.get("cloudflareTunnel") is not False:
+            continue
+        try:
+            parsed = urlsplit(env.get("url") or "")
+            port = parsed.port
+        except ValueError:
+            continue
+        if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password or parsed.query or parsed.fragment:
+            continue
+        result.append(
+            {
+                "name": env.get("name"),
+                "visibility": "public",
+                "protocol": "HTTPS",
+                "hostnames": [parsed.hostname],
+                "port": port,
+                "probePath": parsed.path or "/",
+            },
+        )
+    return result
+
+
 def routes_from_catalog(raw: Mapping[str, Any]) -> tuple[CatalogRoute, ...]:
-    """Project every ``x-nabla.exposure`` route of a revision-verified entities.json."""
+    """Project explicit exposure and external-hosted environments from the V2 catalogue."""
     routes: list[CatalogRoute] = []
     for entity in raw.get("entities") or ():
         spec = entity.get("x-nabla") or {}
-        exposure = spec.get("exposure") or []
+        exposure = spec.get("exposure") or _external_environment_routes(spec)
         if not exposure:
             continue
         ref = entity["entityRef"]
@@ -145,6 +179,7 @@ def routes_from_catalog(raw: Mapping[str, Any]) -> tuple[CatalogRoute, ...]:
             routes.append(
                 CatalogRoute(
                     entity_ref=ref,
+                    catalog_revision=raw.get("catalogRevision"),
                     route=item.get("name"),
                     service_id=entity_name if index == 0 else f"{entity_name}-{item.get('name')}",
                     name=title if len(exposure) == 1 else f"{title} ({item.get('name')})",

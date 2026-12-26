@@ -34,3 +34,12 @@ Les changements de code déjà fusionnés n'ont pas à être réimplémentés.
 - [x] 3.1 [CODE] Préserver l'état ouvert **et fermé** des sections par identité stable pendant les rafraîchissements, y compris les groupes critiques, les sous-sections de sondes, les tiroirs de service et les panneaux de plateforme. Un filtre nouvellement choisi peut révéler son résultat une fois, pas à chaque poll.
 - [x] 3.2 [CODE] Afficher le scrape natif Keycloak à partir de `up{job="keycloak"}`, sans assimiler absence de série et panne. Invalider les anciennes observations TCP lorsque leur cible interne a changé ; synchroniser le catalogue canonique Talos.
 - [ ] 3.3 **RUNTIME_WAIT (LAN/OWNER)** Recevoir sur la version déployée : fermeture manuelle de chaque catégorie pendant au moins deux cycles, données Keycloak fraîches et distinction entre TCP, readiness et scrape. La persistance est limitée à la page ouverte ; une nouvelle navigation réinitialise les valeurs par défaut.
+
+## 26/12 — stabilité des preuves, recherche et largeur des cartes
+
+- [x] [CODE] Projeter les environnements HTTPS externes explicitement déclarés dans V2 (sites Alban/Bababou), sans créer de route pour une application LAN ni déduire une exposition à partir d'un lien GitHub ; indexer les identifiants, noms, URLs et chemins de recherche.
+- [x] [CODE] Distinguer une application Access orpheline d'une route Tunnel ou d'une réponse HTTP publique ; ne pas joindre deux services par le seul IP TrueNAS ; reconnaître les endpoints API effectivement observés, sans requête sur un endpoint inventé.
+- [x] [CODE] Conserver un verdict Policy historique entre échantillons, avec invalidation manuelle et à la fermeture de session ; sortir la grille de la colonne de télémétrie et laisser les chemins de sondes se replier.
+- [x] [CODE] Lire l'historique Redis OWNER même lorsque la collecte est partielle ; montrer les états LAN/WAN historiques sans les promouvoir en preuves vivantes ni persister de données OWNER sur le navigateur.
+- [ ] **RUNTIME_WAIT (LAN/OWNER)** Vérifier l'éventuel objet Access/Tunnel résiduel LiteLLM côté Cloudflare (hostname exact et origine), la présence des deux sites avec q=Alban, les régressions mobile/desktop et le rafraîchissement/purge.
+- [ ] Mesurer cold/warm/revisit (p50/p95 du premier verdict et de la couverture), et étendre si nécessaire la projection Redis aux preuves minimales par protocole avec révision, TTL et portée OWNER ; jamais de télémétrie privée dans localStorage.

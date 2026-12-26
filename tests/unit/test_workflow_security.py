@@ -93,10 +93,11 @@ def test_dependency_version_updates_are_renovate_only_and_grouped() -> None:
     renovate = json.loads((ROOT / "renovate.json").read_text(encoding="utf-8"))
 
     assert renovate["automerge"] is False
-    assert renovate["prConcurrentLimit"] == 2
-    assert renovate["branchConcurrentLimit"] == 2
-    assert renovate["prHourlyLimit"] == 1
-    assert renovate["commitHourlyLimit"] == 1
+    # Budget Renovate du 26/12/2026 : 4 PR/branches, 2 ouvertures/commits par heure.
+    assert renovate["prConcurrentLimit"] == 4
+    assert renovate["branchConcurrentLimit"] == 4
+    assert renovate["prHourlyLimit"] == 2
+    assert renovate["commitHourlyLimit"] == 2
     assert renovate["rebaseWhen"] == "conflicted"
     assert renovate["rebaseLabel"] == "rebase"
     assert renovate["minimumReleaseAge"] == "7 days"
@@ -128,6 +129,16 @@ def test_dependency_version_updates_are_renovate_only_and_grouped() -> None:
     automation_rule = next(rule for rule in rules if rule.get("groupName") == "automation toolchain")
     assert automation_rule["matchManagers"] == ["github-actions", "pre-commit"]
     assert automation_rule["schedule"] == ["* 0-8 1-7 * 1"]
+
+    docker_rule = next(rule for rule in rules if rule.get("groupName") == "Docker images")
+    assert docker_rule["schedule"] == ["* 0-8 * * 1,3,5"]
+
+    quality_rule = next(rule for rule in rules if rule.get("groupName") == "Quality toolchain")
+    assert quality_rule["groupSlug"] == "quality-toolchain"
+    assert quality_rule["schedule"] == ["* 0-8 * * 1,3,5"]
+    assert quality_rule["automerge"] is False
+    assert quality_rule["dependencyDashboardApproval"] is True
+    assert set(quality_rule["matchPackageNames"]) == {"ruff", "prek", "astral-sh/ruff-pre-commit", "@biomejs/biome", "biomejs/pre-commit"}
 
     major_rule = next(rule for rule in rules if rule.get("description") == "Require dashboard approval for major updates")
     assert major_rule["matchUpdateTypes"] == ["major", "replacement"]

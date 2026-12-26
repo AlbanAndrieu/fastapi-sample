@@ -6,14 +6,18 @@ import { withRequestDeadline } from "./api-request-deadline.js";
 
 const VALID_ID = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$/;
 const VALID_STATES = new Set(["ok", "warn", "fail", "expected"]);
-const MAX_VISIBLE = 75;
+const MAX_VISIBLE = 512;
 let installed = false;
 let revision = 0;
 let pending = null;
 let freshEvidence = false;
+let historicalRows = [];
 
 function clearHistory() {
   revision += 1;
+  freshEvidence = false;
+  historicalRows = [];
+  renderHistoricalCards();
   pending = null;
   document.getElementById("owner-last-known-evidence")?.remove();
 }
@@ -22,9 +26,12 @@ function onBoardRefresh(event) {
   freshEvidence =
     event.detail?.state === "fresh" &&
     event.detail?.refreshing !== true &&
-    event.detail?.serviceEvidenceCount > 0;
+    event.detail?.serviceEvidenceCount > 0 &&
+    event.detail.serviceEvidenceCount >=
+      (event.detail.serviceTotalCount ?? event.detail.serviceEvidenceCount);
   const panel = document.getElementById("owner-last-known-evidence");
   if (panel) panel.hidden = freshEvidence;
+  renderHistoricalCards();
 }
 
 export function normalizeOwnerLastKnown(payload) {
@@ -60,7 +67,50 @@ function ageLabel(seconds) {
   return `${Math.floor(seconds / 86400)} d`;
 }
 
+// Redis stores only scoped verdicts, not raw diagnostic payloads. Show them
+// beside a service as historical context, never in the current probe slots.
+function renderHistoricalCards() {
+  const byId = new Map();
+  if (!freshEvidence) {
+    for (const row of historicalRows) {
+      const current = byId.get(row.id) || [];
+      current.push(row);
+      byId.set(row.id, current);
+    }
+  }
+  for (const card of document.querySelectorAll?.(
+    "[data-service-filter-target]",
+  ) || []) {
+    const key = String(card.dataset.topologyId || card.dataset.serviceKey || "")
+      .split("/")
+      .at(-1)
+      .replace(/^albandrieu_/, "")
+      .replaceAll("_", "-");
+    const rows = byId.get(key) || [];
+    const previous = card.querySelector(".owner-history-inline");
+    if (!rows.length) {
+      previous?.remove();
+      continue;
+    }
+    const label = rows
+      .map(
+        (row) =>
+          `Last ${row.scope === "internal" ? "LAN" : "WAN"}: ${row.state} · ${ageLabel(row.ageSeconds)} ago`,
+      )
+      .join(" | ");
+    const host = card.querySelector(".health-row-main");
+    if (!host) continue;
+    const element = previous || document.createElement("span");
+    element.className = "owner-history-inline";
+    if (element.textContent !== label) element.textContent = label;
+    element.title = "Historical Redis evidence; not the current probe state.";
+    if (!previous) host.appendChild(element);
+  }
+}
+
 function showHistoricalRows(rows) {
+  historicalRows = rows;
+  renderHistoricalCards();
   const anchor = document.getElementById("health-board-freshness");
   if (!anchor?.parentElement) return;
   if (!rows.length) {
@@ -72,6 +122,7 @@ function showHistoricalRows(rows) {
     panel = document.createElement("details");
     panel.id = "owner-last-known-evidence";
     panel.className = "owner-last-known-evidence";
+    panel.open = true;
     anchor.parentElement.appendChild(panel);
   }
   panel.hidden = freshEvidence;
@@ -134,6 +185,7 @@ export function installOwnerLastKnown() {
   if (installed) return;
   installed = true;
   document.addEventListener("health-board-refreshed", onBoardRefresh);
+  document.addEventListener("health-board-history-invalidated", clearHistory);
   document.addEventListener("owner-session-changed", (event) => {
     if (event.detail?.authenticated === true) void loadHistory();
     else clearHistory();

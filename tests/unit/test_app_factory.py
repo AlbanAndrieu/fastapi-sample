@@ -124,7 +124,7 @@ def test_default_factory_matches_exported_production_app() -> None:
     # 27/11: the TrueNAS aggregate relay is retired; the service-status relay and the
     # FreshRSS publication (#462) are the only routes that ingest signed posts.
     federation = {route.path for route in production_app.routes if getattr(route, "path", "").startswith("/federation/")}
-    assert federation == {"/federation/services", "/federation/rss"}
+    assert federation == {"/federation/services", "/federation/rss", "/federation/cloud-external-status"}
 
 
 SUBSYSTEMS = ("database", "redis", "observability", "mcp", "rag")

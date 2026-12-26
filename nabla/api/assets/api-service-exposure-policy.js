@@ -85,7 +85,9 @@ export function exposurePolicyPresentation(
   ) {
     const reason = publicHttpObserved
       ? "A public HTTP endpoint answered the external observer; HTTP 401/403 does not make an internal-only endpoint private."
-      : "A public Cloudflare route or Access application was observed for an internal-only service.";
+      : unexpectedTunnel
+        ? "A public Cloudflare Tunnel route was observed for an internal-only service. Origin reachability is not proven."
+        : "A Cloudflare Access application remains configured for an internal-only service. This is a configuration mismatch, not proof of a reachable origin.";
     return {
       state: "fail",
       tone: "fail",

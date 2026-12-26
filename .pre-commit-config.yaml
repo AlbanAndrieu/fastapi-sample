@@ -222,18 +222,18 @@ repos:
       - id: pyupgrade
         name: "🐍 python · Py Upgrade"
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.17.3
+    rev: v0.17.7
     hooks:
-      - id: ruff-format
-        name: "🐍 python · Format with Ruff"
-        exclude: >
-          (?x)^(
-              ccds/hook_utils/dependencies.py|
-          )$
       # `ruff` is the legacy alias of ruff-check: one lint pass, safe fixes only.
       - id: ruff-check
         name: "🐍 python · Check with Ruff"
         args: [--fix]
+        exclude: >
+          (?x)^(
+              ccds/hook_utils/dependencies.py|
+          )$
+      - id: ruff-format
+        name: "🐍 python · Format with Ruff"
         exclude: >
           (?x)^(
               ccds/hook_utils/dependencies.py|
@@ -390,11 +390,13 @@ repos:
 
     ### Javascript & Web Tools ###
   - repo: https://github.com/biomejs/pre-commit
-    rev: "v2.6.4"
+    rev: "v2.5.11"
     hooks:
       - id: biome-check
         name: "🟨 javascript · Lint, format, and safe fixes with Biome"
-        additional_dependencies: ["@biomejs/biome@2.2.6"]
+        # The wrapper tag bundles this exact npm version. Do not install a second copy.
+        # YAML/HTML/SCSS and Markdown have their own canonical hooks.
+        files: '\.(jsx?|tsx?|c(js|ts)|m(js|ts)|jsonc?|css|svelte|vue|astro|graphql|gql)$'
         exclude: >
           (?x)^(
               trivy-sbom.json|

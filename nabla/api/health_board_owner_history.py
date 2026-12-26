@@ -100,8 +100,12 @@ def _from_snapshot(snapshot: dict[str, Any], now: float) -> dict[str, dict[str, 
     if not isinstance(homelab, dict):
         return {}
     collected: dict[str, dict[str, str]] = {}
-    for scope, name in (("public", "services"), ("internal", "internal_services")):
+    for scope, name in (("public", "public_probe_results"), ("internal", "internal_services")):
+        # The enriched services array contains mixed runtime and LAN states.
+        # Save the actual probe plane, not a reconciled application verdict.
         rows = homelab.get(name)
+        if scope == "public" and rows is None:
+            rows = homelab.get("services")  # Older snapshots/tests.
         if not isinstance(rows, list):
             continue
         for row in rows[:_MAX_NEW_RECORDS]:

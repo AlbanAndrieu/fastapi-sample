@@ -2378,7 +2378,7 @@ dev = [
     { name = "redis", specifier = ">=5.3.1,<6" },
     { name = "requests", specifier = ">=2.33.0" },
     { name = "reretry", specifier = ">=0.11.8" },
-    { name = "ruff", specifier = ">=0.12.10" },
+    { name = "ruff", specifier = "==0.17.7" },
     { name = "sentry-sdk", extras = ["fastapi"] },
     { name = "slowapi", specifier = ">=0.1.9" },
     { name = "sphinx", specifier = ">=7.1.2" },
@@ -2414,7 +2414,7 @@ extra = [
     { name = "numpy", specifier = ">=2.1" },
     { name = "packaging", specifier = ">=24.2" },
     { name = "pip-upgrader", specifier = ">=1.4.15" },
-    { name = "prek", specifier = ">=0.5.4" },
+    { name = "prek", specifier = "==0.6.1" },
     { name = "python-keystoneclient", specifier = ">=0.0.18" },
     { name = "readme-renderer", extras = ["md"], specifier = ">=43.0" },
     { name = "setup-cfg-fmt", specifier = ">=2.2.0" },
@@ -2433,7 +2433,7 @@ format = [
     { name = "flake8-formatter-junit-xml", specifier = ">=0.0.6" },
     { name = "pylint", specifier = ">=2.15.6" },
     { name = "pylint-junit", specifier = ">=0.3.2" },
-    { name = "ruff", specifier = ">=0.12.10" },
+    { name = "ruff", specifier = "==0.17.7" },
 ]
 github-actions = [{ name = "pytest-github-actions-annotate-failures", specifier = ">=0.1.7,<0.2" }]
 influxdb = [{ name = "influxdb-client", specifier = ">=1.29.1" }]

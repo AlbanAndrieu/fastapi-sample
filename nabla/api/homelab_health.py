@@ -12,7 +12,7 @@ from urllib.parse import urlsplit
 
 import httpx
 
-from nabla.api import homelab_probe_batch, homelab_probe_runner, truenas_probe_health
+from nabla.api import cloud_external_status_relay, homelab_probe_batch, homelab_probe_runner, truenas_probe_health
 from nabla.api.catalog_routes import CatalogRoute, fetch_catalog_routes
 from nabla.api.homelab_truenas_probe import probe_truenas
 from nabla.api.health_probe_utils import cancel_unfinished_tasks
@@ -378,6 +378,7 @@ async def build_homelab_health_payload(
             checked_at=checked_at,
             shared_entries=shared_public_entries,
         )
+        cloud_external_status_relay.capture(public_candidates, public_results, checked_at=checked_at)
         shared_write_ok = await write_public_probe_evidence(
             public_results,
             checked_at,

@@ -476,6 +476,8 @@ def build_reconciled_service_health(
             "name": service.name,
             "url": url or endpoint_url,
             "url_derived": service.url is None,
+            "probe_path": service.probe_path,
+            "observed_probe_url": direct_result.get("url") if direct_result and not direct_stale else None,
             # Declared configuration, not a successful probe or public URL.
             # Used only by the detailed homelab diagnostics projection.
             "internal_endpoint_url": (

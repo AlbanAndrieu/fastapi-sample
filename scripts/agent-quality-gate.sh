@@ -26,6 +26,10 @@ case "${1:-}" in
         MODE="fix"
         shift
         ;;
+    --format-changed)
+        MODE="format"
+        shift
+        ;;
     --publish)
         PUBLISH=true
         shift
@@ -42,10 +46,11 @@ case "${1:-}" in
     -h | --help)
         cat <<'EOF_HELP'
 Usage:
-  bash scripts/agent-quality-gate.sh [--fix|--publish|--ci-preflight|--dependency-mode]
+  bash scripts/agent-quality-gate.sh [--fix|--format-changed|--publish|--ci-preflight|--dependency-mode]
 
 Modes:
   default            strict validation gate
+  --format-changed   apply and verify scoped Python and Biome fixes only (not the full gate)
   --fix              converge deterministic pre-commit rewrites, then validate the editing tree
   --publish          strict gate plus canonical clean-tree publication check
   --ci-preflight     CI-only formatter/linter/security + structural gate before dependency sync
@@ -357,9 +362,11 @@ command -v uv >/dev/null 2>&1 || {
 
 # Check presence of prek (via pip user)
 if ! command -v prek >/dev/null 2>&1; then
-    echo "❌ prek absent. Essayez 'pip install --user prek'"
+    echo "❌ prek absent. Install the pinned toolchain from uv.lock."
     exit 2
 fi
+
+python3 scripts/check_quality_toolchain.py --installed-prek "$(prek --version)"
 
 agent_gate_changed=false
 for file in "${CHANGED_FILES[@]}"; do
@@ -369,13 +376,13 @@ for file in "${CHANGED_FILES[@]}"; do
     fi
 done
 
-if [[ "${MODE}" != "fix" && "${agent_gate_changed}" == true ]]; then
+if [[ "${MODE}" != "fix" && "${MODE}" != "format" && "${agent_gate_changed}" == true ]]; then
     run_compact "agent gate shell formatting" \
-        uv run prek run shfmt --files scripts/agent-quality-gate.sh
+        prek run shfmt --files scripts/agent-quality-gate.sh
     run_compact "agent gate shell lint" \
-        uv run prek run shell-lint --files scripts/agent-quality-gate.sh
+        prek run shell-lint --files scripts/agent-quality-gate.sh
     run_compact "agent gate shell style" \
-        uv run prek run bashate --files scripts/agent-quality-gate.sh
+        prek run bashate --files scripts/agent-quality-gate.sh
 fi
 
 converge_precommit_fixes() {
@@ -390,7 +397,7 @@ converge_precommit_fixes() {
         log="$(mktemp)"
         set +e
         quality_run_bounded "${QUALITY_PRECOMMIT_TIMEOUT_SECONDS:-600}" \
-            env PREK_COLOR=never uv run prek run --hook-stage pre-commit \
+            env PREK_COLOR=never prek run --hook-stage pre-commit \
             --files "${CHANGED_FILES[@]}" >"${log}" 2>&1
         rc=$?
         set -e
@@ -430,6 +437,47 @@ converge_precommit_fixes() {
     done
 }
 
+# Run formatters in CI order even when an earlier hook rewrites files. A second
+# invocation must be clean; the full gate still validates every other hook.
+format_changed() {
+    if ((${#CHANGED_FILES[@]} == 0)); then
+        return 0
+    fi
+    local hook before after rc changed=false
+    for hook in add-trailing-comma pyupgrade ruff-check ruff-format biome-check; do
+        before="$(worktree_fingerprint)"
+        rc=0
+        quality_run_bounded "${QUALITY_PRECOMMIT_TIMEOUT_SECONDS:-600}" \
+            prek run "${hook}" --hook-stage pre-commit --files "${CHANGED_FILES[@]}" || rc=$?
+        after="$(worktree_fingerprint)"
+        if [[ "${before}" != "${after}" ]]; then
+            changed=true
+        fi
+        if ((rc != 0)); then
+            if ((rc != 1)) || [[ "${before}" == "${after}" ]]; then
+                return "${rc}"
+            fi
+        fi
+    done
+    if [[ "${changed}" == false ]]; then
+        return 0
+    fi
+    for hook in add-trailing-comma pyupgrade ruff-check ruff-format biome-check; do
+        before="$(worktree_fingerprint)"
+        run_compact "verify ${hook}" prek run "${hook}" --hook-stage pre-commit --files "${CHANGED_FILES[@]}"
+        if [[ "${before}" != "$(worktree_fingerprint)" ]]; then
+            echo "❌ formatter did not converge: ${hook}" >&2
+            return 1
+        fi
+    done
+}
+
+if [[ "${MODE}" == "format" || "${MODE}" == "fix" ]]; then
+    format_changed
+    if [[ "${MODE}" == "format" ]]; then
+        exit 0
+    fi
+fi
 if [[ "${MODE}" == "fix" ]]; then
     converge_precommit_fixes
     load_changed_files

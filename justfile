@@ -121,6 +121,10 @@ test-pfsense:
 pfsense-baseline window="30m":
     uv run --no-sync python scripts/collect_pfsense_probe_baseline.py --window "{{window}}"
 
+# Format only the branch/worktree changes with the exact CI hooks.
+format-changed:
+    bash scripts/agent-quality-gate.sh --format-changed
+
 # Check Python lint without modifying sources.
 lint:
     uv run --no-sync ruff check .
