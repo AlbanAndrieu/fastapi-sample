@@ -258,7 +258,9 @@ test("a stale or empty rich board keeps the dated public fallback visible", () =
   );
   assert.ok(entry.includes("function shouldCollapsePublicFallback(detail)"));
   assert.ok(
-    entry.includes("if (detailedShown || !shouldCollapsePublicFallback(event.detail)) return;"),
+    entry.includes(
+      "if (detailedShown || !shouldCollapsePublicFallback(event.detail)) return;",
+    ),
   );
   assert.ok(!entry.includes("}, { once: true });\n  // An import may resolve"));
   assert.ok(controller.includes('state: snapshot?.state || "unknown"'));

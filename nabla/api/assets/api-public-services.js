@@ -163,9 +163,12 @@ export async function installPublicServiceOverview({
       const heading = card.querySelector("span");
       const value = card.querySelector("strong");
       const description = card.querySelector("small");
-      if (heading && heading.textContent !== labels[index]) heading.textContent = labels[index];
-      if (value && value.textContent !== values[index]) value.textContent = values[index];
-      if (description && description.textContent !== detail) description.textContent = detail;
+      if (heading && heading.textContent !== labels[index])
+        heading.textContent = labels[index];
+      if (value && value.textContent !== values[index])
+        value.textContent = values[index];
+      if (description && description.textContent !== detail)
+        description.textContent = detail;
     });
   }
 
@@ -187,7 +190,14 @@ export async function installPublicServiceOverview({
       0,
       expanded ? matching.length : PREVIEW_LIMIT,
     );
-    const signature = JSON.stringify([visible, historical, serverStale, historical ? historicalAge() : "", expanded, matching.length]);
+    const signature = JSON.stringify([
+      visible,
+      historical,
+      serverStale,
+      historical ? historicalAge() : "",
+      expanded,
+      matching.length,
+    ]);
     if (list.dataset.signature === signature) return;
     list.dataset.signature = signature;
     const fragment = document.createDocumentFragment();

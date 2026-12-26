@@ -410,7 +410,6 @@
   overflow-wrap: anywhere;
 }
 
-
 /* One protocol presentation: icons grouped by network, edge and service.
    Never size this region from the telemetry column or fixed track widths. */
 .health-row[data-probe-grid-ready="true"] .service-probe-path-phase {
@@ -420,7 +419,9 @@
   gap: 0.4rem;
   padding: 0.2rem 0;
 }
-.health-row[data-probe-grid-ready="true"] .service-probe-path-phase .service-probe-table {
+.health-row[data-probe-grid-ready="true"]
+  .service-probe-path-phase
+  .service-probe-table {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 4rem), 1fr));
   min-width: 0;
   max-width: 100%;
@@ -458,7 +459,9 @@
   .health-row[data-probe-grid-ready="true"] .service-probe-path-phase {
     grid-template-columns: minmax(0, 1fr);
   }
-  .health-row[data-probe-grid-ready="true"] .service-probe-path-phase .service-probe-table {
+  .health-row[data-probe-grid-ready="true"]
+    .service-probe-path-phase
+    .service-probe-table {
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 4.25rem), 1fr));
   }
   .service-probe-path .service-probe-table-cell {
@@ -470,7 +473,6 @@
     overflow: visible;
   }
 }
-
 
 .service-cloud-wan {
   margin: 0.3rem 0 0;

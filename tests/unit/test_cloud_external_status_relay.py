@@ -1,13 +1,15 @@
 """Contract tests for the isolated reverse relay (no live network or credentials)."""
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 import json
 import secrets
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+import httpx
 import pytest
 
+from nabla.api import cloud_external_status_consumer as consumer
 from nabla.api import cloud_external_status_relay as relay
 from nabla.api.catalog_routes import CatalogRoute
 from nabla.api.public_status_relay import sign
@@ -164,12 +166,6 @@ class FakeWanRedis:
 
 @pytest.mark.asyncio
 async def test_consumer_persists_signed_watermark_rejects_replay_and_preserves_failures(monkeypatch):
-    from datetime import timedelta
-
-    import httpx
-
-    from nabla.api import cloud_external_status_consumer as consumer
-
     target = route(access_required=True)
     key, token = secrets.token_hex(32), secrets.token_hex(32)
     redis = FakeWanRedis()
@@ -210,10 +206,6 @@ async def test_consumer_persists_signed_watermark_rejects_replay_and_preserves_f
 
 @pytest.mark.asyncio
 async def test_consumer_rejects_redirect_invalid_signature_and_concurrent_write(monkeypatch):
-    import httpx
-
-    from nabla.api import cloud_external_status_consumer as consumer
-
     target = route()
     key, token = secrets.token_hex(32), secrets.token_hex(32)
     redis = FakeWanRedis()

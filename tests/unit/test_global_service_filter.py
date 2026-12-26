@@ -53,7 +53,7 @@ def test_global_filter_stays_visible_and_compacts_secondary_help() -> None:
     assert "focus-visible" in stylesheet
     assert 'window.addEventListener("scroll"' not in shell
     assert "STICKY_HYSTERESIS_PX" not in shell
-    assert 'host.dataset.userCompact === undefined' in shell
+    assert "host.dataset.userCompact === undefined" in shell
     assert "new IntersectionObserver(" not in shell
     assert 'host.classList.toggle("service-filter--compact", compact);' in shell
     assert 'id="service-filter-density-toggle"' in shell
@@ -130,9 +130,9 @@ def test_mobile_filter_is_compact_before_the_first_scroll() -> None:
     shell = (ASSETS / "api-global-service-filter.js").read_text(encoding="utf-8")
 
     assert 'window.matchMedia("(max-width: 720px)").matches' in shell
-    assert 'host.dataset.userCompact === undefined' in shell
-    assert '? mobile' in shell
-    assert 'if (button.textContent !== text) button.textContent = text;' in shell
+    assert "host.dataset.userCompact === undefined" in shell
+    assert "? mobile" in shell
+    assert "if (button.textContent !== text) button.textContent = text;" in shell
     assert 'window.addEventListener("scroll"' not in shell
     assert '"Filters"' in shell
     assert '"Hide filters"' in shell
@@ -182,10 +182,11 @@ def test_accessible_disclosure_contract() -> None:
 def test_mobile_disclosure_respects_touch_and_keyboard() -> None:
     shell = (ASSETS / "api-global-service-filter.js").read_text(encoding="utf-8")
     entry = (ASSETS / "api-health.js").read_text(encoding="utf-8")
-    assert 'host.dataset.mobileExpanded = "true";' in shell
+    assert "host.dataset.userCompact = String(" in shell
+    assert "host.dataset.userCompact === undefined" in shell
     assert 'host.dataset.userCompact = "false";' in shell
     assert 'document.getElementById("service-filter")?.focus();' in shell
-    assert "const compact = mobile" in shell
+    assert "? mobile" in shell
     assert 'button.setAttribute("aria-expanded", String(!compact));' in shell
     assert 'aria-controls="service-filter-advanced"' in shell
     assert entry.index("installServiceDiagnostics();") < entry.rindex(
@@ -206,6 +207,7 @@ def test_web_design_guidelines_search_and_disclosure() -> None:
     assert "safe-area-inset-left" in css
     assert "text-wrap: balance;" in css
     assert 'button.setAttribute("aria-label",' in shell
-    assert 'host.dataset.mobileExpanded = "true";' in shell
-    assert "const compact = mobile" in shell
+    assert "host.dataset.userCompact = String(" in shell
+    assert "host.dataset.userCompact === undefined" in shell
+    assert "? mobile" in shell
     assert 'input.closest("[hidden]")' in engine

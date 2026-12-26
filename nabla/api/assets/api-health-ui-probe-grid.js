@@ -65,7 +65,10 @@ function rememberedProbes(row, sources) {
     row.dataset.serviceUrl,
   ].join("|");
   const current = new Map(
-    [...sources].map(([kind, probe]) => [kind, sourceSnapshot(probe, row, kind)]),
+    [...sources].map(([kind, probe]) => [
+      kind,
+      sourceSnapshot(probe, row, kind),
+    ]),
   );
   const history = retainProbeSlots(
     historyInvalidated ? null : probeHistory.get(identity),
@@ -169,13 +172,18 @@ const PROVIDER_LINKS = {
   "service-token": "https://one.dash.cloudflare.com/",
   gatus: "https://gatus.albandrieu.com/",
   prometheus: "https://prometheus.albandrieu.com/",
-  policy: "https://github.com/AlbanAndrieu/nabla-compose/blob/master/catalog/catalog-info.yaml",
+  policy:
+    "https://github.com/AlbanAndrieu/nabla-compose/blob/master/catalog/catalog-info.yaml",
 };
 
 export function safeProbeHref(raw) {
   try {
     const url = new URL(raw);
-    if (!["http:", "https:"].includes(url.protocol) || url.username || url.password)
+    if (
+      !["http:", "https:"].includes(url.protocol) ||
+      url.username ||
+      url.password
+    )
       return "";
     // Probe query strings may contain credentials. Link to the read-only path.
     url.search = "";
@@ -291,9 +299,11 @@ let cloudWanById = new Map();
 
 export function cloudWanSummary(slot) {
   if (!slot) return "WAN not sampled";
-  if (slot.reason !== "observed") return `WAN ${slot.reason.replaceAll("_", " ")}`;
-  const axes = Object.entries(slot.axes || {}).map(([axis, state]) =>
-    `${axis.toUpperCase()} ${state === "denied" && axis === "access" && slot.accessExpected ? "expected denial" : state.replaceAll("_", " ")}`,
+  if (slot.reason !== "observed")
+    return `WAN ${slot.reason.replaceAll("_", " ")}`;
+  const axes = Object.entries(slot.axes || {}).map(
+    ([axis, state]) =>
+      `${axis.toUpperCase()} ${state === "denied" && axis === "access" && slot.accessExpected ? "expected denial" : state.replaceAll("_", " ")}`,
   );
   const age = Number.isFinite(slot.ageSeconds)
     ? ` · ${Math.floor(slot.ageSeconds / 60)} min ago`
@@ -303,7 +313,9 @@ export function cloudWanSummary(slot) {
 
 export function setCloudWanEvidence(snapshot) {
   cloudWan = snapshot?.cloudExternalRelay || null;
-  cloudWanById = new Map((cloudWan?.slots || []).map((slot) => [slot.id, slot]));
+  cloudWanById = new Map(
+    (cloudWan?.slots || []).map((slot) => [slot.id, slot]),
+  );
   const anchor = document.getElementById("health-board-freshness");
   let summary = document.getElementById("cloud-wan-relay-summary");
   if (cloudWan && anchor?.parentElement) {
@@ -340,11 +352,14 @@ function renderCloudWan(visuals, row) {
   const local = row.dataset.semanticStatus || "unknown";
   const label = `Local · ${local} | ${text}`;
   if (panel.textContent !== label) panel.textContent = label;
-  const tone = slot?.stale || slot?.reason !== "observed"
-    ? "unknown"
-    : Object.values(slot.axes || {}).includes("fail") ? "fail"
-      : Object.values(slot.axes || {}).includes("warn") ? "warn"
-        : "observed";
+  const tone =
+    slot?.stale || slot?.reason !== "observed"
+      ? "unknown"
+      : Object.values(slot.axes || {}).includes("fail")
+        ? "fail"
+        : Object.values(slot.axes || {}).includes("warn")
+          ? "warn"
+          : "observed";
   if (panel.dataset.tone !== tone) panel.dataset.tone = tone;
 }
 
@@ -363,9 +378,11 @@ function renderCardGrid(row) {
   renderCloudWan(visuals, row);
   const kinds = [...current.entries()]
     .filter(([, probe]) => probe.dataset.probePlaceholder !== "true")
-    .map(([kind]) => kind).join(" ");
+    .map(([kind]) => kind)
+    .join(" ");
   if (row.dataset.probeKinds !== kinds) row.dataset.probeKinds = kinds;
-  if (row.dataset.probeGridReady !== "true") row.dataset.probeGridReady = "true";
+  if (row.dataset.probeGridReady !== "true")
+    row.dataset.probeGridReady = "true";
 }
 
 // The detail drawer owns #service-detail-evidence; a second writer there made
@@ -389,7 +406,13 @@ function observe() {
       childList: true,
       subtree: true,
       attributes: true,
-      attributeFilter: ["class", "data-probe-kind", "data-probe-disabled", "data-probe-href", "href"],
+      attributeFilter: [
+        "class",
+        "data-probe-kind",
+        "data-probe-disabled",
+        "data-probe-href",
+        "href",
+      ],
     });
   }
 }

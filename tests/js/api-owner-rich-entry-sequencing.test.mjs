@@ -220,7 +220,11 @@ test("public directory collapses once and remains accessible after a fresh rich 
   assert.equal(page.element("public-services-panel").hidden, false);
   assert.equal(page.element("public-services-panel").open, false);
   page.element("public-services-panel").open = true;
-  page.emit("health-board-refreshed", { state: "fresh", refreshing: false, serviceEvidenceCount: 3 });
+  page.emit("health-board-refreshed", {
+    state: "fresh",
+    refreshing: false,
+    serviceEvidenceCount: 3,
+  });
   assert.equal(page.element("public-services-panel").open, true);
 });
 

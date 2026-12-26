@@ -165,7 +165,11 @@ function probeBadge(
     const target = evidence?.observed_probe_url || evidence?.url;
     try {
       const url = new URL(target);
-      if (["http:", "https:"].includes(url.protocol) && !url.username && !url.password) {
+      if (
+        ["http:", "https:"].includes(url.protocol) &&
+        !url.username &&
+        !url.password
+      ) {
         url.search = "";
         url.hash = "";
         badge.dataset.probeHref = url.href;
