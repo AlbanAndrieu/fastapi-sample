@@ -66,6 +66,7 @@ test("counters keep missing evidence unknown and color by severity", () => {
 
 test("Renovate PR links stay scoped to nabla-compose and show the number", () => {
   assert.ok(source.includes("PR #${number}"));
+  assert.ok(source.includes("author%3Aapp%2Ffastapi-sample-renovate"));
   assert.ok(source.includes("AlbanAndrieu\\/nabla-compose\\/pull"));
 });
 

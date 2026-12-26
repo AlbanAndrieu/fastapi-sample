@@ -78,7 +78,7 @@ function renderCounters(panel, data) {
     if (item.label === "Renovate PRs") {
       const link = document.createElement("a");
       link.href =
-        "https://github.com/AlbanAndrieu/nabla-compose/pulls?q=is%3Apr+is%3Aopen+author%3Aapp%2Frenovate";
+        "https://github.com/AlbanAndrieu/nabla-compose/pulls?q=is%3Apr+is%3Aopen+author%3Aapp%2Ffastapi-sample-renovate";
       link.textContent = item.label;
       link.target = "_blank";
       link.rel = "noopener noreferrer";
