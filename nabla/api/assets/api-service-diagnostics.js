@@ -62,16 +62,14 @@ function urlOf(check) {
   return "";
 }
 
-function checkMatchesRow(check, row) {
+export function checkMatchesRow(check, row) {
   if (!check || !row) return false;
 
   const key = normalize(row.dataset.serviceKey);
-  const name = normalize(row.dataset.serviceName);
+  const topologyId = normalize(row.dataset.topologyId).split("/").at(-1);
+  const canonicalKey = key.replace(/^albandrieu_/, "").replaceAll("_", "-");
   const rowHost = hostOf(row.dataset.serviceUrl);
   const ids = [check.service_id, check.serviceId, check.id]
-    .map(normalize)
-    .filter(Boolean);
-  const names = [check.name, check.display_label]
     .map(normalize)
     .filter(Boolean);
   const aliases = Array.isArray(check.aliases_probed)
@@ -81,10 +79,16 @@ function checkMatchesRow(check, row) {
     .map(hostOf)
     .filter(Boolean);
 
-  return (
-    ids.includes(key) ||
-    names.includes(name) ||
-    Boolean(rowHost && hosts.includes(rowHost))
+  if (ids.length) {
+    return ids.some((id) =>
+      [key, canonicalKey, topologyId].filter(Boolean).includes(id),
+    );
+  }
+  return Boolean(
+    rowHost &&
+      !/^\d+\.\d+\.\d+\.\d+$/.test(rowHost) &&
+      !rowHost.includes(":") &&
+      hosts.includes(rowHost),
   );
 }
 
@@ -307,17 +311,47 @@ function addTcpEvidence(target, check, kinds) {
   kinds.add("tcp");
 }
 
+// Inspect the actual read-only HTTP target, not a site's root or guessed URLs.
+export function isApiProbe(check) {
+  const probe = normalize(check?.probe);
+  if (/api|websocket|openid/.test(probe)) return true;
+  let path = String(
+    check?.path || (!check?.observed_probe_url && check?.probe_path) || "",
+  );
+  if (!path) {
+    try {
+      path = new URL(
+        check?.observed_probe_url || check?.url || check?.tunnel_url,
+      ).pathname;
+    } catch {
+      path = String(check?.probe_path || "");
+    }
+  }
+  return /(?:^|\/)(?:api|v[1-9]\d*)(?:\/|$)|\/\.well-known\/openid-configuration(?:$|\/)/i.test(
+    path,
+  );
+}
+
 function addApiEvidence(target, key, check, kinds) {
   if (!check) return;
   const probe = normalize(check.probe);
-  const path = String(check.path || "");
-  const hasApi =
-    probe.includes("api") ||
-    path.startsWith("/api/") ||
-    ["pfsense", "truenas_api", "cloudflare"].includes(String(key || ""));
-  if (!hasApi) return;
+  const path = String(check.path || check.probe_path || "");
+  if (!isApiProbe(check) || check.skipped === true) return;
+  if (
+    !check.probe &&
+    !check.observed_probe_url &&
+    !Number(check.http_status) &&
+    !check.error &&
+    !check.failure_stage
+  ) {
+    target.appendChild(
+      probeBadge("api", "neutral", "API", "Declared API endpoint; not sampled"),
+    );
+    kinds.add("api");
+    return;
+  }
 
-  const detail = `Authenticated/read-only API evidence${path ? ` via ${path}` : ""}`;
+  const detail = `Read-only API endpoint evidence${path ? ` via ${path}` : ""}; connectivity does not certify authentication`;
   target.appendChild(
     probeBadge("api", reachabilityTone(check), "API", detail, check),
   );
@@ -659,7 +693,18 @@ function decorateRow(row, snapshot) {
   });
   addTlsEvidence(strip, exposure || mainEvidence, kinds);
   addTcpEvidence(strip, mainEvidence, kinds);
-  addApiEvidence(strip, key, mainEvidence, kinds);
+  addApiEvidence(
+    strip,
+    key,
+    [
+      httpEvidence,
+      findCheck(snapshot?.homelab?.internal_services, row),
+      mainEvidence,
+      health,
+      declaredHere,
+    ].find((candidate) => candidate?.skipped !== true && isApiProbe(candidate)),
+    kinds,
+  );
   addCloudflareEvidence(strip, exposure, kinds, snapshot);
   addMetricEvidence(strip, health, kinds);
 

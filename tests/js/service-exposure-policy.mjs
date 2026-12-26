@@ -137,3 +137,13 @@ test("model does not pass user-controlled URL, token or raw error into labels", 
   });
   assert.doesNotMatch(JSON.stringify(checked), /SECRET_VALUE|private\.example/);
 });
+
+test("an orphan Access application is drift, not proof of origin reachability", () => {
+  const result = exposurePolicyPresentation({
+    external: false,
+    public_route: false,
+    cloudflare_access_observed: true,
+  });
+  assert.equal(result.state, "fail");
+  assert.match(result.detail, /not proof of a reachable origin/);
+});

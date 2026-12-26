@@ -303,10 +303,10 @@
   align-items: start;
 }
 .service-probe-path-phase {
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   width: 100%;
   min-width: 0;
-  overflow-x: auto;
+  overflow-x: visible;
   border-right: 0;
   scrollbar-width: thin;
 }
@@ -317,7 +317,9 @@
   flex: 0 0 3.2rem;
 }
 .service-probe-path-step {
-  flex: 0 0 9rem;
+  flex: 1 1 9rem;
+  max-width: 100%;
+  min-width: 0;
   justify-content: space-between;
   overflow: hidden;
 }
@@ -331,8 +333,8 @@
   color: #9aa5b5;
 }
 .service-probe-table-cell {
-  block-size: 4.5rem;
-  overflow: auto;
+  min-height: 4.5rem;
+  overflow-wrap: anywhere;
 }
 .health-row-detail,
 .health-row-tags {
@@ -360,4 +362,50 @@
 .service-detail-evidence[data-probe-grid-ready="true"] > * {
   block-size: 6.5rem;
   overflow: auto;
+}
+
+/* Only the header reserves the right-hand telemetry column. Protocol evidence
+   spans the complete card, without inheriting the header's narrower width. */
+.health-row[data-probe-grid-ready="true"] {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) 8rem;
+  padding-right: 0.65rem;
+  align-items: start;
+}
+.health-row[data-probe-grid-ready="true"] > .health-row-main {
+  grid-column: 3;
+  min-width: 0;
+}
+.health-row[data-probe-grid-ready="true"] > .health-row-telemetry {
+  grid-column: 4;
+  grid-row: 1;
+  position: static;
+  min-width: 0;
+  width: 100%;
+}
+.health-row[data-probe-grid-ready="true"] > .service-probe-visuals {
+  grid-column: 1 / -1;
+  min-width: 0;
+  width: 100%;
+}
+@media (max-width: 720px) {
+  .health-row[data-probe-grid-ready="true"] {
+    grid-template-columns: auto auto minmax(0, 1fr);
+  }
+  .health-row[data-probe-grid-ready="true"] > .health-row-telemetry {
+    grid-column: 3;
+    grid-row: auto;
+  }
+}
+
+.owner-last-known-evidence > ul {
+  max-height: 18rem;
+  overflow-y: auto;
+}
+
+.owner-history-inline {
+  display: block;
+  color: #aab7c8;
+  font-size: 0.65rem;
+  overflow-wrap: anywhere;
 }

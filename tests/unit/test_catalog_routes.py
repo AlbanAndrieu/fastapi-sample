@@ -236,3 +236,30 @@ def test_operational_state_label_reaches_the_route() -> None:
     planned = entity("netbox", route("https://netbox.albandrieu.com"))
     planned["metadata"]["labels"] = {"albandrieu.com/operational-state": "planned"}
     assert [item.lifecycle for item in routes(planned, entity("garage", route("https://garage.albandrieu.com")))] == ["planned", None]
+
+
+def test_external_hosted_sites_from_canonical_snapshot() -> None:
+    projected = _snapshot_routes()
+    for service_id, url in (
+        ("site-alban", "https://www.albanandrieu.com/"),
+        ("site-bababou", "https://www.bababou.com/"),
+    ):
+        item = projected[service_id]
+        assert item.public_https_probe_url == url
+        assert item.public
+        assert item.cloudflare_edge is None
+        assert not item.access_required
+
+
+def test_external_environment_projection_preserves_private_intent() -> None:
+    raw = entity("private-site")
+    raw["x-nabla"] = {
+        "topology": {
+            "runtime": {"provider": "external"},
+            "environments": [
+                {"name": "production", "url": "https://private.example.com", "external": False, "cloudflareTunnel": False},
+                {"name": "preview", "url": "https://other.example.com", "external": True, "cloudflareTunnel": True},
+            ],
+        }
+    }
+    assert not routes_from_catalog(catalog(raw))

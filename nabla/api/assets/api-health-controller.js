@@ -97,6 +97,9 @@ function announceRefreshComplete(snapshot, { forceRefresh, includeTechnical }) {
           includeTechnical,
           refreshing: snapshot?.refreshing === true,
           state: snapshot?.state || "unknown",
+          serviceTotalCount: Array.isArray(snapshot?.homelab?.services)
+            ? snapshot.homelab.services.length
+            : 0,
           serviceEvidenceCount: Array.isArray(snapshot?.homelab?.services)
             ? snapshot.homelab.services.filter(
                 (service) =>
@@ -118,6 +121,8 @@ function loadHealthBoards({
   showPending = true,
   includeTechnical = false,
 } = {}) {
+  if (forceRefresh)
+    document.dispatchEvent(new Event("health-board-history-invalidated"));
   resetHealthBoardRequest({ forceRefresh });
   if (showPending) markHealthBoardsPending();
   loadHealth();

@@ -343,6 +343,10 @@ function queryMatches(row) {
   const haystack = normalize(
     [
       row.dataset.searchText,
+      row.dataset.serviceKey,
+      row.dataset.serviceName,
+      row.dataset.serviceUrl,
+      row.dataset.topologyId,
       row.textContent,
       row.dataset.presentationGroup,
       row.dataset.environments,
