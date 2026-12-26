@@ -365,7 +365,7 @@
 }
 
 /* Only the header reserves the right-hand telemetry column. Protocol evidence
-   spans the complete card, without inheriting the header's narrower width. */
+  spans the complete card, without inheriting the header's narrower width. */
 .health-row[data-probe-grid-ready="true"] {
   display: grid;
   grid-template-columns: auto auto minmax(0, 1fr) 8rem;
