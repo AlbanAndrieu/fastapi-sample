@@ -1,3 +1,10 @@
+# [1.100.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.99.1...1.100.0) (2026-12-26)
+
+
+### Features
+
+* **catalog:** consume explicit LAN API probe paths ([#667](https://github.com/AlbanAndrieu/fastapi-sample/issues/667)) ([f8a07ef](https://github.com/AlbanAndrieu/fastapi-sample/commit/f8a07efe4b0bdc6f01e45832891d926b84f45a37))
+
 ## [1.99.1](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.99.0...1.99.1) (2026-12-26)
 
 
