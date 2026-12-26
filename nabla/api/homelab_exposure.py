@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any, Iterable
 from urllib.parse import urlsplit
 
+from nabla.api.cloudflare_tunnels import representative_tunnel_ingress
 from nabla.api.cloudflare_exposure_observer import (
     CloudflareExposureSnapshot,
     observe_cloudflare_exposure,
@@ -46,15 +47,14 @@ def _tunnels_by_hostname(
     observations: Iterable[CloudflareTunnelObservation],
 ) -> dict[str, dict[str, Any]]:
     result: dict[str, dict[str, Any]] = {}
-    for tunnel in observations:
-        for ingress in tunnel.ingress:
-            result[ingress.hostname.lower().rstrip(".")] = {
-                "cloudflare_tunnel_observed": True,
-                "cloudflare_tunnel_name": ingress.tunnel_name or tunnel.name,
-                "cloudflare_tunnel_status": ingress.status or tunnel.status,
-                "cloudflare_tunnel_config_source": tunnel.config_source,
-                "cloudflare_origin_service": ingress.service,
-            }
+    for hostname, (tunnel, ingress) in representative_tunnel_ingress(observations).items():
+        result[hostname] = {
+            "cloudflare_tunnel_observed": True,
+            "cloudflare_tunnel_name": ingress.tunnel_name or tunnel.name,
+            "cloudflare_tunnel_status": ingress.status or tunnel.status,
+            "cloudflare_tunnel_config_source": tunnel.config_source,
+            "cloudflare_origin_service": ingress.service,
+        }
     return result
 
 

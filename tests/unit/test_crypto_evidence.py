@@ -1,4 +1,5 @@
 """Private CTEM report contract, no appliance or network."""
+
 from datetime import datetime, timedelta, timezone
 import json
 from pathlib import Path
@@ -18,10 +19,7 @@ def source():
         "crypto": {
             "enforcement_verified": False,
             "compliance_verified": False,
-            "segments": [
-                {"id": scanner, "segment": segment, "coverage": "NOT_RUN", "key": "DO_NOT_COPY"}
-                for scanner, segment in sorted(MODULE["SEGMENTS"])
-            ],
+            "segments": [{"id": scanner, "segment": segment, "coverage": "NOT_RUN", "key": "DO_NOT_COPY"} for scanner, segment in sorted(MODULE["SEGMENTS"])],
         },
         "controls": [{"id": "fastapi-quality", "execution": "CI_FAILED", "freshness": "STALE", "run_id": 123, "head_sha": "a" * 40, "url": "DO_NOT_COPY"}],
     }
@@ -38,6 +36,17 @@ class CryptoEvidenceTests(unittest.TestCase):
         self.assertEqual(row["head_sha"], "a" * 40)
         self.assertEqual(row["run_id"], 123)
         self.assertFalse(report["enforcement_verified"])
+
+    def test_scan_findings_only_from_verified_fresh_controls(self):
+        data = source()
+        data["controls"].extend(
+            [
+                {"id": "compose-trivy", "scan_validated": True, "freshness": "FRESH", "findings": {"critical": 1, "high": 4}},
+                {"id": "fastapi-zap", "scan_validated": False, "freshness": "FRESH", "findings": {"critical": 0, "high": 0}},
+                {"id": "fastapi-trivy", "scan_validated": True, "freshness": "STALE", "findings": {"critical": 0, "high": 0}},
+            ]
+        )
+        self.assertEqual(MODULE["project"](data, NOW)["scan_findings"], {"compose-trivy": {"critical": 1, "high": 4}})
 
     def test_stale_and_duplicate_rejected(self):
         self.assertEqual(MODULE["project"](source(), NOW + timedelta(days=2))["status"], "STALE_OR_MISSING_REPORT")
@@ -74,14 +83,11 @@ class CryptoEvidenceTests(unittest.TestCase):
             self.assertEqual(read(path)["status"], "UNVERIFIED")
             link.unlink()
             path.write_text(
-                document.replace('"schema_version": 1',
-                                 '"schema_version": 1, "schema_version": 1'),
+                document.replace('"schema_version": 1', '"schema_version": 1, "schema_version": 1'),
                 encoding="utf-8",
             )
             self.assertEqual(read(path)["status"], "UNVERIFIED")
-            path.write_text(document.replace('"schema_version": 1',
-                                             '"schema_version": NaN'),
-                            encoding="utf-8")
+            path.write_text(document.replace('"schema_version": 1', '"schema_version": NaN'), encoding="utf-8")
             self.assertEqual(read(path)["status"], "UNVERIFIED")
 
     def test_route_owner_guard(self):

@@ -384,3 +384,25 @@ def test_direct_runtime_wins_over_relay_and_feeds_the_producer() -> None:
     assert observed_images(catalog("grafana/loki:3.7.11"), runtime()) == {"resource:default/loki": "grafana/loki:3.7.11"}
     assert observed_images(catalog("grafana/loki:3.7.11"), runtime(stale=True)) == {}
     assert observed_images(catalog("grafana/loki:3.7.11"), runtime("grafana/loki:latest")) == {}
+
+
+def test_kubernetes_catalog_version_does_not_inherit_truenas_runtime() -> None:
+    data = catalog("quay.io/keycloak/keycloak:26.8.3", "keycloak")
+    entity = data["entities"][0]
+    entity["x-nabla"]["runtime"].update(provider="kubernetes", namespace="keycloak", workload="keycloak")
+    result = project_version_report(
+        data,
+        runtime(),
+        renovate_prs=[],
+        renovate_complete=True,
+        renovate_scan_state="success",
+        lts={"keycloak": {"available": True, "version": "26.8.3"}},
+    )
+    row = result["services"][0]
+    assert row["runtimeProvider"] == "kubernetes"
+    assert row["declaredImage"] == "quay.io/keycloak/keycloak:26.8.3"
+    assert row["observedImage"] is None
+    assert row["catalogLtsState"] == "current"
+    assert row["catalogVersionState"] == "unknown"
+    assert result["summary"]["renovateOpenPrCount"] == 0
+    assert observed_images(data, runtime()) == {}

@@ -32,7 +32,7 @@ class RuntimeBinding(BaseModel):
 
     model_config = ConfigDict(extra="forbid", frozen=True, populate_by_name=True)
 
-    provider: Literal["truenas-app", "kubernetes", "logical", "external", "host"]
+    provider: Literal["truenas-app", "truenas-vm", "kubernetes", "logical", "external", "host"]
     app_id: str | None = Field(
         default=None,
         validation_alias=AliasChoices("appId", "app_id"),
@@ -211,7 +211,7 @@ def project_runtime_service_catalog_v2(raw: dict[str, Any]) -> RuntimeServiceCat
         source_path, separator, fragment = source.partition("#services/")
         compose_service = fragment if separator and fragment else binding.get("containerService")
         runtime = RuntimeBinding.model_validate(
-            {key: binding[key] for key in ("provider", "appId", "containerService", "networks") if key in binding},
+            {key: binding[key] for key in ("provider", "appId", "containerService", "networks", "namespace", "workload") if key in binding},
         )
         nist_tags = {"nist-govern", "nist-identify", "nist-protect", "nist-detect", "nist-respond", "nist-recover"}
         functions = sorted({tag.removeprefix("nist-") for tag in tags if tag in nist_tags})

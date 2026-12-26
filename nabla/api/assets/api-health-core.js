@@ -29,7 +29,7 @@ const LABELS = {
   openstack_me: "OVH / OpenStack API",
   tavily: "Tavily Search",
   appwrite: "Appwrite",
-  keycloak: "Keycloak (OpenID)",
+  keycloak: "Keycloak · OIDC discovery",
   unleash: "Unleash",
   sentry: "Sentry",
   logfire: "Pydantic Logfire",
@@ -65,7 +65,8 @@ export const MANDATORY = new Set([
 
 function healthRowTitleHtml(check, key) {
   let rowTitle = "";
-  if (check.name != null && String(check.name).trim())
+  if (key === "keycloak") rowTitle = LABELS[key];
+  else if (check.name != null && String(check.name).trim())
     rowTitle = String(check.name).trim();
   else if (check.display_label != null) rowTitle = String(check.display_label);
   else if (LABELS[key]) rowTitle = LABELS[key];
@@ -214,7 +215,7 @@ function computeOverall(data) {
   if (anyYellow) {
     return {
       cls: "yellow",
-      text: "One or more services are at risk, degraded, intentionally skipped, or waiting for complete evidence.",
+      text: "Attention required",
     };
   }
   return {
@@ -290,7 +291,6 @@ function healthRowsSignature(checks) {
 }
 
 function render(data, platformMetrics = null) {
-  const listEl = document.getElementById("health-checks");
   const summaryEl = document.getElementById("health-summary");
   const summaryText = document.getElementById("health-summary-text");
   const summaryLed = document.getElementById("health-summary-led");
@@ -308,9 +308,18 @@ function render(data, platformMetrics = null) {
   const keys = sortKeys(Object.keys(checks)).filter(
     (key) => key !== "truenas_api",
   );
-  listEl.innerHTML = "";
-  keys.forEach((key) => {
+  const previous = new Map(
+    [
+      ...document.querySelectorAll(
+        "#health-services-groups [data-service-key], #health-checks [data-service-key]",
+      ),
+    ].map((row) => [row.dataset.serviceKey, row]),
+  );
+  const rows = keys.map((key) => {
     const check = checks[key];
+    const rowSignature = healthRowsSignature({ [key]: check });
+    const retained = previous.get(key);
+    if (retained?.dataset.coreSignature === rowSignature) return retained;
     const tier = isRetiredCheck(key, check)
       ? "Historical · retired (not monitored)"
       : MANDATORY.has(key)
@@ -323,8 +332,14 @@ function render(data, platformMetrics = null) {
     item.className = `health-row${cls === "pink" ? " health-row--retired" : ""}`;
     item.dataset.serviceFilterTarget = "";
     item.dataset.serviceKey = key;
+    item.dataset.coreSignature = rowSignature;
+    item.dataset.baseTier = tier;
     item.dataset.serviceName = String(
-      check.name || check.display_label || LABELS[key] || key,
+      (key === "keycloak" ? LABELS[key] : null) ||
+        check.name ||
+        check.display_label ||
+        LABELS[key] ||
+        key,
     );
     item.dataset.serviceUrl = tunnelHref(check);
     item.dataset.searchText = [
@@ -345,9 +360,10 @@ function render(data, platformMetrics = null) {
       `<div class="health-row-detail">${escapeText(detailText(key, check))}</div></div>` +
       `<div class="health-row-tags">${tier}</div>` +
       "</div>";
-    listEl.appendChild(item);
+    item.dataset.baseSearchText = item.dataset.searchText;
+    return item;
   });
-  organizeHealthRows(data, platformMetrics);
+  organizeHealthRows(data, platformMetrics, rows);
 }
 
 export function loadHealth() {

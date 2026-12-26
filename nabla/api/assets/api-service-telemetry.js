@@ -5,7 +5,10 @@ import {
 
 // Read the ONE fixed Prometheus snapshot already present on /api/health-board.
 // Never issue one Prometheus or Gatus request per service card.
-const ID_ALIASES = Object.freeze({ postgres: "postgresql" });
+const ID_ALIASES = Object.freeze({
+  postgres: "postgresql",
+  "keycloak-ui": "keycloak",
+});
 
 function observedBinary(value) {
   return typeof value === "number" && (value === 0 || value === 1);

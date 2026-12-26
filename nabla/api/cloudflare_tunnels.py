@@ -7,6 +7,7 @@ import os
 import time
 from dataclasses import dataclass
 from typing import Any, Protocol, cast
+from collections.abc import Iterable
 from urllib.parse import urlsplit
 
 from pydantic import BaseModel, ConfigDict
@@ -23,6 +24,7 @@ class CloudflareTunnelIngress(BaseModel):
     tunnel_name: str
     hostname: str
     service: str
+    path: str | None = None
     status: str | None = None
 
 
@@ -36,6 +38,25 @@ class CloudflareTunnelObservation(BaseModel):
     status: str | None = None
     config_source: str | None = None
     ingress: tuple[CloudflareTunnelIngress, ...] = ()
+
+
+def representative_tunnel_ingress(
+    observations: Iterable[CloudflareTunnelObservation],
+) -> dict[str, tuple[CloudflareTunnelObservation, CloudflareTunnelIngress]]:
+    """Summarize hostname routing; a terminal deny rule must not hide an upstream.
+
+    This is inventory only, not a path-specific enforcement verdict. Keep the
+    first real forwarded rule in provider order, or the denial-only rule if
+    there is no real route. The full ordered inventory remains available.
+    """
+    result: dict[str, tuple[CloudflareTunnelObservation, CloudflareTunnelIngress]] = {}
+    for tunnel in observations:
+        for ingress in tunnel.ingress:
+            host = ingress.hostname.lower().rstrip(".")
+            previous = result.get(host)
+            if previous is None or (previous[1].service.startswith("http_status:") and not ingress.service.startswith("http_status:")):
+                result[host] = (tunnel, ingress)
+    return result
 
 
 class CloudflareAccessPolicyObservation(BaseModel):
@@ -274,6 +295,7 @@ class CloudflareTunnelObserver:
                     tunnel_name=tunnel_name,
                     hostname=hostname.rstrip("."),
                     service=service,
+                    path=str(_value(rule, "path", "") or "").strip() or None,
                     status=status,
                 ),
             )

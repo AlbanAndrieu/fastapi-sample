@@ -15,6 +15,71 @@ export const PROBE_COLUMNS = [
 
 const ROW_SELECTOR = "[data-service-filter-target]";
 let scheduled = false;
+const HISTORY_TTL_MS = 180000;
+const MAX_SERVICE_HISTORY = 512;
+const probeHistory = new Map();
+
+// A missing sample is not a new verdict. Preserve its last observed label,
+// visibly mark it historical, and expire it rather than showing stale green.
+export function retainProbeSlots(previous, current, now = Date.now()) {
+  const result = new Map();
+  for (const [kind] of PROBE_COLUMNS) {
+    const next = current.get(kind);
+    const old = previous?.get(kind);
+    if (next && (next.disabled || next.observed)) {
+      result.set(kind, { ...next, seenAt: now });
+    } else if (old?.observed && now - old.seenAt <= HISTORY_TTL_MS) {
+      result.set(kind, { ...old, retained: true });
+    } else if (next) {
+      result.set(kind, next);
+    }
+  }
+  return result;
+}
+
+function sourceSnapshot(probe) {
+  const tone = probeTone(probe);
+  return {
+    tone,
+    state: probeStateLabel(probe),
+    detail: probeDetail(probe, probe.dataset.probeKind),
+    disabled: probe.dataset.probeDisabled === "true",
+    observed: !["neutral", "unknown"].includes(tone),
+  };
+}
+
+function rememberedProbes(row, sources) {
+  const identity = [
+    row.dataset.serviceKey,
+    row.dataset.topologyId,
+    row.dataset.serviceUrl,
+  ].join("|");
+  const current = new Map(
+    [...sources].map(([kind, probe]) => [kind, sourceSnapshot(probe)]),
+  );
+  const history = retainProbeSlots(probeHistory.get(identity), current);
+  if (identity !== "||") {
+    probeHistory.delete(identity);
+    probeHistory.set(identity, history);
+    if (probeHistory.size > MAX_SERVICE_HISTORY)
+      probeHistory.delete(probeHistory.keys().next().value);
+  }
+  const slots = new Map();
+  for (const [kind, evidence] of history) {
+    const source = sources.get(kind);
+    if (!evidence.retained) {
+      if (source) slots.set(kind, source);
+      continue;
+    }
+    const placeholder = document.createElement("span");
+    placeholder.className = "service-probe service-probe--unknown";
+    placeholder.dataset.probeKind = kind;
+    placeholder.dataset.probeRetained = evidence.state;
+    placeholder.title = `Last observed: ${evidence.detail}; current observation missing.`;
+    slots.set(kind, placeholder);
+  }
+  return slots;
+}
 
 function probeTone(probe) {
   if (!probe || probe.dataset.probePlaceholder === "true") return "neutral";
@@ -30,6 +95,8 @@ function probeTone(probe) {
 }
 
 function probeStateLabel(probe) {
+  if (probe?.dataset.probeRetained)
+    return `Last ${probe.dataset.probeRetained}`;
   if (!probe || probe.dataset.probePlaceholder === "true") {
     return "Not sampled";
   }
@@ -49,7 +116,8 @@ function sourceProbes(row) {
   for (const probe of row.querySelectorAll(
     ".service-probe[data-probe-kind]:not([data-probe-grid-copy])",
   )) {
-    const kind = String(probe.dataset.probeKind || "").trim();
+    const originalKind = String(probe.dataset.probeKind || "").trim();
+    const kind = originalKind === "exporter" ? "metrics" : originalKind;
     if (!kind) continue;
     const current = byKind.get(kind);
     const currentWeak =
@@ -59,7 +127,12 @@ function sourceProbes(row) {
     const candidateStrong =
       probe.dataset.probePlaceholder !== "true" &&
       probe.dataset.probeDisabled !== "true";
-    if (!current || (currentWeak && candidateStrong)) byKind.set(kind, probe);
+    if (
+      !current ||
+      (currentWeak && candidateStrong) ||
+      (originalKind === "metrics" && current.dataset.probeKind === "exporter")
+    )
+      byKind.set(kind, probe);
   }
   return byKind;
 }
@@ -159,19 +232,11 @@ const PROBE_PHASES = [
   ["Service", ["api", "websocket", "metrics", "policy"]],
 ];
 
-// DNS and every kind seen before keep their slot (grayed when missing) so a
-// refresh never adds or removes a line and resizes the card.
-function observedProbes(byKind, seen) {
+// Every phase always has the complete set of protocol slots.
+export function observedProbes(byKind) {
   return PROBE_PHASES.map(([name, kinds]) => [
     name,
-    kinds
-      .map((kind) => [kind, byKind.get(kind)])
-      .filter(
-        ([kind, probe]) =>
-          kind === "dns" ||
-          seen.has(kind) ||
-          (probe && probe.dataset.probePlaceholder !== "true"),
-      ),
+    kinds.map((kind) => [kind, byKind.get(kind)]),
   ]);
 }
 
@@ -194,16 +259,7 @@ function renderProbePath(primary, sources, signature) {
     );
     return;
   }
-  const seen = new Set(
-    String(path.dataset.seenKinds || "")
-      .split(" ")
-      .filter(Boolean),
-  );
-  for (const [kind, probe] of sources) {
-    if (probe.dataset.probePlaceholder !== "true") seen.add(kind);
-  }
-  path.dataset.seenKinds = [...seen].join(" ");
-  const groups = observedProbes(sources, seen);
+  const groups = observedProbes(sources);
   const fragment = document.createDocumentFragment();
   const heading = document.createElement("strong");
   heading.className = "service-probe-path-heading";
@@ -247,7 +303,8 @@ function renderProbePath(primary, sources, signature) {
 function renderCardGrid(row) {
   const primary = row.querySelector(":scope .health-row-primary");
   if (!primary) return;
-  const sources = sourceProbes(row);
+  const current = sourceProbes(row);
+  const sources = rememberedProbes(row, current);
   const signature = probeSignature(sources);
   let grid = primary.querySelector(":scope > .service-probe-table");
   if (!grid) {
@@ -263,7 +320,7 @@ function renderCardGrid(row) {
   }
   renderProbePath(primary, sources, signature);
   // Do not index placeholders as supported protocols for the filter.
-  const kinds = [...sources.entries()]
+  const kinds = [...current.entries()]
     .filter(([, probe]) => probe.dataset.probePlaceholder !== "true")
     .map(([kind]) => kind);
   row.dataset.probeKinds = kinds.join(" ");

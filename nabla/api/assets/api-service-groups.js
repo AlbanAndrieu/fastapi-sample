@@ -10,6 +10,7 @@ import { fetchTopology } from "./api-topology-data.js";
 
 const disclosureState = createDisclosureState();
 let groupRenderGeneration = 0;
+let sickzRenderGeneration = 0;
 
 const GROUPS = [
   {
@@ -223,6 +224,7 @@ export function rowStatus(row, check = {}) {
 
 function probeLatencyMs(check) {
   for (const value of [check?.latency_ms, check?.elapsed_ms]) {
+    if (value == null) continue;
     const latency = Number(value);
     if (Number.isFinite(latency) && latency >= 0) return Math.round(latency);
   }
@@ -268,7 +270,21 @@ function decorateRow(row, presentation, check, node) {
 
   const tags = row.querySelector(".health-row-tags");
   if (!tags) return;
-  const original = tags.textContent?.trim() || "";
+  const tagSignature = JSON.stringify([
+    status,
+    presentation.role,
+    presentation.criticality,
+    presentation.securityFunctions,
+    presentation.transitiveDependents,
+    probeLatencyMs(check),
+  ]);
+  if (tags.dataset.presentationSignature === tagSignature) return;
+  tags.dataset.presentationSignature = tagSignature;
+  const original =
+    row.dataset.baseTier ||
+    tags.querySelector(".health-meta-note")?.textContent ||
+    tags.textContent?.trim() ||
+    "";
   tags.textContent = "";
   addBadge(tags, status, `status-${statusKind}`);
   addBadge(tags, presentation.role, "role");
@@ -349,43 +365,69 @@ function sortRows(rows) {
         (CRITICALITY_WEIGHT[right.dataset.criticality] ?? 9) ||
       Number(right.dataset.downstreamCount || 0) -
         Number(left.dataset.downstreamCount || 0) ||
-      (left.textContent || "").localeCompare(right.textContent || ""),
+      (left.dataset.serviceName || left.dataset.serviceKey || "").localeCompare(
+        right.dataset.serviceName || right.dataset.serviceKey || "",
+      ),
   );
 }
 
-function serviceGroupSection(definition, rows) {
+// Keep retained DOM nodes mounted if their order did not change.
+function reconcileChildren(parent, desired) {
+  const keep = new Set(desired);
+  for (const child of [...parent.children]) {
+    if (!keep.has(child)) child.remove();
+  }
+  for (let index = 0; index < desired.length; index++) {
+    if (parent.children[index] !== desired[index]) {
+      parent.insertBefore(desired[index], parent.children[index] || null);
+    }
+  }
+}
+
+function serviceGroupSection(definition, rows, existing = null) {
   const issueCount = rows.filter((row) => rowSeverity(row) < 4).length;
   const criticalIssues = rows.filter(
     (row) =>
       ["critical", "high"].includes(row.dataset.criticality || "") &&
       rowSeverity(row) < 4,
   ).length;
-  const section = document.createElement("details");
+  const section = existing || document.createElement("details");
   section.className = "service-group";
   section.dataset.serviceGroup = definition.key;
-  section.open = disclosureState.resolve(
-    definition.key,
-    definition.openWhenHealthy || issueCount > 0,
-  );
+  if (!existing)
+    section.open = disclosureState.resolve(
+      definition.key,
+      definition.openWhenHealthy || issueCount > 0,
+    );
 
-  const heading = document.createElement("summary");
+  const heading =
+    section.querySelector(":scope > summary") ||
+    document.createElement("summary");
   heading.className = "service-group-heading";
   const issueText =
     issueCount > 0
       ? ` · ${issueCount} attention${criticalIssues ? ` · ${criticalIssues} high impact` : ""}`
       : "";
-  heading.innerHTML = `<div><h4>${definition.label}</h4><p>${definition.description}</p></div><span>${rows.length} component${rows.length === 1 ? "" : "s"}${issueText}</span>`;
+  const headingHtml = `<div><h4>${definition.label}</h4><p>${definition.description}</p></div><span>${rows.length} component${rows.length === 1 ? "" : "s"}${issueText}</span>`;
 
-  const list = document.createElement("ul");
-  list.className = "health-checks service-group-list";
-  sortRows(rows).forEach((row) => {
-    list.appendChild(row);
-  });
-  section.append(heading);
-  if (definition.key === "security-controls") {
-    section.appendChild(securityFrameworkReference(rows));
+  if (heading.dataset.signature !== headingHtml) {
+    heading.innerHTML = headingHtml;
+    heading.dataset.signature = headingHtml;
   }
-  section.appendChild(list);
+  const list =
+    section.querySelector(":scope > .service-group-list") ||
+    document.createElement("ul");
+  list.className = "health-checks service-group-list";
+  reconcileChildren(list, sortRows(rows));
+  if (!existing) section.append(heading);
+  if (definition.key === "security-controls") {
+    const reference = securityFrameworkReference(rows);
+    const old = section.querySelector(":scope > .security-framework-reference");
+    if (!old) section.appendChild(reference);
+    else if (old.textContent !== reference.textContent)
+      old.replaceWith(reference);
+  }
+  if (!list.parentElement) section.appendChild(list);
   return section;
 }
 
@@ -414,7 +456,7 @@ function assignRows(rows, checks, topologyData) {
       ? check.risk_reasons.join(" ")
       : "";
     row.dataset.searchText =
-      `${row.dataset.searchText || ""} ${group.label} ${group.description} ${presentation.role} ${presentation.criticality} ${row.dataset.environments} ${(presentation.securityFunctions || []).join(" ")} ${rowStatus(row, check)} ${riskText}`.toLowerCase();
+      `${row.dataset.baseSearchText || row.dataset.searchText || ""} ${group.label} ${group.description} ${presentation.role} ${presentation.criticality} ${row.dataset.environments} ${(presentation.securityFunctions || []).join(" ")} ${rowStatus(row, check)} ${riskText}`.toLowerCase();
     buckets.get(group.key).push(row);
   }
   return buckets;
@@ -541,14 +583,17 @@ function updateOverview(
     '<div class="service-overview-card service-overview-card--neutral"><span>Service health</span><strong>No classified rows</strong><small>No health rows are currently available for the service overview.</small></div>';
 }
 
-export async function organizeHealthRows(data, platformMetrics = null) {
+export async function organizeHealthRows(
+  data,
+  platformMetrics = null,
+  pendingRows = null,
+) {
   const list = document.getElementById("health-checks");
   const target = document.getElementById("health-services-groups");
   if (!list || !target) return;
-  const rows = [
+  const rows = pendingRows || [
     ...list.querySelectorAll(":scope > [data-service-filter-target]"),
   ];
-  for (const row of rows) row.remove();
   const generation = ++groupRenderGeneration;
   const topologyData = await fetchTopology();
   if (generation !== groupRenderGeneration) return;
@@ -557,36 +602,48 @@ export async function organizeHealthRows(data, platformMetrics = null) {
   for (const group of target.querySelectorAll("[data-service-group]")) {
     disclosureState.remember(group.dataset.serviceGroup, group);
   }
-  target.replaceChildren();
   const buckets = assignRows(rows, data?.checks || {}, topologyData);
   updateOverview(
     buckets,
     platformMetrics,
     Array.isArray(topologyData?.nodes) && topologyData.nodes.length > 0,
   );
+  const existing = new Map(
+    [...target.querySelectorAll(":scope > [data-service-group]")].map(
+      (section) => [section.dataset.serviceGroup, section],
+    ),
+  );
+  const sections = [];
   for (const definition of [...GROUPS, EXTRA_GROUP]) {
     const groupRows = buckets.get(definition.key) || [];
     if (groupRows.length > 0) {
-      target.appendChild(serviceGroupSection(definition, groupRows));
+      sections.push(
+        serviceGroupSection(
+          definition,
+          groupRows,
+          existing.get(definition.key),
+        ),
+      );
     }
   }
+  reconcileChildren(target, sections);
 }
 
-export async function organizeSickzRows(data, pfsenseKey) {
+export async function organizeSickzRows(data, pfsenseKey, pendingRows = null) {
   const list = document.getElementById("sickz-checks");
   if (!list) return;
-  const rows = [
+  const generation = ++sickzRenderGeneration;
+  const rows = pendingRows || [
     ...list.querySelectorAll(":scope > [data-service-filter-target]"),
   ];
   const topologyData = await fetchTopology();
+  if (generation !== sickzRenderGeneration) return;
   const checks = { ...(data?.checks || {}) };
   if (pfsenseKey) delete checks[pfsenseKey];
   const buckets = assignRows(rows, checks, topologyData);
-  list.innerHTML = "";
+  const ordered = [];
   for (const definition of [...GROUPS, EXTRA_GROUP]) {
-    const groupRows = buckets.get(definition.key) || [];
-    sortRows(groupRows).forEach((row) => {
-      list.appendChild(row);
-    });
+    ordered.push(...sortRows(buckets.get(definition.key) || []));
   }
+  reconcileChildren(list, ordered);
 }

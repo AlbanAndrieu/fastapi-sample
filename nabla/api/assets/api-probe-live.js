@@ -5,6 +5,7 @@ const ROW_DECORATION_ATTEMPTS = 20;
 
 let lastSnapshot = null;
 let ticker = null;
+const timingHistory = new Map();
 
 const TIER_HELP = {
   "Required infra (albandrieu.com)":
@@ -45,12 +46,16 @@ function observedAtForCheck(check, snapshot) {
     check?.internal_probe_observed_at,
     check?.observed_at,
     check?.last_success_at,
-    snapshot?.homelab?.checked_at,
   ]
     .map(parseObservedAt)
     .filter((value) => value != null);
   if (candidates.length > 0) return Math.max(...candidates);
-  return parseObservedAt(snapshot?.generated_at);
+  return check?.reachable != null &&
+    check?.skipped !== true &&
+    check?.probe_source !== "deadline" &&
+    check?.probe_stale !== true
+    ? parseObservedAt(snapshot?.generated_at)
+    : null;
 }
 
 function ageSeconds(observedAt) {
@@ -139,6 +144,7 @@ function ensureLatencyBadge(row) {
 function ensureProbingBadge(row) {
   const badge = ensureTelemetryBadge(row, "health-meta-badge--probing");
   badge.textContent = "probing…";
+  badge.classList.remove("health-meta-badge--idle");
   return badge;
 }
 
@@ -162,7 +168,22 @@ function decorateTierHelp(row) {
 
 function updateRow(row, check, snapshot) {
   decorateTierHelp(row);
-  const observedAt = observedAtForCheck(check, snapshot);
+  const identity = [row.dataset.serviceKey, row.dataset.serviceUrl].join("|");
+  const previous = timingHistory.get(identity) || {};
+  const observedAt =
+    observedAtForCheck(check, snapshot) ?? previous.observedAt ?? null;
+  const rawLatency = check?.elapsed_ms ?? check?.latency_ms;
+  const measuredLatency =
+    typeof rawLatency === "number" &&
+    Number.isFinite(rawLatency) &&
+    rawLatency >= 0
+      ? rawLatency
+      : null;
+  const latency = measuredLatency ?? previous.latency ?? null;
+  timingHistory.delete(identity);
+  timingHistory.set(identity, { observedAt, latency });
+  if (timingHistory.size > 512)
+    timingHistory.delete(timingHistory.keys().next().value);
   const age = ageSeconds(observedAt);
   const badge = ensureAgeBadge(row);
   badge.textContent = age == null ? "age unknown" : `${age}s ago`;
@@ -177,7 +198,6 @@ function updateRow(row, check, snapshot) {
       : `Latest probe age: ${age}s${cadence}`;
   badge.setAttribute("aria-label", badge.title);
 
-  const latency = Number(check?.elapsed_ms ?? check?.latency_ms);
   const latencyBadge = ensureLatencyBadge(row);
   latencyBadge.hidden = false;
   latencyBadge.classList.toggle(
@@ -186,20 +206,21 @@ function updateRow(row, check, snapshot) {
   );
   if (Number.isFinite(latency)) {
     latencyBadge.textContent = `${latency} ms`;
-    latencyBadge.title = `Latest probe latency: ${latency} ms`;
+    latencyBadge.title = `Last observed probe latency: ${latency} ms`;
   } else {
-    latencyBadge.textContent = "—";
+    latencyBadge.textContent = "";
     latencyBadge.title = "Latest probe latency unavailable";
   }
   latencyBadge.setAttribute("aria-label", latencyBadge.title);
 
   const probing =
     snapshot?.refreshing === true && checkIsDue(check, observedAt);
-  const probingBadge = row.querySelector(
-    ":scope > .health-row-telemetry .health-meta-badge--probing",
-  );
-  if (probing) ensureProbingBadge(row);
-  else probingBadge?.remove();
+  const probingBadge = ensureProbingBadge(row);
+  probingBadge.textContent = probing ? "probing…" : "idle";
+  probingBadge.classList.toggle("health-meta-badge--idle", !probing);
+  probingBadge.title = probing
+    ? "Probe refresh in progress"
+    : "No probe refresh in progress";
 }
 
 function decorateRows(snapshot, attempt = 0) {

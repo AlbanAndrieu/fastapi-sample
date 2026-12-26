@@ -226,14 +226,7 @@ def render_api_root_page(
                 <p class="health-board-meta">Live view of <a href="/sickz">/sickz</a>.
                     <button type="button" class="health-refresh">Refresh</button>
                 </p>
-                <p class="health-board-meta"><code>/sickz</code> compares declared exposure intent with
-                    external HTTP/TLS and read-only Cloudflare Tunnel evidence. Services with
-                    <code>external=false</code> must stay unreachable from outside the home LAN. Services with
-                    <code>external=true</code> must be reachable; when <code>tunnelSecure=true</code>, Cloudflare
-                    protection is expected and verified. Direct <code>*.int.albandrieu.com</code> exposure is an
-                    explicit weaker-security exception only with <code>tunnelSecure=false</code> and is shown as
-                    an orange warning. Probes are skipped on the internal network unless a cloud/PaaS runtime is
-                    detected. TLS trust is checked separately so certificate failures remain visible.</p>
+
                 <div class="health-summary health-summary--neutral" id="sickz-summary">
                     <span class="health-led health-led--gray" id="sickz-summary-led" aria-hidden="true"></span>
                     <span id="sickz-summary-text">Loading sickz checks…</span>

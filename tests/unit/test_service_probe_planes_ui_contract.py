@@ -87,8 +87,9 @@ def test_akvorado_targets_are_visible_without_claiming_flow_delivery() -> None:
     planes = (ASSETS / "api-service-probe-planes.js").read_text(
         encoding="utf-8",
     )
-    assert '"akvorado-inlet": "akvorado_inlet"' in telemetry
-    assert '"akvorado-outlet": "akvorado_outlet"' in telemetry
+    assert "declaration?.prometheusJobs" in telemetry
+    assert "akvorado_inlet" in telemetry
+    assert "akvorado_outlet" in telemetry
     assert '"akvorado-console"' in telemetry
     assert "Scrape UP is not proof of NetFlow" in telemetry
     assert '["flow", "🌊", evidence.flow]' in planes

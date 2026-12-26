@@ -53,7 +53,7 @@ def test_drawer_avoids_noop_rerenders_and_preserves_probe_links() -> None:
     assert 'label.className = "service-detail-probe-label"' in source
 
 
-def test_telemetry_moves_legacy_latency_and_keeps_unavailable_slot_visible() -> None:
+def test_telemetry_moves_legacy_latency_and_reserves_unavailable_slot() -> None:
     source = (ASSETS / "api-health-ui-final-followup.js").read_text(
         encoding="utf-8",
     )
@@ -61,9 +61,9 @@ def test_telemetry_moves_legacy_latency_and_keeps_unavailable_slot_visible() -> 
 
     assert 'querySelectorAll(".health-meta-badge--metric")' in source
     assert "Latest probe latency" in source
-    assert 'latency.textContent = "—"' in source
+    assert 'latency.textContent = ""' in source
     assert "health-meta-badge--probe-latency-unavailable" in source
-    assert 'latencyBadge.textContent = "—"' in live
+    assert 'latencyBadge.textContent = ""' in live
     assert "Latest probe latency unavailable" in live
     assert "latencyBadge.hidden = false" in live
 

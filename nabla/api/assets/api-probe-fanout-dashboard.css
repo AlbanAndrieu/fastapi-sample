@@ -378,3 +378,19 @@
     grid-template-columns: 1fr;
   }
 }
+
+.probe-legend--ok {
+  color: #75d6a2;
+}
+.probe-legend--warn {
+  color: #f5ce70;
+}
+.probe-legend--fail {
+  color: #ff9999;
+}
+.probe-legend--stale {
+  color: #b0b0b0;
+}
+.probe-legend--unknown {
+  color: #a4acb9;
+}

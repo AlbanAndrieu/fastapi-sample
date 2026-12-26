@@ -810,7 +810,7 @@ function ensureDashboard() {
     <div class="probe-dashboard-scopes" id="probe-dashboard-scopes"></div>
     <div id="probe-dashboard-connections"></div>
     <div class="probe-dashboard-legend">
-      <span>● healthy</span><span>▲ warning</span><span>■ failed</span><span class="probe-legend--expected" title="Catalogue V2 planned or disabled: a failed probe is expected, not an outage">◆ expected · not active</span><span>◌ stale</span><span>· not observed</span>
+      <span class="probe-legend--ok">● healthy</span><span class="probe-legend--warn">▲ warning</span><span class="probe-legend--fail">■ failed</span><span class="probe-legend--expected" title="Catalogue V2 planned or disabled: a failed probe is expected, not an outage">◆ expected · not active</span><span class="probe-legend--stale">◌ stale</span><span class="probe-legend--unknown">· not observed</span>
     </div>
     <div id="probe-dashboard-relay"></div>
     <div id="probe-dashboard-latest"></div>

@@ -1,5 +1,6 @@
 import { createDisclosureState } from "./api-disclosure-state.js";
 import { fetchHealthBoard } from "./api-health-board.js";
+import { PROBE_COLUMNS } from "./api-health-ui-probe-grid.js";
 import {
   EVIDENCE_GROUPS,
   evidenceAdvice,
@@ -97,7 +98,15 @@ function metadataEntries(row) {
     ["Key", row.dataset.serviceKey],
     ["Group", row.dataset.presentationGroup],
     ["Environment", row.dataset.environments],
-    ["Exposure", row.dataset.exposureScope],
+    ["Exposure", row.dataset.exposureScope || "unverified"],
+    [
+      "External (declared)",
+      row.dataset.exposureScope === "external"
+        ? "Yes"
+        : row.dataset.exposureScope === "internal"
+          ? "No"
+          : "Unverified",
+    ],
     ["Ingress", row.dataset.exposureMode],
     ["Exposure policy", row.dataset.exposurePolicy],
     ["Security posture", row.dataset.exposureSummary],
@@ -112,11 +121,14 @@ function metadataEntries(row) {
     ],
     ["Change", row.dataset.healthChange],
   ];
-  return entries.filter(([, value]) => String(value || "").trim());
+  return entries.map(([label, value]) => [
+    label,
+    String(value || "Not observed"),
+  ]);
 }
 
 function probeEntries(row) {
-  return [...row.querySelectorAll(".service-probe")]
+  const entries = [...row.querySelectorAll(".service-probe")]
     .filter((probe) => probe.dataset.probeKind !== "issues")
     .map((probe) => ({
       kind: probe.dataset.probeKind || "probe",
@@ -135,8 +147,33 @@ function probeEntries(row) {
         [...probe.classList]
           .find((name) => name.startsWith("service-probe--"))
           ?.replace("service-probe--", "") || "unknown",
-      disabled: probe.dataset.probeDisabled === "true",
+      disabled:
+        probe.dataset.probeDisabled === "true" ||
+        probe.dataset.probePlaceholder === "true",
     }));
+  const present = new Set(
+    entries.map((entry) =>
+      entry.kind === "exporter" ? "metrics" : entry.kind,
+    ),
+  );
+  for (const [kind, icon, label] of PROBE_COLUMNS) {
+    if (present.has(kind)) continue;
+    const retained = row.querySelector(
+      `.service-probe-table-cell[data-probe-column-kind="${kind}"]`,
+    );
+    const state =
+      retained?.querySelector(".service-probe-table-state")?.textContent || "";
+    entries.push({
+      kind,
+      icon,
+      label,
+      href: null,
+      detail: state.startsWith("Last ") ? retained.title : "No current sample",
+      tone: state.startsWith("Last ") ? "unknown" : "neutral",
+      disabled: !state.startsWith("Last "),
+    });
+  }
+  return entries;
 }
 
 function drawerSignature(row) {

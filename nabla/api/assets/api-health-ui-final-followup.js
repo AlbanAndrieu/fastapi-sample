@@ -42,13 +42,11 @@ function hostOf(value) {
 }
 
 function rowKey(row) {
-  return String(
-    row?.dataset?.topologyId ||
-      row?.dataset?.serviceKey ||
-      row?.dataset?.serviceName ||
-      row?.id ||
-      "service",
-  );
+  return [
+    row?.dataset?.topologyId,
+    row?.dataset?.serviceKey,
+    row?.dataset?.serviceUrl,
+  ].join("|");
 }
 
 function collectionValues(collection) {
@@ -99,7 +97,19 @@ function probeCacheKey(row, kind) {
 
 function rememberProbe(row, probe) {
   const kind = String(probe?.dataset?.probeKind || "").trim();
-  if (!kind || probe?.dataset?.probePlaceholder === "true") return;
+  if (
+    !kind ||
+    probe?.dataset?.probePlaceholder === "true" ||
+    probe?.dataset?.retainedDuringRefresh === "true" ||
+    probe?.dataset?.probeDisabled === "true"
+  )
+    return;
+  if (
+    !["ok", "warn", "fail", "expected", "info"].some((tone) =>
+      probe.classList.contains(`service-probe--${tone}`),
+    )
+  )
+    return;
   probeEvidenceCache.set(probeCacheKey(row, kind), {
     html: probe.outerHTML,
     observedAt: Date.now(),
@@ -114,7 +124,22 @@ function cloneCachedProbe(row, kind) {
   const probe = template.content.firstElementChild;
   if (!(probe instanceof HTMLElement)) return null;
   probe.dataset.retainedDuringRefresh = "true";
-  probe.title = `Retained during UI refresh · ${probe.title || "last known probe evidence"}`;
+  const tones = {
+    ok: "Pass",
+    warn: "Warning",
+    fail: "Failed",
+    expected: "Expected",
+    info: "Expected",
+  };
+  const last = Object.keys(tones).find((tone) =>
+    probe.classList.contains(`service-probe--${tone}`),
+  );
+  if (last) probe.dataset.probeRetained = tones[last];
+  for (const tone of Object.keys(tones))
+    probe.classList.remove(`service-probe--${tone}`);
+  probe.classList.add("service-probe--unknown");
+  probe.title = `Last observed (current result unavailable) · ${probe.title || "last known probe evidence"}`;
+  probe.setAttribute("aria-label", probe.title);
   return probe;
 }
 
@@ -369,11 +394,12 @@ function normalizeTelemetry(row) {
   if (latency.hidden || !latency.textContent?.trim()) {
     latency.hidden = false;
     latency.classList.add("health-meta-badge--probe-latency-unavailable");
-    latency.textContent = "—";
+    if (latency.textContent) latency.textContent = "";
     latency.title = "Latest probe latency unavailable";
     latency.setAttribute("aria-label", latency.title);
   } else {
-    const unavailable = latency.textContent.trim() === "—";
+    const unavailable =
+      !latency.textContent.trim() || latency.textContent.trim() === "—";
     if (
       latency.classList.contains(
         "health-meta-badge--probe-latency-unavailable",
@@ -385,7 +411,7 @@ function normalizeTelemetry(row) {
       );
     }
     latency.title =
-      latency.textContent.trim() === "—"
+      !latency.textContent.trim() || latency.textContent.trim() === "—"
         ? "Latest probe latency unavailable"
         : `Latest probe latency: ${latency.textContent.trim()}`;
     latency.setAttribute("aria-label", latency.title);

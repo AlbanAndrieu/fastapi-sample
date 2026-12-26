@@ -62,13 +62,14 @@ def test_probe_grid_has_fixed_order_and_neutral_startup_slots() -> None:
     assert "service-probe-table-cell--neutral" in stylesheet
 
 
-def test_probe_timing_uses_relative_age_and_visible_unavailable_latency() -> None:
+def test_probe_timing_uses_relative_age_and_reserved_unavailable_latency() -> None:
     source = (ASSETS / "api-probe-live.js").read_text(encoding="utf-8")
 
     assert "Latest probe age:" in source
     assert "Latest probe latency unavailable" in source
-    assert 'latencyBadge.textContent = "—"' in source
+    assert 'latencyBadge.textContent = ""' in source
     assert "latencyBadge.hidden = false" in source
+    assert "timingHistory" in source
     assert "new Date(observedAt).toISOString()" not in source
 
 

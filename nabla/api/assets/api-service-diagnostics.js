@@ -356,7 +356,7 @@ function tunnelEvidence(exposure) {
   if (expected && observed === false) {
     return ["fail", "Cloudflare Tunnel is expected but was not observed"];
   }
-  if (!expected && observed === true) {
+  if (exposure.tunnel_secure === false && observed === true) {
     return [
       "warn",
       "Cloudflare Tunnel was observed although direct exposure is declared",
@@ -372,7 +372,7 @@ function tunnelEvidence(exposure) {
 }
 
 function accessEvidence(exposure) {
-  const policyCount = Number(exposure.cloudflare_access_policy_count);
+  const policyCount = exposure.cloudflare_access_policy_count;
   const hasCount = Number.isFinite(policyCount);
   let tone = "unknown";
   if (exposure.cloudflare_default_deny === true && policyCount > 0) {
@@ -422,7 +422,7 @@ function addCloudflareEvidence(target, exposure, kinds, snapshot) {
 
     if (
       exposure.cloudflare_default_deny != null ||
-      Number.isFinite(Number(exposure.cloudflare_access_policy_count))
+      Number.isFinite(exposure.cloudflare_access_policy_count)
     ) {
       target.appendChild(
         probeBadge(
@@ -445,7 +445,7 @@ function addCloudflareEvidence(target, exposure, kinds, snapshot) {
 
     const hasAccess =
       exposure.cloudflare_default_deny != null ||
-      Number.isFinite(Number(exposure.cloudflare_access_policy_count));
+      Number.isFinite(exposure.cloudflare_access_policy_count);
     if (hasAccess) {
       const [accessTone, accessDetail] = accessEvidence(exposure);
       target.appendChild(
@@ -575,9 +575,12 @@ function decorateRow(row, snapshot) {
   const observedExposure = findCheck(sickzChecks, row);
   // Use a canonical ID for catalogue declarations: shared TrueNAS IP
   // addresses cannot be used to infer another service's privacy intent.
-  const rowId = String(row.dataset.topologyId || row.dataset.serviceKey || "")
+  const routeId = String(row.dataset.topologyId || row.dataset.serviceKey || "")
     .replace(/^albandrieu_/, "")
-    .replaceAll("_", "-");
+    .replaceAll("_", "-")
+    .split("/")
+    .at(-1);
+  const rowId = routeId === "keycloak-ui" ? "keycloak" : routeId;
   const declared = (
     Array.isArray(snapshot?.homelab?.services) ? snapshot.homelab.services : []
   ).find((entry) => entry?.id === rowId);
@@ -592,9 +595,8 @@ function decorateRow(row, snapshot) {
         : intent === "public"
           ? true
           : null;
-  const exposure =
-    observedExposure ||
-    (declaredExternal !== null
+  const declaredExposure =
+    declaredExternal !== null
       ? {
           external: declaredExternal,
           tunnel_secure: declared.tunnel_secure,
@@ -602,7 +604,24 @@ function decorateRow(row, snapshot) {
           // V2 synthesizes a URL when no hostname is declared.
           public_route: declared.url_derived !== true,
         }
-      : null);
+      : null;
+  const reconciledExposure = declared?.exposure;
+  const providerEvidence = reconciledExposure?.observed;
+  const liveExposure =
+    observedExposure?.skipped === true ? null : observedExposure;
+  const exposure =
+    declaredExposure || providerEvidence || liveExposure
+      ? {
+          ...declaredExposure,
+          ...providerEvidence,
+          ...liveExposure,
+          external: liveExposure?.external ?? declaredExternal,
+          tunnel_secure: liveExposure?.tunnel_secure ?? declared?.tunnel_secure,
+          // A LAN control-plane match is not outside-in policy enforcement.
+          control_plane_match: reconciledExposure?.state === "match",
+          control_plane_reasons: reconciledExposure?.reasons || [],
+        }
+      : observedExposure;
   const primary = row.querySelector(".health-row-primary");
   if (!primary) return;
 
