@@ -1,3 +1,10 @@
+# [1.99.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.98.2...1.99.0) (2026-12-26)
+
+
+### Features
+
+* **ops:** align quality toolchain and start reverse WAN relay ([#665](https://github.com/AlbanAndrieu/fastapi-sample/issues/665)) ([b1080e2](https://github.com/AlbanAndrieu/fastapi-sample/commit/b1080e2633a11e16cc2fc1b4cced5e90539bd43d))
+
 ## [1.98.2](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.98.1...1.98.2) (2026-12-26)
 
 
