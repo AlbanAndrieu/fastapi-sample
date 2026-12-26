@@ -152,8 +152,8 @@ def test_service_filter_sticky_mode_avoids_default_nested_scroll() -> None:
     javascript = (ASSETS / "api-global-service-filter.js").read_text(encoding="utf-8")
     stylesheet = (ASSETS / "api-service-diagnostics.css").read_text(encoding="utf-8")
 
-    assert "STICKY_HYSTERESIS_PX" in javascript
-    assert 'window.addEventListener("scroll", refreshSticky' in javascript
+    assert "STICKY_HYSTERESIS_PX" not in javascript
+    assert 'window.addEventListener("scroll"' not in javascript
     assert "new IntersectionObserver(" not in javascript
     assert 'host.dataset.userCompact = "false";' in javascript
     assert "mobileFilterViewport()" in javascript
@@ -163,7 +163,7 @@ def test_service_filter_sticky_mode_avoids_default_nested_scroll() -> None:
     assert ': "Collapse";' in javascript
     assert "max-height: none;" in stylesheet
     assert "overflow: visible;" in stylesheet
-    assert '.service-filter--global[data-stuck="true"][data-expanded="true"]' in stylesheet
+    assert '.service-filter--global[data-expanded="true"]' in stylesheet
     assert "overflow: auto;" in stylesheet
     assert ".service-filter--compact .service-filter-health-summary" in stylesheet
 

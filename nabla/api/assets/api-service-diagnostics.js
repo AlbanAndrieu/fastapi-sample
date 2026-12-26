@@ -161,6 +161,19 @@ function probeBadge(
   const badge = document.createElement(linkedMetrics ? "a" : "span");
   badge.className = `service-probe service-probe--${disabled ? "neutral" : tone}`;
   badge.dataset.probeKind = kind;
+  if (!disabled && ["http", "tls", "api", "websocket"].includes(kind)) {
+    const target = evidence?.observed_probe_url || evidence?.url;
+    try {
+      const url = new URL(target);
+      if (["http:", "https:"].includes(url.protocol) && !url.username && !url.password) {
+        url.search = "";
+        url.hash = "";
+        badge.dataset.probeHref = url.href;
+      }
+    } catch {
+      // A host/port alone does not establish a navigable read-only URL.
+    }
+  }
   if (disabled) {
     badge.dataset.probeDisabled = "true";
     badge.setAttribute("aria-disabled", "true");

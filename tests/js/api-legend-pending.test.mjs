@@ -56,7 +56,7 @@ test("a board still computing is neutral, never 'Could not load /healthz'", () =
 test("an expanded sticky filter never traps the page scroll", () => {
   const css = asset("api-service-diagnostics.css");
   const rule = css.match(
-    /\.service-filter--global\[data-stuck="true"\]\[data-expanded="true"\] \{[^}]*\}/,
+    /\.service-filter--global\[data-expanded="true"\] \{[^}]*\}/,
   )?.[0];
   assert.ok(rule);
   assert.match(rule, /max-height: 60dvh;/);

@@ -46,13 +46,14 @@ def test_global_filter_stays_visible_and_compacts_secondary_help() -> None:
     assert "service-filter-health-summary" in stylesheet
     assert "service-filter-legend-details" in stylesheet
     assert "Legend / how to read" in shell
-    assert '.service-filter--global[data-stuck="true"][data-expanded="true"]' in stylesheet
+    assert '.service-filter--global[data-expanded="true"]' in stylesheet
     # Déplié et collé : hauteur bornée sans piéger le défilement de la page.
     assert "max-height: 60dvh;" in stylesheet
     assert "overscroll-behavior: auto;" in stylesheet
     assert "focus-visible" in stylesheet
-    assert 'window.addEventListener("scroll", refreshSticky' in shell
-    assert "STICKY_HYSTERESIS_PX" in shell
+    assert 'window.addEventListener("scroll"' not in shell
+    assert "STICKY_HYSTERESIS_PX" not in shell
+    assert 'host.dataset.userCompact === undefined' in shell
     assert "new IntersectionObserver(" not in shell
     assert 'host.classList.toggle("service-filter--compact", compact);' in shell
     assert 'id="service-filter-density-toggle"' in shell
@@ -129,9 +130,10 @@ def test_mobile_filter_is_compact_before_the_first_scroll() -> None:
     shell = (ASSETS / "api-global-service-filter.js").read_text(encoding="utf-8")
 
     assert 'window.matchMedia("(max-width: 720px)").matches' in shell
-    assert 'host.dataset.mobileExpanded = "false";' in shell
-    assert 'mobile && host.dataset.mobileExpanded !== "true"' in shell
-    assert "button.textContent = mobile" in shell
+    assert 'host.dataset.userCompact === undefined' in shell
+    assert '? mobile' in shell
+    assert 'if (button.textContent !== text) button.textContent = text;' in shell
+    assert 'window.addEventListener("scroll"' not in shell
     assert '"Filters"' in shell
     assert '"Hide filters"' in shell
     assert "syncCompactState(host);" in shell

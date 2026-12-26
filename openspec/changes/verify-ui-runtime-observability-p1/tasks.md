@@ -43,3 +43,11 @@ Les changements de code déjà fusionnés n'ont pas à être réimplémentés.
 - [x] [CODE] Lire l'historique Redis OWNER même lorsque la collecte est partielle ; montrer les états LAN/WAN historiques sans les promouvoir en preuves vivantes ni persister de données OWNER sur le navigateur.
 - [ ] **RUNTIME_WAIT (LAN/OWNER)** Vérifier l'éventuel objet Access/Tunnel résiduel LiteLLM côté Cloudflare (hostname exact et origine), la présence des deux sites avec q=Alban, les régressions mobile/desktop et le rafraîchissement/purge.
 - [ ] Mesurer cold/warm/revisit (p50/p95 du premier verdict et de la couverture), et étendre si nécessaire la projection Redis aux preuves minimales par protocole avec révision, TTL et portée OWNER ; jamais de télémétrie privée dans localStorage.
+
+
+## Correctifs OWNER du 26/12/2026 (CODED / TESTED UI hermétique)
+
+- [x] Conserver le répertoire public dans un panneau replié après la première observation détaillée réelle ; une réouverture manuelle survit aux rafraîchissements.
+- [x] Supprimer le changement de densité du filtre déclenché par le scroll, utiliser le choix explicite et un défaut compact sur mobile.
+- [x] Une seule projection des sondes par phase Network / Edge / Service : icônes + état, liens HTTP/API/Cloudflare/Gatus/Prometheus/politique lorsqu'une destination sûre est disponible, toutes les colonnes sur la largeur de la carte.
+- [ ] RUNTIME_WAIT : valider session Keycloak réelle, défilement/veille sur téléphone et première peinture cache froid/chaud sur le SHA déployé. Aucun accès LAN/OWNER dans cette passe.

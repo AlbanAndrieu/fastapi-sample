@@ -99,6 +99,9 @@ export async function installPublicServiceOverview({
     return;
   panel.dataset.publicServicesInitialized = "1";
   panel.hidden = false;
+  if (filter && !filter.value) {
+    filter.value = new URLSearchParams(window.location.search).get("q") || "";
+  }
 
   const storage = publicObservationStorage();
   const recheckMs = window.location?.hostname?.endsWith(".fastapicloud.dev")
@@ -130,7 +133,7 @@ export async function installPublicServiceOverview({
 
   function renderPublicSummary(counts, total) {
     const overview = document.getElementById("service-health-overview");
-    if (!overview) return;
+    if (!overview || panel.dataset.richReady === "true") return;
     overview.dataset.historical = historical ? "true" : "false";
     const cards = overview.querySelectorAll(".service-overview-card");
     if (cards.length !== 5) return;
@@ -160,9 +163,9 @@ export async function installPublicServiceOverview({
       const heading = card.querySelector("span");
       const value = card.querySelector("strong");
       const description = card.querySelector("small");
-      if (heading) heading.textContent = labels[index];
-      if (value) value.textContent = values[index];
-      if (description) description.textContent = detail;
+      if (heading && heading.textContent !== labels[index]) heading.textContent = labels[index];
+      if (value && value.textContent !== values[index]) value.textContent = values[index];
+      if (description && description.textContent !== detail) description.textContent = detail;
     });
   }
 
@@ -184,6 +187,9 @@ export async function installPublicServiceOverview({
       0,
       expanded ? matching.length : PREVIEW_LIMIT,
     );
+    const signature = JSON.stringify([visible, historical, serverStale, historical ? historicalAge() : "", expanded, matching.length]);
+    if (list.dataset.signature === signature) return;
+    list.dataset.signature = signature;
     const fragment = document.createDocumentFragment();
     for (const service of visible) {
       const item = document.createElement("li");
@@ -217,6 +223,11 @@ export async function installPublicServiceOverview({
       fragment.appendChild(item);
     }
     list.replaceChildren(fragment);
+    if (!matching.length && rows.length) {
+      const message = document.createElement("li");
+      message.textContent = "No services match this search.";
+      list.appendChild(message);
+    }
     expand.hidden = matching.length <= PREVIEW_LIMIT;
     expand.textContent = expanded
       ? "Show fewer"
@@ -269,6 +280,7 @@ export async function installPublicServiceOverview({
     } else {
       renderPublicSummary(null, 0);
       delete summary.dataset.serviceCount;
+      delete list.dataset.signature;
       list.replaceChildren();
       expand.hidden = true;
       summary.textContent =
@@ -439,6 +451,7 @@ export async function installPublicServiceOverview({
   }
 
   filter?.addEventListener("input", render);
+  document.addEventListener("service-filter-changed", render);
   document
     .getElementById("service-filter-clear")
     ?.addEventListener("click", () => {
