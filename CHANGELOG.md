@@ -1,3 +1,10 @@
+## [1.99.1](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.99.0...1.99.1) (2026-12-26)
+
+
+### Bug Fixes
+
+* **ui:** stabilize mobile service diagnostics and consume signed WAN relay ([#666](https://github.com/AlbanAndrieu/fastapi-sample/issues/666)) ([3212da6](https://github.com/AlbanAndrieu/fastapi-sample/commit/3212da6c03907677e613ce1a20799169348e8e26))
+
 # [1.99.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.98.2...1.99.0) (2026-12-26)
 
 
