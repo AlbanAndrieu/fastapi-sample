@@ -50,7 +50,7 @@ Usage:
 
 Modes:
   default            strict validation gate
-  --format-changed   apply and verify scoped Ruff and Biome fixes only (not the full gate)
+  --format-changed   apply and verify scoped Python and Biome fixes only (not the full gate)
   --fix              converge deterministic pre-commit rewrites, then validate the editing tree
   --publish          strict gate plus canonical clean-tree publication check
   --ci-preflight     CI-only formatter/linter/security + structural gate before dependency sync
@@ -437,14 +437,14 @@ converge_precommit_fixes() {
     done
 }
 
-# Run all three formatters even when an earlier hook rewrites files. A second
+# Run formatters in CI order even when an earlier hook rewrites files. A second
 # invocation must be clean; the full gate still validates every other hook.
 format_changed() {
     if ((${#CHANGED_FILES[@]} == 0)); then
         return 0
     fi
     local hook before after rc changed=false
-    for hook in ruff-check ruff-format biome-check; do
+    for hook in add-trailing-comma pyupgrade ruff-check ruff-format biome-check; do
         before="$(worktree_fingerprint)"
         rc=0
         quality_run_bounded "${QUALITY_PRECOMMIT_TIMEOUT_SECONDS:-600}" \
@@ -462,7 +462,7 @@ format_changed() {
     if [[ "${changed}" == false ]]; then
         return 0
     fi
-    for hook in ruff-check ruff-format biome-check; do
+    for hook in add-trailing-comma pyupgrade ruff-check ruff-format biome-check; do
         before="$(worktree_fingerprint)"
         run_compact "verify ${hook}" prek run "${hook}" --hook-stage pre-commit --files "${CHANGED_FILES[@]}"
         if [[ "${before}" != "$(worktree_fingerprint)" ]]; then

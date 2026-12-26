@@ -19,7 +19,13 @@ REVISION = "sha256:" + "a" * 64
 
 def route(name: str = "keycloak", **kwargs) -> CatalogRoute:
     return CatalogRoute(
-        entity_ref=f"component:default/{name}", service_id=name, name=name, hostnames=(f"{name}.example.org",), visibility="public", catalog_revision=REVISION, **kwargs
+        entity_ref=f"component:default/{name}",
+        service_id=name,
+        name=name,
+        hostnames=(f"{name}.example.org",),
+        visibility="public",
+        catalog_revision=REVISION,
+        **kwargs,
     )
 
 

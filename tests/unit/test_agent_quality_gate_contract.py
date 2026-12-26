@@ -515,6 +515,6 @@ def test_formatter_toolchain_matches_lock_and_ci() -> None:
     biome = next(repo for repo in hooks["repos"] if repo["repo"] == "https://github.com/biomejs/pre-commit")
     assert "additional_dependencies" not in biome["hooks"][0]
     gate = (ROOT / "scripts/agent-quality-gate.sh").read_text(encoding="utf-8")
-    assert "for hook in ruff-check ruff-format biome-check" in gate
+    assert "for hook in add-trailing-comma pyupgrade ruff-check ruff-format biome-check" in gate
     assert "uv run prek run" not in gate
     assert "--installed-prek" in gate
