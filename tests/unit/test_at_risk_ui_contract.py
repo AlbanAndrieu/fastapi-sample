@@ -34,9 +34,11 @@ def test_main_health_led_uses_amber_for_confirmed_posture_risk() -> None:
     assert "function postureAtRisk" in health
     assert 'dependencyClass === "green" && postureAtRisk(check)' in health
     assert 'if (postureAtRisk(check)) return "yellow";' in health
-    assert "check.risk_state" in health
-    assert "check.risk_reasons" in health
-    assert "check.exposure?.risk_state" in health
+    inventory = (ASSETS / "api-service-inventory.js").read_text(encoding="utf-8")
+    assert "check?.risk_state" in health
+    assert "check.risk_state" in inventory
+    assert "check.risk_reasons" in inventory
+    assert "check.exposure?.risk_state" in inventory
     assert "Attention required" in health
     assert "One or more services are at risk" not in health
 

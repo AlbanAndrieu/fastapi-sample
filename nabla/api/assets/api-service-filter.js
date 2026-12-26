@@ -37,6 +37,7 @@ const EXPOSURE_OPTIONS = [
   ["unknown", "Policy unknown"],
   ["unobserved", "No exposure evidence"],
   ["external", "External services"],
+  ["external-hosted", "Hosted outside homelab"],
   ["internal", "Internal-only services"],
   ["cloudflare", "Cloudflare protected"],
   ["direct", "Direct / no tunnel"],
@@ -321,6 +322,9 @@ function exposureMatches(row) {
   }
   if (filters.exposure === "cloudflare") {
     return row.dataset.exposureMode === "cloudflare";
+  }
+  if (filters.exposure === "external-hosted") {
+    return row.dataset.exposureMode === "external-hosted";
   }
   if (filters.exposure === "direct") {
     return row.dataset.exposureMode === "direct";
