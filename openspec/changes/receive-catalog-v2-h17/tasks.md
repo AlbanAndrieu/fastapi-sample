@@ -34,3 +34,5 @@ Une tâche OpenSpec représente un reste à faire, pas un redéveloppement d'une
 - [ ] 3.5 Mettre à jour la politique de cycle de vie du catalogue Compose chaque semaine,
   avec produits documentés, LTS maintenues et statut explicite no-LTS. Ne pas
   confondre une PR Renovate avec plusieurs services affectés ni un job absent avec 0 PR.
+
+- [ ] 3.6 Réception OWNER des slots de fan-out manquants (94 % signalés le 26/12) : identités, scope et cause disjointe stale/deadline/non observé, à comparer à la couverture du même snapshot. Données privées NOT_RUN. Le correctif UI distingue désormais le dénominateur de rotation et de couverture, sans double comptage.

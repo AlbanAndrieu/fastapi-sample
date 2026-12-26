@@ -158,3 +158,32 @@ test("Relay provenance is labelled in the fan-out and the LAN/TCP card", () => {
   assert.ok(source.includes('"via Relay"'));
   assert.ok(source.includes("relayNote(lastRelay)"));
 });
+
+const { coverageGap, progressModel } = runInNewContext(
+  `${source.replace(/^import[\s\S]*?;\n/gm, "").replace(/^export /gm, "")}\n({ coverageGap, progressModel })`,
+  {
+    createDisclosureState,
+    sanitizedPhaseTiming: () => null,
+    sanitizedDeadlinePhaseCounts: () => null,
+  },
+);
+
+test("94% coverage has six mutually exclusive missing slots, not nine", () => {
+  const rows = [
+    { id: "old", probe_source: "memory", probe_stale: true },
+    { id: "slow", probe_source: "deadline" },
+    { id: "new", probe_source: "unobserved" },
+    { id: "ok", probe_source: "origin", state: "ok" },
+  ];
+  const gap = coverageGap(rows, 6);
+  assert.equal(gap.stale, 1);
+  assert.equal(gap.deadline, 1);
+  assert.equal(gap.unobserved, 4);
+  assert.equal(gap.rows.length, 3);
+  assert.equal(gap.stale + gap.deadline + gap.unobserved, 6);
+  const model = progressModel({
+    probe_summary: { public: { eligible: 100, evidence: { known: 94 } } },
+  });
+  assert.equal(model.coverage, 94);
+  assert.equal(model.unknown, 6);
+});

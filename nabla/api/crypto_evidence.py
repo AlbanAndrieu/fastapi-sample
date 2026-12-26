@@ -86,13 +86,20 @@ def unavailable(status: str) -> dict[str, Any]:
     }
 
 
-def project_controls(controls: list[dict[str, Any]]) -> tuple[dict[str, Any], dict[str, Any]]:
+def project_controls(controls: list[dict[str, Any]], now: datetime) -> tuple[dict[str, Any], dict[str, Any]]:
     """Pick only verified counts and allowlisted CI rows."""
     ci = {}
     findings = {}
     for row in controls:
         identity = row["id"]
-        if identity in SCAN_IDS and row.get("scan_validated") is True and row.get("freshness") == "FRESH":
+        verified = row.get("scan_validated") is True
+        if row.get("findings_verified") is True:
+            try:
+                stamp = datetime.fromisoformat(row["findings_observed_at"])
+                verified = stamp.tzinfo is not None and timedelta(0) <= now - stamp <= timedelta(hours=24)
+            except (TypeError, KeyError, ValueError):
+                verified = False
+        if identity in SCAN_IDS and verified and row.get("freshness") == "FRESH":
             counts = project_counts(row.get("findings"), {"critical", "high"})
             if counts is not None and set(counts) == {"critical", "high"}:
                 if identity in findings:
@@ -140,7 +147,7 @@ def project(data: dict[str, Any], now: datetime) -> dict[str, Any]:
         controls = data["controls"]
         if not isinstance(controls, list) or len(controls) > 80:
             return unavailable("UNVERIFIED")
-        ci, findings = project_controls(controls)
+        ci, findings = project_controls(controls, now)
         return {
             **unavailable("REPORT_AVAILABLE"),
             "observed_at": stamp.isoformat(),

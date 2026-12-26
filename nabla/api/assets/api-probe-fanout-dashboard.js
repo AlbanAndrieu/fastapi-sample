@@ -198,6 +198,25 @@ function classifyKnownRows(rows) {
   return counts;
 }
 
+// Every missing slot belongs to exactly one category. A stale or timed-out
+// slot also belongs to the coverage gap, not an additional segment.
+function coverageGap(rows, unknown) {
+  const missing = rows.filter((row) => {
+    const state = stateLabel(row);
+    return ["stale", "deadline", "not_executed"].includes(state);
+  });
+  const stale = Math.min(
+    unknown,
+    missing.filter((row) => stateLabel(row) === "stale").length,
+  );
+  const deadline = Math.min(
+    unknown - stale,
+    missing.filter((row) => stateLabel(row) === "deadline").length,
+  );
+  const unobserved = Math.max(0, unknown - stale - deadline);
+  return { stale, deadline, unobserved, rows: missing };
+}
+
 function progressModel(data) {
   const summary = data?.probe_summary || {};
   const internalEnabled =
@@ -237,6 +256,7 @@ function progressModel(data) {
     eligible,
     known,
     unknown,
+    gap: coverageGap(rows, unknown),
     coverage,
     healthy,
     healthyCoverage,
@@ -270,7 +290,7 @@ function progressSegment(count, eligible, kind, label) {
 }
 
 function progressBar(model) {
-  const { counts, eligible, unknown } = model;
+  const { counts, eligible, gap } = model;
   return (
     '<div class="probe-coverage-track" role="img" aria-label="Probe evidence and health coverage">' +
     progressSegment(counts.ok, eligible, "ok", `${counts.ok} healthy`) +
@@ -282,12 +302,18 @@ function progressBar(model) {
       "expected",
       `${counts.expected} expected (catalogue planned/disabled)`,
     ) +
-    progressSegment(counts.stale, eligible, "stale", `${counts.stale} stale`) +
+    progressSegment(gap.stale, eligible, "stale", `${gap.stale} stale`) +
     progressSegment(
-      unknown,
+      gap.deadline,
+      eligible,
+      "deadline",
+      `${gap.deadline} deadline without evidence`,
+    ) +
+    progressSegment(
+      gap.unobserved,
       eligible,
       "unknown",
-      `${unknown} not yet observed`,
+      `${gap.unobserved} not yet observed`,
     ) +
     "</div>"
   );
@@ -520,6 +546,13 @@ function sanitizedDiagnostics(data, model) {
     healthy_coverage: Number(model.healthyCoverage.toFixed(1)),
     eligible_slots: model.eligible,
     known_slots: model.known,
+    missing_slots: model.gap.rows.map((row) => ({
+      id: row.id,
+      scope: row.probe_scope,
+      reason: stateLabel(row),
+      age_seconds: row.probe_age_seconds ?? null,
+      interval_seconds: row.probe_interval_seconds ?? null,
+    })),
     public: model.publicScope,
     lan: model.internalScope,
     probe_runtime: data?.probe_runtime || null,
@@ -810,7 +843,7 @@ function ensureDashboard() {
     <div class="probe-dashboard-scopes" id="probe-dashboard-scopes"></div>
     <div id="probe-dashboard-connections"></div>
     <div class="probe-dashboard-legend">
-      <span class="probe-legend--ok">● healthy</span><span class="probe-legend--warn">▲ warning</span><span class="probe-legend--fail">■ failed</span><span class="probe-legend--expected" title="Catalogue V2 planned or disabled: a failed probe is expected, not an outage">◆ expected · not active</span><span class="probe-legend--stale">◌ stale</span><span class="probe-legend--unknown">· not observed</span>
+      <span class="probe-legend--ok">● healthy</span><span class="probe-legend--warn">▲ warning</span><span class="probe-legend--fail">■ failed</span><span class="probe-legend--expected" title="Catalogue V2 planned or disabled: a failed probe is expected, not an outage">◆ expected · not active</span><span class="probe-legend--stale">◌ stale</span><span class="probe-legend--deadline">◈ deadline</span><span class="probe-legend--unknown">· not observed</span>
     </div>
     <div id="probe-dashboard-relay"></div>
     <div id="probe-dashboard-latest"></div>
@@ -978,9 +1011,9 @@ function renderDashboard(data) {
   coverage.textContent = `${model.coverage.toFixed(1)}% evidence coverage · ${model.known}/${model.eligible} eligible probe slots`;
   health.textContent = `${model.healthyCoverage.toFixed(1)}% healthy coverage · ${model.healthy} healthy · ${model.counts.warn} warning · ${model.counts.fail} failed · ${model.counts.expected} expected (not active) · ${model.counts.stale} stale · ${model.counts.deadline} latest deadlines`;
   if (catalog) {
-    const unobserved = Math.max(0, model.eligible - model.known);
+    const gap = model.gap;
     const outsideWave = model.unsampledPublic + model.unsampledInternal;
-    catalog.textContent = `Catalogue ${model.catalogObservable}/${model.catalogCount} with configured public/LAN targets · ${model.catalogUnconfigured} without a target · ${outsideWave} eligible slots outside the current rotating wave · ${unobserved} slots without fresh/retained evidence (counts may overlap) · ${model.disabledLanSlots} LAN slots disabled (excluded from denominator)`;
+    catalog.textContent = `Catalogue ${model.catalogObservable}/${model.catalogCount} with configured public/LAN targets · ${model.catalogUnconfigured} without a target · ${outsideWave} eligible slots outside the current rotating wave · ${model.unknown} slots without fresh/retained evidence: ${gap.stale} stale, ${gap.deadline} deadline, ${gap.unobserved} unobserved (rotation counts may overlap; the gap categories do not) · ${model.disabledLanSlots} LAN slots disabled (excluded from denominator)`;
   }
   bar.innerHTML = progressBar(model);
   warmup.textContent = warmupText(data, model);
@@ -991,11 +1024,12 @@ function renderDashboard(data) {
     replaceDisclosure(connections, connectionMatrixHtml(lastConnectionMatrix));
 
   const visibleRows = model.rows.filter(matchesOperatorFilter);
+  const missingRows = new Set(model.gap.rows);
   const latestRows = visibleRows.filter(
-    (row) => row?.probe_source === "origin" || row?.probe_source === "deadline",
+    (row) => row?.probe_source === "origin" && !missingRows.has(row),
   );
   const previousRows = visibleRows.filter(
-    (row) => row?.probe_source === "memory",
+    (row) => row?.probe_source === "memory" && !missingRows.has(row),
   );
   const relay = document.getElementById("probe-dashboard-relay");
   if (relay) {
@@ -1014,7 +1048,7 @@ function renderDashboard(data) {
     latest,
     groupHtml(
       "Latest rotating wave",
-      "Rows sampled by the most recent bounded window; deadlines are attempts without current evidence.",
+      "Rows with current evidence from the most recent bounded window.",
       latestRows,
     ),
   );
@@ -1032,8 +1066,8 @@ function renderDashboard(data) {
     unobserved,
     groupHtml(
       "Eligible without evidence",
-      "No current or retained observation in this worker. A rotation estimate is not a guaranteed execution deadline.",
-      visibleRows.filter((row) => row?.probe_source === "unobserved"),
+      `${model.unknown} missing slots: ${model.gap.stale} stale, ${model.gap.deadline} deadline, ${model.gap.unobserved} not observed. A rotation estimate is not a guaranteed execution deadline.`,
+      visibleRows.filter((row) => missingRows.has(row)),
       false,
       false,
     ),
