@@ -41,9 +41,7 @@ safe_state = _receipt["safe_state"]
 atomic_state = _receipt["atomic_state"]
 # One source for owner priorities, repository gates and remote evidence sources.
 PASS_LANES = ("auto", "maintenance", "delivery")
-DEFAULT_PASS_BUDGET = (
-    1440  # aligné sur le cron FastAPI ; réserver la fin aux gates et au rapport
-)
+DEFAULT_PASS_BUDGET = 1440  # aligné sur le cron FastAPI ; réserver la fin aux gates et au rapport
 FINALIZE_SECONDS = 240
 REPOSITORY_GATES = _remote["REPOSITORY_GATES"]
 # Ordre des chantiers : l'index OpenSpec. Seule une tâche ouverte `[CODE]` est livrable hors ligne ;
@@ -51,9 +49,7 @@ REPOSITORY_GATES = _remote["REPOSITORY_GATES"]
 OPENSPEC_INDEX = "openspec/README.md"
 CHANGE_LINK = re.compile(r"\]\(changes/([a-z0-9-]+)/tasks\.md\)")
 CODE_TASK = re.compile(r"^[ \t]*- \[ \] (\d+(?:\.\d+)*[a-z]?) \[CODE\] (.+)$", re.M)
-DECISIONS = (
-    "https://github.com/AlbanAndrieu/nabla-openclaw/blob/master/docs/owner-blockers.md"
-)
+DECISIONS = "https://github.com/AlbanAndrieu/nabla-openclaw/blob/master/docs/owner-blockers.md"
 # Une tâche CODE déjà tentée et inchangée passe son tour ; les recettes ne sont jamais
 # sélectionnées par une passe autonome, même après expiration du délai.
 UNCHANGED_HOURS_ENV = "AGENT_PASS_UNCHANGED_HOURS"
@@ -76,10 +72,7 @@ def code_tasks() -> list[tuple[str, str, str]]:
             text = (ROOT / path).read_text(encoding="utf-8")
         except OSError:
             continue
-        tasks += [
-            (f"pass/{change}-{number}", path, f"{number} {title}")
-            for number, title in CODE_TASK.findall(text)
-        ]
+        tasks += [(f"pass/{change}-{number}", path, f"{number} {title}") for number, title in CODE_TASK.findall(text)]
     return tasks
 
 
@@ -99,18 +92,14 @@ def next_code_task(branch: str, *, record: bool = False) -> tuple[str, str, str]
     current = next((t for t in tasks if t[0] == branch), None)
     taken = {p.get("headRefName") for p in prs}
     reservation = claims()
-    ordered = (
-        [current, *(task for task in tasks if task != current)] if current else tasks
-    )
+    ordered = [current, *(task for task in tasks if task != current)] if current else tasks
     for task in ordered:
         # OpenHands (moteur commun) nomme la même tâche `openhands/<changement>-<numéro avec tirets>`.
         key, _, title = task
         other = "openhands/" + key.removeprefix("pass/").replace(".", "-")
         if reservation["task_claimed_by"](key):
             continue
-        if task != current and (
-            {key, other} & taken or roadmap_choice(key, title, record=False) != key
-        ):
+        if task != current and ({key, other} & taken or roadmap_choice(key, title, record=False) != key):
             continue
         if record:
             # Ne mémoriser la tentative qu'une fois la réservation réellement acquise.
@@ -132,20 +121,12 @@ def roadmap_choice(item: str, row: str, *, record: bool) -> str:
         path = Path(git("rev-parse", "--git-path", "agent-pass-triage"))
     except ValueError:
         return item  # sans registre lisible, la ligne de roadmap reste le travail
-    path = (
-        path if path.is_absolute() else ROOT / path
-    ).resolve() / "roadmap-proposals.json"
+    path = (path if path.is_absolute() else ROOT / path).resolve() / "roadmap-proposals.json"
     proposals = safe_state(path) or {}
     digest = hashlib.sha256(row.encode("utf-8")).hexdigest()
     now = time.time()
     seen = proposals.get(item)
-    if (
-        hours > 0
-        and isinstance(seen, dict)
-        and seen.get("row") == digest
-        and isinstance(seen.get("at"), (int, float))
-        and 0 <= now - seen["at"] < hours * 3600
-    ):
+    if hours > 0 and isinstance(seen, dict) and seen.get("row") == digest and isinstance(seen.get("at"), (int, float)) and 0 <= now - seen["at"] < hours * 3600:
         return "IMPROVEMENT"
     if record:
         proposals[item] = {"row": digest, "at": now}
@@ -160,9 +141,7 @@ def selection(branch: str, lane: str = "auto") -> tuple[str, int | None, str]:
         return "PR_REVIEW", number, master
     if pr == "DRAFT":
         checks = gh_json("pr_checks", number=number)
-        if checks and any(
-            str(c.get("bucket", "")).lower() in ("fail", "cancel") for c in checks
-        ):
+        if checks and any(str(c.get("bucket", "")).lower() in ("fail", "cancel") for c in checks):
             return "PR_CI_RED", number, master
         return "PR_GATE", number, master
     if pr in ("UNKNOWN", "AMBIGUOUS"):
@@ -181,9 +160,7 @@ def selection(branch: str, lane: str = "auto") -> tuple[str, int | None, str]:
     # Reuse the same facts-only rule as the common engine, rather than a
     # second regex that accepts negative or historical acceptance markers.
     try:
-        facts = runpy.run_path(str(ROOT / "scripts/agent_plugins/fastapi_roadmap.py"))[
-            "facts"
-        ]
+        facts = runpy.run_path(str(ROOT / "scripts/agent_plugins/fastapi_roadmap.py"))["facts"]
         text = (ROOT / "docs/engineering-roadmap.md").read_text(encoding="utf-8")
         fact = facts(text)
     except (OSError, ValueError, KeyError):
@@ -209,11 +186,7 @@ def worker(path: Path, sha: str, gate: str) -> int:
     log = path.with_suffix(".log")
     cmd = gate_command(gate)
     # The gates need the mise toolchain (prek, uv); a detached worker does not inherit the activated shell.
-    argv = (
-        ("mise", "exec", "--", *cmd)
-        if (ROOT / "mise.toml").is_file() and shutil.which("mise")
-        else cmd
-    )
+    argv = ("mise", "exec", "--", *cmd) if (ROOT / "mise.toml").is_file() and shutil.which("mise") else cmd
     try:
         with log.open("w", encoding="utf-8") as out:
             done = subprocess.run(
@@ -227,9 +200,7 @@ def worker(path: Path, sha: str, gate: str) -> int:
         rc, reason = done.returncode, "process_exit"
     except OSError:
         rc, reason = 127, "tool_unavailable"
-    if (
-        rc == 75
-    ):  # EX_TEMPFAIL: another gate holds the quality lock; forget the run so the next check retries.
+    if rc == 75:  # EX_TEMPFAIL: another gate holds the quality lock; forget the run so the next check retries.
         path.unlink(missing_ok=True)
         path.with_suffix(".lock").unlink(missing_ok=True)
         return rc
@@ -331,9 +302,7 @@ def start(lane: str = "auto", budget: int = DEFAULT_PASS_BUDGET) -> int:
         print("BASE=STALE (git fetch origin master impossible)")
     print(f"ITEM={item}" + (f" PR=#{pr}" if pr else ""))
     if item in ("PR_GATE", "PR_CI_RED", "PR_REVIEW"):
-        allow_next = lane != "maintenance" and (
-            master == "GREEN" or (lane == "delivery" and master == "RED")
-        )
+        allow_next = lane != "maintenance" and (master == "GREEN" or (lane == "delivery" and master == "RED"))
         print_pr_commands(item, pr, allow_next=allow_next, delivery=lane == "delivery")
     elif item == "MAINTENANCE_IDLE":
         print(
@@ -413,20 +382,10 @@ def check(gate: str, wait_seconds: float) -> int:
     while True:
         state = safe_state(path)
         if state and state.get("sha") == sha and state.get("state") == "DONE":
-            status = (
-                "PASS"
-                if state.get("rc") == 0
-                else "NOT_RUN"
-                if state.get("reason") == "tool_unavailable"
-                else "FAIL"
-            )
+            status = "PASS" if state.get("rc") == 0 else "NOT_RUN" if state.get("reason") == "tool_unavailable" else "FAIL"
             print(f"GATE={gate} STATE={status} HEAD={sha} EXIT={state.get('rc')}")
             return 0 if status == "PASS" else 1
-        if (
-            state
-            and state.get("state") == "RUNNING"
-            and time.time() - float(state.get("started_at", time.time())) > 2
-        ):
+        if state and state.get("state") == "RUNNING" and time.time() - float(state.get("started_at", time.time())) > 2:
             try:
                 pid = int(lock.read_text(encoding="ascii"))
                 os.kill(pid, 0)  # liveness only; never send a terminating signal
@@ -505,31 +464,14 @@ def report(allow_silence: bool) -> int:
         obj = safe_state(directory / (gate + ".json"))
         gate_status[gate] = (
             "TESTED"
-            if obj
-            and obj.get("sha") == sha
-            and obj.get("state") == "DONE"
-            and obj.get("rc") == 0
+            if obj and obj.get("sha") == sha and obj.get("state") == "DONE" and obj.get("rc") == 0
             else "FAIL"
-            if obj
-            and obj.get("sha") == sha
-            and obj.get("state") == "DONE"
-            and obj.get("reason") != "tool_unavailable"
+            if obj and obj.get("sha") == sha and obj.get("state") == "DONE" and obj.get("reason") != "tool_unavailable"
             else "NOT_RUN"
         )
     ci = pr_ci(number)
-    green = (
-        item == "PR_GATE"
-        and master == "GREEN"
-        and ci == "GREEN"
-        and all(v == "TESTED" for v in gate_status.values())
-    )
-    icon = (
-        "✅"
-        if green
-        else "❌"
-        if master == "RED" or ci == "RED" or "FAIL" in gate_status.values()
-        else "⏳"
-    )
+    green = item == "PR_GATE" and master == "GREEN" and ci == "GREEN" and all(v == "TESTED" for v in gate_status.values())
+    icon = "✅" if green else "❌" if master == "RED" or ci == "RED" or "FAIL" in gate_status.values() else "⏳"
     silence = "YES" if green and allow_silence else "NO"
     print(f"{icon} HEAD={sha} ITEM={item} MASTER={master} CI={ci} SILENCE={silence}")
     try:
@@ -537,11 +479,7 @@ def report(allow_silence: bool) -> int:
     except ValueError:
         changed = False
     print(
-        "CODED="
-        + ("CODED" if changed else "NOT_RUN")
-        + " TESTED="
-        + ("TESTED" if gate_status["l1"] == "TESTED" else "NOT_RUN")
-        + " DEPLOYED=NOT_RUN ACCEPTED=NOT_RUN",
+        "CODED=" + ("CODED" if changed else "NOT_RUN") + " TESTED=" + ("TESTED" if gate_status["l1"] == "TESTED" else "NOT_RUN") + " DEPLOYED=NOT_RUN ACCEPTED=NOT_RUN",
     )
     print("GATES=" + json.dumps(gate_status, sort_keys=True))
     receipt = receipt_module()["pass_receipt"](
@@ -556,23 +494,14 @@ def report(allow_silence: bool) -> int:
         FINALIZE_SECONDS,
     )
     print("PASS_RECEIPT=" + json.dumps(receipt, sort_keys=True))
-    if (
-        receipt["remaining_seconds"] is not None
-        and receipt["remaining_seconds"] <= FINALIZE_SECONDS
-    ):
+    if receipt["remaining_seconds"] is not None and receipt["remaining_seconds"] <= FINALIZE_SECONDS:
         print(
             "REGLE=réserve de finalisation atteinte : ne pas démarrer une nouvelle tâche ; publier uniquement si autorisé",
         )
     print_next_action(item, number, master, ci, icon, lane, gate_status)
     # Livrer sans attendre : L1 vert, aucune gate rouge. L2/L3 sans outil et recette runtime restent
     # NOT_RUN dans la PR Draft ; la CI requise les rejoue et la fusion reste au propriétaire.
-    if (
-        item != "PR_REVIEW"
-        and changed
-        and gate_status["l1"] == "TESTED"
-        and "FAIL" not in gate_status.values()
-        and (commands := publication(branch, number))
-    ):
+    if item != "PR_REVIEW" and changed and gate_status["l1"] == "TESTED" and "FAIL" not in gate_status.values() and (commands := publication(branch, number)):
         print("NEXT_ACTION=PUBLISH_DRAFT")
         print("\n".join(commands))
     print("PREUVE=aucun contrôle distant ne prouve un déploiement ou une réception")
@@ -629,48 +558,53 @@ def main(argv: list[str] | None = None) -> int:
     w.add_argument("--state-path", required=True)
     args = parser.parse_args(argv)
     try:
-        if os.environ.get(
-            "AGENT_PASS_ROUTING",
-            "legacy",
-        ) != "legacy" and args.action in ("start", "claim", "release"):
-            print("PASS_ROUTING=NOT_RUN LEGACY_WRITER_REFUSED", file=sys.stderr)
-            return 2
-        if args.action == "route":
-            return subprocess.call(
-                [
-                    "bash",
-                    str(ROOT / "scripts/agent-pass-routing.sh"),
-                    "plan",
-                    str(ROOT),
-                    args.lane,
-                ],
-                cwd=ROOT,
-            )
-        if args.action == "_worker":
-            return worker(Path(args.state_path), args.sha, args.gate)
-        if args.action == "inventory":
-            return runpy.run_path(
-                str(Path(__file__).with_name("agent_pass_inventory.py")),
-            )["inventory"](ROOT, git)
-        if args.action in ("claim", "release"):
-            return claims()["claim"](args.action, args.key)
-        if args.action == "start":
-            if (
-                args.lane not in PASS_LANES
-                or not FINALIZE_SECONDS < args.budget_seconds <= 3600
-            ):
-                raise ValueError(
-                    f"invalid lane or budget (must be {FINALIZE_SECONDS + 1}..3600 seconds)",
-                )
-            return start(args.lane, args.budget_seconds)
-        if args.action == "check":
-            if not 0 <= args.wait <= WAIT_LIMIT:
-                raise ValueError(f"--wait must be 0..{WAIT_LIMIT:.0f}")
-            return check(args.gate, args.wait)
-        return report(args.allow_silence)
+        return dispatch(args)
     except (ValueError, OSError, subprocess.TimeoutExpired) as exc:
         print(f"⛔ {exc}; NOT_RUN; SILENCE=NO", file=sys.stderr)
         return 2
+
+
+def dispatch(args: argparse.Namespace) -> int:
+    if os.environ.get(
+        "AGENT_PASS_ROUTING",
+        "legacy",
+    ) != "legacy" and args.action in ("start", "claim", "release"):
+        print("PASS_ROUTING=NOT_RUN LEGACY_WRITER_REFUSED", file=sys.stderr)
+        return 2
+    if args.action == "route":
+        return subprocess.call(
+            [
+                "bash",
+                str(ROOT / "scripts/agent-pass-routing.sh"),
+                "plan",
+                str(ROOT),
+                args.lane,
+            ],
+            cwd=ROOT,
+        )
+    return dispatch_native(args)
+
+
+def dispatch_native(args: argparse.Namespace) -> int:
+    if args.action == "_worker":
+        return worker(Path(args.state_path), args.sha, args.gate)
+    if args.action == "inventory":
+        return runpy.run_path(
+            str(Path(__file__).with_name("agent_pass_inventory.py")),
+        )["inventory"](ROOT, git)
+    if args.action in ("claim", "release"):
+        return claims()["claim"](args.action, args.key)
+    if args.action == "start":
+        if args.lane not in PASS_LANES or not FINALIZE_SECONDS < args.budget_seconds <= 3600:
+            raise ValueError(
+                f"invalid lane or budget (must be {FINALIZE_SECONDS + 1}..3600 seconds)",
+            )
+        return start(args.lane, args.budget_seconds)
+    if args.action == "check":
+        if not 0 <= args.wait <= WAIT_LIMIT:
+            raise ValueError(f"--wait must be 0..{WAIT_LIMIT:.0f}")
+        return check(args.gate, args.wait)
+    return report(args.allow_silence)
 
 
 if __name__ == "__main__":

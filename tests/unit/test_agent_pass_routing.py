@@ -8,11 +8,7 @@ import sys
 import tempfile
 import unittest
 
-ROOT = next(
-    p
-    for p in Path(__file__).resolve().parents
-    if (p / "scripts/agent-pass-routing.sh").is_file()
-)
+ROOT = next(p for p in Path(__file__).resolve().parents if (p / "scripts/agent-pass-routing.sh").is_file())
 TRANSPORT = ROOT / "scripts/agent-pass-routing.sh"
 
 
@@ -66,6 +62,7 @@ class CanonicalTransport(unittest.TestCase):
         return subprocess.run(
             ["bash", str(TRANSPORT), mode, str(self.clone), lane],
             env=self.env,
+            check=False,
             capture_output=True,
             text=True,
             timeout=15,
@@ -123,6 +120,7 @@ class CanonicalTransport(unittest.TestCase):
         plan = subprocess.run(
             [sys.executable, str(cli), "route", *root_arg, "--lane", "delivery"],
             env=env,
+            check=False,
             capture_output=True,
             text=True,
             timeout=15,
@@ -133,6 +131,7 @@ class CanonicalTransport(unittest.TestCase):
         refused = subprocess.run(
             [sys.executable, str(cli), "start", *root_arg],
             env=env,
+            check=False,
             capture_output=True,
             text=True,
             timeout=15,

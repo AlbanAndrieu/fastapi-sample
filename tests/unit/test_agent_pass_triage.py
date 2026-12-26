@@ -365,11 +365,7 @@ sys.exit(int(os.environ.get('FAKE_JUST_EXIT','0')))
         )
         result = self.cmd("report")
         receipt = json.loads(
-            next(
-                line.removeprefix("PASS_RECEIPT=")
-                for line in result.stdout.splitlines()
-                if line.startswith("PASS_RECEIPT=")
-            ),
+            next(line.removeprefix("PASS_RECEIPT=") for line in result.stdout.splitlines() if line.startswith("PASS_RECEIPT=")),
         )
         self.assertEqual(receipt["functional_tasks_local_tested"], 0)
         self.assertEqual(receipt["class"], "MAINTENANCE")
@@ -406,11 +402,7 @@ sys.exit(int(os.environ.get('FAKE_JUST_EXIT','0')))
         self.add_tasks()
         self.assertEqual(self.cmd("start", "--budget-seconds", "240").returncode, 2)
         self.assertEqual(self.cmd("start", "--budget-seconds", "241").returncode, 0)
-        state_path = (
-            self.repo
-            / self.git("rev-parse", "--git-path", "agent-pass-triage")
-            / "pass.json"
-        )
+        state_path = self.repo / self.git("rev-parse", "--git-path", "agent-pass-triage") / "pass.json"
         state = json.loads(state_path.read_text())
         state["started_at"] -= 2
         state_path.write_text(json.dumps(state))

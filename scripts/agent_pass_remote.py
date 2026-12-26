@@ -88,11 +88,7 @@ def git(*args: str) -> str:
 def snapshot() -> tuple[str, str, Path]:
     sha = git("rev-parse", "HEAD")
     branch = git("branch", "--show-current")
-    if (
-        not re.fullmatch(r"[a-f0-9]{40}", sha)
-        or not branch
-        or branch in ("master", "main")
-    ):
+    if not re.fullmatch(r"[a-f0-9]{40}", sha) or not branch or branch in ("master", "main"):
         raise ValueError("BLOCKED: HEAD must be on a dedicated non-default branch")
     if git("status", "--porcelain", "--untracked-files=normal"):
         raise ValueError(
@@ -143,17 +139,11 @@ def rest_pr_checks(number: int | None) -> list[dict] | None:
         legacy = gh_value(("gh", "api", f"{commit}/status?per_page=100"))
         if max(runs["total_count"], legacy["total_count"]) > 100:  # type: ignore[index]
             return None
-        states = [
-            (c["name"], c["conclusion"] if c["status"] == "completed" else "pending")
-            for c in runs["check_runs"]
-        ]  # type: ignore[index]
+        states = [(c["name"], c["conclusion"] if c["status"] == "completed" else "pending") for c in runs["check_runs"]]  # type: ignore[index]
         states += [(c["context"], c["state"]) for c in legacy["statuses"]]  # type: ignore[index]
     except (KeyError, TypeError):
         return None
-    return [
-        {"name": name, "state": state, "bucket": CHECK_BUCKETS.get(str(state), "fail")}
-        for name, state in states
-    ]
+    return [{"name": name, "state": state, "bucket": CHECK_BUCKETS.get(str(state), "fail")} for name, state in states]
 
 
 def gh_json(key: str, *, number: int | None = None) -> list[dict] | None:
@@ -162,20 +152,13 @@ def gh_json(key: str, *, number: int | None = None) -> list[dict] | None:
         value = rest_open_prs()
     elif value is None and key == "pr_checks":
         value = rest_pr_checks(number)
-    return (
-        value
-        if isinstance(value, list) and all(isinstance(e, dict) for e in value)
-        else None
-    )
+    return value if isinstance(value, list) and all(isinstance(e, dict) for e in value) else None
 
 
 def refresh_base() -> bool:
     """Base périmée = faux diff : le 23/12, la passe se bloquait sur des workflows déjà fusionnés."""
     try:
-        return (
-            run(("git", "fetch", "--quiet", "origin", "master"), timeout=60).returncode
-            == 0
-        )
+        return run(("git", "fetch", "--quiet", "origin", "master"), timeout=60).returncode == 0
     except (OSError, subprocess.TimeoutExpired):
         return False
 
@@ -210,10 +193,7 @@ def master_state() -> str:
         # gh liste du plus récent au plus ancien : un run relancé remplace le précédent (souvent annulé).
         latest: dict[str, dict] = {}
         for r in runs:
-            if (
-                r.get("headSha") == sha
-                and str(r.get("workflowName")) in REQUIRED_MASTER_RUNS
-            ):
+            if r.get("headSha") == sha and str(r.get("workflowName")) in REQUIRED_MASTER_RUNS:
                 latest.setdefault(str(r.get("workflowName")), r)
         current = list(latest.values())
         if REQUIRED_MASTER_RUNS.issubset({str(r.get("workflowName")) for r in current}):
@@ -222,9 +202,7 @@ def master_state() -> str:
         return "UNKNOWN"
     statuses = {str(r.get("status", "")).lower() for r in current}
     outcomes = {str(r.get("conclusion", "")).lower() for r in current}
-    if any(
-        v in ("failure", "timed_out", "cancelled", "action_required") for v in outcomes
-    ):
+    if any(v in ("failure", "timed_out", "cancelled", "action_required") for v in outcomes):
         return "RED"
     if any(v != "completed" for v in statuses) or "" in outcomes:
         return "PENDING"
@@ -236,12 +214,7 @@ def pr_state(branch: str) -> tuple[str, int | None]:
     if prs is None:
         return "UNKNOWN", None
     sha = git("rev-parse", "HEAD")
-    matching = [
-        p
-        for p in prs
-        if p.get("baseRefName") == "master"
-        and (p.get("headRefName") == branch or p.get("headRefOid") == sha)
-    ]
+    matching = [p for p in prs if p.get("baseRefName") == "master" and (p.get("headRefName") == branch or p.get("headRefOid") == sha)]
     if len(matching) != 1 or not isinstance(matching[0].get("number"), int):
         return ("NONE" if not matching else "AMBIGUOUS"), None
     pr = matching[0]
@@ -255,21 +228,13 @@ def pr_ci(number: int | None) -> str:
     buckets = {str(c.get("bucket", "")).lower() for c in checks}
     # Décision propriétaire 18/12 : un job optionnel ignoré (`skipping`) est neutre ;
     # il faut au moins un succès et aucun contrôle en attente ou en échec.
-    return (
-        "RED"
-        if buckets & {"fail", "cancel"}
-        else "GREEN"
-        if buckets - {"skipping"} == {"pass"}
-        else "PENDING"
-    )
+    return "RED" if buckets & {"fail", "cancel"} else "GREEN" if buckets - {"skipping"} == {"pass"} else "PENDING"
 
 
 def gate_command(gate: str) -> tuple[str, ...]:
     if gate == "l1":
         changed = git("diff", "--name-only", "origin/master...HEAD").splitlines()
-        if changed and all(
-            p.startswith("docs/") and p.endswith(".md") for p in changed
-        ):
+        if changed and all(p.startswith("docs/") and p.endswith(".md") for p in changed):
             return ("just", "docs-links")
         ui = any(p.startswith(("nabla/api/assets/", "tests/js/")) for p in changed)
         agent = any(
@@ -280,21 +245,14 @@ def gate_command(gate: str) -> tuple[str, ...]:
             for p in changed
         )
         if ui:
-            return (
-                ("just", "test-local-first", "ui-quick")
-                if agent
-                else ("just", "ui-quick")
-            )
+            return ("just", "test-local-first", "ui-quick") if agent else ("just", "ui-quick")
     return REPOSITORY_GATES["fastapi-sample"][gate]
 
 
 def check_guard() -> None:
     base = git("rev-parse", "origin/master")
     changed = git("diff", "--name-only", f"{base}...HEAD").splitlines()
-    if any(
-        p == ".env" or p.startswith(".env.") or p.endswith((".pem", ".key"))
-        for p in changed
-    ):
+    if any(p == ".env" or p.startswith(".env.") or p.endswith((".pem", ".key")) for p in changed):
         raise ValueError("BLOCKED: secrets-like files included in PR")
     if any(p.startswith(".github/workflows/") for p in changed):
         raise ValueError(
