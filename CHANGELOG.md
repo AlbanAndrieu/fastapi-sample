@@ -1,3 +1,10 @@
+## [1.98.2](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.98.1...1.98.2) (2026-12-26)
+
+
+### Bug Fixes
+
+* **operator:** explain fan-out gaps, CTEM findings and specify reverse WAN relay ([#664](https://github.com/AlbanAndrieu/fastapi-sample/issues/664)) ([b1a6f47](https://github.com/AlbanAndrieu/fastapi-sample/commit/b1a6f479b0e8016972f1eb5ad756ff4716cd22b2))
+
 ## [1.98.1](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.98.0...1.98.1) (2026-12-26)
 
 
