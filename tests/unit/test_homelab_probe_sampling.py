@@ -466,3 +466,33 @@ def test_clock_window_alone_misses_services_at_a_60_second_refresh() -> None:
     services = [_service(f"lan-{i}", 25000 + i) for i in range(100)]
     seen = {s.service_id for i in range(3) for s in homelab_probe_policy.select_probe_subset(services, limit=48, now=1_000.0 + 60.0 * i)}
     assert seen != {service.service_id for service in services}
+
+
+def test_retained_tcp_failure_is_not_reused_after_backend_migration() -> None:
+    old = _service("keycloak", 30238)
+    new = old.model_copy(update={"backend_host": "172.17.0.50"})
+    homelab_probe_evidence.reset_probe_evidence()
+    try:
+
+        def merge(service, rows, now):
+            return homelab_probe_evidence.merge_probe_evidence(
+                "internal",
+                current_results=rows,
+                eligible_services=[service],
+                checked_at="2026-12-25T13:00:00Z",
+                now=now,
+            )
+
+        failure = {
+            "id": old.service_id,
+            "state": "fail",
+            "reachable": False,
+            "host": old.backend_host,
+            "port": old.backend_port,
+        }
+        assert merge(old, [failure], 0)[0]["state"] == "fail"
+        assert merge(old, [], 1)[0]["probe_source"] == "memory"
+        assert merge(new, [], 2) == []
+        assert merge(new, [{**failure, "host": new.backend_host}], 3)[0]["state"] == "fail"
+    finally:
+        homelab_probe_evidence.reset_probe_evidence()

@@ -21,7 +21,7 @@ from nabla.api.homelab_runtime import fetch_truenas_runtime, runtime_snapshot_fr
 from nabla.api.homelab_runtime_models import ObservedApp, ObservedContainer, TrueNASRuntimeSnapshot
 from nabla.api.homelab_status_sources import apply_catalog_lifecycle, apply_status_sources, prometheus_values, status_sources
 from nabla.api.homelab_service_health import build_reconciled_service_health, mark_not_deployed, mark_scheduled_off_window, observation_clock
-from nabla.api.homelab_topology import fetch_homelab_topology
+from nabla.api.homelab_topology import fetch_homelab_topology, telemetry_catalogue
 from nabla.api.pfsense_dns_observer import observe_pfsense_dns_posture
 from nabla.json_shapes import as_dict, as_list
 
@@ -607,6 +607,7 @@ async def reconcile_homelab_health_payload(
     return {
         **payload,
         "schema_version": 6,
+        "telemetry_catalogue": telemetry_catalogue(topology),
         "performance": {
             "phases_ms": performance_phases,
             "fixed_cardinality": True,

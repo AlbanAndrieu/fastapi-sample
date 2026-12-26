@@ -17,6 +17,7 @@
       "!Pipfile.lock",
       "!trivy-sbom.json",
       "!nabla/api/data/catalog-snapshot.json",
+      "!nabla/api/data/operator-inventory.json",
       "!report"
     ]
   },

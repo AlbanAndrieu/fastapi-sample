@@ -295,3 +295,69 @@
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+
+/* Stable evidence geometry: changes of state and long messages never resize cards. */
+.service-probe-path {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+.service-probe-path-phase {
+  flex-wrap: nowrap;
+  width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  border-right: 0;
+  scrollbar-width: thin;
+}
+.service-probe-path-phase + .service-probe-path-phase::before {
+  content: none;
+}
+.service-probe-path-phase-label {
+  flex: 0 0 3.2rem;
+}
+.service-probe-path-step {
+  flex: 0 0 9rem;
+  justify-content: space-between;
+  overflow: hidden;
+}
+.service-probe-path-step-state {
+  width: 6rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.service-probe-path-step--neutral,
+.service-probe-path-step--unknown {
+  color: #9aa5b5;
+}
+.service-probe-table-cell {
+  block-size: 4.5rem;
+  overflow: auto;
+}
+.health-row-detail,
+.health-row-tags {
+  box-sizing: border-box;
+  min-width: 0;
+  block-size: 3.4rem;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  scrollbar-width: thin;
+}
+.health-row-telemetry .health-meta-badge--probe-latency-unavailable {
+  visibility: hidden;
+}
+.health-row-telemetry .health-meta-badge {
+  min-height: 1.15rem;
+}
+.health-row-telemetry .health-meta-badge--idle {
+  color: #9aa5b5;
+  animation: none;
+}
+.service-detail-meta-item strong {
+  block-size: 2.4rem;
+  overflow: auto;
+}
+.service-detail-evidence[data-probe-grid-ready="true"] > * {
+  block-size: 6.5rem;
+  overflow: auto;
+}

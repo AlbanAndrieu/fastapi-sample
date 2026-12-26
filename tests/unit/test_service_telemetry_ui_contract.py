@@ -14,7 +14,8 @@ def test_telemetry_badges_reuse_one_health_board_snapshot():
     # Gatus synthetic probes moved to the coverage helper in #377.
     assert "synthetic_probes" in coverage and "fetch(" not in coverage
     assert "exporter_jobs" in module
-    assert "postgres_exporter" in module and "pfsense_exporter" in module
+    assert "telemetry_catalogue" in module and "prometheusJobs" in module
+    assert "const EXPORTERS" not in module
     assert "pg_up" in module
     assert "pfsense_memory_available_ratio" in module
     assert "no labeled per-service metrics" in module

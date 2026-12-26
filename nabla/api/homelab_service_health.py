@@ -9,6 +9,7 @@ from typing import Any, Iterable, Mapping
 from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 
+from nabla.api.cloudflare_tunnels import representative_tunnel_ingress
 from nabla.api.cloudflare_tunnels import CloudflareTunnelObservation
 from nabla.api.homelab_declared import RuntimeBinding
 from nabla.api.homelab_probe_evidence import PROBE_EVIDENCE_TTL_SEC
@@ -164,6 +165,9 @@ def _runtime_app_for_service(
             app_matches = [app for app in runtime.apps if app.app_id == binding.app_id]
             return app_matches[0] if len(app_matches) == 1 else None
         return None
+    if binding is not None:
+        # A Kubernetes workload or VM must never inherit an old TrueNAS App state.
+        return None
     # Join on catalog identity (entity name, route id), never on display names.
     candidates = {_key(service.service_id), _key(service.entity_ref.split("/", 1)[1])}
     matches = [app for app in runtime.apps if candidates.intersection({_key(app.app_id), _key(app.name)})]
@@ -233,12 +237,11 @@ def _tunnel_by_hostname(
     observations: Iterable[CloudflareTunnelObservation],
 ) -> dict[str, dict[str, str | None]]:
     result: dict[str, dict[str, str | None]] = {}
-    for tunnel in observations:
-        for ingress in tunnel.ingress:
-            result[ingress.hostname.lower().rstrip(".")] = {
-                "tunnel_status": ingress.status or tunnel.status,
-                "tunnel_name": ingress.tunnel_name or tunnel.name,
-            }
+    for hostname, (tunnel, ingress) in representative_tunnel_ingress(observations).items():
+        result[hostname] = {
+            "tunnel_status": ingress.status or tunnel.status,
+            "tunnel_name": ingress.tunnel_name or tunnel.name,
+        }
     return result
 
 
@@ -496,6 +499,8 @@ def build_reconciled_service_health(
             "internal_probe_stale": internal_stale,
             "direct_probe_stale": direct_stale,
             "exposure_intent": "public" if service.public else "internal",
+            "tunnel_secure": service.cloudflare_edge,
+            "access_required": service.access_required,
             "unexpected_tunnel_route": bool(not service.public and tunnel_evidence is not None),
             "runtime_state": app.state if app else None,
             "runtime_app": app.app_id if app else None,

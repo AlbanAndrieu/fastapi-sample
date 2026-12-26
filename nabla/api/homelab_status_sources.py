@@ -48,6 +48,14 @@ def status_sources(raw_catalog: dict[str, Any] | None) -> dict[str, dict[str, st
         if not isinstance(metadata, dict) or not isinstance(metadata.get("name"), str):
             continue
         value = str((metadata.get("annotations") or {}).get(STATUS_SOURCE_ANNOTATION) or "").strip()
+        # For Kubernetes, use the existing canonical Gatus monitor declaration
+        # rather than maintaining a second per-service registry. It proves
+        # readiness/reachability, never Kubernetes replica counts.
+        extension = entity.get("x-nabla") or {}
+        telemetry = extension.get("telemetry") or {}
+        binding = extension.get("runtime") or {}
+        if not value and binding.get("provider") == "kubernetes" and isinstance(telemetry.get("gatusMonitorIds"), list) and metadata["name"] in telemetry["gatusMonitorIds"]:
+            value = f"gatus:{metadata['name']}"
         match = _SOURCE_RE.fullmatch(value)
         if not match:
             continue

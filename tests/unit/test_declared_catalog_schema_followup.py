@@ -225,5 +225,7 @@ def test_packaged_v2_projection_preserves_every_explicit_runtime_binding() -> No
         assert service.runtime.provider == binding["provider"]
         assert service.runtime.app_id == binding.get("appId")
         assert service.runtime.container_service == binding.get("containerService")
+        assert service.runtime.namespace == binding.get("namespace")
+        assert service.runtime.workload == binding.get("workload")
     assert projected.catalog_revision == raw["catalogRevision"]
     assert "defectdojo-initializer" in {service.service_id for service in projected.services if service.kind == "job"}

@@ -1,4 +1,6 @@
+import { createDisclosureState } from "./api-disclosure-state.js";
 import { fetchHealthBoard } from "./api-health-board.js";
+import { PROBE_COLUMNS } from "./api-health-ui-probe-grid.js";
 import {
   EVIDENCE_GROUPS,
   evidenceAdvice,
@@ -31,6 +33,7 @@ let latestTopology = null;
 let latestSnapshot = null;
 let nextTopologyRetryAt = 0;
 let evidenceIssuesOnly = false;
+const evidenceDisclosures = createDisclosureState();
 const navigationTrail = [];
 
 function normalizedStatus(row) {
@@ -95,7 +98,15 @@ function metadataEntries(row) {
     ["Key", row.dataset.serviceKey],
     ["Group", row.dataset.presentationGroup],
     ["Environment", row.dataset.environments],
-    ["Exposure", row.dataset.exposureScope],
+    ["Exposure", row.dataset.exposureScope || "unverified"],
+    [
+      "External (declared)",
+      row.dataset.exposureScope === "external"
+        ? "Yes"
+        : row.dataset.exposureScope === "internal"
+          ? "No"
+          : "Unverified",
+    ],
     ["Ingress", row.dataset.exposureMode],
     ["Exposure policy", row.dataset.exposurePolicy],
     ["Security posture", row.dataset.exposureSummary],
@@ -110,11 +121,14 @@ function metadataEntries(row) {
     ],
     ["Change", row.dataset.healthChange],
   ];
-  return entries.filter(([, value]) => String(value || "").trim());
+  return entries.map(([label, value]) => [
+    label,
+    String(value || "Not observed"),
+  ]);
 }
 
 function probeEntries(row) {
-  return [...row.querySelectorAll(".service-probe")]
+  const entries = [...row.querySelectorAll(".service-probe")]
     .filter((probe) => probe.dataset.probeKind !== "issues")
     .map((probe) => ({
       kind: probe.dataset.probeKind || "probe",
@@ -133,8 +147,33 @@ function probeEntries(row) {
         [...probe.classList]
           .find((name) => name.startsWith("service-probe--"))
           ?.replace("service-probe--", "") || "unknown",
-      disabled: probe.dataset.probeDisabled === "true",
+      disabled:
+        probe.dataset.probeDisabled === "true" ||
+        probe.dataset.probePlaceholder === "true",
     }));
+  const present = new Set(
+    entries.map((entry) =>
+      entry.kind === "exporter" ? "metrics" : entry.kind,
+    ),
+  );
+  for (const [kind, icon, label] of PROBE_COLUMNS) {
+    if (present.has(kind)) continue;
+    const retained = row.querySelector(
+      `.service-probe-table-cell[data-probe-column-kind="${kind}"]`,
+    );
+    const state =
+      retained?.querySelector(".service-probe-table-state")?.textContent || "";
+    entries.push({
+      kind,
+      icon,
+      label,
+      href: null,
+      detail: state.startsWith("Last ") ? retained.title : "No current sample",
+      tone: state.startsWith("Last ") ? "unknown" : "neutral",
+      disabled: !state.startsWith("Last "),
+    });
+  }
+  return entries;
 }
 
 function drawerSignature(row) {
@@ -345,13 +384,12 @@ function renderEvidence(drawer, row) {
     catalogueRouteId(row) || String(row.dataset.serviceKey || "");
   const preserving = host.dataset.selectedService === selectedId;
   const existing = [...host.querySelectorAll(".service-detail-evidence-group")];
-  const openCategories = new Set(
-    preserving
-      ? existing
-          .filter((group) => group.open)
-          .map((group) => group.dataset.group)
-      : [],
-  );
+  for (const group of existing) {
+    evidenceDisclosures.remember(
+      host.dataset.selectedService + "|" + group.dataset.group,
+      group,
+    );
+  }
   const hadGroups = preserving && existing.length > 0;
   const probes = probeEntries(row);
   // Keep the previous evidence while a refresh rebuilds the row's badges.
@@ -469,11 +507,11 @@ function renderEvidence(drawer, row) {
     const section = document.createElement("details");
     section.className = "service-detail-evidence-group";
     section.dataset.group = category;
-    section.open =
+    section.open = evidenceDisclosures.resolve(
+      selectedId + "|" + category,
       evidenceIssuesOnly ||
-      openCategories.has(category) ||
-      (!hadGroups &&
-        grouped.some((probe) => ["fail", "warn"].includes(probe.tone)));
+        grouped.some((probe) => ["fail", "warn"].includes(probe.tone)),
+    );
     const summary = document.createElement("summary");
     const failures = grouped.filter(
       (probe) => probe.tone === "fail" && !probe.disabled,
@@ -690,10 +728,15 @@ function renderGatusFleet(drawer, row) {
         catalogue.withSamples +
         "/" +
         catalogue.catalogueTotal +
-        " visible cards · " +
+        (catalogue.declaredMonitors === null
+          ? " visible cards · "
+          : " cards with configured monitors · ") +
         catalogue.withoutSamples.length +
         " with no labelled sample. " +
-        "Gatus monitor configuration parity has not been verified."
+        (catalogue.declaredMonitors === null
+          ? "Gatus monitor configuration unknown."
+          : catalogue.declaredMonitors +
+            " monitors declared; per-monitor runtime parity not verified.")
       : "Catalogue coverage unknown: " +
         catalogue.reason +
         ". No monitor can be marked UP from this snapshot.";

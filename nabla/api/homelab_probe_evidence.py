@@ -158,7 +158,7 @@ def merge_probe_evidence(
     """Merge one rotating sample with still-valid observations from prior cycles."""
     clock = time.monotonic() if now is None else now
     store = _evidence[scope]
-    eligible_ids = {service.service_id for service in eligible_services}
+    eligible_by_id = {service.service_id: service for service in eligible_services}
     cadence_by_id = _cadence_by_service(scope, eligible_services)
 
     if scope == "public" and shared_entries:
@@ -167,7 +167,15 @@ def merge_probe_evidence(
     for service_id, entry in list(store.items()):
         entry.interval_seconds = cadence_by_id.get(service_id)
         expired = clock - entry.recorded_at >= _retention_seconds(entry)
-        if service_id not in eligible_ids or expired:
+        service = eligible_by_id.get(service_id)
+        # A retained TCP failure was measured against one specific endpoint.
+        # After a migration it must not be attributed to the new backend.
+        target_changed = (
+            scope == "internal"
+            and service is not None
+            and (("host" in entry.row and entry.row["host"] != service.backend_host) or ("port" in entry.row and entry.row["port"] != service.backend_port))
+        )
+        if service is None or expired or target_changed:
             del store[service_id]
 
     current_by_id = {str(row.get("id")): row for row in current_results if row.get("id")}

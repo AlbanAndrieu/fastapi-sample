@@ -9,6 +9,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 from typing import Any
 
+from nabla.api.cloudflare_tunnels import representative_tunnel_ingress
 from nabla.api.cloudflare_tunnels import (
     CloudflareAccessApplicationObservation,
     CloudflareTunnelObservation,
@@ -21,14 +22,13 @@ def tunnels_by_hostname(
     observations: Iterable[CloudflareTunnelObservation],
 ) -> dict[str, dict[str, str | None]]:
     out: dict[str, dict[str, Any]] = {}
-    for tunnel in observations:
-        for ingress in tunnel.ingress:
-            out[ingress.hostname.lower().rstrip(".")] = {
-                "cloudflare_tunnel_observed": True,
-                "cloudflare_tunnel_name": ingress.tunnel_name or tunnel.name,
-                "cloudflare_tunnel_status": ingress.status or tunnel.status,
-                "cloudflare_origin_service": ingress.service,
-            }
+    for hostname, (tunnel, ingress) in representative_tunnel_ingress(observations).items():
+        out[hostname] = {
+            "cloudflare_tunnel_observed": True,
+            "cloudflare_tunnel_name": ingress.tunnel_name or tunnel.name,
+            "cloudflare_tunnel_status": ingress.status or tunnel.status,
+            "cloudflare_origin_service": ingress.service,
+        }
     return out
 
 

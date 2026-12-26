@@ -58,7 +58,12 @@ export function summarizeCryptoEvidence(data) {
   if (data.status !== "REPORT_AVAILABLE") {
     return {
       status: data.status,
-      summary: "No fresh validated crypto report",
+      summary:
+        data.status === "NOT_RUN"
+          ? "No fresh validated crypto report · private CTEM file is missing or not mounted"
+          : data.status === "STALE_OR_MISSING_REPORT"
+            ? "No fresh validated crypto report · last report expired (24 h)"
+            : "No fresh validated crypto report",
       rows: [],
     };
   }
@@ -149,17 +154,57 @@ function render(panel, data) {
   title.textContent = `🔐 TLS / SSH / post-quantum · ${evidence.status}`;
   body.replaceChildren();
   item(body, evidence.summary, "p");
-  // Les liens restent visibles même sans rapport : ils mènent au scan, pas à une preuve.
-  const links = item(body, "", "ul");
-  links.dataset.cryptoReportLinks = "true";
-  for (const [label, href] of REPORT_LINKS) {
+  // Fixed rows even without a validated report; a missing count is never zero.
+  const wrapper = item(body, "", "div");
+  wrapper.className = "service-versions-table-scroll";
+  const reports = item(wrapper, "", "table");
+  reports.className = "service-versions-table security-scan-table";
+  reports.dataset.cryptoReportLinks = "true";
+  const headings = item(item(reports, "", "thead"), "", "tr");
+  for (const label of [
+    "Scan / source",
+    "Type",
+    "Scanner",
+    "Critical",
+    "High",
+  ]) {
+    const th = item(headings, label, "th");
+    th.scope = "col";
+  }
+  const scanRows = [
+    ["defectdojo", "Aggregator", "DefectDojo"],
+    ["tls", "EASM · TLS", "testssl"],
+    ["ssh", "Host / SSH", "ssh-audit"],
+    ["compose-trivy", "SCA", "Trivy"],
+    ["fastapi-trivy", "SCA", "Trivy"],
+    ["fastapi-zap", "DAST", "ZAP"],
+  ];
+  const rows = item(reports, "", "tbody");
+  for (const [index, [label, href]] of REPORT_LINKS.entries()) {
+    const [id, type, scanner] = scanRows[index];
+    const row = item(rows, "", "tr");
     const anchor = document.createElement("a");
     anchor.href = href;
     anchor.textContent = label;
     anchor.target = "_blank";
     anchor.rel = "noopener noreferrer";
-    item(links, "").appendChild(anchor);
+    item(row, "", "td").appendChild(anchor);
+    item(row, type, "td");
+    item(row, scanner, "td");
+    const finding = data?.scan_findings?.[id];
+    for (const severity of ["critical", "high"]) {
+      const count = finding?.[severity];
+      const confirmed =
+        evidence.status === "REPORT_AVAILABLE" &&
+        Number.isSafeInteger(count) &&
+        count >= 0;
+      const cell = item(row, confirmed ? String(count) : "—", "td");
+      cell.title = confirmed
+        ? "Validated aggregate report"
+        : "No fresh validated finding count";
+    }
   }
+  item(body, "— = no validated finding count (not zero).", "p");
 
   if (evidence.status !== "REPORT_AVAILABLE") return;
   item(body, `Observed UTC: ${evidence.observedAt || "unverified"}`, "p");

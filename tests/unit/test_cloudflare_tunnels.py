@@ -5,6 +5,9 @@ from types import SimpleNamespace
 
 from nabla.api.cloudflare_tunnels import (
     CloudflareTunnelObserver,
+    CloudflareTunnelIngress,
+    CloudflareTunnelObservation,
+    representative_tunnel_ingress,
     CloudflareTunnelSettings,
     cloudflare_api_configuration_status,
     observe_cloudflare_access_applications,
@@ -324,3 +327,13 @@ def test_access_control_plane_is_sanitized_and_correlates_service_token(monkeypa
     assert result.reusable_policy_elapsed_ms is not None
     assert result.service_token_elapsed_ms is not None
     assert "client-current" not in repr(result)
+
+
+def test_representative_ingress_preserves_forwarding_rule_between_denials() -> None:
+    def rule(service: str, path: str | None = None) -> CloudflareTunnelIngress:
+        return CloudflareTunnelIngress(tunnel_id="one", tunnel_name="homelab", hostname="id.example.test", service=service, path=path)
+
+    routes = (rule("http_status:404", "^/admin"), rule("http://origin:8080", "^/realms/"), rule("http_status:404"))
+    tunnel = CloudflareTunnelObservation(tunnel_id="one", name="homelab", status="healthy", ingress=routes)
+    assert representative_tunnel_ingress([tunnel])["id.example.test"] == (tunnel, routes[1])
+    assert tunnel.ingress == routes

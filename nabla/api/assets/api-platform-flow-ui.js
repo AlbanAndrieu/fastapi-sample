@@ -303,7 +303,6 @@ function hideUnprovenIngressBanner(snapshot) {
   if (state === "blocked") return;
   if (banner.hidden && banner.childNodes.length === 0) return;
   banner.hidden = true;
-  banner.open = false;
   banner.replaceChildren();
 }
 

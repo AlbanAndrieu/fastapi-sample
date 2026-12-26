@@ -55,6 +55,20 @@ export function exposurePolicyPresentation(
   const policySource =
     exposure.security_policy_status ?? exposure.policy_status;
   const policy = STATES.has(policySource) ? policySource : "unknown";
+  if (
+    policy === "unknown" &&
+    exposure.control_plane_match === true &&
+    cloudflareConfirmed
+  ) {
+    return {
+      state: "unknown",
+      tone: "unknown",
+      label: "Policy",
+      summary: "Cloudflare configuration matches catalogue",
+      detail:
+        "Read-only control-plane inventory matches; outside-in enforcement has not been verified.",
+    };
+  }
   const publicHttpObserved =
     exposure.reachable === true && exposure.cloudflare_default_deny !== true;
   const unexpectedTunnel =

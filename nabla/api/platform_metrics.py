@@ -34,39 +34,11 @@ _OPTIONAL_METRICS = {
     "pfsense_memory_available_ratio": "nabla:core:pfsense_memory_available_ratio",
 }
 _METRIC_TO_KEY = {metric: key for key, metric in {**_METRICS, **_OPTIONAL_METRICS}.items()}
-_EXPORTER_JOBS = frozenset(
-    {
-        "gatus",
-        "fastapi_sample",
-        "postgres_exporter",
-        "redis_exporter",
-        "pfsense_exporter",
-        "crowdsec",
-        "cloudflare_exporter",
-        "truenas_node",
-        "kafka_exporter",
-        "clickhouse",
-        "opensearch",
-        "opensearch-security",
-        "grafana",
-        "alloy",
-        "loki",
-        "mimir",
-        "tempo",
-        "alertmanager",
-        "pyroscope",
-        "keycloak",
-        "pihole_exporter",
-        "haproxy",
-        "n8n",
-        "docling",
-        "akvorado_inlet",
-        "akvorado_outlet",
-        "dependency_track",
-        "netbox",
-    },
-)
+# Bound the recording-rule output instead of maintaining a duplicate job allowlist.
+_JOB_ID_PATTERN = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9_.-]{0,79}")
+_MAX_EXPORTER_JOBS = 128
 _EXPORTER_RECORD = "nabla:telemetry:service_exporter_up"
+_RAW_EXPORTER_RECORD = "nabla:telemetry:raw_job_up"
 _SERVICE_ID_PATTERN = re.compile(r"[a-z0-9][a-z0-9_-]{0,79}")
 _MAX_SYNTHETIC_SERVICES = 256
 _SYNTHETIC_METRICS = {
@@ -83,7 +55,8 @@ _FIXED_QUERY = " or ".join(
         _EXPORTER_RECORD,
         *_SYNTHETIC_METRICS.values(),
         'up{job="gatus"}',
-        'up{job=~"akvorado_inlet|akvorado_outlet"}',
+        # Bounded by job, never by target; supports rolling producer upgrades.
+        'label_replace(min by (job) (up), "__name__", "nabla:telemetry:raw_job_up", "job", ".+")',
     ),
 )
 _UP_SIGNALS = (
@@ -107,7 +80,7 @@ def _record_exporter_job(
     value: float,
 ) -> None:
     job = labels.get("job")
-    if isinstance(job, str) and job in _EXPORTER_JOBS and value in (0.0, 1.0):
+    if isinstance(job, str) and _JOB_ID_PATTERN.fullmatch(job) is not None and value in (0.0, 1.0) and (job in exporter_jobs or len(exporter_jobs) < _MAX_EXPORTER_JOBS):
         # Fail closed on conflicting/duplicate series for the same job.
         previous = exporter_jobs.get(job)
         exporter_jobs[job] = value if previous is None else min(previous, value)
@@ -167,19 +140,12 @@ async def _query_fixed_metrics(
         if value is None:
             continue
         key = _METRIC_TO_KEY.get(metric)
-        if metric == _EXPORTER_RECORD:
+        if metric in {_EXPORTER_RECORD, _RAW_EXPORTER_RECORD}:
             _record_exporter_job(exporter_jobs, labels, value)
         elif key is not None:
             values[key] = value
         elif metric == "up" and labels.get("job") == "gatus":
             raw_gatus_up = _merge_binary(raw_gatus_up, value)
-        elif metric == "up" and labels.get("job") in {
-            "akvorado_inlet",
-            "akvorado_outlet",
-        }:
-            # Fixed-name raw fallback while the Compose recording rule rolls out.
-            # A DOWN target must override a conflicting recorded UP sample.
-            _record_exporter_job(exporter_jobs, labels, value)
         else:
             _record_synthetic_sample(synthetic, labels, metric, value)
     if synthetic["gatus_up"] is None and raw_gatus_up is not None:

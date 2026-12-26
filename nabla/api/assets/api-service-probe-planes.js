@@ -111,9 +111,14 @@ function publicUrl(row, exposure, publicCheck) {
 function cloudflareRoute(summary, hostname) {
   if (!hostname) return null;
   for (const tunnel of summary?.tunnels || []) {
-    const route = (tunnel?.ingress || []).find(
+    const routes = (tunnel?.ingress || []).filter(
       (candidate) => normalize(candidate?.hostname) === normalize(hostname),
     );
+    const route =
+      routes.find(
+        (candidate) =>
+          !String(candidate?.service || "").startsWith("http_status:"),
+      ) || routes[0];
     if (route) return { tunnel, route };
   }
   return null;
@@ -275,7 +280,7 @@ function decorateCloudflare(strip, summary, exposure, hostname) {
     toneClass(
       tunnel,
       tunnelObserved
-        ? normalize(tunnelState) === "healthy"
+        ? ["healthy", "active", "connected"].includes(normalize(tunnelState))
           ? "ok"
           : "warn"
         : "unknown",
@@ -313,14 +318,7 @@ function decorateCloudflare(strip, summary, exposure, hostname) {
   const passed = exposure?.cloudflare_service_token_access_passed;
   if (attempted || control.configured_client_id_present != null) {
     let token = ensureProbe(strip, "service-token", "🔑", "Token");
-    const tone =
-      passed === true
-        ? "ok"
-        : passed === false
-          ? "fail"
-          : control.configured_client_id_present === true
-            ? "unknown"
-            : "warn";
+    const tone = passed === true ? "ok" : passed === false ? "fail" : "neutral";
     toneClass(token, tone);
     const status = Number(exposure?.cloudflare_service_token_http_status);
     const tokenDetail = attempted
@@ -436,7 +434,10 @@ function decorateTelemetry(strip, snapshot, row) {
     ["functional", "🗄️", evidence.functional],
     ["resource", "🧠", evidence.resource],
   ]) {
-    if (!entry) continue;
+    if (!entry) {
+      strip.querySelector(`[data-probe-kind="${kind}"]`)?.remove();
+      continue;
+    }
     const badge = ensureProbe(strip, kind, icon, entry.label);
     toneClass(badge, entry.tone);
     badge.title = entry.detail;

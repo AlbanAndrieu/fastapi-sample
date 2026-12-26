@@ -24,7 +24,7 @@ def test_truenas_core_drilldown_is_pinned_outside_service_filter_results() -> No
     assert "panel.hidden = false" in source
     assert 'panel.dataset.filterPinned = "true"' in source
     assert "group.hidden = false" in source
-    assert "if (filterIsActive()) group.open = true" in source
+    assert "group.open = true" not in source  # user disclosure is not reset by refresh/filter
     assert 'document.addEventListener("service-filter-changed", schedule)' in source
 
 
@@ -69,7 +69,7 @@ def test_local_flow_keeps_pfsense_as_dns_and_haproxy_dependency() -> None:
     assert "ensureLocalPfSenseFlowStage" in source
     assert 'pathMode !== "direct_lan"' in source
     assert '"pfSense LAN services"' in source
-    assert 'check?.transport_reachable === true' in source
+    assert "check?.transport_reachable === true" in source
     assert 'return "warn"' in source
     assert "internal DNS/Unbound + HAProxy" in source
     assert "does not claim every direct-LAN packet traverses PF/WAN rules" in source
@@ -174,6 +174,7 @@ def test_mobile_filter_navigation_is_compact_and_truenas_flow_is_centered() -> N
     assert "min-height: 44px" in stylesheet
     assert ".truenas-pipeline" in stylesheet
     assert "justify-content: safe center" in stylesheet
+
 
 def test_truenas_drilldown_starts_with_heading_in_viewport() -> None:
     followup = (ASSETS / "api-health-ui-operator-followup.js").read_text(

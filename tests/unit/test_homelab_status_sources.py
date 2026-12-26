@@ -183,3 +183,22 @@ def test_gatus_monitors_confirm_only_services_without_a_probe() -> None:
     # No Gatus result is no evidence, and a direct probe always wins.
     assert router([], {}) == {}
     assert router([{"id": "router", "state": "fail"}], {"gatus:r7000": 1.0})["state"] == "fail"
+
+
+def test_kubernetes_readiness_reuses_catalogue_gatus_binding() -> None:
+    entity = _entity("keycloak", "", "component")
+    entity["x-nabla"] = {
+        "runtime": {"provider": "kubernetes", "namespace": "keycloak", "workload": "keycloak"},
+        "telemetry": {"gatusMonitorIds": ["keycloak"], "prometheusJobs": ["keycloak"]},
+    }
+    sources = status_sources({"entities": [entity]})
+    assert sources["keycloak"]["kind"] == "gatus"
+    [row] = apply_status_sources(
+        [{"id": "keycloak", "state": "unknown"}],
+        sources,
+        values={"gatus:keycloak": 1.0},
+        runtime=RUNTIME,
+    )
+    assert row["state"] == "ok"
+    assert row["status_source"] == "gatus monitors of keycloak=1"
+    assert "runtime_state" not in row

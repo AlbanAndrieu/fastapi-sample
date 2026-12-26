@@ -220,15 +220,24 @@ function render(data) {
   const keys = Object.keys(checks)
     .filter((key) => key !== pfKey)
     .sort();
-  listEl.innerHTML = "";
-
-  keys.forEach((key) => {
+  const previous = new Map(
+    [...listEl.querySelectorAll(":scope > [data-service-key]")].map((row) => [
+      row.dataset.serviceKey,
+      row,
+    ]),
+  );
+  const rows = keys.map((key) => {
     const check = checks[key];
+    const rowSignature = sickzRowsSignature({ [key]: check });
+    const retained = previous.get(key);
+    if (retained?.dataset.coreSignature === rowSignature) return retained;
     const cls = classifySick(check);
     const item = document.createElement("li");
     item.className = "health-row";
     item.dataset.serviceFilterTarget = "";
     item.dataset.serviceKey = key;
+    item.dataset.coreSignature = rowSignature;
+    item.dataset.baseTier = exposureTags(check);
     const hrefRaw = tunnelHref(check);
     const safeHref = hrefRaw.length ? escapeText(hrefRaw) : "";
     let rowTitle = "";
@@ -271,9 +280,10 @@ function render(data) {
       `<div class="health-row-detail">${escapeText(detailSickText(check))}</div></div>` +
       `<div class="health-row-tags">${escapeText(exposureTags(check))}</div>` +
       "</div>";
-    listEl.appendChild(item);
+    item.dataset.baseSearchText = item.dataset.searchText;
+    return item;
   });
-  organizeSickzRows(data, pfKey);
+  organizeSickzRows(data, pfKey, rows);
 }
 
 function showFetchError(message) {

@@ -232,7 +232,7 @@ test("categorize actionable protocol evidence and avoid interpreting no metric a
       { tone: "ok" },
       { tone: "fail", disabled: true },
     ]),
-    { failed: 1, warning: 1, unknown: 1, up: 1, notRun: 1 },
+    { failed: 1, warning: 1, info: 0, unknown: 1, up: 1, notRun: 1 },
   );
 });
 
@@ -301,6 +301,7 @@ test("Uptime Kuma monitor failure does not mark the Gatus service as failed", ()
     uptimekuma: { TCP: { success: 0 } },
     redis: { TCP: { success: 1 } },
   });
+  sample.platform_metrics.generated_at = new Date().toISOString();
   const gatus = serviceTelemetry(sample, {
     dataset: { serviceKey: "gatus", topologyId: "gatus" },
   });
@@ -321,10 +322,29 @@ test("Gatus own failed monitor still reports a Gatus monitor error", () => {
     gatus: { TCP: { success: 0 } },
     uptimekuma: { TCP: { success: 1 } },
   });
+  sample.platform_metrics.generated_at = new Date().toISOString();
   const gatus = serviceTelemetry(sample, {
     dataset: { serviceKey: "gatus", topologyId: "gatus" },
   });
   assert.equal(gatus.gatus.tone, "fail");
   assert.equal(gatus.gatusFleet.tone, "warn");
   assert.equal(gatus.gatusFleet.status, "probes_down");
+});
+
+test("coverage denominator excludes catalogue services with no configured Gatus monitor", () => {
+  const s = snapshot({ keycloak: { HTTP: { success: 1 } } });
+  s.homelab = {
+    telemetry_catalogue: {
+      keycloak: {
+        gatusMonitorIds: ["keycloak-ready"],
+        prometheusJobs: ["keycloak"],
+      },
+      other: { gatusMonitorIds: [], prometheusJobs: [] },
+    },
+  };
+  const coverage = gatusCatalogueCoverage(s, ["keycloak", "other"], now);
+  assert.equal(coverage.catalogueTotal, 1);
+  assert.equal(coverage.withSamples, 1);
+  assert.equal(coverage.declaredMonitors, 1);
+  assert.deepEqual(coverage.withoutSamples, []);
 });

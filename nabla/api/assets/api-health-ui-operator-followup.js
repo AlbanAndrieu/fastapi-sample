@@ -52,23 +52,13 @@ function openTrueNasDiagnostics() {
   panel?.querySelector(".service-detail-trigger")?.click();
 }
 
-function filterIsActive() {
-  const params = new URL(window.location.href).searchParams;
-  return ["q", "health", "environment", "group", "exposure", "probe"].some(
-    (key) => params.has(key),
-  );
-}
-
 function pinTrueNasPlatform() {
   const panel = document.getElementById("truenas-platform");
   if (!panel) return;
   panel.hidden = false;
   panel.dataset.filterPinned = "true";
   const group = panel.closest("[data-service-group]");
-  if (group) {
-    group.hidden = false;
-    if (filterIsActive()) group.open = true;
-  }
+  if (group) group.hidden = false;
 }
 
 function stageByLabel(predicate) {

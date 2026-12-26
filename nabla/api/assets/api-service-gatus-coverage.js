@@ -9,8 +9,12 @@ function binary(value) {
 }
 
 function bounded(value, min, max) {
-  return typeof value === "number" && Number.isFinite(value) &&
-    value >= min && value <= max ? value : null;
+  return typeof value === "number" &&
+    Number.isFinite(value) &&
+    value >= min &&
+    value <= max
+    ? value
+    : null;
 }
 
 function gatusProbe(type, sample) {
@@ -24,17 +28,22 @@ function gatusProbe(type, sample) {
 
 export function gatusCoverage(snapshot, now = Date.now()) {
   const synthetic = snapshot?.platform_metrics?.synthetic_probes;
-  const timestamp = Date.parse(String(snapshot?.platform_metrics?.generated_at || ""));
-  const snapshotAge = Number.isFinite(timestamp) ? (now - timestamp) / 1000 : NaN;
-  const fresh = Number.isFinite(snapshotAge) &&
-    snapshotAge >= -60 && snapshotAge <= 180;
+  const timestamp = Date.parse(
+    String(snapshot?.platform_metrics?.generated_at || ""),
+  );
+  const snapshotAge = Number.isFinite(timestamp)
+    ? (now - timestamp) / 1000
+    : NaN;
+  const fresh =
+    Number.isFinite(snapshotAge) && snapshotAge >= -60 && snapshotAge <= 180;
   const ready =
     fresh &&
     synthetic?.state === "observed" &&
     synthetic?.gatus_up === 1 &&
     synthetic?.truncated !== true;
   const entries =
-    synthetic?.services && typeof synthetic.services === "object" &&
+    synthetic?.services &&
+    typeof synthetic.services === "object" &&
     !Array.isArray(synthetic.services)
       ? Object.entries(synthetic.services).slice(0, MAX_SERVICES)
       : [];
@@ -46,11 +55,11 @@ export function gatusCoverage(snapshot, now = Date.now()) {
         ? "snapshot_stale_or_missing_timestamp"
         : synthetic?.truncated === true
           ? "truncated"
-        : synthetic?.gatus_up !== 1
-          ? "gatus_scrape_unverified"
-          : synthetic?.state !== "observed"
-            ? "recording_rules_unverified"
-            : "observed",
+          : synthetic?.gatus_up !== 1
+            ? "gatus_scrape_unverified"
+            : synthetic?.state !== "observed"
+              ? "recording_rules_unverified"
+              : "observed",
     observedServices: 0,
     observedProbes: 0,
     up: 0,
@@ -73,8 +82,10 @@ export function gatusCoverage(snapshot, now = Date.now()) {
       summary.observedProbes += 1;
       const entry = { id, type, status: sample.success === 0 ? "down" : "up" };
       const observation = gatusProbe(type, sample);
-      if (observation.availability !== undefined) entry.availability = observation.availability;
-      if (observation.durationMs !== undefined) entry.durationMs = observation.durationMs;
+      if (observation.availability !== undefined)
+        entry.availability = observation.availability;
+      if (observation.durationMs !== undefined)
+        entry.durationMs = observation.durationMs;
       if (sample.success === 0) {
         summary.down += 1;
         summary.failures.push(entry);
@@ -94,22 +105,22 @@ export function gatusCoverage(snapshot, now = Date.now()) {
 export function gatusServiceEvidence(snapshot, id, now = Date.now()) {
   const synthetic = snapshot?.platform_metrics?.synthetic_probes;
   const coverage = gatusCoverage(snapshot, now);
-  if (coverage.state !== "observed") return { status: "unverified", probes: [] };
+  if (coverage.state !== "observed")
+    return { status: "unverified", probes: [] };
   const service =
     typeof id === "string" && ID_PATTERN.test(id)
       ? synthetic?.services?.[id]
       : null;
   const probes = PROTOCOLS.flatMap((type) =>
-    binary(service?.[type]?.success)
-      ? [gatusProbe(type, service[type])]
-      : [],
+    binary(service?.[type]?.success) ? [gatusProbe(type, service[type])] : [],
   );
   return {
-    status: probes.length === 0
-      ? "not_observed"
-      : probes.some((probe) => probe.success === 0)
-        ? "down"
-        : "up",
+    status:
+      probes.length === 0
+        ? "not_observed"
+        : probes.some((probe) => probe.success === 0)
+          ? "down"
+          : "up",
     probes,
   };
 }
@@ -119,22 +130,42 @@ export function gatusServiceEvidence(snapshot, id, now = Date.now()) {
  * A card without a metric may be intentionally unmonitored or have a broken
  * recording rule. Neither state should be reported as a failed check.
  */
-export function gatusCatalogueCoverage(snapshot, catalogueIds = [], now = Date.now()) {
+export function gatusCatalogueCoverage(
+  snapshot,
+  catalogueIds = [],
+  now = Date.now(),
+) {
   const fleet = gatusCoverage(snapshot, now);
-  const ids = [...new Set((Array.isArray(catalogueIds) ? catalogueIds : [])
-    .filter((id) => typeof id === "string" && ID_PATTERN.test(id)))].slice(0, MAX_SERVICES);
+  const ids = [
+    ...new Set(
+      (Array.isArray(catalogueIds) ? catalogueIds : []).filter(
+        (id) => typeof id === "string" && ID_PATTERN.test(id),
+      ),
+    ),
+  ].slice(0, MAX_SERVICES);
+  const declarations = snapshot?.homelab?.telemetry_catalogue;
+  const known =
+    declarations && ids.every((id) => Object.hasOwn(declarations, id));
+  const configuredIds = known
+    ? ids.filter((id) => declarations[id].gatusMonitorIds.length > 0)
+    : ids;
   const result = {
     state: fleet.state,
     reason: fleet.reason,
-    catalogueTotal: ids.length,
+    catalogueTotal: configuredIds.length,
     withSamples: 0,
     withoutSamples: [],
     failingServices: 0,
     status: fleet.state !== "observed" ? "unverified" : "partial",
-    declaredMonitors: null,
+    declaredMonitors: known
+      ? configuredIds.reduce(
+          (count, id) => count + declarations[id].gatusMonitorIds.length,
+          0,
+        )
+      : null,
   };
   if (fleet.state !== "observed") return result;
-  for (const id of ids) {
+  for (const id of configuredIds) {
     const check = gatusServiceEvidence(snapshot, id, now);
     if (check.probes.length) {
       result.withSamples++;

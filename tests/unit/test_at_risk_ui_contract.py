@@ -37,7 +37,8 @@ def test_main_health_led_uses_amber_for_confirmed_posture_risk() -> None:
     assert "check.risk_state" in health
     assert "check.risk_reasons" in health
     assert "check.exposure?.risk_state" in health
-    assert "One or more services are at risk" in health
+    assert "Attention required" in health
+    assert "One or more services are at risk" not in health
 
 
 def test_sickz_policy_failure_is_at_risk_not_a_service_outage() -> None:

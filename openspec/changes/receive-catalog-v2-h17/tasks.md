@@ -14,3 +14,23 @@
 - [ ] 2.2 Enregistrer les statuts `CODED/TESTED/DEPLOYED/ACCEPTED/NOT_RUN` et leurs preuves au SHA exact ; n'archiver qu'après réception datée et décision humaine.
 
 Une tâche OpenSpec représente un reste à faire, pas un redéveloppement d'une PR déjà fusionnée.
+
+## 3. Capacités de supervision
+
+- [x] 3.1 (25/12) Consommer les capacités de supervision déclarées dans les
+  entités V2 vérifiées, sans mapping de jobs dans l'UI. Distinguer absent,
+  non configuré et scrape observé. Conserver exclusivement les deux caches V2
+  octet pour octet (démarrage à froid et fallback) ; aucun lecteur V1.
+- [ ] 3.2 NOT_RUN : réception de la révision Compose et observations réelles
+  Keycloak (TCP, ready, scrape) depuis OWNER ; aucune sonde supplémentaire.
+
+- [ ] 3.3 Réception holistique opérateur : dimensions et emplacements stables sur mobile/desktop,
+  historique grisé avec son âge, aucune réouverture de drill-down, comparaison des
+  11 slots, couverture fan-out et liste des slots non observés.
+- [ ] 3.4 Vérifier séparation Keycloak readiness Gatus, OIDC et état du workload Kubernetes
+  (read-only kube-state-metrics ou source Talos authentifiée). Réconcilier la politique
+  Access déclarée par chemin avec les règles Tunnel observées, sans assimiler le
+  bypass OIDC limité à un défaut d'authentification machine. Recette négative admin/master.
+- [ ] 3.5 Mettre à jour la politique de cycle de vie du catalogue Compose chaque semaine,
+  avec produits documentés, LTS maintenues et statut explicite no-LTS. Ne pas
+  confondre une PR Renovate avec plusieurs services affectés ni un job absent avec 0 PR.

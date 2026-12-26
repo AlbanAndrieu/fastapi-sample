@@ -28,3 +28,9 @@
 - [ ] 2.2 Enregistrer les reçus datés au SHA et à l'image exacts ; ne pas archiver tant que le déploiement et l'acceptation restent NOT_RUN.
 
 Les changements de code déjà fusionnés n'ont pas à être réimplémentés.
+
+## 3. Drill-downs opérateur et preuve Keycloak (25/12/2026)
+
+- [x] 3.1 [CODE] Préserver l'état ouvert **et fermé** des sections par identité stable pendant les rafraîchissements, y compris les groupes critiques, les sous-sections de sondes, les tiroirs de service et les panneaux de plateforme. Un filtre nouvellement choisi peut révéler son résultat une fois, pas à chaque poll.
+- [x] 3.2 [CODE] Afficher le scrape natif Keycloak à partir de `up{job="keycloak"}`, sans assimiler absence de série et panne. Invalider les anciennes observations TCP lorsque leur cible interne a changé ; synchroniser le catalogue canonique Talos.
+- [ ] 3.3 **RUNTIME_WAIT (LAN/OWNER)** Recevoir sur la version déployée : fermeture manuelle de chaque catégorie pendant au moins deux cycles, données Keycloak fraîches et distinction entre TCP, readiness et scrape. La persistance est limitée à la page ouverte ; une nouvelle navigation réinitialise les valeurs par défaut.

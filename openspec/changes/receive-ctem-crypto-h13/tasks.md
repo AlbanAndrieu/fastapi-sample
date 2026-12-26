@@ -26,3 +26,11 @@
 - [ ] 2.2 Enregistrer les statuts `CODED/TESTED/DEPLOYED/ACCEPTED/NOT_RUN` et leurs preuves au SHA exact ; n'archiver qu'après réception datée et décision humaine.
 
 Une tâche OpenSpec représente un reste à faire, pas un redéveloppement d'une PR déjà fusionnée.
+
+- [ ] 2.3 Publier en lecture seule le rapport CTEM agrégé dans un répertoire isolé
+  accessible à l'UID 999 de FastAPI, avec renouvellement atomique et sans jeton,
+  rapport brut ou élargissement des droits du répertoire DefectDojo ; recevoir
+  les scans TLS/SSH/PQC frais sur TrueNAS. L'absence de montage est NOT_RUN.
+- [ ] 2.4 Alimenter les compteurs Critical/High par scanner depuis un agrégat validé
+  de DefectDojo, avec run/engagement vérifiés ; pas de zéro synthétique ni de nouvelle
+  collecte réseau automatique sans approbation. Afficher les absences distinctement.

@@ -26,3 +26,12 @@ Le contrat SHALL conserver les refus anonymes et de mauvaise portée et une proc
 
 - **WHEN** une session anonyme ou SERVICE non admise lit une preuve OWNER
 - **THEN** la route répond 401/403 sans exposer de détails internes.
+
+### Requirement: Capacité de télémétrie canonique
+
+Le consommateur SHALL utiliser les capacités Gatus/Prometheus de la révision V2
+vérifiée, sans inventaire parallèle de jobs ou appels par service.
+
+#### Scenario: Métrique manquante
+- **WHEN** la déclaration existe mais les échantillons sont absents ou périmés
+- **THEN** l'UI indique une observation inconnue, distincte d'une sonde non configurée et d'un échec réel ; le scrape ne constitue pas une preuve de disponibilité applicative.

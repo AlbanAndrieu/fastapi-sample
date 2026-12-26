@@ -331,3 +331,11 @@ def test_operator_inventory_rejects_revision_and_content_drift() -> None:
     raw["nodes"][0]["name"] += " modified"
     with pytest.raises(ValueError, match="content revision mismatch"):
         homelab_topology.project_operator_inventory(raw, catalog)
+
+
+def test_packaged_telemetry_declarations_come_from_v2_catalogue() -> None:
+    capabilities = homelab_topology.telemetry_catalogue(homelab_topology._load_packaged_topology())
+    assert capabilities["keycloak"]["prometheusJobs"] == ["keycloak"]
+    assert capabilities["keycloak"]["gatusMonitorIds"]
+    assert any(value == {"gatusMonitorIds": [], "prometheusJobs": []} for value in capabilities.values())
+    assert homelab_topology.telemetry_catalogue(None) == {}

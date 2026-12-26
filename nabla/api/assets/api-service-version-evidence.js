@@ -45,11 +45,18 @@ export function versionCounters(data) {
     counter("LTS behind", totals.ltsBehind, "warn"),
     counter("LTS upgrades to review", totals.ltsMissingUpgrades, "warn"),
     counter("Runtime EOL", totals.runtimeEol, "fail"),
-    counter("Renovate PRs", totals.renovatePending, "warn"),
+    counter("Renovate PRs", totals.renovateOpenPrCount, "warn"),
     {
       label: "Renovate scan",
       value: scan,
-      severity: scan === "success" ? "ok" : "unknown",
+      severity:
+        scan === "success"
+          ? "ok"
+          : scan === "failed"
+            ? "fail"
+            : ["stale", "skipped", "not_run"].includes(scan)
+              ? "warn"
+              : "unknown",
     },
     counter("Renovate unverified", totals.renovateUnknown, "unknown"),
     counter("Catalog unverified", totals.catalogUnknown, "unknown"),
@@ -68,6 +75,15 @@ function renderCounters(panel, data) {
     value.textContent = String(item.value);
     const label = document.createElement("span");
     label.textContent = item.label;
+    if (item.label === "Renovate PRs") {
+      const link = document.createElement("a");
+      link.href =
+        "https://github.com/AlbanAndrieu/nabla-compose/pulls?q=is%3Apr+is%3Aopen+author%3Aapp%2Ffastapi-sample-renovate";
+      link.textContent = item.label;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      label.replaceChildren(link);
+    }
     tile.append(value, label);
     grid.appendChild(tile);
   }
@@ -174,7 +190,8 @@ function renderTable(panel, report, scope) {
   const body = document.createElement("tbody");
   for (const item of selected.slice(0, 250)) {
     const row = document.createElement("tr");
-    cell(row, item.name);
+    const nameCell = cell(row, item.name);
+    nameCell.title = item.runtimeProvider || "Runtime provider unverified";
     imageCell(row, item.declaredImage);
     const observedCell = imageCell(row, item.observedImage);
     const provenance = observedProvenance(item);
@@ -186,8 +203,13 @@ function renderTable(panel, report, scope) {
     }
     badgeCell(row, item.catalogVersionState);
     const lts = item.ltsVersion
-      ? `${item.ltsState} · ${item.ltsVersion}`
-      : item.ltsState;
+      ? `${item.ltsVersion} · catalog ${item.catalogLtsState ?? "unknown"} / runtime ${item.ltsState ?? "unknown"}`
+      : ["no_lts_listed", "no_maintained_lts"].includes(item.ltsPolicyState) ||
+          item.ltsState === "not_applicable"
+        ? "No maintained LTS"
+        : item.ltsSource
+          ? "LTS unverified"
+          : "No LTS policy declared";
     const ltsCell = cell(row, lts);
     if (item.ltsSource?.startsWith("https://endoflife.date/api/v1/products/")) {
       ltsCell.title = item.ltsSource;
@@ -286,7 +308,7 @@ export function installServiceVersionOverview() {
       const totals = data.summary || {};
       // Résumé court ; le détail passe dans la grille de compteurs.
       panel.querySelector("[data-version-summary]").textContent =
-        `📦 Versions · ${totals.catalogDrift ?? "—"} drift · ${totals.renovatePending ?? "—"} Renovate PR · ${totals.catalogUnknown ?? "—"} unverified`;
+        `📦 Versions · ${totals.catalogDrift ?? "—"} drift · ${totals.renovateOpenPrCount ?? "—"} Renovate PR · ${totals.catalogUnknown ?? "—"} unverified`;
       renderCounters(panel, data);
       const filter = panel.querySelector("[data-version-filter]");
       const redraw = () => renderTable(panel, data, filter.value);
