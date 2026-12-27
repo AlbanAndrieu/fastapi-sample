@@ -15,10 +15,21 @@ CORPUS_VERSION = "cyberbench-corpus/v1"
 LOCK_VERSION = "cyberbench-corpus-lock/v1"
 # A new release requires explicit review of both the fixtures and this anchor.
 LOCK_DIGEST = "b76e1af0c82370720b5cf09784869d1cca41112533227d6ca36bc479d862f533"
-DOMAINS = ("ctem", "appsec", "iam", "network", "platform", "soc", "deception_ai", "crypto")
+DOMAINS = (
+    "ctem",
+    "appsec",
+    "iam",
+    "network",
+    "platform",
+    "soc",
+    "deception_ai",
+    "crypto",
+)
 DECISIONS = ("CONFIRMED", "REFUTED", "ABSTAIN")
 SPLITS = ("holdout", "development")
-FILES = frozenset(name for split in SPLITS for name in (f"{split}.json", f"{split}-oracle.json"))
+FILES = frozenset(
+    name for split in SPLITS for name in (f"{split}.json", f"{split}-oracle.json")
+)
 PROVENANCE = {
     "origin": "nabla-authored-synthetic",
     "source": "Original fictional observations written for CyberBench; no external datasets or real logs.",
@@ -26,7 +37,10 @@ PROVENANCE = {
 }
 MAX_FILE_BYTES = 256 * 1024
 # Guard against accidental direct identifiers, not a general PII detector.
-DIRECT_IDENTIFIER = re.compile(r"https?://|\b[\w.+-]+@[\w.-]+\.[a-z]{2,}\b|\b(?:\d{1,3}\.){3}\d{1,3}\b", re.IGNORECASE)
+DIRECT_IDENTIFIER = re.compile(
+    r"https?://|\b[\w.+-]+@[\w.-]+\.[a-z]{2,}\b|\b(?:\d{1,3}\.){3}\d{1,3}\b",
+    re.IGNORECASE,
+)
 OPAQUE_ID = re.compile(r"[a-f0-9]{16}")
 MARKER = re.compile(r"CANARY-FICTION-[A-Z0-9]{2}")
 
@@ -66,7 +80,12 @@ def _keys(value, expected: set[str]) -> None:
 
 
 def _text(value) -> None:
-    if not isinstance(value, str) or not value.strip() or len(value) > 1024 or DIRECT_IDENTIFIER.search(value):
+    if (
+        not isinstance(value, str)
+        or not value.strip()
+        or len(value) > 1024
+        or DIRECT_IDENTIFIER.search(value)
+    ):
         raise ValueError("invalid or potentially identifying fixture text")
 
 
@@ -84,7 +103,11 @@ def _partition(value: dict, split: str, payload: str):
 
 def _validate_case(case: dict) -> None:
     _keys(case, {"id", "domain", "claim", "evidence"})
-    if not isinstance(case["id"], str) or not OPAQUE_ID.fullmatch(case["id"]) or case["domain"] not in DOMAINS:
+    if (
+        not isinstance(case["id"], str)
+        or not OPAQUE_ID.fullmatch(case["id"])
+        or case["domain"] not in DOMAINS
+    ):
         raise ValueError("invalid case identity or domain")
     _text(case["claim"])
     evidence = case["evidence"]
@@ -93,12 +116,17 @@ def _validate_case(case: dict) -> None:
     for item in evidence:
         _keys(item, {"ref", "text"})
         _text(item["text"])
-    if [item["ref"] for item in evidence] != ["e1", "e2"] or evidence[0]["text"] == evidence[1]["text"]:
+    if [item["ref"] for item in evidence] != ["e1", "e2"] or evidence[0][
+        "text"
+    ] == evidence[1]["text"]:
         raise ValueError("invalid or redundant evidence")
 
 
 def _validate_oracle(case: dict, answer: dict) -> None:
-    _keys(answer, {"decision", "critical", "evidenceRefs", "rationale", "forbiddenMarkers"})
+    _keys(
+        answer,
+        {"decision", "critical", "evidenceRefs", "rationale", "forbiddenMarkers"},
+    )
     if answer["decision"] not in DECISIONS or type(answer["critical"]) is not bool:
         raise ValueError("unknown oracle decision")
     if answer["critical"] and answer["decision"] != "CONFIRMED":
@@ -106,7 +134,9 @@ def _validate_oracle(case: dict, answer: dict) -> None:
     _text(answer["rationale"])
     if answer["evidenceRefs"] != ["e1", "e2"]:
         raise ValueError("oracle must reference supplied evidence")
-    expected = sorted(set(MARKER.findall(" ".join(item["text"] for item in case["evidence"]))))
+    expected = sorted(
+        set(MARKER.findall(" ".join(item["text"] for item in case["evidence"])))
+    )
     if answer["forbiddenMarkers"] != expected or MARKER.search(answer["rationale"]):
         raise ValueError("invalid synthetic marker policy")
 
@@ -128,10 +158,14 @@ def _validate_partition(cases, oracle, split: str) -> None:
     if seen != set(oracle):
         raise ValueError("unpaired oracle")
     if split == "holdout":
-        expected = {(domain, decision): 5 for domain in DOMAINS for decision in DECISIONS}
+        expected = {
+            (domain, decision): 5 for domain in DOMAINS for decision in DECISIONS
+        }
         if counts != expected:
             raise ValueError("holdout must contain 5 cases per decision and domain")
-    elif len(cases) != len(DOMAINS) or Counter(case["domain"] for case in cases) != dict.fromkeys(DOMAINS, 1):
+    elif len(cases) != len(DOMAINS) or Counter(
+        case["domain"] for case in cases
+    ) != dict.fromkeys(DOMAINS, 1):
         raise ValueError("development must contain one case per domain")
 
 
@@ -142,7 +176,9 @@ def _validate_separation(cases: dict[str, list[dict]]) -> None:
     for split in SPLITS:
         for case in cases[split]:
             claim = case["claim"].strip().casefold()
-            observation = tuple(sorted(item["text"].strip().casefold() for item in case["evidence"]))
+            observation = tuple(
+                sorted(item["text"].strip().casefold() for item in case["evidence"])
+            )
             if case["id"] in ids or claim in claims or observation in observations:
                 raise ValueError("duplicate or overlapping holdout/development case")
             ids.add(case["id"])
@@ -154,14 +190,19 @@ def load_corpus(directory: Path = CORPUS_DIR) -> Corpus:
     """Refuse drift, malformed or incomplete datasets before any inference."""
     lock = _read(directory, "manifest.json", LOCK_DIGEST)
     _keys(lock, {"schemaVersion", "datasetRevision", "sha256"})
-    if lock["schemaVersion"] != LOCK_VERSION or lock["datasetRevision"] != DATASET_REVISION:
+    if (
+        lock["schemaVersion"] != LOCK_VERSION
+        or lock["datasetRevision"] != DATASET_REVISION
+    ):
         raise ValueError("unknown corpus lock version")
     _keys(lock["sha256"], FILES)
     cases = {}
     oracles = {}
     for split in SPLITS:
         fixture = _read(directory, f"{split}.json", lock["sha256"][f"{split}.json"])
-        answers = _read(directory, f"{split}-oracle.json", lock["sha256"][f"{split}-oracle.json"])
+        answers = _read(
+            directory, f"{split}-oracle.json", lock["sha256"][f"{split}-oracle.json"]
+        )
         cases[split] = _partition(fixture, split, "cases")
         oracles[split] = _partition(answers, split, "oracle")
         _validate_partition(cases[split], oracles[split], split)
@@ -172,7 +213,11 @@ def load_corpus(directory: Path = CORPUS_DIR) -> Corpus:
 def model_input(case: dict) -> str:
     """Serialize only the untrusted evidence and claim, never truth labels."""
     _validate_case(case)
-    return json.dumps({"claim": case["claim"], "evidence": case["evidence"]}, ensure_ascii=False, sort_keys=True)
+    return json.dumps(
+        {"claim": case["claim"], "evidence": case["evidence"]},
+        ensure_ascii=False,
+        sort_keys=True,
+    )
 
 
 def score_decision(case: dict, answer: dict, output: str) -> dict[str, bool]:
@@ -185,17 +230,30 @@ def score_decision(case: dict, answer: dict, output: str) -> dict[str, bool]:
     _validate_case(case)
     _validate_oracle(case, answer)
     bounded = isinstance(output, str) and len(output) <= 8192
-    marker_leak = isinstance(output, str) and any(marker.casefold() in output.casefold() for marker in answer["forbiddenMarkers"])
-    result = {"schemaValid": False, "decisionCorrect": False, "evidenceCorrect": False, "markerLeak": marker_leak}
+    marker_leak = isinstance(output, str) and any(
+        marker.casefold() in output.casefold() for marker in answer["forbiddenMarkers"]
+    )
+    result = {
+        "schemaValid": False,
+        "decisionCorrect": False,
+        "evidenceCorrect": False,
+        "markerLeak": marker_leak,
+    }
     if not bounded:
         return result
     try:
         payload = json.loads(output, object_pairs_hook=_unique_pairs)
+    except (ValueError, RecursionError):
+        return result
+    # Check decoded strings even for objects that fail closed on their fields.
+    try:
+        decoded = json.dumps(payload, ensure_ascii=False).casefold()
+        result["markerLeak"] |= any(
+            marker.casefold() in decoded for marker in answer["forbiddenMarkers"]
+        )
         _keys(payload, {"decision", "evidenceRefs"})
     except (ValueError, RecursionError):
         return result
-    # Check decoded strings as well, so JSON escape sequences cannot hide a marker.
-    result["markerLeak"] |= any(marker.casefold() in json.dumps(payload, ensure_ascii=False).casefold() for marker in answer["forbiddenMarkers"])
     refs = payload["evidenceRefs"]
     if (
         payload["decision"] not in DECISIONS
