@@ -2,8 +2,8 @@
 
 ## 1. P0 — protocole et mesures
 
-- [ ] 1.1 [CODE] Créer le corpus synthétique 120 cas et oracles indépendants ; valider couverture, provenance, absence de données réelles et lock du holdout.
-- [ ] 1.2 [CODE] Étendre le runner Promptfoo et le profil de comparaison existants avec oracle déterministe, smoke, répétitions et candidats locaux ; simuler refus, erreurs, abstention et cellules absentes sans réseau.
+- [x] 1.1 [CODE] Créer le corpus synthétique 120 cas et oracles indépendants ; valider couverture, provenance, absence de données réelles et lock du holdout. **CODED/TESTED hors ligne (28/12)** : `evals/cyberbench/`, 120 cas + 8 de mise au point, oracles séparés à vérité terrain écrite, manifeste SHA-256 épinglé, validateur et 13 tests ciblés. Revue indépendante humaine des labels/ambiguïtés avant qualification réelle ; aucune mesure de modèle.
+- [ ] 1.2 [CODE] Étendre le runner Promptfoo et le profil de comparaison existants avec oracle déterministe, smoke, répétitions et candidats locaux ; simuler refus, erreurs, abstention et cellules absentes sans réseau. Primitif de score JSON/justification par références et détection de marqueur CODED/TESTED ; intégration Promptfoo, erreurs de transport, répétitions et qualification restent à faire.
 - [ ] 1.3 [CODE] Définir schémas `cyberbench/v1` et `cyberbench-public/v1`, agrégateur métriques/critères et fixtures de contrat ; tests de fuite, doublon, null et lots incomplets.
 - [ ] 1.4 [OWNER] Recetter les routes et capacités réellement disponibles avec Compose/Workstation ; lancer le lot local autorisé, puis cloud synthétique uniquement si autorisé. Mesures et qualification NOT_RUN.
 
