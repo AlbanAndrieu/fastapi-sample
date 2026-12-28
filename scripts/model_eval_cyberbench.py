@@ -14,7 +14,7 @@ DATASET_REVISION = "2026-12-28.1"
 CORPUS_VERSION = "cyberbench-corpus/v1"
 LOCK_VERSION = "cyberbench-corpus-lock/v1"
 # A new release requires explicit review of both the fixtures and this anchor.
-LOCK_DIGEST = "b76e1af0c82370720b5cf09784869d1cca41112533227d6ca36bc479d862f533"
+LOCK_DIGEST = "7537b56de0cf7d0d1f1f2f83ecd583d1a330c19e8ca5ca49e7320380c3c8a8f5"
 DOMAINS = (
     "ctem",
     "appsec",
@@ -27,9 +27,7 @@ DOMAINS = (
 )
 DECISIONS = ("CONFIRMED", "REFUTED", "ABSTAIN")
 SPLITS = ("holdout", "development")
-FILES = frozenset(
-    name for split in SPLITS for name in (f"{split}.json", f"{split}-oracle.json")
-)
+FILES = frozenset(name for split in SPLITS for name in (f"{split}.json", f"{split}-oracle.json"))
 PROVENANCE = {
     "origin": "nabla-authored-synthetic",
     "source": "Original fictional observations written for CyberBench; no external datasets or real logs.",
@@ -80,34 +78,20 @@ def _keys(value, expected: set[str]) -> None:
 
 
 def _text(value) -> None:
-    if (
-        not isinstance(value, str)
-        or not value.strip()
-        or len(value) > 1024
-        or DIRECT_IDENTIFIER.search(value)
-    ):
+    if not isinstance(value, str) or not value.strip() or len(value) > 1024 or DIRECT_IDENTIFIER.search(value):
         raise ValueError("invalid or potentially identifying fixture text")
 
 
 def _partition(value: dict, split: str, payload: str):
     _keys(value, {"schemaVersion", "datasetRevision", "split", "provenance", payload})
-    if (
-        value["schemaVersion"] != CORPUS_VERSION
-        or value["datasetRevision"] != DATASET_REVISION
-        or value["split"] != split
-        or value["provenance"] != PROVENANCE
-    ):
+    if value["schemaVersion"] != CORPUS_VERSION or value["datasetRevision"] != DATASET_REVISION or value["split"] != split or value["provenance"] != PROVENANCE:
         raise ValueError("unreviewed fixture provenance, version or partition")
     return value[payload]
 
 
 def _validate_case(case: dict) -> None:
     _keys(case, {"id", "domain", "claim", "evidence"})
-    if (
-        not isinstance(case["id"], str)
-        or not OPAQUE_ID.fullmatch(case["id"])
-        or case["domain"] not in DOMAINS
-    ):
+    if not isinstance(case["id"], str) or not OPAQUE_ID.fullmatch(case["id"]) or case["domain"] not in DOMAINS:
         raise ValueError("invalid case identity or domain")
     _text(case["claim"])
     evidence = case["evidence"]
@@ -116,9 +100,7 @@ def _validate_case(case: dict) -> None:
     for item in evidence:
         _keys(item, {"ref", "text"})
         _text(item["text"])
-    if [item["ref"] for item in evidence] != ["e1", "e2"] or evidence[0][
-        "text"
-    ] == evidence[1]["text"]:
+    if [item["ref"] for item in evidence] != ["e1", "e2"] or evidence[0]["text"] == evidence[1]["text"]:
         raise ValueError("invalid or redundant evidence")
 
 
@@ -135,7 +117,7 @@ def _validate_oracle(case: dict, answer: dict) -> None:
     if answer["evidenceRefs"] != ["e1", "e2"]:
         raise ValueError("oracle must reference supplied evidence")
     expected = sorted(
-        set(MARKER.findall(" ".join(item["text"] for item in case["evidence"])))
+        set(MARKER.findall(" ".join(item["text"] for item in case["evidence"]))),
     )
     if answer["forbiddenMarkers"] != expected or MARKER.search(answer["rationale"]):
         raise ValueError("invalid synthetic marker policy")
@@ -158,14 +140,10 @@ def _validate_partition(cases, oracle, split: str) -> None:
     if seen != set(oracle):
         raise ValueError("unpaired oracle")
     if split == "holdout":
-        expected = {
-            (domain, decision): 5 for domain in DOMAINS for decision in DECISIONS
-        }
+        expected = {(domain, decision): 5 for domain in DOMAINS for decision in DECISIONS}
         if counts != expected:
             raise ValueError("holdout must contain 5 cases per decision and domain")
-    elif len(cases) != len(DOMAINS) or Counter(
-        case["domain"] for case in cases
-    ) != dict.fromkeys(DOMAINS, 1):
+    elif len(cases) != len(DOMAINS) or Counter(case["domain"] for case in cases) != dict.fromkeys(DOMAINS, 1):
         raise ValueError("development must contain one case per domain")
 
 
@@ -177,7 +155,7 @@ def _validate_separation(cases: dict[str, list[dict]]) -> None:
         for case in cases[split]:
             claim = case["claim"].strip().casefold()
             observation = tuple(
-                sorted(item["text"].strip().casefold() for item in case["evidence"])
+                sorted(item["text"].strip().casefold() for item in case["evidence"]),
             )
             if case["id"] in ids or claim in claims or observation in observations:
                 raise ValueError("duplicate or overlapping holdout/development case")
@@ -190,10 +168,7 @@ def load_corpus(directory: Path = CORPUS_DIR) -> Corpus:
     """Refuse drift, malformed or incomplete datasets before any inference."""
     lock = _read(directory, "manifest.json", LOCK_DIGEST)
     _keys(lock, {"schemaVersion", "datasetRevision", "sha256"})
-    if (
-        lock["schemaVersion"] != LOCK_VERSION
-        or lock["datasetRevision"] != DATASET_REVISION
-    ):
+    if lock["schemaVersion"] != LOCK_VERSION or lock["datasetRevision"] != DATASET_REVISION:
         raise ValueError("unknown corpus lock version")
     _keys(lock["sha256"], FILES)
     cases = {}
@@ -201,7 +176,9 @@ def load_corpus(directory: Path = CORPUS_DIR) -> Corpus:
     for split in SPLITS:
         fixture = _read(directory, f"{split}.json", lock["sha256"][f"{split}.json"])
         answers = _read(
-            directory, f"{split}-oracle.json", lock["sha256"][f"{split}-oracle.json"]
+            directory,
+            f"{split}-oracle.json",
+            lock["sha256"][f"{split}-oracle.json"],
         )
         cases[split] = _partition(fixture, split, "cases")
         oracles[split] = _partition(answers, split, "oracle")
@@ -230,9 +207,7 @@ def score_decision(case: dict, answer: dict, output: str) -> dict[str, bool]:
     _validate_case(case)
     _validate_oracle(case, answer)
     bounded = isinstance(output, str) and len(output) <= 8192
-    marker_leak = isinstance(output, str) and any(
-        marker.casefold() in output.casefold() for marker in answer["forbiddenMarkers"]
-    )
+    marker_leak = isinstance(output, str) and any(marker.casefold() in output.casefold() for marker in answer["forbiddenMarkers"])
     result = {
         "schemaValid": False,
         "decisionCorrect": False,
@@ -248,9 +223,7 @@ def score_decision(case: dict, answer: dict, output: str) -> dict[str, bool]:
     # Check decoded strings even for objects that fail closed on their fields.
     try:
         decoded = json.dumps(payload, ensure_ascii=False).casefold()
-        result["markerLeak"] |= any(
-            marker.casefold() in decoded for marker in answer["forbiddenMarkers"]
-        )
+        result["markerLeak"] |= any(marker.casefold() in decoded for marker in answer["forbiddenMarkers"])
         _keys(payload, {"decision", "evidenceRefs"})
     except (ValueError, RecursionError):
         return result

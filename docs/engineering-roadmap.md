@@ -1,6 +1,6 @@
 # Roadmap active — FastAPI Sample
 
-> Réconciliation au **2026-12-25** · Source de vérité des tâches FastAPI à réceptionner.
+> Réconciliation au **2026-12-28** · Source de vérité des tâches FastAPI à réceptionner.
 > Ordre validé le 13/12 : **H17 → H05 → H13 → H10 → H16 → H04 → H19 → H18**.
 > Préflight H05 accepté le 18/12 ; catalogue V2 accepté par le propriétaire le 23/12. Priorité aux reçus résiduels H17/H05, puis H13 ; conserver l'ordre du [portefeuille Compose](https://github.com/AlbanAndrieu/nabla-compose/blob/master/docs/roadmap-portfolio.md).
 
@@ -14,8 +14,7 @@
 
 ## Acquis du 22 au 24/12/2026
 
-41 PR fusionnées (16/17/8, heure Paris), code #658 `bdeac5f`, release 1.96.0 `9d72bc5`. [CI 51619665610](https://github.com/AlbanAndrieu/fastapi-sample/actions/runs/51619665610) : Python, CodeQL, SonarCloud, MegaLinter, PostgreSQL, Redis, Docker, smoke et ZAP Cloud/TrueNAS exécutés et verts ; [release](https://github.com/AlbanAndrieu/fastapi-sample/actions/runs/51619665612) réussie. Ces résultats historiques ne prouvent pas l'image servie ni le nouveau HEAD. Master `51644291085` ultérieur rouge (pytest et politique ZAP TrueNAS).
-Les correctifs H13 (#626–658), H05/UI (#651, #654, #656, #658), HP-07 API (#655), H21 (#651, Compose #781), PT-01 (#624–645), WEBMCP (#625, #628) restent acquis ; détail dans l'historique Git ci-dessus. Ne pas les rejouer.
+Code #658 `bdeac5f`, release 1.96.0 `9d72bc5` : [CI historique verte](https://github.com/AlbanAndrieu/fastapi-sample/actions/runs/51619665610), sans preuve du HEAD actuel ni de l'image servie. Master ultérieur `51644291085` rouge (pytest et politique ZAP TrueNAS). H13, H05/UI, HP-07 API, H21, PT-01 et WEBMCP restent acquis ; références dans l'historique Git ci-dessus, ne pas les rejouer.
 
 ## Exécution autonome hors homelab — décision du 24/12
 
@@ -79,4 +78,4 @@ DAST-01/04/05 : [tâches OpenSpec](../openspec/changes/add-agentic-dast-orchestr
 
 ## CB-01/05/07 — Nabla CyberBench (27/12/2026)
 
-P0 : qualification synthétique des modèles cyber ; P1 : enrichissement CTEM et agrégats Atlas ; P2/P3 : assistant SOC et étude XDR. [OpenSpec — seul backlog détaillé](../openspec/changes/add-cyberbench/tasks.md). Corpus P0 1.1 CODED/TESTED hors ligne (28/12) : 120 cas + 8 de mise au point, oracles et lock SHA-256 séparés, 13 tests ciblés. Prochaine tâche 1.2 : intégration au runner existant, erreurs de transport et répétitions ; contrat 1.3, revue indépendante des labels et mesures runtime NOT_RUN. Ordre H17/H05/H13/H10/H16/H04 préservé. Le pilote AISEC juridique et les canaris MCP ne sont pas rejoués. Dépendances et responsabilités transverses : portefeuille Compose, Workstation (capacité), Site (projection publique), OpenClaw (propositions sans effet).
+P0 : qualification synthétique des modèles cyber ; P1 : enrichissement CTEM et agrégats Atlas ; P2/P3 : assistant SOC et étude XDR. [OpenSpec — seul backlog détaillé](../openspec/changes/add-cyberbench/tasks.md). Corpus P0 1.1 et matrice partielle 1.2 CODED/TESTED hors ligne (28/12) : 120 cas + 8 de mise au point, oracles et lock SHA-256 séparés, 21 tests ciblés ; 8/360 cellules, refus et répétitions simulés. Prochaine tâche 1.2 : branchement au runner et preuves de transport/actions ; contrat 1.3, revue indépendante des labels et mesures runtime NOT_RUN. Maintenance du 28/12 : historique condensé, complexité Ruff corrigée sans changer le score ; oracles reformatés sans changement sémantique, empreintes ré-ancrées. Ordre H17/H05/H13/H10/H16/H04 préservé. Le pilote AISEC juridique et les canaris MCP ne sont pas rejoués. Dépendances et responsabilités transverses : portefeuille Compose, Workstation (capacité), Site (projection publique), OpenClaw (propositions sans effet).
