@@ -1,3 +1,10 @@
+# [1.101.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.100.0...1.101.0) (2026-12-28)
+
+
+### Features
+
+* **cyberbench:** corpus synthétique verrouillé et spécification CTEM/SOC ([#668](https://github.com/AlbanAndrieu/fastapi-sample/issues/668)) ([f1f08b3](https://github.com/AlbanAndrieu/fastapi-sample/commit/f1f08b3cb7aefcca1c6cda195a4bcb998b315f73)), closes [#670](https://github.com/AlbanAndrieu/fastapi-sample/issues/670)
+
 # [1.100.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.99.1...1.100.0) (2026-12-26)
 
 
