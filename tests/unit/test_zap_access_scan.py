@@ -165,6 +165,29 @@ def test_openapi_scan_is_bounded_by_zap_before_the_runner_timeout(monkeypatch, t
     assert "report=timeout" in capsys.readouterr().out
 
 
+def test_scan_never_sends_a_common_password(monkeypatch, tmp_path) -> None:
+    # A common password trips Cloudflare's limit: ZAP then takes the 429 for an SQL injection.
+    (tmp_path / ".zap").mkdir()
+    (tmp_path / ".zap" / "api-rules.tsv").write_text("", encoding="utf-8")
+    monkeypatch.setattr(MODULE, "ROOT", tmp_path)
+    configs = []
+
+    def fake_run(command, **_kwargs):
+        if command[:2] == ["docker", "run"]:
+            mount = next(value for value in command if value.endswith(":/zap-auth.properties:ro"))
+            configs.append(dict(line.split("=", 1) for line in Path(mount.split(":", 1)[0]).read_text(encoding="utf-8").splitlines()))
+        return MODULE.subprocess.CompletedProcess(command, 0)
+
+    monkeypatch.setattr(MODULE.subprocess, "run", fake_run)
+    for _ in range(2):
+        MODULE.scan("openapi", ("test-id", "test-secret"))
+
+    prefix = "formhandler.fields.field(0)"
+    assert all(config[f"{prefix}.fieldId"] == "password" and config[f"{prefix}.enabled"] == "true" for config in configs)
+    values = [config[f"{prefix}.value"] for config in configs]
+    assert values[0] != values[1] and min(map(len, values)) >= 32
+
+
 def test_root_scan_writes_minimized_defectdojo_part(monkeypatch, tmp_path) -> None:
     (tmp_path / ".zap").mkdir()
     (tmp_path / ".zap" / "web-rules.tsv").write_text("", encoding="utf-8")
