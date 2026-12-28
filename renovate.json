@@ -110,6 +110,12 @@
       "enabled": false
     },
     {
+      "description": "Express 4 needs path-to-regexp ~0.1; 0.2.0 to 1.8.0 are vulnerable (GHSA-9wv6-86v2-598j) and broke npm ci (#670)",
+      "matchPackageNames": ["path-to-regexp"],
+      "matchCurrentValue": "/^0\\.1\\./",
+      "allowedVersions": "<0.2.0"
+    },
+    {
       "description": "Keep the CI and local formatter toolchain in one reviewed update; check_quality_toolchain.py rejects version drift",
       "matchPackageNames": [
         "ruff",
