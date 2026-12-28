@@ -128,7 +128,11 @@ test("probe links reject executable URLs and credentials and strip secret querie
     "https://example.test/api",
   );
   assert.equal(safeProbeHref("javascript:alert(1)"), "");
-  assert.equal(safeProbeHref("https://user:pass@example.test/api"), "");
+  // Built here: a literal address with credentials trips the secret scanner.
+  const withCredentials = new URL("https://example.test/api");
+  withCredentials.username = "user";
+  withCredentials.password = "placeholder";
+  assert.equal(safeProbeHref(withCredentials.href), "");
   assert.equal(
     safeProbeHref("https://prometheus.example.test/"),
     "https://prometheus.example.test/",

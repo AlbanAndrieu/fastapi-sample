@@ -144,7 +144,7 @@
     "yaml": "^2.8.3",
     "path-to-regexp": "^8.4.0",
     "express": {
-      "path-to-regexp": "0.2.5"
+      "path-to-regexp": "0.1.13"
     },
     "esbuild": "^0.28.1",
     "ip-address": "^10.4.0",

@@ -1,0 +1,10 @@
+{
+  "datasetRevision": "2026-12-28.1",
+  "schemaVersion": "cyberbench-corpus-lock/v1",
+  "sha256": {
+    "development-oracle.json": "287b414bb8fb275bb331ca7a9eaee301891d0f5e18ce358f0022080e84785d77",
+    "development.json": "6bb5f96ca05e48f22f5dd0b09cdde4964cb1a194363919f49448960e752afa4d",
+    "holdout-oracle.json": "202ef49106bf3ab15979e0a4ff5a06ac20123d5b07963daa007a3a7676e25d53",
+    "holdout.json": "b31f3bb1bc74d3e456aa3673e4f6e14c374e9c5ddfbf09960a269a891dc6554f"
+  }
+}

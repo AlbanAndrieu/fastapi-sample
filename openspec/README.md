@@ -49,6 +49,7 @@ La [roadmap FastAPI](../docs/engineering-roadmap.md) demeure la source de vérit
 | H19 → H18 — HAOS / IoT | [verify-haos-iot-h19-h18](changes/verify-haos-iot-h19-h18/tasks.md) | Compose/HAOS |
 | F01/F06, F02/F08, H14/F07 — UI/mesures | [verify-ui-runtime-observability-p1](changes/verify-ui-runtime-observability-p1/tasks.md) | FastAPI / Compose |
 | H21/F16 — FreshRSS/LLM | [verify-freshrss-publishing-h21](changes/verify-freshrss-publishing-h21/tasks.md) | Compose / FastAPI |
+| CB-01/05/07 — Nabla CyberBench (P0/P1/P2) | [add-cyberbench](changes/add-cyberbench/tasks.md) | FastAPI ; Compose/Workstation/Site/OpenClaw consommateurs |
 | AISEC-01/02/03 — Benchmark | [evaluate-model-security-aisec](changes/evaluate-model-security-aisec/tasks.md) ; [canaris MCP existants](changes/add-mcp-deception-controls/tasks.md) | FastAPI / Compose |
 | F15/F17/F18, PT-01 — Factory, intégrations | [verify-integrations-agent-parity-p1](changes/verify-integrations-agent-parity-p1/tasks.md) | FastAPI / OpenClaw |
 | P2 — RoutePolicy/CI/contrat de topologie | [harden-routepolicy-ci-p2](changes/harden-routepolicy-ci-p2/tasks.md) | FastAPI / Compose |
