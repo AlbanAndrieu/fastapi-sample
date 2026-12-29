@@ -1,3 +1,10 @@
+## [1.101.1](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.101.0...1.101.1) (2026-12-29)
+
+
+### Bug Fixes
+
+* **security:** supprimer la fausse injection SQL signalée par ZAP ([#671](https://github.com/AlbanAndrieu/fastapi-sample/issues/671)) ([c901aeb](https://github.com/AlbanAndrieu/fastapi-sample/commit/c901aeb581455619755e91c23953134e9caa58eb))
+
 # [1.101.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.100.0...1.101.0) (2026-12-28)
 
 
