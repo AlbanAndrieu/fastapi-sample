@@ -65,7 +65,12 @@ def _image(value: object) -> tuple[str, str, str] | None:
         "nightly",
     }:
         return None
-    repository = parsed.group("repo").lower()
+    return _normalized_repository(parsed.group("repo")), tag, digest
+
+
+def _normalized_repository(repository: str) -> str:
+    """Normalise la même identité Docker Hub pour les images et les diffs."""
+    repository = repository.lower()
     first, sep, remainder = repository.partition("/")
     has_explicit_registry = bool(sep) and ("." in first or ":" in first or first == "localhost")
     if has_explicit_registry and first == "docker.io":
@@ -73,7 +78,7 @@ def _image(value: object) -> tuple[str, str, str] | None:
             repository = remainder.removeprefix("library/")
         else:
             repository = remainder
-    return repository, tag, digest
+    return repository
 
 
 def _version(tag: str) -> tuple[int, int, int] | None:
@@ -191,11 +196,11 @@ def _image_repos_in_patch(patch: object) -> set[str]:
         if line[:1] not in ("+", "-") or line.startswith(("+++", "---")):
             continue
         match = re.search(
-            r"\bimage:\s+([a-zA-Z0-9._/-]+)(?=[:@\s]|$)",
+            r"^[+-]\s*image:\s+[\"']?([a-zA-Z0-9._/-]+)(?=[:@\s\"']|$)",
             line,
         )
         if match:
-            repositories.add(match.group(1).lower())
+            repositories.add(_normalized_repository(match.group(1)))
     return repositories
 
 

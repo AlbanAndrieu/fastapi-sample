@@ -12,6 +12,7 @@ from nabla.api.service_version_drift import (
     _catalog_comparison,
     _fetch_renovate_scan_state,
     _image,
+    _image_repos_in_patch,
     _latest_lts,
     _lts_comparison,
     _lts_upgrade_action,
@@ -162,6 +163,53 @@ def test_renovate_requires_bot_and_exact_image_patch() -> None:
     found, complete = _renovate_candidates(prs, complete=True)
     assert complete
     assert "grafana/loki" in found["apps/grafana/compose.yml"][0]["imageRepos"]
+
+
+def test_renovate_matches_quoted_and_normalized_image_repositories() -> None:
+    """Une image YAML citée ou Docker Hub explicite ne masque pas une PR."""
+    for image in (
+        '"grafana/loki:3.7.12"',
+        "'grafana/loki:3.7.12'",
+        "docker.io/grafana/loki:3.7.12",
+        '"docker.io/grafana/loki:3.7.12"',
+    ):
+        url = "https://github.com/AlbanAndrieu/nabla-compose/pull/123"
+        report = project_version_report(
+            catalog("grafana/loki:3.7.11"),
+            runtime(),
+            renovate_prs=[
+                {
+                    "url": url,
+                    "files": [
+                        {
+                            "filename": "apps/grafana/compose.yml",
+                            "patch": f"+    image: {image}",
+                        },
+                    ],
+                },
+            ],
+            renovate_complete=True,
+            renovate_scan_state="success",
+            lts={},
+        )
+        row = report["services"][0]
+        assert row["renovateState"] == "pending", image
+        assert row["renovatePrs"] == [url]
+
+
+def test_renovate_image_patch_ignores_comments_and_other_fields() -> None:
+    """Un texte contenant image: ne constitue pas une déclaration Compose."""
+    patch = "\n".join(
+        [
+            "+ # image: grafana/loki:3.7.12",
+            "+ description: image: grafana/loki:3.7.12",
+            "  image: grafana/loki:3.7.12",
+            '+ image: "docker.io/library/redis:8.4"',
+            "+ image: grafana/loki:latest",
+            "+ image: example/loki:3.7.12",
+        ],
+    )
+    assert _image_repos_in_patch(patch) == {"redis", "grafana/loki", "example/loki"}
 
 
 def test_projection_reports_drift_lts_and_renovate_pr() -> None:
