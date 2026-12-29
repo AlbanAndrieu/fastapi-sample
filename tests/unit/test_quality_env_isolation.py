@@ -41,3 +41,34 @@ def test_agent_publish_isolates_before_any_gate():
     script = (ROOT / "scripts/agent-publish.sh").read_text(encoding="utf-8")
     isolate = script.index('quality_isolated_env_exec "${SCRIPT_DIR}/agent-publish.sh"')
     assert isolate < script.index("toolchain_fingerprint()")
+
+
+def test_authorized_proxy_transport_survives_isolation(tmp_path):
+    """L'isolation conserve le transport imposé sans réintroduire les index."""
+    names = (
+        "HTTP_PROXY",
+        "HTTPS_PROXY",
+        "ALL_PROXY",
+        "NO_PROXY",
+        "http_proxy",
+        "https_proxy",
+        "all_proxy",
+        "no_proxy",
+        "TMP",
+        "TEMP",
+    )
+    probe = tmp_path / "transport.sh"
+    probe.write_text(
+        f'source "{HELPER}"\nquality_isolated_env_exec "$0" "$@"\n' + "\n".join(f'printf "%s\\n" "${{{name}:-}}"' for name in names),
+        encoding="utf-8",
+    )
+    expected = {name: f"transport-test-{name}" for name in names}
+    env = {k: v for k, v in os.environ.items() if k != "QUALITY_ENV_ISOLATED"} | expected
+    result = subprocess.run(
+        ["bash", str(probe)],
+        env=env,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert result.stdout.splitlines() == list(expected.values())

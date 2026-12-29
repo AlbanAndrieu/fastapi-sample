@@ -36,3 +36,12 @@ Une tâche OpenSpec représente un reste à faire, pas un redéveloppement d'une
   confondre une PR Renovate avec plusieurs services affectés ni un job absent avec 0 PR.
 
 - [ ] 3.6 Réception OWNER des slots de fan-out manquants (94 % signalés le 26/12) : identités, scope et cause disjointe stale/deadline/non observé, à comparer à la couverture du même snapshot. Données privées NOT_RUN. Le correctif UI distingue désormais le dénominateur de rotation et de couverture, sans double comptage.
+
+- [x] 3.7 [CODE] Corriger les faux `none` Renovate pour les images YAML citées
+  et les alias `docker.io` ; partager la normalisation avec les images du
+  catalogue, ignorer les commentaires et les autres champs textuels.
+  Preuve du 29/12 : nouveau test rouge (`none` au lieu de `pending`) puis
+  28 tests PASS dans `test_service_version_drift.py`,
+  `test_service_version_runtime_bound.py` et `test_runtime_version_drift.py`.
+  Réception OWNER de la projection déployée NOT_RUN : accès privé absent de
+  cette passe hors ligne ; propriétaire FastAPI, preuve attendue sous 1.2.

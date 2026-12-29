@@ -128,7 +128,13 @@ async def check_browser_preflight() -> dict:
             available = chromium.is_file()
             executable = available and os.access(chromium, os.X_OK)
     except (PlaywrightError, OSError, asyncio.TimeoutError):
-        return {"state": "playwright_driver_unavailable", "browser": "not_verified"}
+        return {"state": "playwright_driver_unavailable", "browser": "not_verified", "network_requests_sent": 0}
+    except Exception as exc:
+        # Playwright lève une Exception simple si son processus natif se ferme
+        # avant l'initialisation (par exemple une bibliothèque système absente).
+        if str(exc) != "Connection closed while reading from the driver":
+            raise
+        return {"state": "playwright_driver_unavailable", "browser": "not_verified", "network_requests_sent": 0}
     return {
         "state": "browser_binary_ready" if executable else "chromium_binary_missing",
         "browser": "present_executable" if executable else "missing_or_not_executable",

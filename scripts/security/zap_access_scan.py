@@ -6,6 +6,7 @@ import argparse
 import json
 import os
 import re
+import secrets
 import shutil
 import subprocess
 import tempfile
@@ -80,6 +81,17 @@ def auth_properties(values: tuple[str, str], attribution: dict[str, str] | None 
     if attribution is not None:
         lines.extend(zap_replacer_properties(HOST_PATTERN, attribution, start_index=len(HEADERS)).splitlines())
     return "\n".join(lines) + "\n"
+
+
+def form_properties() -> str:
+    """Fill password fields with a fresh random value instead of ZAP's default "ZAP".
+
+    Cloudflare's leaked-password rule blocks a common password after five requests, for
+    ten seconds. The resulting 401/429 mix made ZAP report SQL injection (40018) on
+    /auth/jwt/login although no request reached the database.
+    """
+    prefix = "formhandler.fields.field(0)"
+    return f"{prefix}.fieldId=password\n{prefix}.value={secrets.token_urlsafe(24)}\n{prefix}.enabled=true\n"
 
 
 def preflight(values: tuple[str, str]) -> int:
@@ -180,7 +192,7 @@ def scan(target: str, values: tuple[str, str]) -> int:
         work.mkdir()
         work.chmod(0o777)  # Bind-mounted writable directory on an ephemeral runner.
         config = root / "auth.properties"
-        config.write_text(auth_properties(values, attribution), encoding="utf-8")
+        config.write_text(auth_properties(values, attribution) + form_properties(), encoding="utf-8")
         config.chmod(0o444)  # Enclosing directory remains private; Docker mount is read-only.
         shutil.copyfile(ROOT / ".zap" / f"{kind}-rules.tsv", work / "rules.tsv")
         name = root.name
