@@ -17,16 +17,20 @@ from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
 try:
+    from dast_profiles import INTERNAL_ORIGIN, TRUENAS_ORIGIN, plan, select_scope
+    from dast_internal import DOCKER_ID, new_report_dir, preflight_internal, require_manual, verify_network
     from scan_attribution import http_scan_headers, verify_http_response, zap_replacer_properties
     from zap_minimize import dump as dump_minimized
     from zap_minimize import minimize
 except ModuleNotFoundError:  # imported with importlib by offline tests
+    from scripts.security.dast_profiles import INTERNAL_ORIGIN, TRUENAS_ORIGIN, plan, select_scope
+    from scripts.security.dast_internal import DOCKER_ID, new_report_dir, preflight_internal, require_manual, verify_network
     from scripts.security.scan_attribution import http_scan_headers, verify_http_response, zap_replacer_properties
     from scripts.security.zap_minimize import dump as dump_minimized
     from scripts.security.zap_minimize import minimize
 
 ROOT = Path(__file__).resolve().parents[2]
-ORIGIN = "https://fastapi-sample.albandrieu.com"
+ORIGIN = TRUENAS_ORIGIN
 HOST_PATTERN = r"^https://fastapi-sample[.]albandrieu[.]com(?::443)?/.*$"
 IMAGE = "ghcr.io/zaproxy/zaproxy:2.17.0"
 SCAN_TIMEOUT_SECONDS = 480
@@ -86,9 +90,8 @@ def auth_properties(values: tuple[str, str], attribution: dict[str, str] | None 
 def form_properties() -> str:
     """Fill password fields with a fresh random value instead of ZAP's default "ZAP".
 
-    Cloudflare's leaked-password rule blocks a common password after five requests, for
-    ten seconds. The resulting 401/429 mix made ZAP report SQL injection (40018) on
-    /auth/jwt/login although no request reached the database.
+    A reproduced 401/429 mix triggered SQL injection rule 40018 on /auth/jwt/login.
+    The leaked-password rule is a suspected production cause, not a confirmed event.
     """
     prefix = "formhandler.fields.field(0)"
     return f"{prefix}.fieldId=password\n{prefix}.value={secrets.token_urlsafe(24)}\n{prefix}.enabled=true\n"
@@ -156,11 +159,14 @@ def alert_locations(alert: dict) -> list[str]:
     return sorted(found)[:MAX_LOCATIONS]
 
 
-def alert_summary(payload: dict, blocking: frozenset[int] = frozenset()) -> list[dict]:
+def alert_summary(payload: dict, blocking: frozenset[int] = frozenset(), *, origin: str = ORIGIN) -> list[dict]:
     """Allowlist scanner metadata: numbers, plus the route of alerts that block; no evidence or raw headers."""
     rows = []
-    expected_sites = [site for site in payload["site"] if site.get("@name") in (ORIGIN, ORIGIN + ":443")]
-    if not expected_sites:
+    allowed = {origin, origin + "/"}
+    if origin == ORIGIN:
+        allowed.update({origin + ":443", origin + ":443/"})
+    expected_sites = [site for site in payload["site"] if site.get("@name") in allowed]
+    if not expected_sites or (origin == INTERNAL_ORIGIN and len(expected_sites) != len(payload["site"])):
         raise ValueError("no report for the expected target origin")
     for site in expected_sites:
         for alert in site["alerts"]:
@@ -180,19 +186,49 @@ def alert_summary(payload: dict, blocking: frozenset[int] = frozenset()) -> list
     return rows
 
 
-def scan(target: str, values: tuple[str, str]) -> int:
+def _scan_context(values: tuple[str, str] | None, internal_network: str | None, private_dir: Path | None) -> tuple[str, Path, str]:
     attribution = http_scan_headers("zap")
+    if internal_network is None:
+        if values is None or private_dir is not None:
+            raise ValueError("external scan requires Access token and standard output")
+        return ORIGIN, ROOT / "reports" / "dast", auth_properties(values, attribution)
+    if values is not None or private_dir is None or not DOCKER_ID.fullmatch(internal_network):
+        raise ValueError("internal scan requires inspected network, private output and no Access token")
+    return INTERNAL_ORIGIN, private_dir, zap_replacer_properties(r"^http://dast-target:8080/.*$", attribution)
+
+
+def _classify_report(payload: dict, result: dict, kind: str, origin: str) -> None:
+    result["alerts"] = alert_summary(payload, blocking_rules(kind), origin=origin)
+    if any(row.get("statuses", {}).get("429", 0) for row in result["alerts"]):
+        result["coverageState"] = "rate_limited"
+    elif result["scanExitCode"] not in (0, 1, 2):
+        result["coverageState"] = "incomplete"
+    else:
+        result["coverageState"] = "report_received"
+
+
+def scan(target: str, values: tuple[str, str] | None, *, internal_network: str | None = None, private_dir: Path | None = None) -> int:
     path, kind, _ = TARGETS[target]
-    report_dir = ROOT / "reports" / "dast"
+    internal = internal_network is not None
+    origin, report_dir, properties = _scan_context(values, internal_network, private_dir)
     report_dir.mkdir(parents=True, exist_ok=True)
-    result = {"target": target, "scanExitCode": 3, "reportState": "unavailable", "alerts": []}
+    profile = plan("zap", "internal" if internal else "external", "fixture" if internal else "truenas")
+    profile.pop("state")
+    result = {
+        "target": target,
+        "scanExitCode": 3,
+        "reportState": "unavailable",
+        "coverageState": "unknown",
+        "dastProfile": profile,
+        "alerts": [],
+    }
     with tempfile.TemporaryDirectory(prefix="nabla-zap-") as directory:
         root = Path(directory)
         work = root / "work"
         work.mkdir()
         work.chmod(0o777)  # Bind-mounted writable directory on an ephemeral runner.
         config = root / "auth.properties"
-        config.write_text(auth_properties(values, attribution) + form_properties(), encoding="utf-8")
+        config.write_text(properties + form_properties(), encoding="utf-8")
         config.chmod(0o444)  # Enclosing directory remains private; Docker mount is read-only.
         shutil.copyfile(ROOT / ".zap" / f"{kind}-rules.tsv", work / "rules.tsv")
         name = root.name
@@ -203,7 +239,8 @@ def scan(target: str, values: tuple[str, str]) -> int:
             "--name",
             name,
             "--network",
-            "bridge",
+            internal_network or "bridge",
+            *(["--pull=never"] if internal else []),
             "-v",
             f"{work}:/zap/wrk:rw",
             "-v",
@@ -211,7 +248,7 @@ def scan(target: str, values: tuple[str, str]) -> int:
             IMAGE,
             "zap-baseline.py" if kind == "web" else "zap-api-scan.py",
             "-t",
-            ORIGIN + path,
+            origin + path,
             "-c",
             "rules.tsv",
             "-J",
@@ -243,10 +280,12 @@ def scan(target: str, values: tuple[str, str]) -> int:
             if raw.stat().st_size > 20_000_000:
                 raise ValueError("report exceeds budget")
             payload = json.loads(raw.read_text(encoding="utf-8"))
-            result["alerts"] = alert_summary(payload, blocking_rules(kind))
-            # Partie DefectDojo : seuls les IDs de règles HIGH par origine (profil partagé nabla-compose).
-            dump_minimized(minimize(payload), report_dir / f"{target}.min.json")
+            _classify_report(payload, result, kind, origin)
+            # Never mix the synthetic internal receipt into the external DefectDojo import.
+            if not internal:
+                dump_minimized(minimize(payload), report_dir / f"{target}.min.json")
             result["reportState"] = "sanitized"
+
         except subprocess.TimeoutExpired:
             result["reportState"] = "timeout"
         except (OSError, ValueError, KeyError, TypeError):
@@ -263,19 +302,57 @@ def scan(target: str, values: tuple[str, str]) -> int:
             except (OSError, subprocess.TimeoutExpired):
                 result["reportState"] = "unavailable"
     (report_dir / f"{target}.json").write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
-    print(f"DAST {target}: exit={result['scanExitCode']} report={result['reportState']} alerts={len(result['alerts'])}")
+    print(f"DAST {target}: exit={result['scanExitCode']} report={result['reportState']} coverage={result['coverageState']} alerts={len(result['alerts'])}")
     for row in result["alerts"]:
         for location in row.get("locations", ()):
             print(f"DAST {target}: rule {row['pluginId']} risk={row['risk']} confidence={row['confidence']} at {location}")
-    if result["reportState"] != "sanitized":
+    if result["reportState"] != "sanitized" or result["coverageState"] in ("rate_limited", "incomplete"):
         return 3
     return int(result["scanExitCode"])
+
+
+def run_internal(args: argparse.Namespace) -> int:
+    """Manual isolated fixture only; no fallback to a public or LAN origin."""
+    try:
+        require_manual(os.environ, args.confirm_isolated_fixture)
+        select_scope("zap", "internal", "fixture")
+        if args.target != "preflight" and args.output_dir is None:
+            raise ValueError("private output directory required")
+        if args.target == "preflight" and args.output_dir is not None:
+            raise ValueError("preflight does not create reports")
+        attribution = http_scan_headers("zap")
+        identity = verify_network()
+        network_id = identity[0]
+        paths = [(path, marker.decode("ascii") if marker else None) for name, (path, _, marker) in TARGETS.items() if args.target in ("preflight", name)]
+        preflight_internal(IMAGE, network_id, paths, attribution)
+        if args.target == "preflight":
+            print("DAST internal fixture preflight: verified")
+            return 0
+        directory = new_report_dir(args.output_dir, ROOT)
+        # Re-inspect after preflight; a changed network or member is not the approved scope.
+        if verify_network() != identity:
+            raise ValueError("isolated network changed")
+        previous_umask = os.umask(0o077)
+        try:
+            return scan(args.target, None, internal_network=network_id, private_dir=directory)
+        finally:
+            os.umask(previous_umask)
+    except (OSError, ValueError):
+        print("DAST internal fixture refused; NOT_RUN")
+        return 2
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("target", choices=("preflight", *TARGETS))
+    parser.add_argument("--profile", choices=("external", "internal"), default="external")
+    parser.add_argument("--confirm-isolated-fixture", action="store_true")
+    parser.add_argument("--output-dir", type=Path)
     args = parser.parse_args()
+    if args.profile == "internal":
+        return run_internal(args)
+    if args.confirm_isolated_fixture or args.output_dir is not None:
+        parser.error("internal options require --profile internal")
     try:
         values = credentials()
     except ValueError:

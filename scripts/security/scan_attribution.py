@@ -72,6 +72,7 @@ def zap_replacer_properties(host_pattern: str, headers: Mapping[str, str],
     if host_pattern not in {
         CLOUD_HOST_PATTERN,
         r"^https://fastapi-sample[.]albandrieu[.]com(?::443)?/.*$",
+        r"^http://dast-target:8080/.*$",
     }:
         raise ValueError("unapproved host constraint")
     if set(headers) != {"User-Agent", "X-Nabla-Scan"}:

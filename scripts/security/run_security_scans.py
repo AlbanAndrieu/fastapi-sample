@@ -19,18 +19,20 @@ import re
 import tempfile
 
 try:
+    from dast_profiles import select_scope
     from scan_attribution import (
         CLOUD_HOST_PATTERN, http_scan_headers, nuclei_header_args,
         preflight_public_origin, scan_run_ref, zap_replacer_properties,
     )
 except ModuleNotFoundError:  # imported with importlib by offline tests
+    from scripts.security.dast_profiles import select_scope
     from scripts.security.scan_attribution import (
         CLOUD_HOST_PATTERN, http_scan_headers, nuclei_header_args,
         preflight_public_origin, scan_run_ref, zap_replacer_properties,
     )
 
 ROOT = Path(__file__).resolve().parents[2]
-OWNED_TARGETS = ("https://fastapi-sample.fastapicloud.dev/",)
+OWNED_TARGETS = (select_scope("nuclei", "external", "cloud").origin + "/",)
 
 
 def _tool(name: str) -> str:
@@ -206,6 +208,8 @@ def _dast(path: Path) -> None:
     # origin. An access denial is incomplete coverage, never a clean scan.
     for label, target in zip(("fastapi-sample",), OWNED_TARGETS, strict=True):
         for tool in ("zap", "nuclei"):
+            if target != select_scope(tool, "external", "cloud").origin + "/":
+                raise ValueError("DAST_SCOPE_NOT_APPROVED")
             preflight_public_origin(target, tool)
         folder = path / label
         folder.mkdir(mode=0o700, exist_ok=True)

@@ -70,6 +70,10 @@ PT-01 : le CLI natif #660 distingue les files, propose un prochain item indépen
 
 FastAPI maintient API, DTO, UI, comparateur et `RoutePolicy`. Compose maintient TrueNAS, Gatus, certificats, sources et déploiement ; Site Alban consomme V2. Une porte n'est fermée que sur **CODED + TESTED + DEPLOYED + ACCEPTED** (preuves au SHA et au point de vue réel). Toute anomalie nouvelle doit avoir propriétaire, blocage et recette dans la porte existante, sans recopier une liste historique.
 
+## DAST — profils externe et interne (29/12/2026)
+
+H13 : [contrat des profils DAST](../openspec/changes/add-dast-scan-profiles/tasks.md). ZAP interne isolé et détection de couverture limitée CODED/TESTED hors ligne ; WAF inchangé, worker et réception NOT_RUN. Ordre global inchangé.
+
 ## DAST agentique — décision du 20/12/2026
 
 DAST-01/04/05 : [tâches OpenSpec](../openspec/changes/add-agentic-dast-orchestration/tasks.md). Lecture privée Strix SARIF natif CODED ; dépend du worker DAST-02 et du relais pentest/gpt-5.6 DAST-03. Validation du scope, import DefectDojo et runtime NOT_RUN (propriétaire FastAPI). Extension H13/AISEC, PentAGI conditionné à H10/H04; ordre global inchangé. Ne pas rejouer les acquis ni dupliquer les tâches existantes. Strix prioritaire, ZAP/Nuclei conservés. Référence transverse : [portefeuille Compose](https://github.com/AlbanAndrieu/nabla-compose/blob/master/docs/roadmap-portfolio.md).
