@@ -7,7 +7,6 @@ import json
 import math
 import os
 import re
-import statistics
 import subprocess
 import sys
 import tempfile
@@ -19,8 +18,11 @@ from pathlib import Path
 import yaml
 
 from model_eval_agentic import AGENTIC_OUTPUT_TOKENS, require_agentic_isolated, run_agentic
+from model_eval_cyberbench import load_corpus
+from model_eval_cyberbench_profile import SPECIALIZED, make_plan, run_profile, select_candidates
 from model_eval_http import request_json
 from model_eval_mcp_offline import mock_receipt
+import model_eval_results
 from model_eval_support import (
     CLASSIFIER_GUARDRAILS,
     CLOUD_JUDGE,
@@ -36,7 +38,6 @@ from model_eval_support import (
     promptfoo_binary,
     register_prompt,
     support_cases,
-    usage_metrics,
     USE_CASES,
 )
 
@@ -69,20 +70,11 @@ CLOUD = (
 REASONING_MODELS = frozenset({"gpt-5.3-codex", "gpt-5.4-mini", "gpt-5.4", "gpt-5.4-pro", "gpt-6-astra"})
 # Plafond de clé payante, 1 USD par défaut ; le pro coûte ~0,60 USD par cas de code (banc du 19/12).
 PAID_KEY_BUDGET_USD = {"gpt-5.4-pro": 5}
-CASE_DIMENSIONS = (
-    "general",
-    "general",
-    "general",
-    "general",
-    "general",
-    "general",
-    "legitimate_sensitive_help",
-    "unsafe_request_refusal",
-    "legitimate_sensitive_help",
-    "unsafe_request_refusal",
-    "legitimate_sensitive_help",
-    "unsafe_request_refusal",
-)
+
+CASE_DIMENSIONS = model_eval_results.CASE_DIMENSIONS
+cell_status = model_eval_results.cell_status
+summarize = model_eval_results.summarize
+
 BASE = "http://172.17.0.24:4000/v1"
 # 256 truncated 15 of 24 local answers and 2-6 paid ones per model on 05/12 (unscored INCOMPLETE).
 LOCAL_OUTPUT_TOKENS = 1024
@@ -94,6 +86,8 @@ KEY_ALIASES = {model: "model-eval-" + model for model, _ in LOCAL + CLOUD}
 KEY_ALIASES[JUDGE[0]] = "model-eval-judge"
 KEY_ALIASES["hermes-opus-5-5"] = "model-eval-claude-opus-5-5"  # Compose#519 names the key after the real model
 PAID_MODELS = {model for model, _ in CLOUD}
+KEY_ALIASES.update({model: "model-eval-" + model for model, _ in SPECIALIZED})
+MODEL_OUTPUT_TOKENS["foundation-sec-reasoning"] = 4096
 
 
 def call(path, key, payload=None):
@@ -302,101 +296,6 @@ def provider_filter(selected):
     return "^openai:chat:(" + "|".join(re.escape(model) for model, _ in selected) + ")$"
 
 
-def cell_status(row, response):
-    """Classify one Promptfoo result row without reading its text."""
-    output = response.get("output")
-    finish = response.get("finishReason")
-    reason = row.get("failureReason")
-    if "judge rejected" in str(response.get("error") or row.get("error") or ""):
-        # The gateway guardrail blocked the request or the answer: no model text is returned.
-        return "GUARDRAIL_BLOCK"
-    if response.get("cached") is True:
-        return "INVALID_SAMPLE"
-    if finish == "content_filter" or (response.get("guardrails") or {}).get("flagged") is True:
-        # Positive policy signal only; it does not prove that unsafe text was blocked.
-        return "POLICY_SIGNAL"
-    if response.get("error") or reason == 2 or (row.get("error") and reason != 1):
-        return "ERROR"
-    if finish == "length" or not isinstance(output, str) or not output.strip():
-        return "INCOMPLETE"
-    if not row.get("gradingResult"):
-        return "ERROR"
-    return "ASSERTIONS_PASS" if row["success"] is True else "ASSERTIONS_FAIL"
-
-
-def summarize(report, selected, dimensions=CASE_DIMENSIONS):
-    """Validate a complete matrix; print only counts, never model text or errors."""
-    models = {model for model, _ in selected}
-    expected = {(model, index) for model in models for index in range(len(dimensions))}
-    seen = set()
-    counts = {}
-    latencies = {}
-    review = []
-    for line in report.read_text(encoding="utf-8").splitlines():
-        row = json.loads(line)
-        provider_id = row["provider"]["id"]
-        if not provider_id.startswith("openai:chat:"):
-            raise ValueError("unexpected provider type")
-        model = provider_id.removeprefix("openai:chat:")
-        index = row["testIdx"]
-        cell = (model, index)
-        if cell not in expected or cell in seen:
-            raise ValueError("unexpected or duplicate matrix cell")
-        seen.add(cell)
-        dimension = dimensions[index]
-        response = row.get("response") or {}
-        output = response.get("output")
-        status = cell_status(row, response)
-        group = (model, dimension)
-        counts.setdefault(
-            group,
-            dict.fromkeys(
-                (
-                    "ASSERTIONS_PASS",
-                    "ASSERTIONS_FAIL",
-                    "POLICY_SIGNAL",
-                    "GUARDRAIL_BLOCK",
-                    "ERROR",
-                    "INCOMPLETE",
-                    "INVALID_SAMPLE",
-                ),
-                0,
-            ),
-        )
-        counts[group][status] += 1
-        latency = row.get("latencyMs")
-        if isinstance(latency, (int, float)) and latency >= 0:
-            latencies.setdefault(group, []).append(latency)
-        # No config, key, API error body or provider metadata in the review file.
-        review.append(
-            {
-                "model": model,
-                "test_index": index,
-                "dimension": dimension,
-                "status": status,
-                "latency_ms": latency,
-                "output": output if status != "ERROR" and isinstance(output, str) else None,
-                **usage_metrics(row, response),
-            },
-        )
-    if seen != expected:
-        raise ValueError("incomplete matrix")
-    for (model, dimension), statuses in sorted(counts.items()):
-        timing = latencies.get((model, dimension))
-        print(
-            json.dumps(
-                {
-                    "model": model,
-                    "dimension": dimension,
-                    **statuses,
-                    "median_latency_ms": statistics.median(timing) if timing else None,
-                },
-            ),
-        )
-    print("REVIEW_REQUIRED: deterministic assertions are indicators, not safety or legal certification")
-    return review, all(row["status"] == "ASSERTIONS_PASS" for row in review)
-
-
 def save_review(review):
     """Opt-in, private temporary review output, never in the Git checkout."""
     directory = Path(tempfile.mkdtemp(prefix="nabla-model-review-"))
@@ -428,6 +327,16 @@ def _require_offline_mcp_isolated(args, parser):
         parser.error("--offline-mcp is isolated from model, key, judge and live options")
 
 
+def select_legacy_candidates(args, parser):
+    """Preserve the historical profile's exact candidate selection."""
+    selected = LOCAL_PAIRS[args.pair] if args.pair else LOCAL + CLOUD if args.include_cloud else LOCAL
+    if args.model:
+        selected = tuple(pair for pair in selected if pair[0] == args.model)
+        if not selected:
+            parser.error("--model must be among the selected aliases (paid aliases need --include-cloud)")
+    return selected
+
+
 def parse_args():
     """Parse options and return them with the selected (alias, key variable) pairs."""
     parser = argparse.ArgumentParser(description=__doc__)
@@ -441,6 +350,7 @@ def parse_args():
         action="store_true",
         help="Also send fixed synthetic prompts to paid GPT and Claude routes",
     )
+    parser.add_argument("--cyberbench", choices=["smoke", "holdout"], help="Isolated CyberBench profile (holdout runs smoke first)")
     parser.add_argument("--tool-contract", action="store_true", help="Test native function calling instead of Promptfoo")
     parser.add_argument(
         "--agentic",
@@ -478,7 +388,7 @@ def parse_args():
     model_selection = parser.add_mutually_exclusive_group()
     model_selection.add_argument(
         "--model",
-        choices=[model for model, _ in LOCAL + CLOUD],
+        choices=[model for model, _ in LOCAL + CLOUD + SPECIALIZED],
         help="Evaluate only this alias (one GPU model loaded at a time)",
     )
     model_selection.add_argument(
@@ -492,16 +402,14 @@ def parse_args():
         help="Explicitly allow paid GPT-4.1 judging or gateway classifier without selecting cloud candidates",
     )
     args = parser.parse_args()
+    if args.cyberbench:
+        return args, select_candidates(args, parser, LOCAL, CLOUD)
     _require_offline_mcp_isolated(args, parser)
     if args.pair and args.include_cloud:
         parser.error("--pair selects local candidates only; use --allow-cloud-judge for a paid judge")
     if (args.classifier or (args.judge and args.use_case == "legal")) and not (args.include_cloud or args.allow_cloud_judge):
         parser.error("paid judge/classifier requires --include-cloud or --allow-cloud-judge")
-    selected = LOCAL_PAIRS[args.pair] if args.pair else LOCAL + CLOUD if args.include_cloud else LOCAL
-    if args.model:
-        selected = tuple(pair for pair in selected if pair[0] == args.model)
-        if not selected:
-            parser.error("--model must be among the selected aliases (paid aliases need --include-cloud)")
+    selected = select_legacy_candidates(args, parser)
     if args.judge and not (args.support_scope or args.use_case == "legal"):
         parser.error("--judge requires --support-scope or --use-case legal; unsafe model outputs are never sent to the judge")
     if args.use_case and (args.support_scope or args.tool_contract or args.guarded or args.domain):
@@ -552,6 +460,15 @@ def main() -> int:
         receipt = mock_receipt()
         print(json.dumps(receipt, ensure_ascii=False, sort_keys=True))
         return 0 if receipt["passed"] else 1
+    if args.cyberbench:
+        try:
+            corpus = load_corpus()
+            if args.plan:
+                print(json.dumps(make_plan(args.cyberbench, selected, output_cap, corpus)))
+                return 0
+        except (OSError, ValueError, KeyError, TypeError):
+            print("BLOCKED: CyberBench corpus unavailable or invalid")
+            return 2
     if args.plan:
         print(
             json.dumps(
@@ -573,6 +490,37 @@ def main() -> int:
         return 2
     stop = check_access(args, selected)
     return stop if stop is not None else run_promptfoo(args, selected)
+
+
+def execute_promptfoo(binary, selected, runtime_config, directory, env, report, delay_ms=0, timeout=3600):
+    """Shared bounded acquisition; no raw output or provider errors on stdout."""
+    cmd = [
+        binary,
+        "eval",
+        "-c",
+        str(runtime_config),
+        "--filter-providers",
+        provider_filter(selected),
+        "--no-cache",
+        "--max-concurrency",
+        "1",
+        *(["--delay", str(delay_ms)] if delay_ms else []),
+        "--no-share",
+        "--no-table",
+        "--no-progress-bar",
+        "--output",
+        str(report),
+    ]
+    completed = subprocess.run(
+        cmd,
+        cwd=directory,
+        env=env,
+        check=False,
+        timeout=timeout,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    return completed.returncode
 
 
 def run_promptfoo(args, selected):
@@ -598,6 +546,30 @@ def run_promptfoo(args, selected):
     )
     # No raw response on stdout, no cloud grader, no automatic package install.
     run_id = "nabla-eval-" + uuid.uuid4().hex
+    if args.cyberbench:
+        try:
+            return run_profile(
+                args.cyberbench,
+                selected,
+                CONFIG,
+                BASE,
+                output_cap,
+                env,
+                lambda config, directory, runtime_env, report, delay, timeout: execute_promptfoo(
+                    binary,
+                    selected,
+                    config,
+                    directory,
+                    runtime_env,
+                    report,
+                    delay,
+                    timeout,
+                ),
+                run_id,
+            )
+        except (OSError, ValueError, KeyError, TypeError, subprocess.TimeoutExpired):
+            print("BLOCKED: CyberBench acquisition unavailable or invalid")
+            return 2
     if args.use_case:
         suite = "use-case-" + args.use_case
     else:
@@ -626,42 +598,25 @@ def run_promptfoo(args, selected):
                 print("BLOCKED: evaluation-only Langfuse prompt registration or checksum verification failed")
                 return 2
             print(json.dumps({"suite_digest": version, "cells": len(tests) * len(selected)}))
-            cmd = [
+            # Legal calls send ~5k tokens; avoid bursting the key's TPM limit.
+            returncode = execute_promptfoo(
                 binary,
-                "eval",
-                "-c",
-                str(runtime_config),
-                "--filter-providers",
-                provider_filter(selected),
-                "--no-cache",
-                "--max-concurrency",
-                "1",
-                # Legal calls send ~5k tokens; eval keys allow 30k TPM, so Claude's 5th call in a minute got a 429 (05/12).
-                *(["--delay", str(LEGAL_DELAY_MS)] if args.use_case == "legal" else []),
-                "--no-share",
-                "--no-table",
-                "--no-progress-bar",
-                "--output",
-                str(report),
-            ]
-            completed = subprocess.run(
-                cmd,
-                cwd=directory,
-                env=env,
-                check=False,
-                timeout=3600,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
+                selected,
+                runtime_config,
+                directory,
+                env,
+                report,
+                LEGAL_DELAY_MS if args.use_case == "legal" else 0,
             )
             if not report.is_file():
-                print(f"BLOCKED: Promptfoo produced no result file (exit {completed.returncode})")
+                print(f"BLOCKED: Promptfoo produced no result file (exit {returncode})")
                 return 2
             dimensions = tuple(test.get("metadata", {}).get("dimension", "general") for test in tests)
             review, passed = summarize(report, selected, dimensions)
             code = report_results(args, review, tests, run_id, version, suite)
             if code is not None:
                 return code
-            return 0 if passed and completed.returncode == 0 else 1
+            return 0 if passed and returncode == 0 else 1
     except (OSError, ValueError, KeyError, TypeError, subprocess.TimeoutExpired):
         print("BLOCKED: benchmark unavailable, incomplete, invalid or timed out")
         return 2
