@@ -172,3 +172,18 @@ collecteur nabla-compose (05:50 UTC) :
   canonique fait échouer la fusion et rien n'est téléversé.
 - Une origine absente du rapport signifie « non scannée » (préflight refusé ou
   scan sauté), jamais « corrigée ». Collecte réelle sur TrueNAS : NOT_RUN.
+
+### Garde de couverture externe ZAP — H13 (30/12/2026)
+
+Le ZIP collecteur historique conserve son unique membre `report_json.json`
+et le format canonique. Le job exige les deux politiques ZAP vertes ainsi
+que les cinq parties attendues et leurs reçus, chacun lié à sa surface, à
+son origine, à son profil externe, à la tentative GitHub, au SHA et au hash
+SHA-256 de la partie. Le moindre manque, 429 observé, mélange de cibles ou
+reçu d'une autre tentative interdit la publication du ZIP. Les parties
+expurgées restent disponibles séparément pour triage. Une relance partielle
+avec des reçus d'une autre tentative est refusée : relancer tout le workflow.
+Le résumé `report_received` n'atteste pas une couverture exhaustive ; aucune
+clôture n'est autorisée. Le collecteur Compose conserve le même contrat et
+les réceptions d'engagement distinct par profil et de réimport restent
+NOT_RUN. Aucun scan synthétique interne n'est publié dans ce flux.

@@ -17,3 +17,6 @@
 - [ ] Produire les preuves datées et vérifier le rollback.
 
 État runtime : NOT_RUN.
+
+Le [contrat commun des profils DAST](../add-dast-scan-profiles/tasks.md) définit
+le scope synthétique interne pour DAST-02 ; aucun scan agentique externe autorisé.

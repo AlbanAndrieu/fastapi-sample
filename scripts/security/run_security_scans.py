@@ -19,18 +19,28 @@ import re
 import tempfile
 
 try:
+    from dast_profiles import select_scope
     from scan_attribution import (
-        CLOUD_HOST_PATTERN, http_scan_headers, nuclei_header_args,
-        preflight_public_origin, scan_run_ref, zap_replacer_properties,
+        CLOUD_HOST_PATTERN,
+        http_scan_headers,
+        nuclei_header_args,
+        preflight_public_origin,
+        scan_run_ref,
+        zap_replacer_properties,
     )
 except ModuleNotFoundError:  # imported with importlib by offline tests
+    from scripts.security.dast_profiles import select_scope
     from scripts.security.scan_attribution import (
-        CLOUD_HOST_PATTERN, http_scan_headers, nuclei_header_args,
-        preflight_public_origin, scan_run_ref, zap_replacer_properties,
+        CLOUD_HOST_PATTERN,
+        http_scan_headers,
+        nuclei_header_args,
+        preflight_public_origin,
+        scan_run_ref,
+        zap_replacer_properties,
     )
 
 ROOT = Path(__file__).resolve().parents[2]
-OWNED_TARGETS = ("https://fastapi-sample.fastapicloud.dev/",)
+OWNED_TARGETS = (select_scope("nuclei", "external", "cloud").origin + "/",)
 
 
 def _tool(name: str) -> str:
@@ -206,6 +216,8 @@ def _dast(path: Path) -> None:
     # origin. An access denial is incomplete coverage, never a clean scan.
     for label, target in zip(("fastapi-sample",), OWNED_TARGETS, strict=True):
         for tool in ("zap", "nuclei"):
+            if target != select_scope(tool, "external", "cloud").origin + "/":
+                raise ValueError("DAST_SCOPE_NOT_APPROVED")
             preflight_public_origin(target, tool)
         folder = path / label
         folder.mkdir(mode=0o700, exist_ok=True)
@@ -278,6 +290,19 @@ def _dast(path: Path) -> None:
             raise RuntimeError(f"Nuclei critical findings in {label} private report")
 
 
+def _report_hashes(folder: Path, names: list[str]) -> dict[str, str]:
+    reports: dict[str, str] = {}
+    for relative in names:
+        file = folder / relative
+        if not file.is_file() or file.is_symlink():
+            raise RuntimeError("complete security scan report is missing")
+        # Successful Nuclei runs with zero findings legitimately emit empty JSONL.
+        if file.stat().st_size == 0 and relative != "fastapi-sample/nuclei.jsonl":
+            raise RuntimeError("complete security scan report is missing")
+        reports[relative] = hashlib.sha256(file.read_bytes()).hexdigest()
+    return reports
+
+
 def _write_completed_receipt(
     folder: Path,
     *,
@@ -320,15 +345,7 @@ def _write_completed_receipt(
         names.extend(("semgrep.json", "licenses-full.json"))
     if dast:
         names.extend(("fastapi-sample/zap.json", "fastapi-sample/zap.xml", "fastapi-sample/nuclei.jsonl"))
-    reports: dict[str, str] = {}
-    for relative in names:
-        file = folder / relative
-        if not file.is_file() or file.is_symlink():
-            raise RuntimeError("complete security scan report is missing")
-        # Successful Nuclei runs with zero findings legitimately emit empty JSONL.
-        if file.stat().st_size == 0 and relative != "fastapi-sample/nuclei.jsonl":
-            raise RuntimeError("complete security scan report is missing")
-        reports[relative] = hashlib.sha256(file.read_bytes()).hexdigest()
+    reports = _report_hashes(folder, names)
     receipt = {
         "schema_version": 1,
         "project": "fastapi-sample",

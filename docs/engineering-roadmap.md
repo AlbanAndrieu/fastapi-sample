@@ -6,25 +6,25 @@
 
 ## Règles de réception et nettoyage
 
-**Traçabilité OpenSpec :** [index des chantiers actifs](../openspec/README.md). Les exigences et tâches non closes résident dans les changements associés ; la roadmap conserve priorités, preuves, dépendances et états de réception.
+**Traçabilité :** [OpenSpec](../openspec/README.md) porte exigences et tâches ; la roadmap conserve priorités, preuves, dépendances et états de réception.
 
-`CODED` = code versionné ; `TESTED` = tests réussis au SHA ; `DEPLOYED` = image/digest effectivement observés ; `ACCEPTED` = recette indépendante, datée et réussie. Fusion Git, CI verte, `STALE`, `DENIED`, `SKIPPED` et `NOT_RUN` ne sont pas interchangeables. Pas de `DOWN` ou `OK` inféré d'une sonde absente. La preuve inclut heure UTC, environnement, SHA/image, `entityRef`, `catalogRevision`, provenance, résultat attendu/réel et rollback.
+`CODED` : versionné ; `TESTED` : tests au SHA ; `DEPLOYED` : image/digest observés ; `ACCEPTED` : recette indépendante datée et réussie. Fusion, CI verte, `STALE`, `DENIED`, `SKIPPED`, `NOT_RUN` sont distincts. Sonde absente ≠ `DOWN`/`OK`. Preuve : UTC, environnement, SHA/image, `entityRef`, `catalogRevision`, provenance, attendu/réel, rollback.
 
-**Suppression du backlog actif :** ne pas rouvrir les changements de code déjà fusionnés. Les tests de réception manquants demeurent sous leur porte Hxx ; [Archive de référence](https://github.com/AlbanAndrieu/fastapi-sample/blob/64462bf225706dda86ad759b535aa1c9c6e4ff9e/docs/engineering-roadmap.md) · [Détails 13/12](archive/2026-12-13-fastapi-p1-and-h05-h17-h13-evidence.md) · [Backlog archivé](engineering-backlog.md). [Historique complet au 25/12 avant consolidation](https://github.com/AlbanAndrieu/fastapi-sample/blob/6be3ee126a54f274dfdf50e874fe5ce23dee960c/docs/engineering-roadmap.md).
+**Backlog actif :** ne pas rouvrir le code fusionné ; suivre les recettes manquantes sous leur porte Hxx. [Archive de référence](https://github.com/AlbanAndrieu/fastapi-sample/blob/64462bf225706dda86ad759b535aa1c9c6e4ff9e/docs/engineering-roadmap.md) · [Détails 13/12](archive/2026-12-13-fastapi-p1-and-h05-h17-h13-evidence.md) · [Backlog archivé](engineering-backlog.md). [Historique complet au 25/12 avant consolidation](https://github.com/AlbanAndrieu/fastapi-sample/blob/6be3ee126a54f274dfdf50e874fe5ce23dee960c/docs/engineering-roadmap.md).
 
 ## Acquis du 22 au 24/12/2026
 
-Code #658 `bdeac5f`, release 1.96.0 `9d72bc5` : [CI historique verte](https://github.com/AlbanAndrieu/fastapi-sample/actions/runs/51619665610), sans preuve du HEAD actuel ni de l'image servie. Master ultérieur `51644291085` rouge (pytest et politique ZAP TrueNAS). H13, H05/UI, HP-07 API, H21, PT-01 et WEBMCP restent acquis ; références dans l'historique Git ci-dessus, ne pas les rejouer.
+#658 `bdeac5f`, release 1.96.0 `9d72bc5` : [CI historique verte](https://github.com/AlbanAndrieu/fastapi-sample/actions/runs/51619665610), ni preuve du HEAD ni image servie. Master `51644291085` rouge (pytest, ZAP TrueNAS). H13, H05/UI, HP-07 API, H21, PT-01, WEBMCP acquis (historique ci-dessus).
 
 ## Exécution autonome hors homelab — décision du 24/12
 
-Deux files, sans modifier l'ordre des portes de réception :
+Deux files, ordre des portes inchangé :
 
-- **Maintenance** : incident CI/master ou PR rouge. Une correction de test, de formatage ou de doc ne vaut pas livraison fonctionnelle ; aucune nouvelle fiche de recette. Ne pas convertir une PR Ready en Draft par automatisme.
-- **Livraison** : tâche OpenSpec `[CODE]` libre, même indentée ; ensuite amélioration mesurée ou aucun changement. Prochaines : HP-07 UI OWNER 1.3a, benchmark DAST hors ligne 1.2a. Une passe dédiée peut préparer sa Draft isolée même si master est rouge, sans déclarer master vert ni fusionner. Tests et protections inchangés.
+- **Maintenance** : incident CI/master ou PR rouge. Test/format/doc ≠ livraison ; pas de nouvelle fiche de recette ni conversion Ready→Draft automatique.
+- **Livraison** : tâche OpenSpec `[CODE]` libre, même indentée ; ensuite amélioration mesurée ou aucun changement. Prochaines : HP-07 UI OWNER 1.3a, benchmark DAST hors ligne 1.2a. Draft isolée possible sur master rouge, sans fusion ni faux statut vert. Protections intactes.
 - **Réception différée** : H17/H05/H13/H10/H16/H04/H19/H18 et autres recettes LAN/SSH/OWNER restent NOT_RUN dans leurs tâches OpenSpec. Aucun retry, demande opérateur, copie de fiche ou accès présumé.
 
-PT-01 : le CLI natif #660 distingue les files, propose un prochain item indépendant après une PR verte, réserve du temps pour les gates/rapport et expose un reçu de passe (tâche réellement fermée avec code/test et L1 au SHA, modèle et skills déclarés ou inconnus). L'intégration et le scheduler OpenClaw restent à recevoir (NOT_RUN) ; aucun déploiement. [Tâches PT-01](../openspec/changes/verify-integrations-agent-parity-p1/tasks.md).
+PT-01 (#660) : CLI natif, files distinctes, prochain item indépendant après PR verte, temps réservé gates/rapport ; reçu = tâche fermée, code/test, L1 au SHA, modèle/skills déclarés ou inconnus. Intégration/scheduler OpenClaw NOT_RUN ; aucun déploiement. [Tâches PT-01](../openspec/changes/verify-integrations-agent-parity-p1/tasks.md).
 
 ## P0 — Portes ouvertes, en ordre d'exécution local
 
@@ -39,7 +39,7 @@ PT-01 : le CLI natif #660 distingue les files, propose un prochain item indépen
 | **H19 — HAOS** | **Compose/HAOS** ; installation historique déjà effectuée, ne pas la rejouer. | Versions OS/Core/Supervisor, sauvegarde neuve restaurée, reboot, App TrueNAS legacy inactive, rollback. |
 | **H18 — IoT/inventaire** | **Compose/HAOS**, après H19. | IDs durables NetBox/Scanopy/ntopng, relations hôte→service→appareil ; Flexom/Overkiz avant pilotes USB/radio ; aucune mutation volets/alarme. |
 
-**Dépendances :** H17 reste la première porte globale ; le préflight H05 est nécessaire pour fiabiliser les observations. H13 s'appuie sur ces preuves, H10 conditionne H16 puis H04, et H19 précède H18. Aucun ancien effectif (26, 74, 227) n'est une constante de production.
+**Dépendances :** H17 première porte globale ; H05 fiabilise les preuves de H13 ; H10 → H16 → H04 ; H19 → H18. Aucun effectif historique (26, 74, 227) n'est constant.
 
 ## P1 — Recettes et mesures transverses non closes
 
@@ -68,14 +68,18 @@ PT-01 : le CLI natif #660 distingue les files, propose un prochain item indépen
 
 ## Responsabilités et clôture
 
-FastAPI maintient API, DTO, UI, comparateur et `RoutePolicy`. Compose maintient TrueNAS, Gatus, certificats, sources et déploiement ; Site Alban consomme V2. Une porte n'est fermée que sur **CODED + TESTED + DEPLOYED + ACCEPTED** (preuves au SHA et au point de vue réel). Toute anomalie nouvelle doit avoir propriétaire, blocage et recette dans la porte existante, sans recopier une liste historique.
+FastAPI : API, DTO, UI, comparateur, `RoutePolicy` ; Compose : TrueNAS, Gatus, certificats, sources, déploiement ; Site Alban : consommation V2. Clôture sur **CODED + TESTED + DEPLOYED + ACCEPTED**, au SHA et point de vue réel. Pour tout résidu, indiquer propriétaire, blocage et recette dans la porte existante.
+
+## DAST — profils externe et interne (29/12/2026)
+
+H13 : [contrat des profils DAST](../openspec/changes/add-dast-scan-profiles/tasks.md). ZAP interne isolé et détection de couverture limitée CODED/TESTED hors ligne ; WAF inchangé, worker et réception NOT_RUN.
 
 ## DAST agentique — décision du 20/12/2026
 
-DAST-01/04/05 : [tâches OpenSpec](../openspec/changes/add-agentic-dast-orchestration/tasks.md). Lecture privée Strix SARIF natif CODED ; dépend du worker DAST-02 et du relais pentest/gpt-5.6 DAST-03. Validation du scope, import DefectDojo et runtime NOT_RUN (propriétaire FastAPI). Extension H13/AISEC, PentAGI conditionné à H10/H04; ordre global inchangé. Ne pas rejouer les acquis ni dupliquer les tâches existantes. Strix prioritaire, ZAP/Nuclei conservés. Référence transverse : [portefeuille Compose](https://github.com/AlbanAndrieu/nabla-compose/blob/master/docs/roadmap-portfolio.md).
+DAST-01/04/05 : [tâches OpenSpec](../openspec/changes/add-agentic-dast-orchestration/tasks.md). Lecture privée Strix SARIF natif CODED ; dépend du worker DAST-02 et du relais pentest/gpt-5.6 DAST-03. Validation du scope, import DefectDojo et runtime NOT_RUN (propriétaire FastAPI). Extension H13/AISEC, PentAGI conditionné à H10/H04; ordre global inchangé. Strix prioritaire, ZAP/Nuclei conservés ; ne pas rejouer les acquis. Référence : [portefeuille Compose](https://github.com/AlbanAndrieu/nabla-compose/blob/master/docs/roadmap-portfolio.md).
 
-**Strix vuln-0001 (CWE-306, 20/12)** : routes LLM/recherche et appels sortants protégés, inventaire réel des routes avec test bloquant, correctifs #602 et suivants CODED/TESTED. OpenAPI reste REVIEW (strict fermerait ZAP anonyme) ; aucune baisse des contrôles. Retest Strix, Open WebUI avec clé diagnostique et déploiement Cloud/TrueNAS NOT_RUN. Classification détaillée et preuves dans l'historique Git du 25/12 ci-dessus.
+**Strix vuln-0001 (CWE-306, 20/12)** : routes LLM/recherche et appels sortants protégés, inventaire réel des routes avec test bloquant, correctifs #602 et suivants CODED/TESTED. OpenAPI reste REVIEW (strict fermerait ZAP anonyme) ; aucune baisse des contrôles. Retest Strix, Open WebUI avec clé diagnostique et déploiement Cloud/TrueNAS NOT_RUN. Détails/preuves : historique du 25/12.
 
 ## CB-01/05/07 — Nabla CyberBench (27/12/2026)
 
-P0 : qualification synthétique des modèles cyber ; P1 : enrichissement CTEM et agrégats Atlas ; P2/P3 : assistant SOC et étude XDR. [OpenSpec — seul backlog détaillé](../openspec/changes/add-cyberbench/tasks.md). Corpus P0 1.1 et matrice partielle 1.2 CODED/TESTED hors ligne (28/12) : 120 cas + 8 de mise au point, oracles et lock SHA-256 séparés, 21 tests ciblés ; 8/360 cellules, refus et répétitions simulés. Prochaine tâche 1.2 : branchement au runner et preuves de transport/actions ; contrat 1.3, revue indépendante des labels et mesures runtime NOT_RUN. Maintenance du 28/12 : historique condensé, complexité Ruff corrigée sans changer le score ; oracles reformatés sans changement sémantique, empreintes ré-ancrées. Ordre H17/H05/H13/H10/H16/H04 préservé. Le pilote AISEC juridique et les canaris MCP ne sont pas rejoués. Dépendances et responsabilités transverses : portefeuille Compose, Workstation (capacité), Site (projection publique), OpenClaw (propositions sans effet).
+P0 : qualification synthétique des modèles cyber ; P1 : enrichissement CTEM et agrégats Atlas ; P2/P3 : assistant SOC et étude XDR. [OpenSpec — seul backlog détaillé](../openspec/changes/add-cyberbench/tasks.md). Corpus P0 1.1 et matrice partielle 1.2 CODED/TESTED hors ligne (28/12) : 120 cas + 8 de mise au point, oracles et lock SHA-256 séparés, 21 tests ciblés ; 8/360 cellules, refus et répétitions simulés. Prochaine tâche 1.2 : branchement au runner et preuves de transport/actions ; contrat 1.3, revue indépendante des labels et mesures runtime NOT_RUN. 28/12 : historique condensé, Ruff corrigé sans changer les scores ; oracles reformatés sans effet sémantique, empreintes ré-ancrées. Ordre H17/H05/H13/H10/H16/H04 préservé. Ne pas rejouer AISEC juridique ni canaris MCP. Dépendances : portefeuille Compose, Workstation (capacité), Site (projection publique), OpenClaw (propositions sans effet).
