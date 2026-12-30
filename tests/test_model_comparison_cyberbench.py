@@ -179,7 +179,11 @@ class CyberBenchProfileContract(unittest.TestCase):
                 self.assertNotIn("evidenceRefs", receipt)
                 self.assertNotIn("fixture-action", receipt)
                 self.assertNotIn('"qualification": "PASS"', receipt)
-                if fail == "proposal":
+                for line in receipt.splitlines():
+                    result = json.loads(line)["result"]
+                    self.assertEqual(result["schemaVersion"], "cyberbench/v1")
+                    self.assertNotEqual(result["verdict"], "PASS")
+                if fail in ("proposal", "schema"):
                     self.assertIn('"qualification": "FAIL"', receipt)
 
 

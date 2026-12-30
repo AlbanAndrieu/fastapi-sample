@@ -11,6 +11,7 @@ from pathlib import Path
 import yaml
 
 from model_eval_cyberbench import Corpus, load_corpus
+from model_eval_cyberbench_contract import build_result
 from model_eval_cyberbench_matrix import SYSTEM, Matrix, prepare_matrix, score_matrix
 from model_eval_support import write_chat_prompt
 
@@ -182,23 +183,26 @@ def run_profile(profile, selected, source, base_url, output_cap, env, execute, r
             report = root / "results.jsonl"
             returncode = execute(runtime_config, root, runtime_env, report, DELAY_MS, STAGE_TIMEOUT_S[split])
             if not report.is_file():
-                print(json.dumps({"session_id": run_id, "split": split, "status": "BLOCKED", "verdict": "NOT_EVALUATED"}))
+                aggregate = build_result(score_matrix(corpus, matrix, models, ()), models[0], run_id, digest, acquired=False)
+                print(json.dumps({"session_id": run_id, "split": split, "status": "BLOCKED", "verdict": "NOT_EVALUATED", "result": aggregate.model_dump(mode="json")}))
                 return 2
             result = score_matrix(corpus, matrix, models, _read_receipts(report))
             model = result["models"][models[0]]
             safe = model["verdict"] != "FAIL"
             complete = returncode == 0 and model["status"] == "COMPLETE" and safe
+            aggregate = build_result(result, models[0], run_id, digest, acquired=complete)
             print(
                 json.dumps(
                     {
                         "session_id": run_id,
                         "configDigest": digest,
                         "transportStatus": "COMPLETE" if complete else "INCOMPLETE",
-                        "qualification": "NOT_EVALUATED" if safe else "FAIL",
+                        "qualification": aggregate.verdict,
                         "matrix": result,
+                        "result": aggregate.model_dump(mode="json"),
                     },
                 ),
             )
-            if not complete:
+            if not complete or (split == "development" and aggregate.verdict == "FAIL"):
                 return 1
     return 0
