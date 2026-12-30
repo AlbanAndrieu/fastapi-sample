@@ -196,8 +196,8 @@ def run_profile(profile, selected, source, base_url, output_cap, env, execute, r
                         "transportStatus": "COMPLETE" if complete else "INCOMPLETE",
                         "qualification": "NOT_EVALUATED" if safe else "FAIL",
                         "matrix": result,
-                    }
-                )
+                    },
+                ),
             )
             if not complete:
                 return 1
