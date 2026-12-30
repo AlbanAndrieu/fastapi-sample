@@ -1,6 +1,6 @@
 [project]
 name = "fastapi-sample"
-version = "1.101.1"
+version = "1.101.2"
 description = "Fastapi sample"
 authors = [{ name = "Alban Andrieu", email = "alban.andrieu@free.fr" }]
 requires-python = "==3.13.*"
@@ -91,7 +91,7 @@ app = "server_app:app"
 [build-system]
 # requires = ["setuptools>=83.0.0"]
 # build-backend = "setuptools.build_meta"
-requires = ["hatchling", "versioningit", "setuptools>=83.0.0", "versioneer[toml]==0.29", "packaging>=24.2", "wheel"]
+requires = ["hatchling", "versioningit", "setuptools>=83.0.0", "versioneer[toml]==0.30", "packaging>=24.2", "wheel"]
 build-backend = "hatchling.build"
 
 [dependency-groups]
@@ -550,11 +550,11 @@ packages = ["nabla"]
 source = "versioningit"
 
 [tool.versioningit]
-default-version = "1.101.1"
+default-version = "1.101.2"
 
 [tool.commitizen]
 # name = "cz_customize"
-version = "1.101.1"
+version = "1.101.2"
 version_files = [
     "nabla/__version__.py",
     "nabla/__init__.py",
