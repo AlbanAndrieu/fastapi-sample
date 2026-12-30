@@ -62,12 +62,20 @@ def httpx_header_args(environ: Mapping[str, str] | None = None) -> list[str]:
 def testssl_header_args(environ: Mapping[str, str] | None = None) -> list[str]:
     """Labels optional HTTP tests; cannot label the TLS ClientHello."""
     headers = http_scan_headers("testssl", environ)
-    return ["--user-agent", headers["User-Agent"], "--reqheader",
-            "X-Nabla-Scan: " + headers["X-Nabla-Scan"]]
+    return [
+        "--user-agent",
+        headers["User-Agent"],
+        "--reqheader",
+        "X-Nabla-Scan: " + headers["X-Nabla-Scan"],
+    ]
 
 
-def zap_replacer_properties(host_pattern: str, headers: Mapping[str, str],
-                            *, start_index: int = 0) -> str:
+def zap_replacer_properties(
+    host_pattern: str,
+    headers: Mapping[str, str],
+    *,
+    start_index: int = 0,
+) -> str:
     """Host-constrained ZAP header replacement rules, without credentials."""
     if host_pattern not in {
         CLOUD_HOST_PATTERN,
@@ -82,15 +90,17 @@ def zap_replacer_properties(host_pattern: str, headers: Mapping[str, str],
         if not isinstance(value, str) or "\n" in value or "\r" in value:
             raise ValueError("invalid attribution value")
         prefix = f"replacer.full_list({index})"
-        lines.extend((
-            f"{prefix}.description=nabla-scan-{index}",
-            f"{prefix}.enabled=true",
-            f"{prefix}.url={host_pattern}",
-            f"{prefix}.matchtype=REQ_HEADER",
-            f"{prefix}.matchstr={name}",
-            f"{prefix}.regex=false",
-            f"{prefix}.replacement={value}",
-        ))
+        lines.extend(
+            (
+                f"{prefix}.description=nabla-scan-{index}",
+                f"{prefix}.enabled=true",
+                f"{prefix}.url={host_pattern}",
+                f"{prefix}.matchtype=REQ_HEADER",
+                f"{prefix}.matchstr={name}",
+                f"{prefix}.regex=false",
+                f"{prefix}.replacement={value}",
+            ),
+        )
     return "\n".join(lines) + "\n"
 
 
@@ -139,14 +149,17 @@ class NoRedirect(HTTPRedirectHandler):
         return None
 
 
-def preflight_public_origin(target: str, tool: str,
-                            environ: Mapping[str, str] | None = None) -> None:
+def preflight_public_origin(
+    target: str,
+    tool: str,
+    environ: Mapping[str, str] | None = None,
+) -> None:
     """Bounded single-origin request, without redirects or proxy credentials."""
     if target != CLOUD_ORIGIN or tool not in {"nuclei", "zap"}:
         raise ValueError("SCAN_PREFLIGHT_UNAPPROVED_TARGET")
     request = Request(target, headers=http_scan_headers(tool, environ))
     try:
-        with build_opener(ProxyHandler({}), NoRedirect()).open(request, timeout=20) as response:
+        with build_opener(ProxyHandler({}), NoRedirect()).open(request, timeout=20) as response:  # noqa: S310 - exact HTTPS origin validated above
             verify_http_response(response.status, response.headers)
     except (HTTPError, URLError, OSError, TimeoutError):
         raise ValueError("SCAN_PREFLIGHT_UNREACHABLE_OR_BLOCKED") from None
