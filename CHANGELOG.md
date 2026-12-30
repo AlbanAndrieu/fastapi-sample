@@ -1,3 +1,10 @@
+## [1.101.2](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.101.1...1.101.2) (2026-12-30)
+
+
+### Bug Fixes
+
+* **deps:** lift the tar override to ^8.2.3 and accept prek 0.6 version output ([#674](https://github.com/AlbanAndrieu/fastapi-sample/issues/674)) ([400a7f3](https://github.com/AlbanAndrieu/fastapi-sample/commit/400a7f3b435e1123a127b2f6185707e2d60c3f67))
+
 ## [1.101.1](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.101.0...1.101.1) (2026-12-29)
 
 
