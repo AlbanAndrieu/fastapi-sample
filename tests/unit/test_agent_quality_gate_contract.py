@@ -518,3 +518,15 @@ def test_formatter_toolchain_matches_lock_and_ci() -> None:
     assert "for hook in add-trailing-comma pyupgrade ruff-check ruff-format biome-check" in gate
     assert "uv run prek run" not in gate
     assert "--installed-prek" in gate
+
+
+def test_installed_prek_accepts_build_suffix_and_rejects_other_version() -> None:
+    script = str(ROOT / "scripts/check_quality_toolchain.py")
+    locked = subprocess.run(["python3", script, "--prek-version"], cwd=ROOT, check=True, capture_output=True, text=True).stdout.strip()
+
+    def check(output: str) -> int:
+        return subprocess.run(["python3", script, "--installed-prek", output], cwd=ROOT, check=False, capture_output=True).returncode
+
+    assert check(f"prek {locked}") == 0
+    assert check(f"prek {locked} (1832213e1 2026-12-07)") == 0
+    assert check("prek 0.0.1 (deadbeef 2020-01-01)") != 0
