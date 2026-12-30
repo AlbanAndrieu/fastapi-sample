@@ -48,6 +48,11 @@
   },
   "packageRules": [
     {
+      "description": "Automerge patch and minor updates after checks, unless a later operational hold applies",
+      "matchUpdateTypes": ["minor", "patch"],
+      "automerge": true
+    },
+    {
       "matchDatasources": ["custom.Ubuntu24LinuxRelease"],
       "extractVersion": "^release-(?<version>\\d+)/$"
     },
@@ -149,5 +154,7 @@
   "vulnerabilityAlerts": {
     "enabled": false
   },
-  "platformAutomerge": true
+  "platformAutomerge": true,
+  "automergeType": "pr",
+  "ignoreTests": false
 }
