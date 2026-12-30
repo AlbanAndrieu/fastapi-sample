@@ -115,7 +115,11 @@ def test_dependency_version_updates_are_renovate_only_and_grouped() -> None:
     # majeurs uniquement ; majeures, jira et cryptography restent relues à la main.
     assert renovate["platformAutomerge"] is True
     automerged = {rule.get("groupName") for rule in rules if rule.get("automerge") is True}
-    assert automerged == {"npm runtime dependencies", "npm devDependencies", "automation toolchain", "Docker images"}
+    assert automerged == {None, "npm runtime dependencies", "npm devDependencies", "automation toolchain", "Docker images"}
+    assert rules[0]["matchUpdateTypes"] == ["minor", "patch"]
+    assert rules[0]["automerge"] is True
+    assert renovate["ignoreTests"] is False
+    assert renovate["automergeType"] == "pr"
     for rule in rules:
         if rule.get("automerge") is True:
             assert not {"major", "replacement"} & set(rule.get("matchUpdateTypes", []))
@@ -266,6 +270,8 @@ def test_dependabot_auto_merge_uses_the_app_token_not_github_token() -> None:
     assert "steps.app_token.outputs.token" in merge["env"]["GH_TOKEN"]
     assert any("create-github-app-token" in step.get("uses", "") for step in steps)
     assert "github.token" not in json.dumps(workflow)
+    assert "required_status_checks" in merge["run"]
+    assert "--match-head-commit" in merge["run"]
 
 
 def test_npm_lock_sync_runs_on_package_changes_before_merge() -> None:

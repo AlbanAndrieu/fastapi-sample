@@ -17,7 +17,9 @@
   "customManagers": [
     {
       "customType": "regex",
-      "managerFilePatterns": ["/\\.yml$/"],
+      "managerFilePatterns": [
+        "/\\.yml$/"
+      ],
       "datasourceTemplate": "custom.hashicorp",
       "matchStrings": [
         "#\\s*renovate:\\s*(datasource=(?<datasource>.*?) )?depName=(?<depName>.*?)( versioning=(?<versioning>.*?))?\\s*\\w*:\\s*(?<currentValue>.*)\\s"
@@ -26,7 +28,9 @@
     },
     {
       "customType": "regex",
-      "managerFilePatterns": ["/^(?:biome\\.json)$/"],
+      "managerFilePatterns": [
+        "/^(?:biome\\.json)$/"
+      ],
       "matchStrings": [
         "https://biomejs\\.dev/schemas/(?<currentValue>[^/]+)/schema\\.json"
       ],
@@ -47,6 +51,11 @@
     }
   },
   "packageRules": [
+    {
+      "description": "Automerge patch and minor updates after checks, unless a later operational hold applies",
+      "matchUpdateTypes": ["minor", "patch"],
+      "automerge": true
+    },
     {
       "matchDatasources": ["custom.Ubuntu24LinuxRelease"],
       "extractVersion": "^release-(?<version>\\d+)/$"
@@ -149,5 +158,7 @@
   "vulnerabilityAlerts": {
     "enabled": false
   },
-  "platformAutomerge": true
+  "platformAutomerge": true,
+  "automergeType": "pr",
+  "ignoreTests": false
 }
