@@ -43,7 +43,8 @@ def main() -> None:
     if args.prek_version:
         print(locked_version(ROOT, "prek"))
         return
-    if args.installed_prek is not None and args.installed_prek != f"prek {locked_version(ROOT, 'prek')}":
+    # prek >= 0.6 appends "(<commit> <date>)" to its version line: compare name and version only.
+    if args.installed_prek is not None and args.installed_prek.split()[:2] != ["prek", locked_version(ROOT, "prek")]:
         raise SystemExit("Install prek from the frozen uv.lock before running the gate.")
     if errors := check_toolchain(ROOT):
         raise SystemExit("Quality toolchain drift: " + ", ".join(errors))
