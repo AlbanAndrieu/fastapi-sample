@@ -1,3 +1,10 @@
+# [1.102.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.101.2...1.102.0) (2026-12-30)
+
+
+### Features
+
+* **deps:** extend guarded automerge to patch/minor tooling ([#677](https://github.com/AlbanAndrieu/fastapi-sample/issues/677)) ([43291db](https://github.com/AlbanAndrieu/fastapi-sample/commit/43291db0c5ce605859909ec7405430496877eb14))
+
 ## [1.101.2](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.101.1...1.101.2) (2026-12-30)
 
 
