@@ -5,6 +5,7 @@ Compatible with nabla-compose's X-Nabla-Scan convention (PR #559).
 Never treat a user-controlled header as authorization or as a WAF bypass.
 SSH, TLS handshakes, SAST and SCA do not have meaningful HTTP headers.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -17,10 +18,20 @@ from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_ope
 
 REPOSITORY = "fastapi-sample"
 HTTP_TOOLS = frozenset({"zap", "nuclei", "httpx", "testssl", "head"})
-NON_HTTP_TOOLS = frozenset({
-    "ssh-audit", "pqcscan-ssh", "pqcscan-tls", "nmap",
-    "trivy", "semgrep", "betterleaks", "prowler", "codeql", "checkdmarc",
-})
+NON_HTTP_TOOLS = frozenset(
+    {
+        "ssh-audit",
+        "pqcscan-ssh",
+        "pqcscan-tls",
+        "nmap",
+        "trivy",
+        "semgrep",
+        "betterleaks",
+        "prowler",
+        "codeql",
+        "checkdmarc",
+    }
+)
 RUN_ID_PATTERN = re.compile(r"(?:[0-9]{1,20}|manual-[A-Za-z0-9-]{1,32})\Z")
 HTTP_STATUS_PATTERN = re.compile(r"HTTP/(?:1[.]0|1[.]1|2|3)(?:[.][0-9]+)?[ \t]+([0-9]{3})(?:[ \t]|$)", re.I)
 MAX_HEADER_BYTES = 16_384
