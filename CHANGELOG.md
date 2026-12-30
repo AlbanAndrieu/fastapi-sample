@@ -1,3 +1,10 @@
+# [1.104.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.103.0...1.104.0) (2026-12-30)
+
+
+### Features
+
+* **cyberbench:** raccorder le profil isolé au runner Promptfoo ([#673](https://github.com/AlbanAndrieu/fastapi-sample/issues/673)) ([72dffb5](https://github.com/AlbanAndrieu/fastapi-sample/commit/72dffb5e6bcc477273c8b75e9e4603296412d9f8))
+
 # [1.103.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.102.0...1.103.0) (2026-12-30)
 
 
