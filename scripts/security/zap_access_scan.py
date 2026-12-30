@@ -21,13 +21,15 @@ try:
     from dast_internal import DOCKER_ID, new_report_dir, preflight_internal, require_manual, verify_network
     from scan_attribution import http_scan_headers, verify_http_response, zap_replacer_properties
     from zap_minimize import dump as dump_minimized
-    from zap_minimize import minimize
+    from zap_minimize import MAX_RAW_BYTES, minimize, read
+    from zap_receipts import bind_part, scoped_report
 except ModuleNotFoundError:  # imported with importlib by offline tests
     from scripts.security.dast_profiles import INTERNAL_ORIGIN, TRUENAS_ORIGIN, plan, select_scope
     from scripts.security.dast_internal import DOCKER_ID, new_report_dir, preflight_internal, require_manual, verify_network
     from scripts.security.scan_attribution import http_scan_headers, verify_http_response, zap_replacer_properties
     from scripts.security.zap_minimize import dump as dump_minimized
-    from scripts.security.zap_minimize import minimize
+    from scripts.security.zap_minimize import MAX_RAW_BYTES, minimize, read
+    from scripts.security.zap_receipts import bind_part, scoped_report
 
 ROOT = Path(__file__).resolve().parents[2]
 ORIGIN = TRUENAS_ORIGIN
@@ -277,13 +279,14 @@ def scan(target: str, values: tuple[str, str] | None, *, internal_network: str |
             )
             result["scanExitCode"] = completed.returncode
             raw = work / "report.json"
-            if raw.stat().st_size > 20_000_000:
-                raise ValueError("report exceeds budget")
-            payload = json.loads(raw.read_text(encoding="utf-8"))
+            payload = read(raw, MAX_RAW_BYTES)
+            payload = payload if internal else scoped_report(payload, "truenas")
             _classify_report(payload, result, kind, origin)
             # Never mix the synthetic internal receipt into the external DefectDojo import.
             if not internal:
-                dump_minimized(minimize(payload), report_dir / f"{target}.min.json")
+                part = report_dir / f"{target}.min.json"
+                dump_minimized(minimize(payload), part)
+                bind_part(result, part)
             result["reportState"] = "sanitized"
 
         except subprocess.TimeoutExpired:

@@ -44,9 +44,15 @@ certifier une couverture complète à partir d'un rapport vide.
    ou une erreur du scanner ne prouve rien. `report_received` signifie
    seulement rapport reçu, pas couverture exhaustive. Les findings externes
    partiels restent utiles pour le tri, mais ne doivent pas clôturer une
-   vulnérabilité. La transmission de la complétude jusqu'à DefectDojo et
-   l'identification de l'image/SHA et des requêtes réellement testées sont
-   des résidus H13, pas des capacités déjà réceptionnées.
+   vulnérabilité. Le handoff externe refuse les cinq surfaces non vérifiées :
+   chaque reçu est lié au profil, à l'empreinte du rapport minimisé, au SHA,
+   au run et à la tentative GitHub. Le workflow exige les deux politiques
+   vertes et les cinq reçus attendus (TrueNAS racine/API/OpenAPI et Cloud
+   API/OpenAPI) avant de publier le ZIP historique. Les 429 détectées, les
+   reçus absents, étrangers, périmés ou invalides restent bloquants.
+   L'engagement séparé, l'identification du digest de l'image servie et
+   des requêtes réellement testées restent des résidus H13 ; aucune
+   autorisation de clôture ni preuve de complétude exhaustive.
 5. **WAF.** Externe sans exception ; interne sans passage Cloudflare. Si des
    événements Cloudflare corrélés par heure, Ray ID et règle démontrent que
    le rate limit empêche une recette nécessaire, Compose pourra proposer une
