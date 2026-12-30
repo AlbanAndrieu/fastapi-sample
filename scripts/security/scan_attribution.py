@@ -157,7 +157,7 @@ def preflight_public_origin(
     """Bounded single-origin request, without redirects or proxy credentials."""
     if target != CLOUD_ORIGIN or tool not in {"nuclei", "zap"}:
         raise ValueError("SCAN_PREFLIGHT_UNAPPROVED_TARGET")
-    request = Request(CLOUD_ORIGIN, headers=http_scan_headers(tool, environ))  # noqa: S310 - exact approved HTTPS origin
+    request = Request(CLOUD_ORIGIN, headers=http_scan_headers(tool, environ))
     try:
         with build_opener(ProxyHandler({}), NoRedirect()).open(request, timeout=20) as response:
             verify_http_response(response.status, response.headers)
