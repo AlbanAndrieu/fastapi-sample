@@ -17,9 +17,7 @@
   "customManagers": [
     {
       "customType": "regex",
-      "managerFilePatterns": [
-        "/\\.yml$/"
-      ],
+      "managerFilePatterns": ["/\\.yml$/"],
       "datasourceTemplate": "custom.hashicorp",
       "matchStrings": [
         "#\\s*renovate:\\s*(datasource=(?<datasource>.*?) )?depName=(?<depName>.*?)( versioning=(?<versioning>.*?))?\\s*\\w*:\\s*(?<currentValue>.*)\\s"
@@ -28,9 +26,7 @@
     },
     {
       "customType": "regex",
-      "managerFilePatterns": [
-        "/^(?:biome\\.json)$/"
-      ],
+      "managerFilePatterns": ["/^(?:biome\\.json)$/"],
       "matchStrings": [
         "https://biomejs\\.dev/schemas/(?<currentValue>[^/]+)/schema\\.json"
       ],
