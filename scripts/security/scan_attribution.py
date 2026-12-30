@@ -30,7 +30,7 @@ NON_HTTP_TOOLS = frozenset(
         "prowler",
         "codeql",
         "checkdmarc",
-    }
+    },
 )
 RUN_ID_PATTERN = re.compile(r"(?:[0-9]{1,20}|manual-[A-Za-z0-9-]{1,32})\Z")
 HTTP_STATUS_PATTERN = re.compile(r"HTTP/(?:1[.]0|1[.]1|2|3)(?:[.][0-9]+)?[ \t]+([0-9]{3})(?:[ \t]|$)", re.I)
