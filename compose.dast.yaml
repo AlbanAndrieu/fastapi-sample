@@ -1,0 +1,91 @@
+---
+# Opt-in disposable application fixture. Never include with production compose.yml.
+# Use preloaded, reviewed images and synthetic credentials only. No host ports.
+name: nabla-dast-fixture
+
+x-isolation: &isolation
+  profiles: [dast-internal]
+  pull_policy: never
+  restart: "no"
+  security_opt:
+    - no-new-privileges:true
+  labels:
+    com.nabla.dast.fixture: synthetic
+    traefik.enable: "false"
+  networks: [fixture]
+
+services:
+  dast-target:
+    <<: *isolation
+    image: ${DAST_FASTAPI_IMAGE:?reviewed preloaded FastAPI image required}
+    container_name: dast-target
+    cap_drop: [ALL]
+    mem_limit: 1536m
+    environment:
+      FASTAPI_ENV: production
+      EXPOSE_PORT: "8080"
+      POSTGRES_HOST: dast-db
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: dastfixture
+      POSTGRES_USER: dastfixture
+      POSTGRES_PASSWORD: ${DAST_FIXTURE_DB_PASSWORD:?synthetic disposable DB password required}
+      REDIS_URL: redis://dast-redis:6379/0
+      KEYCLOAK_SERVER_URL: http://keycloak-fixture.invalid
+      KEYCLOAK_REALM: dastfixture
+      KEYCLOAK_CLIENT_ID: dastfixture
+      KEYCLOAK_CLIENT_SECRET: ${DAST_FIXTURE_CLIENT_SECRET:?synthetic disposable client secret required}
+      OAUTH_TOKEN_SECRET: ${DAST_FIXTURE_OAUTH_SECRET:?synthetic disposable OAuth secret required}
+      HOMELAB_INTERNAL_PROBES_ENABLED: "false"
+      SICKZ_INTERNAL_NETWORK: "false"
+      MODEL_SECURITY_EVAL_ENABLED: "false"
+      FASTAPI_APPRISE_NOTIFY_ENABLED: "false"
+      METRICS_ENABLED: "false"
+      SENTRY_ENABLED: "false"
+      DATADOG_ENABLED: "false"
+      LOGFIRE_ENABLED: "false"
+      DD_TRACE_ENABLED: "false"
+      LANGFUSE_ENABLED: "false"
+    depends_on:
+      dast-db:
+        condition: service_healthy
+      dast-redis:
+        condition: service_healthy
+
+  dast-db:
+    <<: *isolation
+    image: ${DAST_POSTGRES_IMAGE:?reviewed preloaded PostgreSQL 16 image required}
+    container_name: dast-db
+    mem_limit: 512m
+    environment:
+      POSTGRES_USER: dastfixture
+      POSTGRES_DB: dastfixture
+      POSTGRES_PASSWORD: ${DAST_FIXTURE_DB_PASSWORD:?synthetic disposable DB password required}
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: [CMD, pg_isready, -U, dastfixture, -d, dastfixture]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  dast-redis:
+    <<: *isolation
+    image: ${DAST_REDIS_IMAGE:?reviewed preloaded Redis image required}
+    container_name: dast-redis
+    mem_limit: 128m
+    tmpfs:
+      - /data
+    command: [redis-server, --save, "", --appendonly, "no"]
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+networks:
+  fixture:
+    name: nabla-dast-internal
+    driver: bridge
+    internal: true
+    labels:
+      com.nabla.dast.fixture: synthetic

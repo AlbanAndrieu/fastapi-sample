@@ -108,7 +108,7 @@ jobs:
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: zap-fastapi-part-truenas
-          path: reports/dast/*.min.json
+          path: reports/dast/*.json
           if-no-files-found: ignore
           retention-days: 7
 
@@ -215,13 +215,17 @@ jobs:
           cmd_options: '-c .zap/web-rules.tsv -I -T 4 -s -z "-configfile /zap/wrk/.zap/scan-attribution.properties"'
 
       # Le scan suivant écrase report_json.json : réduire tout de suite, puis supprimer le brut.
-      - name: Minimize Cloud Web report for DefectDojo
+      - name: Record Cloud Web coverage and minimize report
+        id: receipt_cloud_web
         if: ${{ always() && steps.zap_web_cloud_api.outcome != 'skipped' }}
+        continue-on-error: true
+        env:
+          SCAN_OUTCOME: ${{ steps.zap_web_cloud_api.outcome }}
         shell: bash
         run: |
           set -euo pipefail
           trap 'rm -f -- report_json.json' EXIT
-          python3 scripts/security/zap_minimize.py minimize report_json.json reports/dast/cloud-web.min.json
+          python3 scripts/security/zap_receipts.py cloud-part report_json.json reports/dast cloud-web "${SCAN_OUTCOME}"
 
       - name: ZAP OpenAPI active scan · FastAPI Cloud
         id: zap_api_cloud
@@ -238,20 +242,24 @@ jobs:
           artifact_name: zap-api-fastapi-cloud
           cmd_options: '-c .zap/api-rules.tsv -I -T 4 -s -z "-configfile /zap/wrk/.zap/scan-attribution.properties"'
 
-      - name: Minimize Cloud OpenAPI report for DefectDojo
+      - name: Record Cloud OpenAPI coverage and minimize report
+        id: receipt_cloud_api
         if: ${{ always() && steps.zap_api_cloud.outcome != 'skipped' }}
+        continue-on-error: true
+        env:
+          SCAN_OUTCOME: ${{ steps.zap_api_cloud.outcome }}
         shell: bash
         run: |
           set -euo pipefail
           trap 'rm -f -- report_json.json' EXIT
-          python3 scripts/security/zap_minimize.py minimize report_json.json reports/dast/cloud-api.min.json
+          python3 scripts/security/zap_receipts.py cloud-part report_json.json reports/dast cloud-api "${SCAN_OUTCOME}"
 
       - name: Publish minimized Cloud DefectDojo parts
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: zap-fastapi-part-cloud
-          path: reports/dast/*.min.json
+          path: reports/dast/*.json
           if-no-files-found: ignore
           retention-days: 7
 
@@ -265,6 +273,8 @@ jobs:
           CLOUD_PREFLIGHT: ${{ steps.preflight_cloud.outcome }}
           CLOUD_WEB_OUTCOME: ${{ steps.zap_web_cloud_api.outcome }}
           CLOUD_OPENAPI_OUTCOME: ${{ steps.zap_api_cloud.outcome }}
+          CLOUD_WEB_RECEIPT: ${{ steps.receipt_cloud_web.outcome }}
+          CLOUD_OPENAPI_RECEIPT: ${{ steps.receipt_cloud_api.outcome }}
         shell: bash
         run: |
           set -euo pipefail
@@ -274,9 +284,12 @@ jobs:
             echo "- CLOUD_PREFLIGHT: **${CLOUD_PREFLIGHT:-not-run}**"
             echo "- CLOUD_WEB_OUTCOME: **${CLOUD_WEB_OUTCOME:-not-run}**"
             echo "- CLOUD_OPENAPI_OUTCOME: **${CLOUD_OPENAPI_OUTCOME:-not-run}**"
+            echo "- CLOUD_WEB_RECEIPT: **${CLOUD_WEB_RECEIPT:-not-run}**"
+            echo "- CLOUD_OPENAPI_RECEIPT: **${CLOUD_OPENAPI_RECEIPT:-not-run}**"
             echo "- Management APIs for pfSense and TrueNAS are intentionally excluded."
           } >> "$GITHUB_STEP_SUMMARY"
-          for outcome in "${CLOUD_PREFLIGHT:-not-run}" "${CLOUD_WEB_OUTCOME:-not-run}" "${CLOUD_OPENAPI_OUTCOME:-not-run}"; do
+          for outcome in "${CLOUD_PREFLIGHT:-not-run}" "${CLOUD_WEB_OUTCOME:-not-run}" "${CLOUD_OPENAPI_OUTCOME:-not-run}" \
+            "${CLOUD_WEB_RECEIPT:-not-run}" "${CLOUD_OPENAPI_RECEIPT:-not-run}"; do
             if [[ "${outcome}" != "success" ]]; then
               echo "::error::At least one production ZAP Web/OpenAPI scan did not satisfy the blocking policy"
               exit 1
@@ -303,22 +316,23 @@ jobs:
           path: zap-parts
           merge-multiple: true
 
-      # Revalide chaque partie puis fusionne par origine ; en cas d'échec, rien n'est téléversé.
+      # All five observations must be current and authorized; partial findings remain in the part artifacts.
       - name: Merge and validate collector report
+        env:
+          TRUENAS_RESULT: ${{ needs.dast_truenas.result }}
+          CLOUD_RESULT: ${{ needs.dast_cloud.result }}
         shell: bash
         run: |
           set -euo pipefail
-          shopt -s nullglob
-          parts=(zap-parts/*.min.json)
-          if (( ${#parts[@]} == 0 )); then
-            echo "::error::No minimized ZAP part available (NOT_RUN); nothing published"
+          if [[ "${TRUENAS_RESULT}" != success || "${CLOUD_RESULT}" != success ]]; then
+            echo "::error::External ZAP coverage or policy incomplete; no collector report published"
             exit 1
           fi
-          python3 scripts/security/zap_minimize.py merge zap-defectdojo/report_json.json "${parts[@]}"
+          python3 scripts/security/zap_receipts.py merge-verified zap-parts zap-defectdojo/report_json.json
           {
             echo "## ZAP DefectDojo report"
             echo "- Source SHA: ${GITHUB_SHA}"
-            echo "- Parts merged: ${#parts[@]}"
+            echo "- All five external surface receipts verified; closure not authorized."
             jq -r '.site[] | "- \(.["@name"]): \(.alerts | length) HIGH rule(s)"' zap-defectdojo/report_json.json
           } >> "$GITHUB_STEP_SUMMARY"
 

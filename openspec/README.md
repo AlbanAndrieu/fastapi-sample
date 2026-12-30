@@ -43,6 +43,7 @@ La [roadmap FastAPI](../docs/engineering-roadmap.md) demeure la source de vérit
 | H05/F03/F09 — Résidus après ACCEPTED | [close-relay-residuals-h05](changes/close-relay-residuals-h05/tasks.md) | FastAPI / Compose |
 | H05/H17 — Relay inverse Cloud → TrueNAS | [add-cloud-external-status-relay](changes/add-cloud-external-status-relay/tasks.md) | FastAPI / Compose |
 | H13/F10 — CTEM, SAST/DAST, crypto | [receive-ctem-crypto-h13](changes/receive-ctem-crypto-h13/tasks.md) | FastAPI / Compose / DefectDojo |
+| H13/F10 — profils DAST bordure/application | [add-dast-scan-profiles](changes/add-dast-scan-profiles/tasks.md) | FastAPI / Compose / workstation |
 | H10/RUN-01 — TrueNAS/Gatus | [accept-truenas-profiles-h10](changes/accept-truenas-profiles-h10/tasks.md) | Compose ; FastAPI UI |
 | H16 — ESO et Keycloak | [verify-keycloak-eso-h16](changes/verify-keycloak-eso-h16/tasks.md) | Compose ; FastAPI auth |
 | H04 — Isolation Deception | [prove-deception-isolation-h04](changes/prove-deception-isolation-h04/tasks.md) ; [projection privée](changes/add-deception-evidence-projection/tasks.md) | Compose ; FastAPI reçus |

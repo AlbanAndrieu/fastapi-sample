@@ -1,3 +1,10 @@
+# [1.103.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.102.0...1.103.0) (2026-12-30)
+
+
+### Features
+
+* **security:** separate internal and perimeter DAST profiles ([#672](https://github.com/AlbanAndrieu/fastapi-sample/issues/672)) ([6aef688](https://github.com/AlbanAndrieu/fastapi-sample/commit/6aef688fef3a6280d14e3633992eef077192ad83))
+
 # [1.102.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.101.2...1.102.0) (2026-12-30)
 
 
