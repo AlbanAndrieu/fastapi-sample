@@ -48,6 +48,26 @@ Garder les services et contrats existants tant que les reçus sont incomplets. L
   déclarée ; ne pas inventer d'URL GitHub. Si aucune LTS n'est publiée, une
   politique éditeur explicite de dernière branche stable maintenue est
   acceptable. Une politique absente/inconnue n'est pas « sans LTS ».
+- Collecteur 4.3 : la source déclarée par Compose (#923) est
+  `metadata.annotations["albandrieu.com/upstream-release-feed"]` ; elle ne
+  vaut ni association multi-composants ni politique de support. Le branchement
+  4.6 reçoit le mapping par composant vérifié, sa politique cible et sa révision.
+  GitHub : endpoint REST Releases déduit exclusivement du flux `releases.atom`,
+  3 pages de 30, tags publiés non draft/non prerelease, liens repo/tag exacts.
+  Garage et PostgreSQL : deux flux RSS éditeurs autorisés explicitement,
+  respectivement SemVer et politique vendor ; version extraite uniquement du
+  lien canonique, jamais du titre. Le format réel et la couverture de leur
+  historique restent à réceptionner en 4.8. L'absence d'une des deux versions
+  dans un historique tronqué est une erreur, pas une preuve d'absence.
+  Les versions observée et cible doivent toutes deux être publiées ; la
+  sélection de la cible maintenue reste à la politique lifecycle, pas à
+  l'ordre des articles/requêtes. Pas de redirection ni d'URL arbitraire,
+  token GitHub dédié uniquement à `api.github.com`, XML durci (`defusedxml`),
+  corps ≤ 2 Mio. Cache par source/stratégie (6 h positives, 5 min erreurs,
+  256 entrées), lot ≤ 24 requêtes/12 s, plafond GitHub 40/h sans token ou
+  240/h avec token **par processus** ; les quotas globaux multi-process
+  et la mutualisation du rapport signé seront réceptionnés en 4.6/4.8.
+  Un dépassement de budget ou une erreur API ne réutilise pas un succès expiré.
 - FreshRSS : rapprocher la couverture attendue issue du catalogue, le manifeste
   OPML versionné et les abonnements de la catégorie Releases effectivement
   reçus via GReader. Vérifier la dernière collecte réussie par flux et comparer
