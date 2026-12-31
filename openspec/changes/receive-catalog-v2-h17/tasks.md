@@ -58,12 +58,15 @@ des métadonnées et collecteurs réels sous 4.8. Voir la conception REL-01.
   flux dédiés notamment Keycloak/Grafana/Prometheus/Redis/Garage/NetBox/
   DefectDojo, OpenCVE logiciel ≠ notifications CVE, métadonnées upstream
   insuffisantes). Aucune preuve d'abonnement réel.
-- [ ] 4.2 [CODE] Étendre le contrat versionné du comparateur existant :
+- [x] 4.2 [CODE] Étendre le contrat versionné du comparateur existant :
   modèle de preuves par composant, politiques LTS/SemVer/CalVer/éditeur,
   révision, provenance, poids déterministe des quatre couleurs et raisons
   cumulées. Tests unitaires de toutes les couleurs, EOL, tags flottants,
   identités ambiguës, multi-images, CVE critique avec/sans patch, erreur +
   urgence, aucune PR et no-LTS explicite.
+  **31/12 CODED/TESTED** : `service_release_evidence.py` v1, 7 tests
+  unitaires avec sous-cas, typage ciblé PASS. Aucun branchement OWNER/UI
+  avant 4.3–4.7 ; provenance et collecteurs réels NOT_RUN.
 - [ ] 4.3 [CODE] [AFTER:4.2] Consommer les releases upstream déclarées
   (GitHub ou source éditeur approuvée), comparer le runtime et la cible,
   gérer préreleases, pagination, erreurs, limite de requêtes et cache

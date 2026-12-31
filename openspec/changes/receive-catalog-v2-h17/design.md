@@ -113,6 +113,20 @@ violet ; flux OpenCVE indisponible ou PRs non vérifiables → rouge. Ces exempl
 ne constituent pas des observations du homelab ni des recommandations de
 version éditeur.
 
+### Contrat de calcul v1 (4.2)
+
+Le module `nabla/api/service_release_evidence.py` accepte des preuves
+normalisées par composant, produit exact, entityRef, révision et horodatage.
+Il distingue la politique éditeur explicitement sans LTS de l'inconnu,
+SemVer stable de CalVer/version éditeur (changement majeur explicitement
+attesté pour ces dernières), absence de PR de panne de scan, et conserve
+les avis critiques même sous un verdict rouge. L'agrégation conserve les
+preuves/verdicts des composants. Les bornes initiales sont 15 min pour le
+runtime, 24 h pour upstream/lifecycle/FreshRSS/bots, 1 h pour OpenCVE ;
+4.3–4.6 devront les raccorder aux cadences collecteurs effectivement déclarées.
+Le contrat n'effectue aucun appel ni écriture. Collecteurs et DTO existants
+restent inchangés jusqu'aux tâches suivantes.
+
 ### Projection et coût
 
 - Étendre le DTO OWNER existant de manière additive : verdict Release,
