@@ -45,3 +45,67 @@ Une tâche OpenSpec représente un reste à faire, pas un redéveloppement d'une
   `test_service_version_runtime_bound.py` et `test_runtime_version_drift.py`.
   Réception OWNER de la projection déployée NOT_RUN : accès privé absent de
   cette passe hors ligne ; propriétaire FastAPI, preuve attendue sous 1.2.
+
+## 4. REL-01 — Releases, LTS, FreshRSS, OpenCVE et bots
+
+Extension demandée le 31/12/2026, indépendante de la réception runtime
+historique de H17 ; ne pas recoder le rapport versions existant. Les tâches
+4.2 à 4.7 sont testables hors ligne sur fixtures de contrat ; réception
+des métadonnées et collecteurs réels sous 4.8. Voir la conception REL-01.
+
+- [x] 4.1 Relever les sources de départ dans Git et identifier les écarts
+  (preuve : conception REL-01 au 31/12 ; 20 flux Releases OPML, absence de
+  flux dédiés notamment Keycloak/Grafana/Prometheus/Redis/Garage/NetBox/
+  DefectDojo, OpenCVE logiciel ≠ notifications CVE, métadonnées upstream
+  insuffisantes). Aucune preuve d'abonnement réel.
+- [ ] 4.2 [CODE] Étendre le contrat versionné du comparateur existant :
+  modèle de preuves par composant, politiques LTS/SemVer/CalVer/éditeur,
+  révision, provenance, poids déterministe des quatre couleurs et raisons
+  cumulées. Tests unitaires de toutes les couleurs, EOL, tags flottants,
+  identités ambiguës, multi-images, CVE critique avec/sans patch, erreur +
+  urgence, aucune PR et no-LTS explicite.
+- [ ] 4.3 [CODE] [AFTER:4.2] Consommer les releases upstream déclarées
+  (GitHub ou source éditeur approuvée), comparer le runtime et la cible,
+  gérer préreleases, pagination, erreurs, limite de requêtes et cache
+  mutualisé par repo/politique. Tester slug de déploiement vs upstream,
+  tags atypiques, 403/429, release incompatible et révision divergente.
+- [ ] 4.4 [CODE] [AFTER:4.3] Réutiliser l'adaptateur FreshRSS GReader
+  lecture seule : rapport attendu/OPML/abonnements/collecte/événements
+  Releases, déduplication et couverture par produit et service ; identifier
+  les flux manquants ou désynchronisés. Adapter une preuve structurée
+  OpenCVE reçue de Compose, rapprochement exact produit/version/CVE/fix.
+  Tester flux calme, manquant, mauvais repo, retard, doublon et erreur,
+  OpenCVE logiciel vs véritable avis, CVE non applicable et déjà corrigée.
+- [ ] 4.5 [CODE] [AFTER:4.4] Compléter les preuves Renovate existantes
+  avec Dependabot, contrôle effectif de scan/coverage et PR liée au
+  manifeste et au composant. Tester bot absent/désactivé, scan périmé ou
+  échoué, quota, approbation différée, PR non pertinente, PR existante avec
+  scan échoué, gestionnaire explicitement N/A.
+- [ ] 4.6 [CODE] [AFTER:4.5] Étendre le DTO OWNER
+  `/api/homelab/versions` et les compteurs ; intégrer sources et résultats
+  au cache/transport signé existants, sans accès direct Cloud→LAN. Tests
+  API/ACL, pagination, cache et budget ; pas de fuite ni de succès en
+  absence de preuve.
+- [ ] 4.7 [CODE] [AFTER:4.6] Ajouter Release à la phase Service de
+  `api-health-ui-probe-grid.js` et lier au rapport mutualisé Versions ;
+  ajouter le violet et les libellés accessibles, liens sûrs, explications,
+  compteurs de couverture RSS et détail des erreurs ; tester les priorités,
+  couleurs en clair/sombre, lien absent ou dangereux, rafraîchissement,
+  mobile, expiration, purge OWNER, absence de requête par carte et
+  indépendance des autres sondes.
+- [ ] 4.8 **Compose / RUNTIME_WAIT (LAN/SSH/OWNER)** : transmettre et
+  réceptionner le mapping upstream/LTS/produits OpenCVE/gestionnaires
+  attendu pour chaque composant (générateur V2, pas de modification
+  manuelle du snapshot). Réconcilier `config/freshrss/opml/releases.opml`
+  et `security-alerts.opml`, fournir les vraies notifications OpenCVE
+  sous forme de flux privé si nécessaire, vérifier les abonnements et
+  observations de collecte ; prouver la cadence effective des bots et les
+  budgets. Reçu au SHA côté Compose, catalogRevision identique ; pas
+  d'import ni d'activation implicites.
+- [ ] 4.9 **RUNTIME_WAIT (OWNER)** : relever sur Cloud et TrueNAS la
+  révision et le SHA/image, les composants/versions/URLs et états,
+  la couverture des flux réels (liste exacte des manquants) et les
+  contrôles de bots. Recetter visuellement les quatre états sur données
+  contrôlées, sans déclencher de CVE ni panne réelle ; relever refus
+  anonymes, fraîcheur et rollback. Valider OpenSpec strict, gates L1/L2/L3
+  et consigner CODED/TESTED/DEPLOYED/ACCEPTED séparément.

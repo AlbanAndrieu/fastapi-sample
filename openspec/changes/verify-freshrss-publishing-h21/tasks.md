@@ -20,3 +20,12 @@
 - [ ] 2.2 Enregistrer les reçus datés au SHA et à l'image exacts ; ne pas archiver tant que le déploiement et l'acceptation restent NOT_RUN.
 
 Les changements de code déjà fusionnés n'ont pas à être réimplémentés.
+
+## 3. Dépendance REL-01 — Releases et OpenCVE (31/12/2026)
+
+La couverture des flux Releases et des notifications OpenCVE est suivie
+exclusivement sous [H17/REL-01](../receive-catalog-v2-h17/tasks.md),
+notamment 4.4 et 4.8 (Compose/FastAPI). Ces preuves doivent être calculées
+avant toute classification Langfuse/LiteLLM ; elles ne dépendent pas de la
+publication des articles sur le Site. Ne pas dupliquer le backlog ni
+assimiler le flux des versions du logiciel OpenCVE à un flux d'avis CVE.

@@ -39,7 +39,7 @@ La [roadmap FastAPI](../docs/engineering-roadmap.md) demeure la source de vérit
 
 | Porte ou lot | Changement OpenSpec | Responsable principal |
 | --- | --- | --- |
-| H17/F11 — Catalogue V2 | [receive-catalog-v2-h17](changes/receive-catalog-v2-h17/tasks.md) | FastAPI / Compose / Site |
+| H17/F11 — Catalogue V2 et REL-01 (Release/LTS/FreshRSS/OpenCVE/bots) | [receive-catalog-v2-h17](changes/receive-catalog-v2-h17/tasks.md) | FastAPI / Compose / Site |
 | H05/F03/F09 — Résidus après ACCEPTED | [close-relay-residuals-h05](changes/close-relay-residuals-h05/tasks.md) | FastAPI / Compose |
 | H05/H17 — Relay inverse Cloud → TrueNAS | [add-cloud-external-status-relay](changes/add-cloud-external-status-relay/tasks.md) | FastAPI / Compose |
 | H13/F10 — CTEM, SAST/DAST, crypto | [receive-ctem-crypto-h13](changes/receive-ctem-crypto-h13/tasks.md) | FastAPI / Compose / DefectDojo |
