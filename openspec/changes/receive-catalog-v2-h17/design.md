@@ -48,6 +48,26 @@ Garder les services et contrats existants tant que les reçus sont incomplets. L
   déclarée ; ne pas inventer d'URL GitHub. Si aucune LTS n'est publiée, une
   politique éditeur explicite de dernière branche stable maintenue est
   acceptable. Une politique absente/inconnue n'est pas « sans LTS ».
+- Collecteur 4.3 : la source déclarée par Compose (#923) est
+  `metadata.annotations["albandrieu.com/upstream-release-feed"]` ; elle ne
+  vaut ni association multi-composants ni politique de support. Le branchement
+  4.6 reçoit le mapping par composant vérifié, sa politique cible et sa révision.
+  GitHub : endpoint REST Releases déduit exclusivement du flux `releases.atom`,
+  3 pages de 30, tags publiés non draft/non prerelease, liens repo/tag exacts.
+  Garage et PostgreSQL : deux flux RSS éditeurs autorisés explicitement,
+  respectivement SemVer et politique vendor ; version extraite uniquement du
+  lien canonique, jamais du titre. Le format réel et la couverture de leur
+  historique restent à réceptionner en 4.8. L'absence d'une des deux versions
+  dans un historique tronqué est une erreur, pas une preuve d'absence.
+  Les versions observée et cible doivent toutes deux être publiées ; la
+  sélection de la cible maintenue reste à la politique lifecycle, pas à
+  l'ordre des articles/requêtes. Pas de redirection ni d'URL arbitraire,
+  token GitHub dédié uniquement à `api.github.com`, XML durci (`defusedxml`),
+  corps ≤ 2 Mio. Cache par source/stratégie (6 h positives, 5 min erreurs,
+  256 entrées), lot ≤ 24 requêtes/12 s, plafond GitHub 40/h sans token ou
+  240/h avec token **par processus** ; les quotas globaux multi-process
+  et la mutualisation du rapport signé seront réceptionnés en 4.6/4.8.
+  Un dépassement de budget ou une erreur API ne réutilise pas un succès expiré.
 - FreshRSS : rapprocher la couverture attendue issue du catalogue, le manifeste
   OPML versionné et les abonnements de la catégorie Releases effectivement
   reçus via GReader. Vérifier la dernière collecte réussie par flux et comparer
@@ -71,6 +91,30 @@ Garder les services et contrats existants tant que les reçus sont incomplets. L
   correctif reste une alerte explicite, sans prétendre qu'un patch existe ;
   une nouvelle release non liée à une vulnérabilité critique ne devient pas
   violette. Une fois la version corrigée observée, réévaluer.
+- Collecteur 4.4 : réutiliser le client GReader et son compte dédié : inventaire
+  `subscription/list` (catégorie exacte Releases), puis uniquement les
+  `stream/contents/feed/<id numérique>` de cet inventaire, 16 flux/lot,
+  100 items/flux, délai total 12 s, rotation des flux et priorité aux alertes.
+  Ne jamais contacter les URL des abonnements ni interpréter les titres/HTML.
+  La liste GReader n'expose pas la date du dernier refresh réussi : le reçu
+  producteur versionné `FeedRefreshProof` doit identifier le flux, la révision,
+  l'état, les dates de contrôle/dernière collecte réussie et la rétention
+  effectivement couverte. Fenêtre de corrélation 7 jours, délai de convergence
+  6 h (à vérifier contre la cadence réelle) ; une release reçue se reconnaît
+  à son URL canonique repo/tag (y compris casse GitHub). Une collecte fraîche
+  silencieuse peut être correcte ; absence de reçu, historique upstream
+  GitHub tronqué ou divergence non vérifiable restent rouges. Les flux non
+  échantillonnés ne sont pas déclarés sains : la mutualisation/rotation
+  persistée est à raccorder au rapport 4.6.
+- OpenCVE : `OpenCVEReceipt` doit porter révision, produit, version exécutée,
+  URL du flux d'avis configuré (distinct du logiciel), fraîcheur ≤ 1 h, état,
+  complétude effective et avis structurés (CVE, criticité, applicabilité exacte,
+  correctif vérifié). Un avis applicable est corrélé à son lien OpenCVE dans
+  le flux reçu ; les avis critiques attestés restent visibles sous un rouge
+  en cas de panne RSS/collecte. Aucune évaluation des plages depuis les titres :
+  le digest RSS Compose #923 n'atteste ni l’applicabilité ni la complétude.
+  Son enrichissement producteur et l'authentification du reçu restent 4.8,
+  le transport privé et l’agrégation 4.6 ; aucun endpoint LAN activé ici.
 - Renovate et Dependabot : vérifier leurs derniers scans/updates réellement
   exécutés, frais, réussis et couvrant le manifeste/configuration de la
   dépendance. Préserver la preuve Renovate existante (PR ouverte, patch
@@ -112,6 +156,20 @@ maintenue → vert ; CVE critique fixée par 3.8.2 applicable →
 violet ; flux OpenCVE indisponible ou PRs non vérifiables → rouge. Ces exemples
 ne constituent pas des observations du homelab ni des recommandations de
 version éditeur.
+
+### Contrat de calcul v1 (4.2)
+
+Le module `nabla/api/service_release_evidence.py` accepte des preuves
+normalisées par composant, produit exact, entityRef, révision et horodatage.
+Il distingue la politique éditeur explicitement sans LTS de l'inconnu,
+SemVer stable de CalVer/version éditeur (changement majeur explicitement
+attesté pour ces dernières), absence de PR de panne de scan, et conserve
+les avis critiques même sous un verdict rouge. L'agrégation conserve les
+preuves/verdicts des composants. Les bornes initiales sont 15 min pour le
+runtime, 24 h pour upstream/lifecycle/FreshRSS/bots, 1 h pour OpenCVE ;
+4.3–4.6 devront les raccorder aux cadences collecteurs effectivement déclarées.
+Le contrat n'effectue aucun appel ni écriture. Collecteurs et DTO existants
+restent inchangés jusqu'aux tâches suivantes.
 
 ### Projection et coût
 

@@ -21,6 +21,7 @@ dependencies = [
     "databases>=0.5.3",
     "ddtrace>=3.12.2",
     "deepagents>=0.5.3",
+    "defusedxml>=0.7.1",
     "fastapi-cache2[redis]>=0.0.1",
     "fastapi-cloud-cli>=0.29.2",
     "fastapi-featureflags>=0.4.7",

@@ -58,24 +58,36 @@ des métadonnées et collecteurs réels sous 4.8. Voir la conception REL-01.
   flux dédiés notamment Keycloak/Grafana/Prometheus/Redis/Garage/NetBox/
   DefectDojo, OpenCVE logiciel ≠ notifications CVE, métadonnées upstream
   insuffisantes). Aucune preuve d'abonnement réel.
-- [ ] 4.2 [CODE] Étendre le contrat versionné du comparateur existant :
+- [x] 4.2 [CODE] Étendre le contrat versionné du comparateur existant :
   modèle de preuves par composant, politiques LTS/SemVer/CalVer/éditeur,
   révision, provenance, poids déterministe des quatre couleurs et raisons
   cumulées. Tests unitaires de toutes les couleurs, EOL, tags flottants,
   identités ambiguës, multi-images, CVE critique avec/sans patch, erreur +
   urgence, aucune PR et no-LTS explicite.
-- [ ] 4.3 [CODE] [AFTER:4.2] Consommer les releases upstream déclarées
+  **31/12 CODED/TESTED** : `service_release_evidence.py` v1, 7 tests
+  unitaires avec sous-cas, typage ciblé PASS. Aucun branchement OWNER/UI
+  avant 4.3–4.7 ; provenance et collecteurs réels NOT_RUN.
+- [x] 4.3 [CODE] [AFTER:4.2] Consommer les releases upstream déclarées
   (GitHub ou source éditeur approuvée), comparer le runtime et la cible,
   gérer préreleases, pagination, erreurs, limite de requêtes et cache
   mutualisé par repo/politique. Tester slug de déploiement vs upstream,
   tags atypiques, 403/429, release incompatible et révision divergente.
-- [ ] 4.4 [CODE] [AFTER:4.3] Réutiliser l'adaptateur FreshRSS GReader
+  **01/01 CODED/TESTED** : collecteur privé `service_release_upstream.py`,
+  12 tests sur MockTransport ; 2 flux éditeurs strictement autorisés ; cache et
+  budgets bornés. Formats réels, politiques par composant, couverture et
+  intégration OWNER (4.6/4.8) NOT_RUN ; aucune collecte runtime activée.
+- [x] 4.4 [CODE] [AFTER:4.3] Réutiliser l'adaptateur FreshRSS GReader
   lecture seule : rapport attendu/OPML/abonnements/collecte/événements
   Releases, déduplication et couverture par produit et service ; identifier
   les flux manquants ou désynchronisés. Adapter une preuve structurée
   OpenCVE reçue de Compose, rapprochement exact produit/version/CVE/fix.
   Tester flux calme, manquant, mauvais repo, retard, doublon et erreur,
   OpenCVE logiciel vs véritable avis, CVE non applicable et déjà corrigée.
+  **01/01 CODED/TESTED** : inventaire GReader privé et borné,
+  corrélateur `service_release_rss.py` et contrat de réception des preuves
+  de refresh/retention et d’applicabilité OpenCVE ; 13 tests hors ligne.
+  Compose #923 produit uniquement un digest CVE ; export structuré, transport
+  authentifié et recette des abonnements/collectes réels NOT_RUN (4.6/4.8).
 - [ ] 4.5 [CODE] [AFTER:4.4] Compléter les preuves Renovate existantes
   avec Dependabot, contrôle effectif de scan/coverage et PR liée au
   manifeste et au composant. Tester bot absent/désactivé, scan périmé ou
