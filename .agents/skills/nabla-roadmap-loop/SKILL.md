@@ -1,68 +1,47 @@
 ---
 name: nabla-roadmap-loop
 description: >-
-  Adaptateur fastapi-sample du skill de passe canonique (nabla-openclaw
-  nabla-roadmap-pass) : triage, réservations, portes L1/L2/L3 et rapport propres
-  à ce dépôt. À lire pour toute passe roadmap lancée depuis fastapi-sample.
+  Adaptateur FastAPI du skill canonique nabla-openclaw pour les passes roadmap.
+  Charger uniquement pour une passe autonome sur ce dépôt.
 ---
-# Passe roadmap — adaptateur fastapi-sample
+# Passe roadmap — adaptateur FastAPI
 
-Comportement commun : [nabla-roadmap-pass](https://github.com/AlbanAndrieu/nabla-openclaw/blob/master/workspaces/coder/skills/nabla-roadmap-pass/SKILL.md). `AGENTS.md` reste prioritaire ; ne pas utiliser l'adaptateur Compose (`--repo-root`/`--run-id`).
+Le [skill canonique nabla-roadmap-pass](https://github.com/AlbanAndrieu/nabla-openclaw/blob/master/workspaces/coder/skills/nabla-roadmap-pass/SKILL.md)
+porte le protocole commun (files, sélection, budget, réservations, publication et
+reçus). Ne pas le recopier. `AGENTS.md` porte la politique du dépôt ; le
+[playbook](../../../docs/agent-execution-playbook.md) porte les exceptions et
+les contrôles locaux. Charger seulement les sections utiles.
 
-## Triage
+## Compatibilité locale jusqu'à réception PT-01
 
-Depuis la racine d'un clone propre, sur `origin/master` à jour :
+Depuis la racine du worktree FastAPI :
 
 ```bash
-python3 scripts/agent-pass-triage.py start --lane delivery  # ou maintenance pour CI
-python3 scripts/agent-pass-triage.py check --gate l1   # puis l2, l3
+python3 scripts/agent-pass-triage.py start --lane delivery  # ou maintenance
+python3 scripts/agent-pass-triage.py check --gate l1        # puis l2/l3 selon COMMANDE
 python3 scripts/agent-pass-triage.py report
 ```
 
-- Un `ITEM` par passe, suivre ses `COMMANDE=`. `auto` conserve la priorité CI ; le scheduler doit réserver une passe `delivery` indépendante de `maintenance`. Sur PR Ready : lecture seule, prochaine tâche indépendante si CI verte ou passe de livraison dédiée ; ne pas toucher à la PR en revue. Ne jamais annuler Ready automatiquement. Une tâche OpenSpec
-  `[CODE]` libre (même indentée) est prioritaire. Les recettes H05/H17 et autres
-  `RUNTIME_WAIT`/`[OWNER]` restent NOT_RUN : aucun SSH/LAN, aucune question,
-  aucun ordre d'exécution au propriétaire. Sans tâche libre, `IMPROVEMENT` exige
-  un défaut reproductible ou une mesure ; sinon aucun changement ni PR cosmétique.
-- `start` réserve la tâche qu'il donne (fichier partagé entre clones, 6 h).
-  Avant de modifier une PR : `python3 scripts/agent-pass-triage.py claim --key <n° PR>`
-  (code 3 = réservée ailleurs, la sauter), `release --key …` après publication.
-- Budget 1 440 s par défaut (`--budget-seconds`) ; réserver les 240 dernières secondes aux gates et au rapport, ne pas lancer de nouvelle tâche. `PASS_RECEIPT` sépare maintenance et livraison ; seules la tâche fermée, le diff code/test et L1 exacte comptent comme livrable local, jamais comme réception runtime.
-- Sortie des portes dans un journal de `~/w/fastapi-sample-ops/logs/`, lire
-  seulement la fin ; `gh` toujours avec `--json … --jq`.
+Suivre l'ITEM et les commandes émises, y compris les reprises EN_COURS et les
+réservations `claim --key <n° PR>` / `release --key <n° PR>`. Les tâches OpenSpec
+`[CODE]` libres remplacent les fiches de recette : ni SSH/LAN, ni demande au
+propriétaire ; les réceptions restent NOT_RUN. Ne pas muter une Ready, ni
+déclarer une livraison sur un simple correctif de CI. Les portes et le reçu
+restent sous contrôle du CLI natif ; ne pas lui substituer une réussite supposée.
 
-## Moteur commun (pilote)
-
-Cible : le moteur de nabla-openclaw avec l'extension `fastapi-roadmap-v1`,
-même `--root` et même `--plugin` à chaque appel :
+## Pilote canonique (lecture seule)
 
 ```bash
-pass-triage start --root "$(git rev-parse --show-toplevel)" --plugin fastapi-roadmap-v1
+python3 scripts/agent-pass-triage.py route --lane delivery
 ```
 
-Recette canonique : transmettre les files et lever l'attente globale Ready sans muter les PR. FastAPI n'installe pas OpenClaw. Garder le CLI natif tant que la recette PT-01 (passes réelles, bascule) n'est
-pas reçue : [recette](https://github.com/AlbanAndrieu/nabla-openclaw/blob/master/docs/recettes/pt-01.md).
+Ce transport épingle le SHA OpenClaw et n'active ni modèle ni publication.
+L'extension est `fastapi-roadmap-v1` ; conserver le CLI natif jusqu'à la
+[recette PT-01](https://github.com/AlbanAndrieu/nabla-openclaw/blob/master/docs/recettes/pt-01.md).
+FastAPI ne doit pas installer ou activer OpenClaw.
 
-## Réécrire la branche de la passe
-
-Accord permanent du propriétaire (24/12/2026) : regrouper ou réécrire les
-commits de sa propre branche de PR et la pousser en force ne demande plus de
-confirmation, par exemple pour retirer une valeur factice signalée par
-GitGuardian. Conditions, toutes requises :
-
-- branche de travail de la passe, sans commit d'un autre auteur ; jamais
-  `master` ni la branche d'un autre agent ;
-- `git push --force-with-lease=<branche>:<SHA distant attendu>`, jamais
-  `--force` seul ; en cas de refus, s'arrêter et relire la branche ;
-- même contenu final avant et après un simple regroupement (`git diff` vide) ;
-- un vrai secret n'est pas réglé par la réécriture : le signaler au
-  propriétaire, qui décide de sa rotation.
-
-Dans un test, utiliser un témoin en clair (`private marker 0`), jamais une
-valeur qui ressemble à un secret.
-
-## Limites
-
-Jamais de fusion, de Ready, de déploiement FastAPI Cloud ou TrueNAS, de
-contournement de hook ni d'affichage de secret. `DEPLOYED` et `ACCEPTED`
-restent `NOT_RUN` sans réception connectée.
+Pour une réécriture de sa propre branche autorisée le 24/12/2026, appliquer
+la politique de coordination PR dans AGENTS.md et le playbook : lease au SHA
+distant exact, aucun commit tiers, aucun contournement de gate, aucune fusion.
+Un vrai secret nécessite une rotation décidée par le propriétaire ; un test
+utilise un témoin en clair, jamais une valeur ressemblant à un secret.

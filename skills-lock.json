@@ -5,19 +5,19 @@
       "source": "anthropics/skills",
       "sourceType": "github",
       "skillPath": "skills/frontend-design/SKILL.md",
-      "computedHash": ""
+      "computedHash": "d42fde6fc5e5aa6e008d2c5f36d0aaa51f90b7f4139f9158311eae9e55214f53"
     },
     "langfuse": {
       "source": "langfuse/skills",
       "sourceType": "github",
       "skillPath": "skills/langfuse/SKILL.md",
-      "computedHash": ""
+      "computedHash": "9d54124af96df34dbf61bcb9901e0e7a58135fd90f2c5555c4fe39dd3c181ad2"
     },
     "python-appservice-deploy": {
       "source": "microsoft/azure-skills",
       "sourceType": "github",
       "skillPath": "skills/python-appservice-deploy/SKILL.md",
-      "computedHash": ""
+      "computedHash": "7bcbff01c4954352393aa18bc9482e5c9c7e8483d5637271e216dfe8c6340dae"
     },
     "security-audit": {
       "source": "cloudflare/security-audit-skill",
@@ -36,7 +36,7 @@
       "source": "mattpocock/skills",
       "sourceType": "github",
       "skillPath": "skills/misc/setup-pre-commit/SKILL.md",
-      "computedHash": ""
+      "computedHash": "b98ac0cf6482c731f0393809d18ddbe6a86639de24b411c3a4952c1514749da3"
     },
     "supabase": {
       "source": "supabase/agent-skills",
@@ -48,13 +48,13 @@
       "source": "supabase/agent-skills",
       "sourceType": "github",
       "skillPath": "skills/supabase-postgres-best-practices/SKILL.md",
-      "computedHash": ""
+      "computedHash": "fc2269430ea86adf5e5e4e5b949d162361512a4845275d1a0c67568460db8f56"
     },
     "web-design-guidelines": {
       "source": "vercel-labs/agent-skills",
       "sourceType": "github",
       "skillPath": "skills/web-design-guidelines/SKILL.md",
-      "computedHash": ""
+      "computedHash": "b262a326cfe778f1b9377bd25a2cbdb2964254701b809e13c40e010d8c71873c"
     }
   }
 }
