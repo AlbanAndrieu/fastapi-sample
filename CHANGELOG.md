@@ -1,3 +1,10 @@
+# [1.105.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.104.0...1.105.0) (2027-01-01)
+
+
+### Features
+
+* **release:** model deterministic per-component release evidence ([#680](https://github.com/AlbanAndrieu/fastapi-sample/issues/680)) ([96578e9](https://github.com/AlbanAndrieu/fastapi-sample/commit/96578e9bed625e171f7b8595bee620cdda9d98e7))
+
 # [1.104.0](https://github.com/AlbanAndrieu/fastapi-sample/compare/1.103.0...1.104.0) (2026-12-30)
 
 
