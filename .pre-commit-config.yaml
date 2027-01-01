@@ -532,7 +532,7 @@ repos:
         priority: 100
         groups: [security]
   - repo: https://github.com/betterleaks/betterleaks
-    rev: v1.9.0
+    rev: v1.10.1
     hooks:
       - id: betterleaks
         name: "🔒 security · Detect hardcoded secrets"
