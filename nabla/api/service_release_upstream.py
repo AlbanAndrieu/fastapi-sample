@@ -14,6 +14,7 @@ import xml.etree.ElementTree as ET
 from collections import OrderedDict, deque
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
 from typing import Any
 from urllib.parse import quote, unquote, urlsplit
 
@@ -60,6 +61,7 @@ class ReleaseSource:
 class PublishedRelease:
     tag: str
     url: str
+    published_at: datetime | None = None
 
 
 @dataclass(frozen=True)
@@ -84,6 +86,7 @@ class UpstreamCheck:
     observed_url: str | None = None
     target_url: str | None = None
     history_complete: bool = False
+    publications: tuple[PublishedRelease, ...] = ()
 
 
 def declared_feed(entity: dict[str, Any], *, entity_ref: str) -> str | None:
@@ -158,8 +161,35 @@ def _github_page(body: bytes, source: ReleaseSource, strategy: str) -> tuple[lis
         url = _release_url(item.get("html_url"), tag, host="github.com", repo=source.repository, fold_repo=True)
         if url is None:
             raise ValueError("release_identity_mismatch")
-        releases.append(PublishedRelease(tag, url))
+        releases.append(PublishedRelease(tag, url, stamp))
     return releases, len(payload)
+
+
+def _rss_date(value: str) -> datetime | None:
+    try:
+        stamp = parsedate_to_datetime(value)
+    except (ValueError, TypeError, OverflowError):
+        return None
+    return stamp if stamp.tzinfo is not None else None
+
+
+def canonical_release(source: ReleaseSource, url: str, strategy: str) -> PublishedRelease | None:
+    """Extract only publisher/repository and exact tag from an official release URL."""
+    if source.kind == "postgresql" and strategy == "vendor":
+        match = _PG_RELEASE.fullmatch(url)
+        doc = _PG_DOC_RELEASE.fullmatch(url)
+        if match:
+            return PublishedRelease(match[1], url)
+        if doc and doc[1] == doc[2].split("-")[0]:
+            tag = doc[2].replace("-", ".")
+            return PublishedRelease(tag, f"https://www.postgresql.org/docs/release/{tag}/")
+        return None
+    if source.kind == "github" or (source.kind == "garage" and strategy == "semver"):
+        tag = unquote(url.rsplit("/", 1)[-1])
+        host = "github.com" if source.kind == "github" else "git.deuxfleurs.fr"
+        if _version_key(tag, strategy) and (link := _release_url(url, tag, host=host, repo=source.repository, fold_repo=source.kind == "github")):
+            return PublishedRelease(tag, link)
+    return None
 
 
 def _publisher_feed(body: bytes, source: ReleaseSource, strategy: str) -> tuple[PublishedRelease, ...]:
@@ -175,19 +205,9 @@ def _publisher_feed(body: bytes, source: ReleaseSource, strategy: str) -> tuple[
         raise ValueError("publisher_feed_limit")
     releases = []
     for item in items:
-        url = item.findtext("link", "")
-        if source.kind == "postgresql":
-            match = _PG_RELEASE.fullmatch(url)
-            doc = _PG_DOC_RELEASE.fullmatch(url)
-            if strategy == "vendor" and match:
-                releases.append(PublishedRelease(match[1], url))
-            elif strategy == "vendor" and doc and doc[1] == doc[2].split("-")[0]:
-                tag = doc[2].replace("-", ".")
-                releases.append(PublishedRelease(tag, f"https://www.postgresql.org/docs/release/{tag}/"))
-        elif source.kind == "garage" and strategy == "semver":
-            tag = unquote(url.rsplit("/", 1)[-1])
-            if _version_key(tag, strategy) and (link := _release_url(url, tag, host="git.deuxfleurs.fr", repo=source.repository, fold_repo=False)):
-                releases.append(PublishedRelease(tag, link))
+        release = canonical_release(source, item.findtext("link", ""), strategy)
+        if release:
+            releases.append(PublishedRelease(release.tag, release.url, _rss_date(item.findtext("pubDate", ""))))
     return tuple(releases)
 
 
@@ -334,4 +354,4 @@ def _project(row: ComponentRelease, source: ReleaseSource | None, snapshot: Upst
         "error" if error else "ok",
         error or "observed_and_target_published",
     )
-    return UpstreamCheck(evidence, observed_url, target_url, snapshot.complete)
+    return UpstreamCheck(evidence, observed_url, target_url, snapshot.complete, snapshot.releases)

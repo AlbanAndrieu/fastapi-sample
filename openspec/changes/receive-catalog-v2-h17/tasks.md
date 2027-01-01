@@ -76,13 +76,18 @@ des métadonnées et collecteurs réels sous 4.8. Voir la conception REL-01.
   12 tests sur MockTransport ; 2 flux éditeurs strictement autorisés ; cache et
   budgets bornés. Formats réels, politiques par composant, couverture et
   intégration OWNER (4.6/4.8) NOT_RUN ; aucune collecte runtime activée.
-- [ ] 4.4 [CODE] [AFTER:4.3] Réutiliser l'adaptateur FreshRSS GReader
+- [x] 4.4 [CODE] [AFTER:4.3] Réutiliser l'adaptateur FreshRSS GReader
   lecture seule : rapport attendu/OPML/abonnements/collecte/événements
   Releases, déduplication et couverture par produit et service ; identifier
   les flux manquants ou désynchronisés. Adapter une preuve structurée
   OpenCVE reçue de Compose, rapprochement exact produit/version/CVE/fix.
   Tester flux calme, manquant, mauvais repo, retard, doublon et erreur,
   OpenCVE logiciel vs véritable avis, CVE non applicable et déjà corrigée.
+  **01/01 CODED/TESTED** : inventaire GReader privé et borné,
+  corrélateur `service_release_rss.py` et contrat de réception des preuves
+  de refresh/retention et d’applicabilité OpenCVE ; 13 tests hors ligne.
+  Compose #923 produit uniquement un digest CVE ; export structuré, transport
+  authentifié et recette des abonnements/collectes réels NOT_RUN (4.6/4.8).
 - [ ] 4.5 [CODE] [AFTER:4.4] Compléter les preuves Renovate existantes
   avec Dependabot, contrôle effectif de scan/coverage et PR liée au
   manifeste et au composant. Tester bot absent/désactivé, scan périmé ou

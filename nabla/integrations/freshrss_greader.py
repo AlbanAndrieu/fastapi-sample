@@ -6,11 +6,14 @@ only approved public subscriptions; this client never calls write endpoints.
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import ipaddress
 import json
 import os
 import re
+from dataclasses import dataclass
+from datetime import datetime, timezone
 from html import unescape
 from html.parser import HTMLParser
 from urllib.parse import urlsplit
@@ -23,6 +26,9 @@ LAN_G_READER_ROOT = "http://172.17.0.24:30108/api/greader.php/reader/api/0/"
 _ALLOWED_ROOTS = frozenset({G_READER_ROOT, LAN_G_READER_ROOT})
 MAX_RESPONSE_BYTES = 1_500_000
 MAX_ARTICLES = 20
+MAX_RELEASE_STREAMS = 16
+_RELEASE_STREAM = re.compile(r"stream/contents/feed/[0-9]{1,20}\?output=json&n=100")
+_RELEASE_FEED = re.compile(r"https://github\.com/[A-Za-z0-9-]+/[A-Za-z0-9_.-]+/releases\.atom")
 
 
 class FreshRSSUnavailable(RuntimeError):
@@ -115,7 +121,7 @@ async def _read_document(client: httpx.AsyncClient, path: str, headers: dict[str
     if path not in (
         "subscription/list?output=json",
         "stream/contents/reading-list?output=json&n=100",
-    ):
+    ) and not _RELEASE_STREAM.fullmatch(path):
         raise ValueError("GReader read operation not allowlisted")
     try:
         async with client.stream(
@@ -221,21 +227,9 @@ async def recent_public_articles(
     rotation: int = 0,
 ) -> list[dict[str, str]]:
     """Return sanitized metadata: public HTTPS article link only, no feed credentials or raw HTML."""
-    if not auth.strip() or "\n" in auth or "\r" in auth:
-        raise FreshRSSUnavailable("Dedicated GReader auth not configured")
-    if bool(cf_access_id) != bool(cf_access_secret):
-        raise FreshRSSUnavailable("Cloudflare service credential pair incomplete")
     if type(limit) is not int or not 1 <= limit <= MAX_ARTICLES:
         raise ValueError("Invalid article limit")
-    headers = {
-        "Authorization": "GoogleLogin auth=" + auth,
-        "Accept": "application/json",
-        "User-Agent": "nabla-fastapi-rss-relevance/1",
-    }
-    # Access credentials only travel to the Access-protected HTTPS root, never to the plain-HTTP LAN one.
-    if cf_access_id and greader_root() == G_READER_ROOT:
-        headers["CF-Access-Client-Id"] = cf_access_id
-        headers["CF-Access-Client-Secret"] = cf_access_secret
+    headers = _reader_headers(auth, cf_access_id, cf_access_secret)
     subscription_data = await _read_document(client, "subscription/list?output=json", headers)
     approved = _approved_subscription_ids(subscription_data.get("subscriptions"))
     articles_data = await _read_document(
@@ -244,3 +238,159 @@ async def recent_public_articles(
         headers,
     )
     return _project_recent_public_articles(articles_data.get("items"), approved, limit, rotation)
+
+
+def _reader_headers(auth: str, cf_access_id: str, cf_access_secret: str) -> dict[str, str]:
+    if not auth.strip() or "\n" in auth or "\r" in auth:
+        raise FreshRSSUnavailable("Dedicated GReader auth not configured")
+    if bool(cf_access_id) != bool(cf_access_secret):
+        raise FreshRSSUnavailable("Cloudflare service credential pair incomplete")
+    headers = {
+        "Authorization": "GoogleLogin auth=" + auth,
+        "Accept": "application/json",
+        "User-Agent": "nabla-fastapi-rss-relevance/1",
+    }
+    # Access credentials never travel to the plain-HTTP LAN root.
+    if cf_access_id and greader_root() == G_READER_ROOT:
+        headers["CF-Access-Client-Id"] = cf_access_id
+        headers["CF-Access-Client-Secret"] = cf_access_secret
+    return headers
+
+
+@dataclass(frozen=True)
+class ReleaseSubscription:
+    feed: str
+    stream_id: str
+    categories: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class ReleaseStream:
+    stream_id: str
+    links: tuple[str, ...] = ()
+    complete: bool = False
+    error: str = ""
+
+
+@dataclass(frozen=True)
+class ReleaseInventory:
+    observed_at: datetime
+    subscriptions: tuple[ReleaseSubscription, ...] = ()
+    streams: tuple[ReleaseStream, ...] = ()
+    error: str = ""
+
+
+def feed_key(url: str) -> str:
+    """Canonical identity for GitHub only; never fold publisher/private paths."""
+    return url.lower() if _RELEASE_FEED.fullmatch(url) else url
+
+
+def _release_subscriptions(payload: dict, expected: dict[str, frozenset[str]]) -> tuple[ReleaseSubscription, ...]:
+    entries = payload.get("subscriptions")
+    if not isinstance(entries, list) or len(entries) > 2000:
+        raise FreshRSSUnavailable("Invalid subscription inventory")
+    rows = []
+    for item in entries:
+        if not isinstance(item, dict):
+            continue
+        url, stream_id = item.get("url"), item.get("id")
+        if not isinstance(url, str) or feed_key(url) not in expected:
+            continue
+        if not isinstance(stream_id, str) or not re.fullmatch(r"feed/[0-9]{1,20}", stream_id):
+            raise FreshRSSUnavailable("Invalid release stream identity")
+        categories = item.get("categories")
+        if not isinstance(categories, list) or len(categories) > 20:
+            raise FreshRSSUnavailable("Invalid release categories")
+        labels = tuple(sorted({c["label"] for c in categories if isinstance(c, dict) and isinstance(c.get("label"), str)}))
+        rows.append(ReleaseSubscription(feed_key(url), stream_id, labels))
+    # A stream ID cannot attest two different subscriptions.
+    if len({row.stream_id for row in rows}) != len(rows):
+        raise FreshRSSUnavailable("Duplicate release stream identity")
+    return tuple(rows)
+
+
+def _release_stream(payload: dict, stream_id: str) -> ReleaseStream:
+    items = payload.get("items")
+    if not isinstance(items, list) or len(items) > 100:
+        return ReleaseStream(stream_id, error="invalid_stream")
+    links: set[str] = set()
+    for item in items:
+        origin = item.get("origin") if isinstance(item, dict) else None
+        if not isinstance(origin, dict) or origin.get("streamId") != stream_id:
+            return ReleaseStream(stream_id, error="stream_identity_mismatch")
+        for key in ("canonical", "alternate"):
+            candidates = item.get(key)
+            if isinstance(candidates, list):
+                for candidate in candidates[:16]:
+                    url = candidate.get("href") if isinstance(candidate, dict) else None
+                    if isinstance(url, str) and _public_https_source(url):
+                        links.add(url)
+    continuation = payload.get("continuation")
+    if continuation is not None and not isinstance(continuation, str):
+        return ReleaseStream(stream_id, error="invalid_stream_continuation")
+    return ReleaseStream(stream_id, tuple(sorted(links)), complete=not continuation and len(items) < 100)
+
+
+def _selected_streams(rows: tuple[ReleaseSubscription, ...], expected: dict[str, frozenset[str]], rotation: int) -> tuple[str, ...]:
+    counts: dict[str, int] = {}
+    for row in rows:
+        counts[row.feed] = counts.get(row.feed, 0) + 1
+    # Prefer alert streams; rotate the independent release streams.
+    alerts: list[str] = []
+    releases: list[str] = []
+    for row in rows:
+        categories = expected[row.feed]
+        if counts[row.feed] != 1 or not categories.intersection(row.categories):
+            continue
+        (releases if categories == frozenset({"Releases"}) else alerts).append(row.stream_id)
+    ordered = sorted(releases)
+    slots = max(0, MAX_RELEASE_STREAMS - len(alerts))
+    offset = rotation * slots % len(ordered) if ordered else 0
+    return tuple((sorted(alerts) + ordered[offset:] + ordered[:offset])[:MAX_RELEASE_STREAMS])
+
+
+async def _read_release_stream(client: httpx.AsyncClient, stream_id: str, headers: dict[str, str], deadline: float) -> ReleaseStream:
+    remaining = deadline - asyncio.get_running_loop().time()
+    if remaining <= 0:
+        return ReleaseStream(stream_id, error="stream_budget_exhausted")
+    try:
+        async with asyncio.timeout(remaining):
+            payload = await _read_document(client, "stream/contents/" + stream_id + "?output=json&n=100", headers)
+            return _release_stream(payload, stream_id)
+    except (FreshRSSUnavailable, TimeoutError):
+        return ReleaseStream(stream_id, error="stream_unavailable")
+
+
+async def release_inventory(
+    client: httpx.AsyncClient,
+    *,
+    auth: str,
+    expected: dict[str, frozenset[str]],
+    cf_access_id: str = "",
+    cf_access_secret: str = "",
+    rotation: int = 0,
+) -> ReleaseInventory:
+    """Private, read-only inventory of explicitly mapped release and alert feeds.
+
+    Never fetch an article or a subscription URL directly. GReader does not
+    expose the last successful refresh per subscription; consumers must obtain
+    that evidence separately. A bounded stream is not a full RSS history.
+    """
+    now = datetime.now(timezone.utc)
+    if type(rotation) is not int or not 0 <= rotation < 1000 or len(expected) > 2000:
+        return ReleaseInventory(now, error="invalid_inventory_scope")
+    scope = {feed_key(url): categories for url, categories in expected.items()}
+    if len(scope) != len(expected):
+        return ReleaseInventory(now, error="ambiguous_inventory_scope")
+    try:
+        headers = _reader_headers(auth, cf_access_id, cf_access_secret)
+        deadline = asyncio.get_running_loop().time() + 12
+        async with asyncio.timeout(12):
+            payload = await _read_document(client, "subscription/list?output=json", headers)
+            subscriptions = _release_subscriptions(payload, scope)
+    except (FreshRSSUnavailable, TimeoutError):
+        return ReleaseInventory(now, error="inventory_unavailable")
+    streams = []
+    for stream_id in _selected_streams(subscriptions, scope, rotation):
+        streams.append(await _read_release_stream(client, stream_id, headers, deadline))
+    return ReleaseInventory(now, subscriptions, tuple(streams))

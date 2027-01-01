@@ -115,7 +115,7 @@ class UpstreamContract(unittest.IsolatedAsyncioTestCase):
                     release("2.2.0-rc.1"),
                     release("product-2.2.0"),
                 ],
-            )
+            ),
         )
         (result,) = await self.check(collector, request())
         self.assertEqual(result.evidence.reason, "published_version_missing")

@@ -91,6 +91,30 @@ Garder les services et contrats existants tant que les reçus sont incomplets. L
   correctif reste une alerte explicite, sans prétendre qu'un patch existe ;
   une nouvelle release non liée à une vulnérabilité critique ne devient pas
   violette. Une fois la version corrigée observée, réévaluer.
+- Collecteur 4.4 : réutiliser le client GReader et son compte dédié : inventaire
+  `subscription/list` (catégorie exacte Releases), puis uniquement les
+  `stream/contents/feed/<id numérique>` de cet inventaire, 16 flux/lot,
+  100 items/flux, délai total 12 s, rotation des flux et priorité aux alertes.
+  Ne jamais contacter les URL des abonnements ni interpréter les titres/HTML.
+  La liste GReader n'expose pas la date du dernier refresh réussi : le reçu
+  producteur versionné `FeedRefreshProof` doit identifier le flux, la révision,
+  l'état, les dates de contrôle/dernière collecte réussie et la rétention
+  effectivement couverte. Fenêtre de corrélation 7 jours, délai de convergence
+  6 h (à vérifier contre la cadence réelle) ; une release reçue se reconnaît
+  à son URL canonique repo/tag (y compris casse GitHub). Une collecte fraîche
+  silencieuse peut être correcte ; absence de reçu, historique upstream
+  GitHub tronqué ou divergence non vérifiable restent rouges. Les flux non
+  échantillonnés ne sont pas déclarés sains : la mutualisation/rotation
+  persistée est à raccorder au rapport 4.6.
+- OpenCVE : `OpenCVEReceipt` doit porter révision, produit, version exécutée,
+  URL du flux d'avis configuré (distinct du logiciel), fraîcheur ≤ 1 h, état,
+  complétude effective et avis structurés (CVE, criticité, applicabilité exacte,
+  correctif vérifié). Un avis applicable est corrélé à son lien OpenCVE dans
+  le flux reçu ; les avis critiques attestés restent visibles sous un rouge
+  en cas de panne RSS/collecte. Aucune évaluation des plages depuis les titres :
+  le digest RSS Compose #923 n'atteste ni l’applicabilité ni la complétude.
+  Son enrichissement producteur et l'authentification du reçu restent 4.8,
+  le transport privé et l’agrégation 4.6 ; aucun endpoint LAN activé ici.
 - Renovate et Dependabot : vérifier leurs derniers scans/updates réellement
   exécutés, frais, réussis et couvrant le manifeste/configuration de la
   dépendance. Préserver la preuve Renovate existante (PR ouverte, patch
