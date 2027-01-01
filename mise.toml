@@ -11,7 +11,7 @@ ruby = "3.4.13"
 kube-score = "1.20.0"
 ruff = "0.17.7"
 just = "latest"
-betterleaks = "1.9.0"
+betterleaks = "v1.10.1"
 shellcheck = "0.11.0"
 awscli = { version = "latest", symlink_bins = "true" }
 k9s = "latest"

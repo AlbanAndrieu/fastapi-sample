@@ -103,7 +103,7 @@ replacement for the canonical quality gate.
 
 ## Secret detection
 
-[Betterleaks](https://github.com/betterleaks/betterleaks) v1.9.0 replaces
+[Betterleaks](https://github.com/betterleaks/betterleaks) v1.10.1 replaces
 Gitleaks in the pre-commit hooks. The `just secrets` recipe scans the local
 working tree, and `just secrets-staged` scans staged Git additions. Run
 `mise install betterleaks` for the pinned `betterleaks` CLI, or `brew bundle`
