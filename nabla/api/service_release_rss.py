@@ -7,7 +7,6 @@ structured applicability/fix assessment. Neither fact is inferred from titles.
 
 from __future__ import annotations
 
-import xml.etree.ElementTree as ET
 from collections import Counter
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -85,7 +84,7 @@ def release_manifest(content: bytes, *, catalog_revision: str) -> ReleaseManifes
         raise ValueError("invalid_release_manifest")
     try:
         root = SafeET.fromstring(content, forbid_dtd=True, forbid_entities=True, forbid_external=True)
-    except (ET.ParseError, DefusedXmlException, ValueError) as exc:
+    except (SafeET.ParseError, DefusedXmlException, ValueError) as exc:
         raise ValueError("invalid_release_manifest") from exc
     if root.tag != "opml" or root.findtext("head/title") != "Releases":
         raise ValueError("invalid_release_manifest")

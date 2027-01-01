@@ -10,7 +10,6 @@ import asyncio
 import json
 import re
 import time
-import xml.etree.ElementTree as ET
 from collections import OrderedDict, deque
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -291,7 +290,7 @@ class UpstreamCollector:
             snapshot = UpstreamSnapshot(datetime.now(timezone.utc), error=str(exc))
         except (httpx.HTTPError, TimeoutError):
             snapshot = UpstreamSnapshot(datetime.now(timezone.utc), error="upstream_unreachable")
-        except (ValueError, ET.ParseError, DefusedXmlException, RecursionError):
+        except (ValueError, SafeET.ParseError, DefusedXmlException, RecursionError):
             snapshot = UpstreamSnapshot(datetime.now(timezone.utc), error="invalid_upstream_payload")
         if snapshot.error not in {"batch_budget_exhausted", "github_rate_budget_exhausted"}:
             self._cache[key] = (time.monotonic() + (_ERROR_TTL if snapshot.error else _CACHE_TTL), snapshot)
