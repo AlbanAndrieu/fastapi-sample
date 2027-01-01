@@ -65,6 +65,7 @@ def test_agents_policy_exposes_deterministic_small_model_protocol() -> None:
     assert "scripts/quality-gate.sh --publish" not in policy
     assert "no-GitHub-Actions/no-credit mode" in policy
 
+
 def test_skill_inventory_has_no_empty_lock_hashes_or_obsolete_active_aliases() -> None:
     skills = ROOT / ".agents" / "skills"
     assert not (skills / "local-first-head-validation").exists()
