@@ -58,23 +58,6 @@ function enterPublicDirectory({ allowAdvancedLink = false } = {}) {
     heading.parentElement?.appendChild(link);
   }
 
-  // Make the operator entry discoverable without loading advanced observers.
-  if (
-    allowAdvancedLink &&
-    !operatorMode &&
-    heading &&
-    !document.getElementById("owner-access-link")
-  ) {
-    const target = new URL(window.location.href);
-    target.searchParams.set("operator", "1");
-    const link = document.createElement("a");
-    link.id = "owner-access-link";
-    link.href = target.href;
-    link.textContent = "Owner access";
-    link.className = "health-full-dashboard-link";
-    heading.parentElement?.appendChild(link);
-  }
-
   // This bounded public endpoint does not require an owner session.
   // Its failure must leave a usable page with a visible error message.
   void installPublicServiceOverview({ ownerAuthenticated: false }).catch(() => {
@@ -182,7 +165,7 @@ if (safeMode || !richMode) {
     void ownerSessionReady.then((authenticated) => {
       if (!authenticated) {
         showUnavailable(
-          "Owner locked. Unlock diagnostics to load the detailed dashboard; public services remain available.",
+          "Owner locked. Unlock diagnostics from the profile menu to load the detailed dashboard; public services remain available.",
         );
         return;
       }
@@ -197,7 +180,7 @@ if (safeMode || !richMode) {
         if (readable) startRichDashboard();
         else
           showUnavailable(
-            "Detailed diagnostics locked. Open Owner access and unlock with your diagnostics key; public services remain available.",
+            "Detailed diagnostics locked. Sign in from the profile menu; public services remain available.",
           );
       })
       .catch(() =>

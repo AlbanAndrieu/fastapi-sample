@@ -3,6 +3,7 @@
 from pathlib import Path
 
 from nabla.api.topology_ui import render_topology_page
+from nabla.api.ui import render_api_root_page
 from nabla.api.ui_assets import asset_url
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -135,9 +136,9 @@ def test_topology_route_is_registered_without_changing_api_page() -> None:
     api_page = (ROOT / "nabla" / "api" / "ui.py").read_text(encoding="utf-8")
 
     assert 'app.get("/api/topology"' in routes
-    assert "_register_topology_dashboard(app)" in routes
+    assert "_register_topology_dashboard(app, database=database)" in routes
     assert "render_topology_page(" in routes
-    assert 'href="/api/topology">Topology</a>' in api_page
+    assert 'href="/api/topology">Topology</a>' in render_api_root_page(title_suffix=None, app_version="test")
     assert "cytoscape" not in api_page.lower()
 
 

@@ -1,3 +1,4 @@
+import { reportOwnerSessionStatus } from "./api-owner-session.js";
 import {
   clearPublicObservation,
   publicObservationAge,
@@ -60,6 +61,7 @@ const NS = "http://www.w3.org/2000/svg";
 let active = false;
 let refreshRequested = false;
 let ownerSessionActive = false;
+let ownerGeneration = 0;
 let warmupAttempts = 0;
 let warmupTimer = null;
 const WARMUP_DELAYS_MS = INITIAL_CADENCE.warmupDelaysMs;
@@ -1111,6 +1113,7 @@ function renderPrometheusHistory(history) {
 }
 
 async function updatePrometheusHistory({ force = false } = {}) {
+  const generation = ownerGeneration;
   if (
     !force &&
     HISTORY_DATA &&
@@ -1129,7 +1132,8 @@ async function updatePrometheusHistory({ force = false } = {}) {
       "/api/home/metrics/history?window=" + requestedWindow,
       11500,
     );
-    if (requestedWindow !== HISTORY_WINDOW) return;
+    if (generation !== ownerGeneration || requestedWindow !== HISTORY_WINDOW)
+      return;
     const history = projectPrometheusHistory(payload);
     HISTORY_READ_AT = Date.now();
     HISTORY_DATA = history;
@@ -1143,7 +1147,8 @@ async function updatePrometheusHistory({ force = false } = {}) {
     }
     renderPrometheusHistory(history);
   } catch {
-    if (requestedWindow !== HISTORY_WINDOW) return;
+    if (generation !== ownerGeneration || requestedWindow !== HISTORY_WINDOW)
+      return;
     HISTORY_DATA = null;
     HISTORY_READ_AT = Date.now();
     clearHistoryEvidence();
@@ -1175,6 +1180,7 @@ async function refresh() {
   if (active || document.hidden || !ROOT) return;
   clearWarmupRetry();
   active = true;
+  const generation = ownerGeneration;
   let retryWarmup = false;
   const button = element("home-refresh");
   if (button) button.disabled = true;
@@ -1268,6 +1274,10 @@ async function refresh() {
       );
     }
     const sessionResult = await sessionRequest;
+    if (generation !== ownerGeneration) return;
+    reportOwnerSessionStatus(
+      sessionResult.status === "fulfilled" ? sessionResult.value : null,
+    );
     if (sessionResult.status === "rejected") retryWarmup = true;
 
     const owner =
@@ -1281,6 +1291,7 @@ async function refresh() {
       clearPrivate({ purge: true });
     } else {
       const renderBoard = (board) => {
+        if (generation !== ownerGeneration) return;
         if (board?.state === "fresh") {
           privateBoard(board);
         } else {
@@ -1305,18 +1316,27 @@ async function refresh() {
           renderBoard(null),
         ),
         fetchJSON("/api/topology-telemetry", 6000).then(
-          privateResources,
-          clearResourceEvidence,
+          (data) => {
+            if (generation === ownerGeneration) privateResources(data);
+          },
+          () => {
+            if (generation === ownerGeneration) clearResourceEvidence();
+          },
         ),
-        fetchJSON("/api/home/appliance/pulse", 10000).then(privatePulse, () =>
-          privatePulse(null),
+        fetchJSON("/api/home/appliance/pulse", 10000).then(
+          (data) => {
+            if (generation === ownerGeneration) privatePulse(data);
+          },
+          () => {
+            if (generation === ownerGeneration) privatePulse(null);
+          },
         ),
       ]);
       const failedRender = results.find(
         (result) => result.status === "rejected",
       );
       if (failedRender) throw failedRender.reason;
-      await updatePrometheusHistory();
+      if (generation === ownerGeneration) await updatePrometheusHistory();
     }
   } catch {
     if (!paintSessionDirectory()) clearPublic();
@@ -1350,6 +1370,15 @@ async function refresh() {
 }
 
 if (ROOT) {
+  document.addEventListener("owner-session-changed", (event) => {
+    if (event.detail?.authenticated === true || !ownerSessionActive) return;
+    ownerGeneration += 1;
+    ownerSessionActive = false;
+    element("home-locked").hidden = false;
+    element("home-operator-detail").hidden = true;
+    clearPrivate({ purge: true });
+    put("home-observed", "Mode public · détails réservés au propriétaire");
+  });
   // Paint a historical PUBLIC snapshot immediately when available, otherwise
   // show session-only names/UNKNOWN. Never persist OWNER probes or credentials.
   paintSessionDirectory();

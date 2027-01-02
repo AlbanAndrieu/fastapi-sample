@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from html import escape
 
+from nabla.api.navigation import NavigationAuth, render_shared_navigation
 from nabla.api.ui_assets import asset_url
 
 _PUBLIC_API_URL = "https://fastapi-sample.fastapicloud.dev/api"
@@ -17,6 +18,8 @@ def render_api_root_page(
     app_version: str,
     runtime_mode: str | None = None,
     is_fastapi_cloud: bool = False,
+    database_enabled: bool = False,
+    navigation_auth: NavigationAuth | None = None,
 ) -> str:
     """Build the API landing page while CSS and behavior live in static assets."""
     title = escape(title_suffix or "fastapi-sample")
@@ -125,20 +128,11 @@ def render_api_root_page(
         <meta name="twitter:image" content="{_OPEN_GRAPH_IMAGE_URL}">
         <link rel="icon" type="image/x-icon" href="/favicon.ico">
         <link rel="stylesheet" href="{asset_url("api.css")}">
+        <link rel="stylesheet" href="{asset_url("shared-navigation.css")}">
+        <script type="module" src="{asset_url("shared-navigation.js")}"></script>
     </head>
     <body>
-        <header>
-            <nav>
-                <a href="/" class="logo">FastAPI Sample · {title}</a>
-                <div class="nav-links">
-                    <a href="/docs">API Docs</a>
-                    <a href="/api/data">API</a>
-                    <a href="#health-board">Health</a>
-                    <a href="/api/topology">Topology</a>
-                    <a href="/api?operator=1">Owner access</a>
-                </div>
-            </nav>
-        </header>
+        {render_shared_navigation("api", database_enabled=database_enabled, auth=navigation_auth)}
         <main>
             <div class="hero">
                 <div class="status-badge {badge_class}">
@@ -179,19 +173,6 @@ def render_api_root_page(
                     <button type="button" class="health-refresh">Refresh</button>
                     <button type="button" class="health-cache-reset">Purge cache</button>
                 </p>
-                <div class="health-board-meta" id="owner-session-panel" hidden role="group" aria-label="Owner diagnostics access">
-                    <span id="owner-session-state" role="status">Operator mode requires authentication.</span>
-                    <button type="button" id="owner-session-login">Unlock diagnostics</button>
-                    <a id="owner-session-keycloak" href="/api/ui/session/keycloak/login">Sign in with Keycloak</a>
-                    <a id="owner-session-keycloak-switch" href="/api/ui/session/keycloak/login?switch=1">Use another account</a>
-                    <button type="button" id="owner-session-logout" hidden>End owner session</button>
-                    <form id="owner-session-form" hidden autocomplete="off">
-                        <label for="owner-session-key">Diagnostics access key (not stored)</label>
-                        <input id="owner-session-key" type="password" autocomplete="off" spellcheck="false">
-                        <button type="submit">Unlock for 20 minutes</button>
-                        <button type="button" id="owner-session-cancel">Cancel</button>
-                    </form>
-                </div>
                 <div class="health-summary health-summary--neutral" id="health-summary">
                     <span class="health-led health-led--gray" id="health-summary-led" aria-hidden="true"></span>
                     <span id="health-summary-text">Loading read-only service directory…</span>

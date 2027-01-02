@@ -19,6 +19,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, RedirectResponse, Response
 from pydantic import SecretStr
 
+from nabla.api.navigation import NavigationAuth
 from nabla.api.runtime_environment import homelab_runtime_detected
 from nabla.cloudflare_ops_access import OwnerConfigError, OwnerKeysUnavailable, OwnerUnauthorized, verify_owner_token
 from nabla.config_settings import get_settings
@@ -161,6 +162,17 @@ def _end_session_url(request: Request) -> str | None:
     issuer, _clients, _subjects = keycloak_owner_settings()
     query = urlencode({"client_id": BROWSER_CLIENT_ID, "post_logout_redirect_uri": f"https://{host}/api"})
     return f"{issuer}/protocol/openid-connect/logout?{query}"
+
+
+def navigation_auth(request: Request, settings: object) -> NavigationAuth:
+    """Presentation hints only. Every authentication route still checks its own guards."""
+    permitted = bool(_secret(settings)) and owner_source_permitted(request.scope, settings)
+    keycloak = permitted and keycloak_owner_enabled() and _redirect_uri(request) is not None
+    return NavigationAuth(
+        keycloak_available=keycloak,
+        fallback_available=permitted,
+        end_session_url=(_end_session_url(request) or "") if keycloak else "",
+    )
 
 
 def owner_ui_authenticated(request: Request, settings: object) -> bool:

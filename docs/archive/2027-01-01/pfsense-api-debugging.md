@@ -2,10 +2,9 @@
 name: pfsense-api-debugging
 description: >-
   Diagnose pfSense networking, HAProxy, firewall/NAT, Snort, pfBlockerNG,
-  Unbound/Kea, pflow/IPFIX and REST API v2 safely, with copy/paste-safe
-  pfSense csh/tcsh shell conventions.
+  Unbound/Kea, pflow/IPFIX and REST API v2 safely, with copy/paste-safe pfSense
+  csh/tcsh shell conventions.
 ---
-
 # pfSense API and network debugging
 
 ## Cross-chat portability and trigger

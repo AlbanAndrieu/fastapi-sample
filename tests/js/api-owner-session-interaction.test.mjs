@@ -27,6 +27,8 @@ function makeOwnerSession({
   postCode = null,
   authenticated = false,
   logoutBody = {},
+  logoutStatus = 200,
+  endSession = "",
   search = "",
 } = {}) {
   const calls = [];
@@ -54,6 +56,7 @@ function makeOwnerSession({
     }
     return elements.get(id);
   };
+  element("owner-session-logout").dataset.endSession = endSession;
   const context = {
     CustomEvent,
     URLSearchParams,
@@ -80,7 +83,11 @@ function makeOwnerSession({
     fetch: async (path, options) => {
       calls.push({ path, method: options?.method || "GET" });
       if (path === "/api/ui/session/logout") {
-        return { ok: true, status: 200, json: async () => logoutBody };
+        return {
+          ok: logoutStatus === 200,
+          status: logoutStatus,
+          json: async () => logoutBody,
+        };
       }
       if (path === "/api/ui/session" && options?.method === "POST") {
         return {
@@ -100,7 +107,7 @@ function makeOwnerSession({
   const compiled =
     "(() => { " +
     ownerSource +
-    "\nreturn { installOwnerSessionControls, ownerSessionAvailable }; })()";
+    "\nreturn { installOwnerSessionControls, ownerSessionAvailable, reportOwnerSessionStatus }; })()";
   const api = runInNewContext(compiled, context, { timeout: 1000 });
   return { api, element, events, calls };
 }
@@ -211,14 +218,19 @@ for (const { status, code, expected } of [
   );
 }
 
-test("H16: logout ends the Keycloak session, only through an https URL", async () => {
+test("H16: logout accepts only the configured Keycloak end-session URL", async () => {
   const endSession =
     "https://keycloak.fixture.test/realms/nabla/protocol/openid-connect/logout?client_id=fastapi-sample";
   for (const [body, expected] of [
     [{ end_session: endSession }, `assign:${endSession}`],
     [{ end_session: "javascript:alert(1)" }, "reload"],
+    [{ end_session: "https://unrelated.fixture.test/logout" }, "reload"],
   ]) {
-    const f = makeOwnerSession({ authenticated: true, logoutBody: body });
+    const f = makeOwnerSession({
+      authenticated: true,
+      logoutBody: body,
+      endSession,
+    });
     f.api.installOwnerSessionControls(() => {});
     await new Promise((resolve) => setImmediate(resolve));
     await flush();
@@ -234,4 +246,51 @@ test("H16: a refused sign-in offers another account", async () => {
   await flush();
   assert.match(f.element("owner-session-state").textContent, /another account/);
   assert.equal(f.element("owner-session-keycloak-switch").hidden, false);
+});
+
+test("homepage profile consumes the existing session result without another GET", async () => {
+  const f = makeOwnerSession();
+  f.api.installOwnerSessionControls(() => {}, { externalStatus: true });
+  await flush();
+  assert.equal(f.calls.length, 0);
+  f.api.reportOwnerSessionStatus({
+    authenticated: false,
+    readOnlyDiagnostics: true,
+  });
+  assert.equal(f.element("owner-profile-label").textContent, "Sign in");
+  assert.equal(f.element("owner-session-diagnostics").hidden, true);
+  f.api.reportOwnerSessionStatus({ authenticated: true });
+  assert.equal(f.element("owner-profile-label").textContent, "Profile");
+  assert.equal(f.element("owner-session-diagnostics").hidden, false);
+  assert.equal(f.element("owner-session-keycloak").hidden, true);
+  assert.equal(f.element("owner-session-keycloak-switch").hidden, false);
+  f.api.reportOwnerSessionStatus(null);
+  assert.equal(f.element("owner-profile-label").textContent, "Sign in");
+  assert.equal(f.element("owner-session-diagnostics").hidden, true);
+  assert.equal(f.calls.length, 0);
+});
+
+test("logout failure does not claim that the session ended", async () => {
+  const f = makeOwnerSession({ authenticated: true, logoutStatus: 403 });
+  f.api.installOwnerSessionControls(() => {});
+  await flush();
+  await f.element("owner-session-logout").fire("click");
+  assert.match(
+    f.element("owner-session-state").textContent,
+    /not be confirmed/,
+  );
+  assert.equal(f.element("owner-profile-label").textContent, "Profile");
+  assert.ok(!f.events.includes("reload"));
+});
+
+test("unavailable fallback cannot be exposed by anonymous read-only state", () => {
+  const f = makeOwnerSession();
+  f.element("owner-session-login").dataset.available = "false";
+  f.element("owner-session-keycloak").dataset.available = "false";
+  f.element("owner-session-keycloak-switch").dataset.available = "false";
+  f.api.installOwnerSessionControls(() => {}, { externalStatus: true });
+  f.api.reportOwnerSessionStatus({ readOnlyDiagnostics: true });
+  assert.equal(f.element("owner-session-login").hidden, true);
+  assert.equal(f.element("owner-session-keycloak").hidden, true);
+  assert.equal(f.element("owner-session-keycloak-switch").hidden, true);
 });

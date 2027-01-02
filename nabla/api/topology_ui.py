@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from html import escape
 
+from nabla.api.navigation import NavigationAuth, render_shared_navigation
 from nabla.api.ui_assets import asset_url
 
 _CYTOSCAPE_VERSION = "3.33.1"
@@ -11,7 +12,7 @@ _CYTOSCAPE_URL = f"https://cdnjs.cloudflare.com/ajax/libs/cytoscape/{_CYTOSCAPE_
 _CYTOSCAPE_INTEGRITY = "sha512-kHAY8XzRfLVMcLuowdk91552RD+Nb2/1uHamfHMdLejNqlZnbEJLl1wYnsNnqIFCEZ++WaOcOlfokC6p9JWrLw=="
 
 
-def render_topology_page(*, title_suffix: str | None, app_version: str) -> str:
+def render_topology_page(*, title_suffix: str | None, app_version: str, database_enabled: bool = False, navigation_auth: NavigationAuth | None = None) -> str:
     """Render a standalone Cytoscape.js topology screen without changing GET /api."""
     title = escape(title_suffix or "fastapi-sample")
     version = escape(app_version)
@@ -25,6 +26,8 @@ def render_topology_page(*, title_suffix: str | None, app_version: str) -> str:
     <link rel="icon" type="image/x-icon" href="/favicon.ico">
     <link rel="stylesheet" href="{asset_url("api-base.css")}">
     <link rel="stylesheet" href="{asset_url("api-topology.css")}">
+    <link rel="stylesheet" href="{asset_url("shared-navigation.css")}">
+    <script type="module" src="{asset_url("shared-navigation.js")}"></script>
     <script defer src="{_CYTOSCAPE_URL}"
         integrity="{_CYTOSCAPE_INTEGRITY}"
         crossorigin="anonymous" referrerpolicy="no-referrer"></script>
@@ -33,16 +36,7 @@ def render_topology_page(*, title_suffix: str | None, app_version: str) -> str:
     <script type="module" src="{asset_url("api-topology-operator.js")}"></script>
 </head>
 <body>
-    <header>
-        <nav>
-            <a href="/api/topology" class="logo">FastAPI Sample · Topology</a>
-            <div class="nav-links">
-                <a href="/api">Health</a>
-                <a href="/api/public-topology">Public topology JSON</a>
-                <a href="/docs">API Docs</a>
-            </div>
-        </nav>
-    </header>
+    {render_shared_navigation("topology", database_enabled=database_enabled, auth=navigation_auth)}
     <main class="topology-page">
         <section class="topology-heading" aria-labelledby="topology-title">
             <div>

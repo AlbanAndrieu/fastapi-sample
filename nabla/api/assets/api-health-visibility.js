@@ -41,13 +41,7 @@ export function enterPublicFirstDirectory(params) {
   }
 }
 
-export function applyAccessVisibility({
-  operatorMode,
-  authenticated,
-  readable,
-}) {
-  const panel = document.getElementById("owner-session-panel");
-  if (panel) panel.hidden = !operatorMode;
+export function applyAccessVisibility({ authenticated, readable }) {
   for (const id of PRIVATE_SECTION_IDS) {
     const element = document.getElementById(id);
     if (element) element.hidden = !readable;

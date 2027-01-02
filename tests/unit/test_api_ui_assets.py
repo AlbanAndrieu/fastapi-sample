@@ -359,7 +359,7 @@ def test_sickz_summary_cannot_be_green_when_policy_enrichment_is_missing() -> No
 
 
 def test_owner_ui_session_assets_and_locked_dashboard_state() -> None:
-    page = (_ASSET_DIR.parent / "ui.py").read_text(encoding="utf-8")
+    page = (_ASSET_DIR.parent / "navigation.py").read_text(encoding="utf-8")
     owner_asset = (_ASSET_DIR / "api-owner-session.js").read_text(encoding="utf-8")
     board = (_ASSET_DIR / "api-health-board.js").read_text(encoding="utf-8")
     core = (_ASSET_DIR / "api-health-core.js").read_text(encoding="utf-8")
@@ -425,7 +425,8 @@ def test_public_landing_never_prompts_anonymous_visitors_for_owner_signin() -> N
     catalog = (_ASSET_DIR / "api-public-services.js").read_text(encoding="utf-8")
     html = TestClient(_create_test_api_app()).get("/api").text
 
-    assert 'id="owner-session-panel" hidden' in html
+    assert 'id="shared-profile" class="shared-disclosure shared-profile"' in html
+    assert 'id="owner-session-panel"' in html
     assert 'id="owner-readonly-detail" hidden' in html
     assert 'id="truenas-platform" hidden' in html
     assert 'id="runtime-topology"' in html
@@ -434,7 +435,7 @@ def test_public_landing_never_prompts_anonymous_visitors_for_owner_signin() -> N
     assert 'const operatorMode = params.get("operator") === "1";' in bootstrap
     assert 'params.get("ui_full") === "1" || operatorMode' in bootstrap
     assert "visibility.applyAccessVisibility({ operatorMode, authenticated, readable });" in bootstrap
-    assert "if (panel) panel.hidden = !operatorMode;" in visibility
+    assert "panel.hidden = !operatorMode" not in visibility
     # #370: private sections follow diagnostics readability, not OWNER sign-in.
     assert "element.hidden = !readable;" in visibility
     assert "if (!authenticated) {" in visibility

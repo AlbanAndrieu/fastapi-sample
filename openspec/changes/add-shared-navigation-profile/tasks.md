@@ -17,6 +17,16 @@
 - [ ] 1.4 [CODE] Valider `openspec validate add-shared-navigation-profile --strict`
   avec CLI épinglé, puis gates natives au SHA exact.
 
+### Preuves de la passe du 2027-01-02
+
+- CODED : navigation unique dans les trois gabarits ; liens natifs, focus et
+  Échap ; profil commun avec lecture de session bornée, sans nouveau polling.
+- TESTED (local, snapshot du HEAD) : tests Node ciblés et contrats de rendu
+  Python ; formatage/lint ciblés. Voir la PR #684 pour les résultats exacts.
+- NOT_RUN : `just ui-quick`, validation stricte CLI et recette Chromium
+  (binaire absent). Les cases restent ouvertes jusqu'à validation complète
+  des gates et des critères ci-dessus.
+
 ## 2. Réception
 
 - [ ] 2.1 **RUNTIME_WAIT (OWNER)** Après déploiement autorisé Cloud/TrueNAS,
