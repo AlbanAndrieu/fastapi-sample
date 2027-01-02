@@ -59,9 +59,12 @@ test("rotating and failed observations keep card identities and last verdict; ne
   );
   assert.deepEqual(Object.keys(changed.checks), ["gatus"]);
 });
-test("explicit external hosting does not require Cloudflare but observed drift still warns", () => {
+test("explicit external hosting requires contractual review but observed drift still warns", () => {
   const site = { external: true, external_hosted: true };
-  assert.equal(exposurePolicyPresentation(site).state, "expected");
+  const expectedReview = exposurePolicyPresentation(site);
+  assert.equal(expectedReview.state, "unknown");
+  assert.equal(expectedReview.label, "Provider risk");
+  assert.match(expectedReview.detail, /SLA, RPO\/RTO, GDPR/);
   assert.equal(
     exposurePolicyPresentation({ ...site, cloudflare_tunnel_observed: true })
       .state,
