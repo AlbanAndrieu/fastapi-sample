@@ -47,7 +47,8 @@ async def test_vercel_429_bypass_remains_separate(monkeypatch, site, hostname, v
 
 
 @pytest.mark.asyncio
-async def test_vercel_bypass_never_follows_cross_origin_redirect(monkeypatch):
+@pytest.mark.parametrize("redirect_method", ["HEAD", "GET"])
+async def test_vercel_bypass_never_follows_cross_origin_redirect(monkeypatch, redirect_method):
     service = CatalogRoute(
         entity_ref="component:default/site-alban",
         service_id="site-alban",
@@ -63,11 +64,17 @@ async def test_vercel_bypass_never_follows_cross_origin_redirect(monkeypatch):
 
     def respond(request):
         calls.append(request)
-        return httpx.Response(302, headers={"location": "https://other.example/"}) if "x-vercel-protection-bypass" in request.headers else httpx.Response(429)
+        if "x-vercel-protection-bypass" not in request.headers:
+            return httpx.Response(429)
+        if redirect_method == "GET" and request.method == "HEAD":
+            return httpx.Response(405)
+        return httpx.Response(302, headers={"location": "https://other.example/"})
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(respond), follow_redirects=True) as client:
         result = await runner.probe_public_service(client, asyncio.Semaphore(2), service, http_probe=runner.probe_http_endpoint, edge_probe=AsyncMock())
-    assert len(calls) == 2
+    assert len(calls) == (3 if redirect_method == "GET" else 2)
+    assert all(call.url.host == "www.albanandrieu.com" for call in calls)
+    assert calls[-1].method == redirect_method
     assert result["vercel_bypass_state"] == "unverified"
     assert result["state"] == "fail"
 

@@ -132,6 +132,9 @@ async def probe_http_endpoint(
     headers = {"User-Agent": "nabla-homelab-health/1.0"}
     if automation_secret is not None:
         headers["x-vercel-protection-bypass"] = automation_secret
+    # Preserve the client's anonymous redirect policy; authenticated requests
+    # must never follow a redirect, for either HEAD or the GET fallback.
+    follow_redirects = automation_secret is None and client.follow_redirects
     mark_probe_phase("waiting_on_semaphore")
     try:
         async with semaphore:
@@ -173,7 +176,7 @@ async def probe_http_endpoint(
                 response = await client.head(
                     url,
                     headers=headers,
-                    **({"follow_redirects": False} if automation_secret is not None else {}),
+                    follow_redirects=follow_redirects,
                 )
                 should_get = response.status_code in {405, 501} or (200 <= response.status_code <= 299 and is_textual_response(response))
                 if should_get:
@@ -185,7 +188,7 @@ async def probe_http_endpoint(
                             "Range": f"bytes=0-{_MAX_APPLICATION_BODY_BYTES - 1}",
                             "Accept": "text/html,text/plain,application/json,*/*;q=0.1",
                         },
-                        **({"follow_redirects": False} if automation_secret is not None else {}),
+                        follow_redirects=follow_redirects,
                     )
             finally:
                 http_request_ms = elapsed_ms(http_started)
