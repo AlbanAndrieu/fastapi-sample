@@ -75,14 +75,14 @@ REPORT_JS = r"""
         publicRows: document.querySelectorAll("#public-services-list .public-service-card").length,
         detailedRows: document.querySelectorAll("#health-checks .health-row").length,
         ownerPanelVisible: (() => {
-            const panel = document.getElementById("owner-session-panel");
-            return Boolean(panel && !panel.hidden && getComputedStyle(panel).display !== "none");
+            const trigger = document.querySelector("#shared-profile > summary");
+            return Boolean(trigger && trigger.getClientRects().length);
         })(),
         ownerUnlockVisible: (() => {
-            const panel = document.getElementById("owner-session-panel");
-            const button = document.getElementById("owner-session-login");
-            return Boolean(panel && button && !panel.hidden && !button.hidden &&
-                getComputedStyle(panel).display !== "none" && getComputedStyle(button).display !== "none");
+            const trigger = document.querySelector("#shared-profile > summary");
+            const actions = document.querySelectorAll("#owner-session-login, #owner-session-keycloak");
+            return Boolean(trigger && trigger.getClientRects().length &&
+                Array.from(actions).some(action => !action.hidden));
         })(),
         richAssetLoaded: performance.getEntriesByType("resource").some(entry =>
             /^\/api\/assets\/(r-[0-9a-f]+\/)?api-health\.js$/.test(new URL(entry.name).pathname)),

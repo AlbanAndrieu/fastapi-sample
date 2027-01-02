@@ -16,8 +16,9 @@ def test_session_bootstrap_is_bounded_and_fails_closed_to_public():
     assert "withRequestDeadline(async (signal)" in session
     assert "SESSION_DEADLINE_MS = 4500" in session
     assert 'fetch("/api/ui/session"' in session
-    assert "authenticated: false" in session
-    assert "readOnly: false" in session
+    assert "authenticated: status?.authenticated === true" in session
+    assert "readOnly: status?.readOnlyDiagnostics === true" in session
+    assert "normalizeStatus(null)" in session
     assert "await installPublicServiceOverview();" in bootstrap
 
 

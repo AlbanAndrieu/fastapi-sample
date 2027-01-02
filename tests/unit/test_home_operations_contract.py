@@ -32,7 +32,8 @@ def test_sensor_demo_and_heavy_charts_remain_off_the_main_page() -> None:
     root = (ROOT / "templates/index.html").read_text(encoding="utf-8")
     demo = (ROOT / "templates/sensor_demo.html").read_text(encoding="utf-8")
     assert "home-operator-detail" in root
-    assert 'href="/api"' in root
+    assert "{{ shared_navigation | safe }}" in root
+    assert 'href="/api?operator=1"' not in root
     assert "Pressure" not in root
     assert "Humidity" not in root
     assert "tempChart" in demo

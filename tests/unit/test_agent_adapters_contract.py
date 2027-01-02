@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -62,3 +64,16 @@ def test_agents_policy_exposes_deterministic_small_model_protocol() -> None:
     assert "scripts/agent-publish.sh" in policy
     assert "scripts/quality-gate.sh --publish" not in policy
     assert "no-GitHub-Actions/no-credit mode" in policy
+
+
+def test_skill_inventory_has_no_empty_lock_hashes_or_obsolete_active_aliases() -> None:
+    skills = ROOT / ".agents" / "skills"
+    assert not (skills / "local-first-head-validation").exists()
+    assert not (skills / "pfsense-api-debugging").exists()
+    assert (skills / "local-first-github-head" / "SKILL.md").is_file()
+    assert (ROOT / "docs/archive/2027-01-01/pfsense-api-debugging.md").is_file()
+    lock = json.loads((ROOT / "skills-lock.json").read_text(encoding="utf-8"))
+    assert lock["version"] == 2
+    for name, entry in lock["skills"].items():
+        assert (skills / name / "SKILL.md").is_file()
+        assert re.fullmatch(r"[a-f0-9]{64}", entry["computedHash"]), name

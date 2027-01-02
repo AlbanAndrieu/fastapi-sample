@@ -54,7 +54,7 @@ Snort/pfBlockerNG/Unbound budgets and supported recovery procedures, consult
 - `docs/pfsense-php-fpm-hardening.md`;
 - `docs/pfsense-flow-observability-memory.md`;
 - `docs/pfsense-diagnose-recover.md`;
-- `.agents/skills/pfsense-api-debugging/SKILL.md`.
+- [pfSense operational contract in Compose](https://github.com/AlbanAndrieu/nabla-compose/blob/master/.agents/skills/pfsense-api-debugging/SKILL.md) (retired from the homelab; historical use only).
 
 Do not increase FastAPI probe rate, concurrency or endpoint depth based only on
 this repository. Revalidate the appliance constraints in `nabla-compose`

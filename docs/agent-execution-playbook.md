@@ -112,6 +112,9 @@ observation provenance, gates and rollback. No auto-merge.
 
 ## Conditional skills
 
+- Exact GitHub HEAD: [local-first-github-head](../.agents/skills/local-first-github-head/SKILL.md) (single canonical name).
+- Scheduled roadmap passes: [OpenClaw canonical skill](https://github.com/AlbanAndrieu/nabla-openclaw/blob/master/workspaces/coder/skills/nabla-roadmap-pass/SKILL.md) plus [FastAPI adapter](../.agents/skills/nabla-roadmap-loop/SKILL.md).
+
 - [Local-first quality](../.agents/skills/local-first-quality/SKILL.md)
 - [Runtime endpoints and cutovers](../.agents/skills/homelab-runtime-status/references/runtime-inspection.md)
 - [Service catalog DTO contract](../.agents/skills/homelab-service-contract/SKILL.md)

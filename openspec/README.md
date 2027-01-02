@@ -49,6 +49,7 @@ La [roadmap FastAPI](../docs/engineering-roadmap.md) demeure la source de vérit
 | H04 — Isolation Deception | [prove-deception-isolation-h04](changes/prove-deception-isolation-h04/tasks.md) ; [projection privée](changes/add-deception-evidence-projection/tasks.md) | Compose ; FastAPI reçus |
 | H19 → H18 — HAOS / IoT | [verify-haos-iot-h19-h18](changes/verify-haos-iot-h19-h18/tasks.md) | Compose/HAOS |
 | F01/F06, F02/F08, H14/F07 — UI/mesures | [verify-ui-runtime-observability-p1](changes/verify-ui-runtime-observability-p1/tasks.md) | FastAPI / Compose |
+| UI-NAV-01 — Navigation burger et profil (F01/F06/H16) | [add-shared-navigation-profile](changes/add-shared-navigation-profile/tasks.md) | FastAPI |
 | H21/F16 — FreshRSS/LLM | [verify-freshrss-publishing-h21](changes/verify-freshrss-publishing-h21/tasks.md) | Compose / FastAPI |
 | CB-01/05/07 — Nabla CyberBench (P0/P1/P2) | [add-cyberbench](changes/add-cyberbench/tasks.md) | FastAPI ; Compose/Workstation/Site/OpenClaw consommateurs |
 | AISEC-01/02/03 — Benchmark | [evaluate-model-security-aisec](changes/evaluate-model-security-aisec/tasks.md) ; [canaris MCP existants](changes/add-mcp-deception-controls/tasks.md) | FastAPI / Compose |

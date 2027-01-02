@@ -34,8 +34,8 @@ to a moving branch name after the HEAD has been resolved.
 5. Run the narrowest meaningful tests first, then expand toward the repository
     quality gate as local tooling/dependencies permit.
 6. If a formatter or deterministic fixer modifies files, apply only that
-    deterministic patch, publish with `[skip ci]` when CI credits must be
-    preserved, resolve the new SHA, and repeat the loop.
+    deterministic patch, publish without global CI skip directives, resolve
+    the new SHA, and repeat the loop. Required checks remain mandatory.
 7. Before the next roadmap improvement, re-read the checks for the current HEAD.
 
 ## Archive-first materialization

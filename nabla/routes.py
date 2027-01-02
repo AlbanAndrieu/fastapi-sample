@@ -22,8 +22,10 @@ from nabla.api.public_status_relay import register_routes as register_public_sta
 from nabla.api.rss_publication import register_routes as register_rss_publication_routes
 from nabla.api.approvals.read_model import register_approval_read_routes
 from nabla.api.crowdsec_decisions import register_crowdsec_decision_routes
+from nabla.api.navigation import render_shared_navigation
 from nabla.api.owner_ui_session import (
     cloudflare_ui_owner,
+    navigation_auth,
     owner_ui_authenticated,
     register_owner_ui_session_routes,
 )
@@ -49,7 +51,7 @@ def _move_root_mounts_last(app: FastAPI) -> None:
         app.routes.append(route)
 
 
-def _register_topology_dashboard(app: FastAPI) -> None:
+def _register_topology_dashboard(app: FastAPI, *, database: bool = False) -> None:
     """Register the standalone declared-topology visualization screen."""
 
     @app.get("/api/topology", response_class=HTMLResponse, include_in_schema=False)
@@ -58,6 +60,8 @@ def _register_topology_dashboard(app: FastAPI) -> None:
             render_topology_page(
                 title_suffix=os.getenv("TITLE_SUFFIX"),
                 app_version=html.escape(str(request.app.version)),
+                database_enabled=database,
+                navigation_auth=navigation_auth(request, get_settings()),
             ),
             headers={
                 "Cache-Control": "no-store, max-age=0",
@@ -175,7 +179,11 @@ def _register_operations_dashboard(app: FastAPI, *, database: bool) -> None:
         return templates.TemplateResponse(
             request,
             "index.html",
-            {"database_enabled": database, "runtime_mode": runtime_mode(request.url.hostname)},
+            {
+                "database_enabled": database,
+                "runtime_mode": runtime_mode(request.url.hostname),
+                "shared_navigation": render_shared_navigation("home", database_enabled=database, auth=navigation_auth(request, get_settings())),
+            },
             headers={
                 "Cache-Control": "private, no-store, max-age=0",
                 "Pragma": "no-cache",
@@ -241,6 +249,8 @@ def register_routes(app: FastAPI, *, database: bool = True) -> None:
                 title_suffix=os.getenv("TITLE_SUFFIX"),
                 app_version=html.escape(str(request.app.version)),
                 runtime_mode=runtime_mode(request.url.hostname),
+                database_enabled=database,
+                navigation_auth=navigation_auth(request, get_settings()),
             ),
             headers={
                 "Cache-Control": "no-store, max-age=0",
@@ -254,7 +264,7 @@ def register_routes(app: FastAPI, *, database: bool = True) -> None:
             },
         )
 
-    _register_topology_dashboard(app)
+    _register_topology_dashboard(app, database=database)
     _register_operations_history(app)
     _register_runtime_resource_observer(app)
     _register_appliance_pulse(app)

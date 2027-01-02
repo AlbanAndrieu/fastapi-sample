@@ -1,6 +1,8 @@
 # pfSense security observer contract
 
-FastAPI uses the pfSense REST API as a **read-only control-plane source**. This
+pfSense is retired from the active homelab. This document preserves the historical
+observer contract and does not authorize reactivation or live probing.
+FastAPI used the pfSense REST API as a **read-only control-plane source**. This
 complements runtime reachability probes:
 
 - `/sickz` answers what is reachable from the current runtime/vantage point;
@@ -24,8 +26,8 @@ Canonical cross-repository references:
 - `docs/pfsense-flow-observability-memory.md` — Netgate 1100 memory budget,
   Snort/pfBlockerNG/Unbound constraints and observability offload;
 - `docs/pfsense-diagnose-recover.md` — bounded diagnostic/recovery sequence;
-- `.agents/skills/pfsense-api-debugging/SKILL.md` — current portable pfSense
-  operational contract.
+- [Archived FastAPI skill](archive/2027-01-01/pfsense-api-debugging.md) — historical only;
+  [Compose owns the portable contract](https://github.com/AlbanAndrieu/nabla-compose/blob/master/.agents/skills/pfsense-api-debugging/SKILL.md).
 
 The currently documented appliance is a Netgate 1100 with roughly 1 GiB RAM
 and no swap. Historical evidence includes PHP-FPM workers around 48–65 MiB RSS,

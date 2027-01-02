@@ -153,7 +153,7 @@ test("operator-only view shows OWNER sign-in before advanced code is imported", 
   assert.ok(entry.includes("if (!authenticated) {"));
   assert.ok(entry.includes("startRichDashboard();"));
   assert.ok(entry.includes('const richMode = params.get("ui_full") === "1"'));
-  assert.ok(entry.includes('link.textContent = "Owner access"'));
+  assert.ok(!entry.includes('link.textContent = "Owner access"'));
   assert.ok(entry.includes('link.textContent = "Open detailed diagnostics"'));
   assert.ok(
     entry.includes(
@@ -183,7 +183,13 @@ test("OWNER controller does not install duplicate handlers", () => {
 });
 
 test("OWNER access is discoverable without frontend bootstrapping", () => {
-  assert.match(page, /href="\/api\?operator=1">Owner access<\/a>/);
+  const navigation = readFileSync(
+    new URL("../../nabla/api/navigation.py", import.meta.url),
+    "utf8",
+  );
+  assert.ok(page.includes('render_shared_navigation("api"'));
+  assert.ok(navigation.includes('id="shared-profile"'));
+  assert.ok(navigation.includes('href="/api/ui/session/keycloak/login"'));
   assert.ok(
     entry.includes('const operatorMode = params.get("operator") === "1"'),
   );
@@ -195,9 +201,7 @@ test("OWNER session is refreshed on return without storing a diagnostics key", (
   assert.ok(
     ownerSession.includes('window.addEventListener("online", refreshStatus)'),
   );
-  assert.ok(
-    ownerSession.includes('window.addEventListener("pageshow", refreshStatus)'),
-  );
+  assert.ok(ownerSession.includes('window.addEventListener("pageshow"'));
   assert.ok(
     ownerSession.includes('document.addEventListener("visibilitychange"'),
   );
@@ -208,11 +212,10 @@ test("OWNER session is refreshed on return without storing a diagnostics key", (
 });
 
 test("owner status explicitly distinguishes read-only and OWNER authorization", () => {
-  // Insensible au retour à la ligne imposé par Biome.
-  assert.match(
-    ownerSession,
-    /Promise\.all\(\[\s*ownerSessionAvailable\(\),\s*diagnosticsReadAvailable\(\),?\s*\]\)/,
+  assert.ok(
+    ownerSession.includes("return status.authenticated || status.readOnly"),
   );
+  assert.ok(ownerSession.includes("reportOwnerSessionStatus(status)"));
   assert.ok(
     ownerSession.includes("Owner locked. Read-only diagnostics permitted"),
   );
@@ -221,9 +224,7 @@ test("owner status explicitly distinguishes read-only and OWNER authorization", 
       "Owner session active (renewed while this page refreshes; 20 min idle closes it)",
     ),
   );
-  assert.ok(
-    ownerSession.includes("if (check === sessionCheck && form.hidden)"),
-  );
+  assert.ok(ownerSession.includes("if (form.hidden || authenticated)"));
 });
 
 test("full dashboard never races OWNER sign-in or silently bypasses read access", () => {

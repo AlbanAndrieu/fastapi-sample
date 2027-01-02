@@ -12,9 +12,12 @@
     />
     <title>FastAPI Sample · Operations Overview</title>
     <link rel="stylesheet" href="{{ asset_url('home-operations.css') }}" />
+    <link rel="stylesheet" href="{{ asset_url('shared-navigation.css') }}" />
+    <script type="module" src="{{ asset_url('shared-navigation.js') }}"></script>
     <script type="module" src="{{ asset_url('home-operations.js') }}"></script>
   </head>
   <body>
+    {{ shared_navigation | safe }}
     <main id="home-operations" class="op-root" lang="fr" data-runtime-mode="{{ runtime_mode }}">
       <header class="op-head">
         <div class="op-heading">
@@ -25,9 +28,6 @@
           </p>
         </div>
         <div class="op-actions">
-          <a class="op-link" href="/api">Catalogue de services</a>
-          <a class="op-link" href="/api/topology">Topologie</a>
-          {% if database_enabled %}<a class="op-link op-link-subtle" href="/demo/sensors">Démo historique</a>{% endif %}
           <button class="op-button" type="button" id="home-refresh">Actualiser</button>
         </div>
       </header>
@@ -106,7 +106,7 @@
               automatique aux données du LAN.
             </p>
           </div>
-          <a href="/api?operator=1" class="op-link">Accès propriétaire / API</a>
+          <p>Connectez-vous depuis le profil en haut à droite.</p>
         </div>
         <div id="home-operator-detail" hidden>
           <div class="op-stat-grid op-stat-grid-3">

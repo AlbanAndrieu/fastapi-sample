@@ -1,6 +1,6 @@
 # Roadmap active — FastAPI Sample
 
-> Réconciliation au **2026-12-31** · Source de vérité des tâches FastAPI à réceptionner.
+> Réconciliation au **2027-01-01** · Source de vérité des tâches FastAPI à réceptionner.
 > Ordre validé le 13/12 : **H17 → H05 → H13 → H10 → H16 → H04 → H19 → H18**.
 > Préflight H05 accepté le 18/12 ; catalogue V2 accepté par le propriétaire le 23/12. Priorité aux reçus résiduels H17/H05, puis H13 ; conserver l'ordre du [portefeuille Compose](https://github.com/AlbanAndrieu/nabla-compose/blob/master/docs/roadmap-portfolio.md).
 
@@ -48,6 +48,7 @@ PT-01 (#660) : CLI natif, files distinctes, prochain item indépendant après PR
 | **AUD-01 · instantané d'audit TrueNAS** | FastAPI : `GET /api/audit/snapshot` CODED/TESTED (LAN seul, 404 tunnel/Cloud, `build_revision`). Compose : collecteur/cron 09:20, montage RO CODED/TESTED. Reçu 200 `stale: false` sur image attestée NOT_RUN. |
 | **RUN-01 · Gatus/TrueNAS** | Compose : `appId` Gatus stable. FastAPI : API OWNER 1.73.1 reçue le 17/12 (immich arrêté, 9 notRunning, 13 unmapped, 4 Unknown/Deploying). UI OWNER et image récente NOT_RUN ; arrêt volontaire ≠ panne. |
 | **F01/F06 · expérience UI** | **FastAPI** : recette anonyme 24/24 sur Cloud 1.95.0 (24/12 11:05 UTC, assets déployés), reprise réseau et expiration corrigées. Restent TrueNAS, veille d'un vrai téléphone, Firefox/Safari et UI OWNER. [Tâches](../openspec/changes/verify-ui-runtime-observability-p1/tasks.md). |
+| **UI-NAV-01 · navigation/profil** | Burger/profil Keycloak : CODED, tests ciblés OK ; runtime NOT_RUN (F01/F06/H16). [tâches](../openspec/changes/add-shared-navigation-profile/tasks.md). |
 | **F02/F08 + H14/F07 · performance** | Cache assets Cloud 1.94.x : retour API 884 → 156 ms (1 mesure), 26/26 assets repris. #656 : fallback catalogue 7,9 → 2,9 ms CPU hors ligne. #658 : Gatus, job/scheduled testés. Restent Redis, CPU/RAM/ZFS, Prometheus et TrueNAS ; aucun probe Cloud→LAN. [Tâches](../openspec/changes/verify-ui-runtime-observability-p1/tasks.md). |
 | **AISEC-01/02/03** | **FastAPI/Compose** ; pilote existant et suite historique conservés, canari borné (#582) et adaptateur MCP (#650) lié à une identité Keycloak de rôle `ai-lab`, CODED/TESTED (23/12), désactivé. Résidus et preuves : [add-mcp-deception-controls](../openspec/changes/add-mcp-deception-controls/tasks.md) ; H04 BLOCKED pour recette connectée. [Procédure](runbooks/model-security-eval-pilot.md). |
 | **H21 · F16 FreshRSS** | **Compose** : cron unique, secret HMAC, fraîcheur et expiration ; **FastAPI** : prompt Langfuse `production`, LiteLLM, publication. Site : activation décidée le 23/12 ; Cloud reçu le 24/12 ; cron dimanche corrigé et fusionné dans [Compose #781](https://github.com/AlbanAndrieu/nabla-compose/pull/781), déploiement du cron et preuve dimanche NOT_RUN ; Vercel NOT_RUN. Couverture Releases/OpenCVE : REL-01 sous H17. [Tâches](../openspec/changes/verify-freshrss-publishing-h21/tasks.md). [Recette](runbooks/freshrss-ai-publication.md). |
@@ -56,6 +57,8 @@ PT-01 (#660) : CLI natif, files distinctes, prochain item indépendant après PR
 | **PT-01 · pass-triage commun** | **OpenClaw/FastAPI** : #645 et OpenClaw #139 fusionnées, parité hermétique 8/8 rapportée côté OpenClaw ; réservations anti-doublon et sélection `[CODE]` codées. Installation workstation, reçu réel même SHA des deux moteurs, L2/L3 et PR d'une passe planifiée NOT_RUN. Pas de remplacement CLI natif avant réception ; aucun accès LAN implicite. |
 
 ## P2 — Dette suivie et décisions différées
+
+- **SKILL-01** : [écart security-audit](skill-inventory.md) ; FastAPI : revue du pin et tests des validateurs NOT_RUN.
 
 - **RoutePolicy / ASGI / JWT / MCP** : refus fermés avant politique stricte, aucune ouverture OWNER. Correctifs unicode/issuer/JWKS CODED/TESTED ; Cloud 1.95.0 43/43 refus (24/12, 34 × 401, 9 × 503), MCP/Access non exercés ; TrueNAS NOT_RUN. [Tâches](../openspec/changes/harden-routepolicy-ci-p2/tasks.md).
 - **Refactoring** uniquement après profilage ou régression reproductible ; jamais par nombre de lignes seul. **Atlas L3** : mypy à 0 et dans la gate (22/12, TESTED) ; clients MCP/Unleash réparés, runtime NOT_RUN (tâche 1.2d). Restent jobs « PostgreSQL/Redis integration » en contrôles requis (ruleset, propriétaire) et règles `deny` versionnées pour Codex. OpenCode local retiré par #641 (configuration globale seulement).

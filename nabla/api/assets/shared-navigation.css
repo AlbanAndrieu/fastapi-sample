@@ -1,0 +1,173 @@
+/* Shared across the three UI shells; do not inherit their global nav layouts. */
+.shared-header {
+  position: relative;
+  z-index: 20;
+  width: 100%;
+  border-bottom: 1px solid #333b48;
+  background: #080b10;
+  color: #f2f3f6;
+  font:
+    500 14px / 1.5 system-ui,
+    sans-serif;
+}
+.shared-nav {
+  max-width: 1220px;
+  min-height: 64px;
+  padding: 8px 16px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+}
+.shared-header .shared-brand {
+  color: #f2f3f6;
+  text-decoration: none;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: 700;
+}
+.shared-header [hidden] {
+  display: none !important;
+}
+.shared-disclosure {
+  position: relative;
+}
+.shared-control {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 44px;
+  min-width: 44px;
+  cursor: pointer;
+  border: 1px solid #3c4656;
+  border-radius: 8px;
+  padding: 7px 10px;
+  color: #e8eef6;
+  background: #111720;
+  list-style: none;
+  white-space: nowrap;
+}
+.shared-control::-webkit-details-marker {
+  display: none;
+}
+.shared-control:focus-visible,
+.shared-popover a:focus-visible,
+.shared-popover button:focus-visible,
+.shared-popover input:focus-visible {
+  outline: 2px solid #8bc4ff;
+  outline-offset: 2px;
+}
+.shared-disclosure[open] .shared-control {
+  border-color: #8bc4ff;
+}
+.shared-burger {
+  display: grid;
+  gap: 4px;
+  width: 17px;
+}
+.shared-burger i {
+  height: 2px;
+  background: currentColor;
+  border-radius: 2px;
+}
+.shared-person {
+  position: relative;
+  width: 18px;
+  height: 18px;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+}
+.shared-person::before,
+.shared-person::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  background: currentColor;
+}
+.shared-person::before {
+  top: 3px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+}
+.shared-person::after {
+  bottom: 3px;
+  width: 9px;
+  height: 5px;
+  border-radius: 6px 6px 3px 3px;
+}
+.shared-header .shared-popover {
+  position: absolute;
+  display: grid;
+  z-index: 21;
+  top: calc(100% + 6px);
+  left: 0;
+  width: min(280px, calc(100vw - 32px));
+  margin: 0;
+  padding: 8px;
+  gap: 4px;
+  border: 1px solid #3c4656;
+  border-radius: 10px;
+  background: #111720;
+  box-shadow: 0 12px 30px #0008;
+  text-align: left;
+}
+.shared-profile .shared-popover {
+  left: auto;
+  right: 0;
+}
+.shared-disclosure:not([open]) > .shared-popover {
+  display: none;
+}
+.shared-popover a,
+.shared-popover button {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px;
+  border-radius: 6px;
+  border: 0;
+  background: transparent;
+  color: #e8eef6;
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+.shared-popover a:hover,
+.shared-popover button:hover,
+.shared-popover a[aria-current="page"] {
+  background: #253247;
+  color: #fff;
+}
+.shared-popover [role="status"] {
+  color: #b7c5d6;
+  padding: 8px 10px;
+  overflow-wrap: anywhere;
+}
+.shared-popover form {
+  padding: 8px;
+}
+.shared-popover input {
+  width: 100%;
+  min-width: 0;
+  color: #fff;
+  background: #080b10;
+  border: 1px solid #65748b;
+  border-radius: 5px;
+  padding: 8px;
+  font: inherit;
+}
+@media (max-width: 375px) {
+  .shared-nav {
+    padding: 8px;
+    gap: 6px;
+  }
+  .shared-control {
+    padding: 7px;
+    gap: 4px;
+  }
+}
