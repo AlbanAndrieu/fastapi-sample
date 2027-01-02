@@ -50,6 +50,16 @@ class VercelMonitoringTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(str(requests[0].url), vercel.STATUS_URL)
             self.assertNotIn("x-vercel-protection-bypass", requests[0].headers)
 
+    def test_cached_provider_status_is_a_copy_and_expires(self):
+        sample = {"indicator": "minor", "observed_at": "2027-01-02T00:00:00+00:00"}
+        with patch.object(vercel, "_status_cache", (100.0, sample)), patch.object(vercel.time, "monotonic", return_value=101.0) as clock:
+            retained = vercel.cached_provider_status()
+            self.assertEqual(retained, sample)
+            retained["indicator"] = "none"
+            self.assertEqual(vercel.cached_provider_status()["indicator"], "minor")
+            clock.return_value = 100.0 + vercel._STATUS_TTL
+            self.assertIsNone(vercel.cached_provider_status())
+
     async def test_status_redirect_and_invalid_payload_never_claim_operational(self):
         for response in (
             httpx.Response(302, headers={"location": "https://invalid.example/"}),

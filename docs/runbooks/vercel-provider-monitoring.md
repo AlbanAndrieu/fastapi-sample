@@ -18,6 +18,9 @@ Le premier HTTP reste public (429 = échec depuis cette vantage). Le second
 envoie le header `x-vercel-protection-bypass` uniquement si nécessaire.
 Vercel peut toujours appliquer les mitigations pendant une attaque ;
 ne pas créer de règle WAF générale ni relancer en boucle.
+Le bypass et Statuspage partagent le budget de la vague : leur expiration
+ne doit pas annuler une réponse publique déjà observée. Le statut machine
+non vérifié et le statut fournisseur inconnu ne sont pas un succès.
 
 ## Statut et contrôles contractuels
 
@@ -59,20 +62,20 @@ sont suivis, mais vérifier coûts et besoin d'un second service.
 
 ## Réception OWNER
 
-1. Vérifier les deux domaines depuis Cloud et TrueNAS après injection des
-   secrets (aucune valeur dans les logs/CLI/UI).
-2. Comparer HTTP public 429 et résultat autorisé, et vérifier que le second
-   ne remplace jamais le premier.
-3. Activer le relais inverse seulement après réception de
-   `CLOUD_EXTERNAL_STATUS_RELAY_ENABLED` (Cloud) et
-   `CLOUD_EXTERNAL_STATUS_RELAY_CONSUMER_ENABLED` (TrueNAS), clés
-   `CLOUD_EXTERNAL_RELAY_READ_TOKEN` et
-   `CLOUD_EXTERNAL_RELAY_SIGNING_KEY` distinctes du relais forward.
-   Redis Cloud partagé recommandé ; Redis TrueNAS AOF + fsync always requis.
-   Conserver le créneau du relais forward, aucun scheduler supplémentaire.
-4. Vérifier les axes Cloud WAN, l'âge et le statut Vercel dans la carte
-   OWNER depuis TrueNAS ; confirmer que l'anonyme ne voit pas ces axes.
-5. Rollback : désactiver les flags, retirer les secrets dédiés et revenir
-   à la version précédente. Ne pas modifier le WAF ou Redis implicitement.
+- Vérifier les deux domaines depuis Cloud et TrueNAS après injection des
+  secrets (aucune valeur dans les logs/CLI/UI).
+- Comparer HTTP public 429 et résultat autorisé, et vérifier que le second
+  ne remplace jamais le premier.
+- Activer le relais inverse seulement après réception de
+  `CLOUD_EXTERNAL_STATUS_RELAY_ENABLED` (Cloud) et
+  `CLOUD_EXTERNAL_STATUS_RELAY_CONSUMER_ENABLED` (TrueNAS), clés
+  `CLOUD_EXTERNAL_RELAY_READ_TOKEN` et
+  `CLOUD_EXTERNAL_RELAY_SIGNING_KEY` distinctes du relais forward.
+  Redis Cloud partagé recommandé ; Redis TrueNAS AOF + fsync always requis.
+  Conserver le créneau du relais forward, aucun scheduler supplémentaire.
+- Vérifier les axes Cloud WAN, l'âge et le statut Vercel dans la carte
+  OWNER depuis TrueNAS ; confirmer que l'anonyme ne voit pas ces axes.
+- Rollback : désactiver les flags, retirer les secrets dédiés et revenir
+  à la version précédente. Ne pas modifier le WAF ou Redis implicitement.
 
 Réception runtime NOT_RUN dans le snapshot de développement.

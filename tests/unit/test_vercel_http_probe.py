@@ -70,3 +70,84 @@ async def test_vercel_bypass_never_follows_cross_origin_redirect(monkeypatch):
     assert len(calls) == 2
     assert result["vercel_bypass_state"] == "unverified"
     assert result["state"] == "fail"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("stalled_phase", ["bypass", "provider"])
+async def test_vercel_optional_deadline_preserves_public_429_and_completed_axis(monkeypatch, stalled_phase):
+    service = CatalogRoute(
+        entity_ref="component:default/site-alban",
+        service_id="site-alban",
+        name="Alban",
+        visibility="public",
+        external_hosted=True,
+        hostnames=("www.albanandrieu.com",),
+    )
+    monkeypatch.setenv("VERCEL_SITE_ALBAN_BYPASS_SECRET", "fake-alban-value")
+    monkeypatch.setattr(runner, "_VERCEL_ENRICHMENT_BUDGET_SEC", 0.05)
+    monkeypatch.setattr(runner, "cached_provider_status", lambda: None)
+    cancelled = asyncio.Event()
+
+    async def hang():
+        try:
+            await asyncio.Event().wait()
+        finally:
+            cancelled.set()
+
+    async def http_probe(*_args, **kwargs):
+        if kwargs.get("automation_secret"):
+            if stalled_phase == "bypass":
+                await hang()
+            return {"http_status": 200, "state": "ok", "tls_trusted": True}
+        return {"http_status": 429, "state": "warn", "tls_trusted": True, "dns_state": "ok", "probe_timing": {}}
+
+    async def status(_client):
+        if stalled_phase == "provider":
+            await hang()
+        return {"indicator": "major", "observed_at": "2027-01-02T00:00:00+00:00"}
+
+    monkeypatch.setattr(runner, "provider_status", status)
+    edge = AsyncMock()
+    async with httpx.AsyncClient(transport=httpx.MockTransport(lambda _request: httpx.Response(500)), trust_env=False) as client:
+        result = await asyncio.wait_for(
+            runner.probe_public_service(client, asyncio.Semaphore(2), service, http_probe=http_probe, edge_probe=edge),
+            timeout=1,
+        )
+    assert cancelled.is_set()
+    assert result["http_status"] == result["anonymous_http_status"] == 429
+    assert result["state"] == "fail"
+    assert result["error_kind"] == "rate_limited"
+    assert isinstance(result["probe_timing"]["access_secondary_ms"], int)
+    if stalled_phase == "bypass":
+        assert result["vercel_bypass_state"] == "unverified"
+        assert result["provider_status"]["indicator"] == "major"
+    else:
+        assert result["vercel_bypass_state"] == "pass"
+        assert result["authenticated_http_status"] == 200
+        assert result["provider_status"]["indicator"] == "unknown"
+    edge.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_vercel_no_remaining_enrichment_budget_keeps_public_failure(monkeypatch):
+    service = CatalogRoute(
+        entity_ref="component:default/site-alban",
+        service_id="site-alban",
+        name="Alban",
+        visibility="public",
+        external_hosted=True,
+        hostnames=("www.albanandrieu.com",),
+    )
+    monkeypatch.setattr(runner, "_VERCEL_ENRICHMENT_BUDGET_SEC", 0)
+    monkeypatch.setattr(runner, "cached_provider_status", lambda: {"indicator": "minor", "observed_at": "2027-01-02T00:00:00+00:00"})
+    provider = AsyncMock()
+    monkeypatch.setattr(runner, "provider_status", provider)
+    http = AsyncMock(return_value={"http_status": 429, "state": "warn", "dns_state": "ok"})
+    async with httpx.AsyncClient(transport=httpx.MockTransport(lambda _request: httpx.Response(500)), trust_env=False) as client:
+        result = await runner.probe_public_service(client, asyncio.Semaphore(1), service, http_probe=http, edge_probe=AsyncMock())
+    assert result["state"] == "fail"
+    assert result["http_status"] == 429
+    assert result["vercel_bypass_state"] == "not_run"
+    assert result["provider_status"]["indicator"] == "minor"
+    http.assert_awaited_once()
+    provider.assert_not_awaited()

@@ -7,6 +7,8 @@
 - [x] 1.3 [CODE] Partage Redis du producteur inverse et conservation des preuves
   non périmées, même révision et identité ; projection OWNER distincte.
 - [ ] 1.4 [CODE] Contrôles complets CI et validation OpenSpec au SHA exact.
+- [x] 1.5 [CODE] Budget partagé de la vague : préserver HTTP lorsque le
+  bypass ou Statuspage expire ; conserver l'autre axe déjà observé.
 - [ ] 2.1 [OWNER] Configurer les secrets ZAP par projet depuis le coffre approuvé,
   sur Cloud et TrueNAS ; ne jamais réutiliser un secret Cloudflare.
 - [ ] 2.2 [OWNER] Activer les deux flags du relais inverse après réception des

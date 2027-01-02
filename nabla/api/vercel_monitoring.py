@@ -72,13 +72,20 @@ async def _read_status(client: httpx.AsyncClient) -> str:
         return "unknown"
 
 
+def cached_provider_status() -> dict[str, Any] | None:
+    """Return a fresh cached result without acquiring a lock or performing I/O."""
+    if _status_cache is not None and time.monotonic() - _status_cache[0] < _STATUS_TTL:
+        return dict(_status_cache[1])
+    return None
+
+
 async def provider_status(client: httpx.AsyncClient) -> dict[str, Any]:
     """One bounded Statuspage read per five minutes per runtime, shared by both sites."""
     global _status_cache  # noqa: PLW0603 -- single-flight process cache
     async with _status_lock:
-        now = time.monotonic()
-        if _status_cache is not None and now - _status_cache[0] < _STATUS_TTL:
-            return dict(_status_cache[1])
+        cached = cached_provider_status()
+        if cached is not None:
+            return cached
         indicator = await _read_status(client)
         sample = {"indicator": indicator, "observed_at": datetime.now(UTC).isoformat()}
         _status_cache = (time.monotonic(), sample)

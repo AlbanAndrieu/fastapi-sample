@@ -17,6 +17,14 @@ fournisseur, sans divulguer ni transmettre un secret à un autre projet.
 - **THEN** l'accès machine reste non vérifié et aucun secret n'est envoyé à un
   autre domaine.
 
+#### Scenario: Secondary observation deadline
+
+- **WHEN** la sonde publique a répondu et le bypass ou Statuspage dépasse
+  le budget de la vague
+- **THEN** le système MUST conserver l'observation HTTP et toute autre
+  preuve terminée, annuler les enrichissements non terminés et ne pas
+  déclarer le bypass ou le fournisseur sain sans preuve.
+
 ### Requirement: Provider assurance separate from reachability
 
 Le système MUST présenter les preuves contractuelles comme non vérifiées en

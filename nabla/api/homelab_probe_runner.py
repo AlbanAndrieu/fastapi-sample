@@ -16,8 +16,9 @@ from nabla.api.dns_probe import probe_dns_hostname
 from nabla.api.health_probe_utils import elapsed_ms, is_textual_response, looks_like_tls_error
 from nabla.api.catalog_routes import CatalogRoute
 from nabla.api.homelab_probe_phase_tracker import mark_probe_phase
+from nabla.api.homelab_probe_policy import SERVICE_FANOUT_BUDGET_SEC
 from nabla.api.platform_health_diagnostics import short_error
-from nabla.api.vercel_monitoring import bypass_secret, provider_status, vercel_project
+from nabla.api.vercel_monitoring import bypass_secret, cached_provider_status, provider_status, vercel_project
 
 HealthState = Literal["ok", "warn", "fail"]
 HttpProbe = Callable[..., Awaitable[dict[str, Any]]]
@@ -29,6 +30,9 @@ _ACCESS_EDGE_HTTP_STATUSES = _WARNING_HTTP_STATUSES | frozenset(
     {301, 302, 303, 307, 308},
 )
 _MAX_APPLICATION_BODY_BYTES = 16_384
+# Finish optional enrichment before the existing fan-out deadline, leaving
+# enough time to return the already observed public HTTP result.
+_VERCEL_ENRICHMENT_BUDGET_SEC = SERVICE_FANOUT_BUDGET_SEC - 0.2
 _APPLICATION_ERROR_PREFIXES = (
     "error:",
     "fatal:",
@@ -223,7 +227,7 @@ async def probe_http_endpoint(
     return result
 
 
-async def _vercel_evidence(
+async def _vercel_bypass_evidence(
     client: httpx.AsyncClient,
     semaphore: asyncio.Semaphore,
     service: CatalogRoute,
@@ -231,40 +235,80 @@ async def _vercel_evidence(
     project: str,
     http_probe: HttpProbe,
 ) -> None:
-    """Keep anonymous HTTP failure separate from the narrowly scoped bypass result."""
-    status = int(result.get("http_status") or 0)
-    result["external_provider"] = "vercel"
-    if status not in {401, 403, 429}:
-        result["provider_status"] = await provider_status(client)
-        return
-    result.update(
-        state="fail",
-        anonymous_http_status=status,
-        anonymous_initial_http_status=status,
-        error_kind="rate_limited" if status == 429 else "edge_access_denied",
-        vercel_bypass_state="not_configured",
-    )
     secret = bypass_secret(project)
     url = service.public_https_probe_url
     if secret is None or url is None or result.get("probe_blocked") is True or result.get("dns_state") != "ok":
         if secret is not None:
             result["vercel_bypass_state"] = "not_run"
-        result["provider_status"] = await provider_status(client)
         return
-    mark_probe_phase("access_secondary_in_progress")
-    # Same guarded DNS/HTTP path and concurrency budget; credentials never follow
-    # redirects. Do not copy errors, bodies, headers or URLs from this request.
-    secondary = await http_probe(client, semaphore, service_id=service.service_id, name=service.name, url=url, automation_secret=secret)
-    authenticated = int(secondary.get("http_status") or 0)
-    passed = 200 <= authenticated < 300 and secondary.get("state") == "ok" and secondary.get("tls_trusted") is True
+    # A timeout must not be reported as a missing credential or as success.
     result.update(
-        authenticated_http_status=authenticated,
-        vercel_bypass_state="pass" if passed else "fail" if authenticated >= 400 else "unverified",
+        vercel_bypass_state="unverified",
         public_probe_auth_mode="vercel_automation_bypass",
-        public_probe_verification="authenticated_origin_observed" if passed else "authenticated_origin_unverified",
-        origin_reached=passed,
+        public_probe_verification="authenticated_origin_unverified",
+        origin_reached=False,
     )
+    mark_probe_phase("access_secondary_in_progress")
+    started = time.perf_counter()
+    try:
+        # Same guarded DNS/HTTP path and concurrency budget; credentials never follow
+        # redirects. Do not copy errors, bodies, headers or URLs from this request.
+        secondary = await http_probe(client, semaphore, service_id=service.service_id, name=service.name, url=url, automation_secret=secret)
+        authenticated = int(secondary.get("http_status") or 0)
+        passed = 200 <= authenticated < 300 and secondary.get("state") == "ok" and secondary.get("tls_trusted") is True
+        result.update(
+            authenticated_http_status=authenticated,
+            vercel_bypass_state="pass" if passed else "fail" if authenticated >= 400 else "unverified",
+            public_probe_verification="authenticated_origin_observed" if passed else "authenticated_origin_unverified",
+            origin_reached=passed,
+        )
+    finally:
+        timing = result.get("probe_timing")
+        if isinstance(timing, dict):
+            timing["access_secondary_ms"] = elapsed_ms(started)
+
+
+async def _store_provider_status(client: httpx.AsyncClient, result: dict[str, Any]) -> None:
     result["provider_status"] = await provider_status(client)
+
+
+async def _vercel_evidence(
+    client: httpx.AsyncClient,
+    semaphore: asyncio.Semaphore,
+    service: CatalogRoute,
+    result: dict[str, Any],
+    project: str,
+    http_probe: HttpProbe,
+    *,
+    deadline: float,
+) -> None:
+    """Keep the original public evidence even if optional enrichment times out."""
+    status = int(result.get("http_status") or 0)
+    result["external_provider"] = "vercel"
+    result["provider_status"] = cached_provider_status() or {"indicator": "unknown", "observed_at": None}
+    needs_bypass = status in {401, 403, 429}
+    if needs_bypass:
+        result.update(
+            state="fail",
+            anonymous_http_status=status,
+            anonymous_initial_http_status=status,
+            error_kind="rate_limited" if status == 429 else "edge_access_denied",
+            vercel_bypass_state="not_run",
+        )
+    # Do not let provider I/O or the secondary machine probe erase a valid
+    # anonymous response. Both share the deadline of the original fan-out.
+    if asyncio.get_running_loop().time() >= deadline:
+        return
+    try:
+        async with asyncio.timeout_at(deadline), asyncio.TaskGroup() as enrichment:
+            enrichment.create_task(_store_provider_status(client, result))
+            if needs_bypass:
+                result["vercel_bypass_state"] = "not_configured"
+                await _vercel_bypass_evidence(client, semaphore, service, result, project, http_probe)
+    except TimeoutError:
+        # TaskGroup drains unfinished work; the primary result and any completed
+        # independent evidence are still available to the board and signed relay.
+        return
 
 
 async def probe_public_service(
@@ -279,6 +323,7 @@ async def probe_public_service(
     url = service.public_https_probe_url
     if url is None:
         raise ValueError("service is not approved for public HTTPS probing")
+    enrichment_deadline = asyncio.get_running_loop().time() + _VERCEL_ENRICHMENT_BUDGET_SEC
     result = await http_probe(
         client,
         semaphore,
@@ -289,7 +334,7 @@ async def probe_public_service(
     initial_status = int(result.get("http_status") or 0)
     project = vercel_project(service)
     if project is not None:
-        await _vercel_evidence(client, semaphore, service, result, project, http_probe)
+        await _vercel_evidence(client, semaphore, service, result, project, http_probe, deadline=enrichment_deadline)
         return result
     needs_edge_probe = service.access_required and initial_status in _ACCESS_EDGE_HTTP_STATUSES
     result["cloudflare_access_secondary_probe_eligible"] = needs_edge_probe
