@@ -49,7 +49,12 @@ async def test_vercel_429_bypass_remains_separate(monkeypatch, site, hostname, v
 @pytest.mark.asyncio
 async def test_vercel_bypass_never_follows_cross_origin_redirect(monkeypatch):
     service = CatalogRoute(
-        entity_ref="component:default/site-alban", service_id="site-alban", name="Alban", visibility="public", external_hosted=True, hostnames=("www.albanandrieu.com",)
+        entity_ref="component:default/site-alban",
+        service_id="site-alban",
+        name="Alban",
+        visibility="public",
+        external_hosted=True,
+        hostnames=("www.albanandrieu.com",),
     )
     monkeypatch.setenv("VERCEL_SITE_ALBAN_BYPASS_SECRET", "fake-automation-bypass")
     monkeypatch.setattr(runner, "probe_dns_hostname", AsyncMock(return_value={"dns_state": "ok", "dns_resolved": ["1.1.1.1"]}))

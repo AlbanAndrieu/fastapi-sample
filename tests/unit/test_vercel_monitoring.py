@@ -12,7 +12,11 @@ from nabla.api import vercel_monitoring as vercel
 class VercelMonitoringTests(unittest.IsolatedAsyncioTestCase):
     def test_exact_project_and_separate_credentials(self):
         alban = SimpleNamespace(
-            service_id="site-alban", entity_ref="component:default/site-alban", external_hosted=True, access_required=False, public_https_probe_url="https://www.albanandrieu.com/"
+            service_id="site-alban",
+            entity_ref="component:default/site-alban",
+            external_hosted=True,
+            access_required=False,
+            public_https_probe_url="https://www.albanandrieu.com/",
         )
         self.assertEqual(vercel.vercel_project(alban), "site-alban")
         for target in ("https://www.albanandrieu.com.evil.example/", "https://www.albanandrieu.com:8443/", "https://www.albanandrieu.com/?token=x", "http://www.albanandrieu.com/"):
