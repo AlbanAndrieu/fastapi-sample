@@ -17,6 +17,7 @@ from nabla.api.health_probe_utils import elapsed_ms, is_textual_response, looks_
 from nabla.api.catalog_routes import CatalogRoute
 from nabla.api.homelab_probe_phase_tracker import mark_probe_phase
 from nabla.api.platform_health_diagnostics import short_error
+from nabla.api.vercel_monitoring import bypass_secret, provider_status, vercel_project
 
 HealthState = Literal["ok", "warn", "fail"]
 HttpProbe = Callable[..., Awaitable[dict[str, Any]]]
@@ -115,6 +116,7 @@ async def probe_http_endpoint(
     service_id: str,
     name: str,
     url: str,
+    automation_secret: str | None = None,
 ) -> dict[str, Any]:
     """Probe HTTP and measure scheduling separately from DNS and HTTP I/O."""
     started = time.perf_counter()
@@ -123,6 +125,9 @@ async def probe_http_endpoint(
     dns_probe_ms: int | None = None
     http_request_ms: int | None = None
     request_count = 0
+    headers = {"User-Agent": "nabla-homelab-health/1.0"}
+    if automation_secret is not None:
+        headers["x-vercel-protection-bypass"] = automation_secret
     mark_probe_phase("waiting_on_semaphore")
     try:
         async with semaphore:
@@ -135,7 +140,7 @@ async def probe_http_endpoint(
                     dns_evidence = await probe_dns_hostname(hostname)
             finally:
                 dns_probe_ms = elapsed_ms(dns_started)
-            if _unsafe_public_dns_answers(dns_evidence):
+            if _unsafe_public_dns_answers(dns_evidence) or (automation_secret is not None and dns_evidence.get("dns_state") != "ok"):
                 # Never issue HTTP to a hostname resolving to LAN/non-global IPs.
                 return {
                     "id": service_id,
@@ -163,7 +168,8 @@ async def probe_http_endpoint(
                 request_count += 1
                 response = await client.head(
                     url,
-                    headers={"User-Agent": "nabla-homelab-health/1.0"},
+                    headers=headers,
+                    **({"follow_redirects": False} if automation_secret is not None else {}),
                 )
                 should_get = response.status_code in {405, 501} or (200 <= response.status_code <= 299 and is_textual_response(response))
                 if should_get:
@@ -171,10 +177,11 @@ async def probe_http_endpoint(
                     response = await client.get(
                         url,
                         headers={
-                            "User-Agent": "nabla-homelab-health/1.0",
+                            **headers,
                             "Range": f"bytes=0-{_MAX_APPLICATION_BODY_BYTES - 1}",
                             "Accept": "text/html,text/plain,application/json,*/*;q=0.1",
                         },
+                        **({"follow_redirects": False} if automation_secret is not None else {}),
                     )
             finally:
                 http_request_ms = elapsed_ms(http_started)
@@ -190,9 +197,9 @@ async def probe_http_endpoint(
             "tls_trusted": True,
         }
         if application_error:
-            result["application_error"] = application_error
+            result["application_error"] = "Application error" if automation_secret is not None else application_error
     except (httpx.HTTPError, OSError) as exc:
-        error = short_error(exc)
+        error = type(exc).__name__ if automation_secret is not None else short_error(exc)
         result = {
             "id": service_id,
             "name": name,
@@ -216,6 +223,50 @@ async def probe_http_endpoint(
     return result
 
 
+async def _vercel_evidence(
+    client: httpx.AsyncClient,
+    semaphore: asyncio.Semaphore,
+    service: CatalogRoute,
+    result: dict[str, Any],
+    project: str,
+    http_probe: HttpProbe,
+) -> None:
+    """Keep anonymous HTTP failure separate from the narrowly scoped bypass result."""
+    status = int(result.get("http_status") or 0)
+    result["external_provider"] = "vercel"
+    if status not in {401, 403, 429}:
+        result["provider_status"] = await provider_status(client)
+        return
+    result.update(
+        state="fail",
+        anonymous_http_status=status,
+        anonymous_initial_http_status=status,
+        error_kind="rate_limited" if status == 429 else "edge_access_denied",
+        vercel_bypass_state="not_configured",
+    )
+    secret = bypass_secret(project)
+    url = service.public_https_probe_url
+    if secret is None or url is None or result.get("probe_blocked") is True or result.get("dns_state") != "ok":
+        if secret is not None:
+            result["vercel_bypass_state"] = "not_run"
+        result["provider_status"] = await provider_status(client)
+        return
+    mark_probe_phase("access_secondary_in_progress")
+    # Same guarded DNS/HTTP path and concurrency budget; credentials never follow
+    # redirects. Do not copy errors, bodies, headers or URLs from this request.
+    secondary = await http_probe(client, semaphore, service_id=service.service_id, name=service.name, url=url, automation_secret=secret)
+    authenticated = int(secondary.get("http_status") or 0)
+    passed = 200 <= authenticated < 300 and secondary.get("state") == "ok" and secondary.get("tls_trusted") is True
+    result.update(
+        authenticated_http_status=authenticated,
+        vercel_bypass_state="pass" if passed else "fail" if authenticated >= 400 else "unverified",
+        public_probe_auth_mode="vercel_automation_bypass",
+        public_probe_verification="authenticated_origin_observed" if passed else "authenticated_origin_unverified",
+        origin_reached=passed,
+    )
+    result["provider_status"] = await provider_status(client)
+
+
 async def probe_public_service(
     client: httpx.AsyncClient,
     semaphore: asyncio.Semaphore,
@@ -236,6 +287,10 @@ async def probe_public_service(
         url=url,
     )
     initial_status = int(result.get("http_status") or 0)
+    project = vercel_project(service)
+    if project is not None:
+        await _vercel_evidence(client, semaphore, service, result, project, http_probe)
+        return result
     needs_edge_probe = service.access_required and initial_status in _ACCESS_EDGE_HTTP_STATUSES
     result["cloudflare_access_secondary_probe_eligible"] = needs_edge_probe
     result["cloudflare_access_secondary_probe_attempted"] = False

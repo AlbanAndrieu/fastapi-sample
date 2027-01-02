@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 import hmac
@@ -17,6 +18,8 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from nabla.api.catalog_routes import CatalogRoute
 from nabla.api.public_status_relay import HEADER, MAX_ROWS, sign
+from nabla.api import public_status_relay
+from nabla.api.vercel_monitoring import vercel_project
 from nabla.api.runtime_environment import fastapi_cloud_runtime_detected, homelab_runtime_detected
 from nabla.utils.environment import env_bool
 
@@ -117,6 +120,11 @@ def _axes(row: dict[str, Any], route: CatalogRoute) -> Axes:
             service_auth_state = "fail"
         elif row.get("cloudflare_service_token_access_passed") is True:
             service_auth_state = "pass"
+    elif vercel_project(route) is not None:
+        # V1 token axis also represents an attempted Vercel automation bypass;
+        # HTTP stays the anonymous observed availability, not the bypass result.
+        bypass = row.get("vercel_bypass_state")
+        service_auth_state = "pass" if bypass == "pass" else "fail" if bypass == "fail" else "not_run"
     # No TCP, tunnel or policy inference from a successful HTTP response.
     return Axes(dns=dns, tls=tls, http=_http_axis(row, route, tls), access=access, token=service_auth_state)
 
@@ -235,7 +243,96 @@ def verify_batch(raw: bytes, signature: str, key: str, *, routes: Sequence[Catal
     return batch
 
 
-# One process-local snapshot, written only by the existing health refresh.
+# The same cached observation is used by every Cloud replica when Redis is
+# configured. Separate from the directional TrueNAS watermark.
+_REDIS_KEY = "health:v1:cloud-external-status:producer"
+_CAS = """
+local current = redis.call('GET', KEYS[1])
+if ARGV[1] == 'missing' then
+    if current then return 0 end
+elseif not current or current ~= ARGV[2] then
+    return 0
+end
+redis.call('SET', KEYS[1], ARGV[3], 'EX', ARGV[4])
+return 1
+"""
+
+
+def merge_observations(batch: Batch, previous: Batch | None) -> Batch:
+    """Retain still-fresh direct observations across rotating waves, never re-age."""
+    if previous is None or previous.catalogRevision != batch.catalogRevision or previous.observed_at >= batch.observed_at:
+        return batch
+    prior = {(slot.entity_ref, slot.route, slot.service_id, slot.access_expected): slot for slot in previous.slots}
+    slots = []
+    for slot in batch.slots:
+        old = prior.get((slot.entity_ref, slot.route, slot.service_id, slot.access_expected))
+        if slot.reason in {"not_sampled", "cached"} and old is not None and old.observed_at is not None and batch.observed_at - TTL < old.observed_at <= batch.observed_at:
+            slots.append(old)
+        else:
+            slots.append(slot)
+    # Keep the original timestamps on every slot; only the envelope is new.
+    return Batch(
+        catalogRevision=batch.catalogRevision,
+        batch_id=batch.batch_id,
+        observed_at=batch.observed_at,
+        expires_at=batch.expires_at,
+        eligible=batch.eligible,
+        observed=sum(slot.reason == "observed" for slot in slots),
+        slots=tuple(slots),
+    )
+
+
+async def _read_shared(redis: Any, key: str) -> tuple[str | None, Batch | None]:
+    raw = await asyncio.wait_for(redis.get(_REDIS_KEY), timeout=0.5)
+    if raw is None:
+        return None, None
+    if isinstance(raw, bytes):
+        raw = raw.decode("utf-8")
+    if not isinstance(raw, str) or len(raw.encode()) > 2 * MAX_BODY + 256:
+        raise ValueError("invalid producer envelope")
+    data = json.loads(raw)
+    if not isinstance(data, dict) or set(data) != {"raw", "signature"}:
+        raise ValueError("invalid producer envelope")
+    return raw, decode_signed_batch(data["raw"].encode(), data["signature"], key)
+
+
+async def capture_shared(routes: Sequence[CatalogRoute], rows: Sequence[dict[str, Any]], *, checked_at: str) -> None:
+    """One bounded shared write at the existing refresh; no new wake or probe."""
+    credentials = _credentials()
+    if credentials is None:
+        return
+    try:
+        batch = build_batch(routes, rows, now=datetime.fromisoformat(checked_at))
+        if batch is None:
+            return
+        if not os.getenv("REDIS_URL", "").strip():
+            _publish_local(batch)
+            return
+        redis = await public_status_relay._redis()
+        if redis is None:
+            return
+        for _ in range(2):
+            raw, previous = await _read_shared(redis, credentials[1])
+            if previous is not None and previous.observed_at >= batch.observed_at:
+                return
+            merged = merge_observations(batch, previous)
+            body, signature = encode(merged, credentials[1])
+            envelope = json.dumps({"raw": body.decode(), "signature": signature}, separators=(",", ":"))
+            saved = await asyncio.wait_for(redis.eval(_CAS, 1, _REDIS_KEY, "missing" if raw is None else "present", raw or "", envelope, int(TTL.total_seconds())), timeout=0.5)
+            if saved == 1:
+                return
+    except Exception as exc:
+        # Never fall back to a different replica or disrupt the health snapshot.
+        public_status_relay._log_storage_failure("cloud_external_capture", exc)
+
+
+def _publish_local(batch: Batch) -> None:
+    previous = _cache.get("latest")
+    if previous is None or previous.observed_at < batch.observed_at:
+        _cache["latest"] = merge_observations(batch, previous)
+
+
+# Single-replica fallback only when no shared Redis is configured.
 _cache: dict[str, Batch] = {}
 
 
@@ -256,7 +353,7 @@ def capture(routes: Sequence[CatalogRoute], rows: Sequence[dict[str, Any]], *, c
     try:
         batch = build_batch(routes, rows, now=datetime.fromisoformat(checked_at))
         if batch is not None:
-            _cache["latest"] = batch
+            _publish_local(batch)
     except (ValueError, TypeError):
         return
 
@@ -272,7 +369,16 @@ def register_routes(app: FastAPI) -> None:
         supplied = request.headers.getlist("authorization")
         if len(supplied) != 1 or not hmac.compare_digest(supplied[0].encode(), ("Bearer " + token).encode()):
             return Response(status_code=401, headers=headers)
-        batch = _cache.get("latest")
+        if os.getenv("REDIS_URL", "").strip():
+            try:
+                redis = await public_status_relay._redis()
+                if redis is None:
+                    return Response(status_code=503, headers=headers)
+                _, batch = await _read_shared(redis, key)
+            except Exception:
+                return Response(status_code=503, headers=headers)
+        else:
+            batch = _cache.get("latest")
         if batch is None or batch.expires_at <= datetime.now(UTC):
             return Response(status_code=503, headers=headers)
         try:

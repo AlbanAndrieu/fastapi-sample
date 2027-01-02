@@ -378,7 +378,7 @@ async def build_homelab_health_payload(
             checked_at=checked_at,
             shared_entries=shared_public_entries,
         )
-        cloud_external_status_relay.capture(public_candidates, public_results, checked_at=checked_at)
+        await cloud_external_status_relay.capture_shared(public_candidates, public_results, checked_at=checked_at)
         shared_write_ok = await write_public_probe_evidence(
             public_results,
             checked_at,

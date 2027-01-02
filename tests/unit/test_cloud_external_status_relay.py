@@ -1,5 +1,6 @@
 """Contract tests for the isolated reverse relay (no live network or credentials)."""
 
+import asyncio
 from datetime import UTC, datetime, timedelta
 import json
 import secrets
@@ -122,6 +123,7 @@ def test_cloud_read_is_cache_only_and_dedicated(monkeypatch):
     monkeypatch.setenv("CLOUD_EXTERNAL_RELAY_READ_TOKEN", bearer)
     monkeypatch.setenv("CLOUD_EXTERNAL_RELAY_SIGNING_KEY", key)
     monkeypatch.setattr(relay, "_cache", {})
+    monkeypatch.delenv("REDIS_URL", raising=False)
     headers = {"Authorization": f"Bearer {bearer}"}
     assert client.get(relay.PATH).status_code == 401
     assert client.get(relay.PATH, headers=headers).status_code == 503
@@ -257,3 +259,56 @@ async def test_wan_projection_is_owner_only_and_does_not_mutate_shared_snapshot(
     assert projected["services"][0]["state"] == "ok"
     assert "cloudExternalRelay" not in snapshot
     assert "no-store" in response.headers["cache-control"]
+
+
+def test_vercel_public_failure_and_bypass_are_separate_relay_axes():
+    site = route("site-alban", external_hosted=True).model_copy(update={"hostnames": ("www.albanandrieu.com",)})
+    batch = relay.build_batch([site], [row(site, http_status=429, state="fail", vercel_bypass_state="pass", authenticated_http_status=200)], now=NOW)
+    assert batch is not None
+    assert (batch.slots[0].axes.http, batch.slots[0].axes.token) == ("fail", "pass")
+
+
+def test_relay_rotating_wave_preserves_fresh_origin_age_but_not_blocked_slots():
+    one, two = route("one"), route("two")
+    first = relay.build_batch([one, two], [row(one)], now=NOW)
+    later = NOW + timedelta(minutes=5)
+    second = relay.build_batch([one, two], [row(two, probe_observed_at=later.isoformat(), state="fail", http_status=500)], now=later)
+    assert first is not None and second is not None
+    merged = relay.merge_observations(second, first)
+    assert merged.observed == 2
+    assert merged.slots[0].observed_at == NOW
+    assert merged.slots[1].axes.http == "fail"
+    blocked = relay.build_batch([one, two], [row(one, dns_resolved=["172.17.0.24"]), row(two, probe_observed_at=later.isoformat())], now=later)
+    assert blocked is not None
+    assert relay.merge_observations(blocked, first).slots[0].reason == "blocked"
+
+
+@pytest.mark.asyncio
+async def test_producer_shared_cache_survives_replica_change(monkeypatch):
+    class SharedRedis:
+        raw = None
+
+        async def get(self, _key):
+            return self.raw
+
+        async def eval(self, _script, _count, _key, mode, old, new, _ttl):
+            if (mode == "missing" and self.raw is not None) or (mode == "present" and old != self.raw):
+                return 0
+            self.raw = new
+            return 1
+
+    redis = SharedRedis()
+    monkeypatch.setenv("REDIS_URL", "redis://example.invalid")
+    key = secrets.token_hex(32)
+    monkeypatch.setattr(relay, "_credentials", lambda: (secrets.token_hex(32), key))
+    monkeypatch.setattr(relay.public_status_relay, "_redis", lambda: asyncio.sleep(0, result=redis))
+    one, two = route("one"), route("two")
+    await relay.capture_shared([one, two], [row(one)], checked_at=NOW.isoformat())
+    monkeypatch.setattr(relay, "_cache", {})  # another replica has no local state.
+    later = NOW + timedelta(minutes=5)
+    await relay.capture_shared([one, two], [row(two, probe_observed_at=later.isoformat(), state="fail", http_status=500)], checked_at=later.isoformat())
+    _, batch = await relay._read_shared(redis, key)
+    assert batch is not None
+    assert batch.observed == 2
+    assert batch.slots[0].observed_at == NOW
+    assert batch.slots[1].axes.http == "fail"

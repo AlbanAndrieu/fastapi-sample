@@ -124,6 +124,16 @@ function hoverFor(check, snapshot, serviceId, target) {
   const status = Number(check?.http_status);
   if (Number.isFinite(status)) parts.push(`HTTP ${status}`);
   else parts.push("HTTP status unconfirmed");
+  if (check?.external_provider === "vercel") {
+    if (status === 429)
+      parts.push(
+        "Public request rate-limited (WAF/rate limit possible; origin failure not proven)",
+      );
+    if (check.vercel_bypass_state)
+      parts.push(
+        `Vercel automation bypass: ${check.vercel_bypass_state}${Number(check.authenticated_http_status) > 0 ? ` · HTTP ${check.authenticated_http_status}` : ""}`,
+      );
+  }
 
   const elapsed = Number(check?.elapsed_ms ?? check?.latency_ms);
   if (Number.isFinite(elapsed)) parts.push(`latency=${elapsed}ms`);

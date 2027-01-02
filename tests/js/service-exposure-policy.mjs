@@ -147,3 +147,24 @@ test("an orphan Access application is drift, not proof of origin reachability", 
   assert.equal(result.state, "fail");
   assert.match(result.detail, /not proof of a reachable origin/);
 });
+
+test("external hosting requires plan-specific contractual evidence, not a tunnel verdict", () => {
+  for (const policy_status of ["unknown", "ok"]) {
+    const verdict = exposurePolicyPresentation({
+      external: true,
+      external_hosted: true,
+      policy_status,
+    });
+    assert.equal(verdict.state, "unknown");
+    assert.match(verdict.detail, /SLA, RPO\/RTO, GDPR \(RGPD\), DPA/);
+    assert.match(verdict.summary, /contractual evidence not verified/);
+  }
+  assert.equal(
+    exposurePolicyPresentation({
+      external: true,
+      external_hosted: true,
+      security_policy_status: "fail",
+    }).state,
+    "fail",
+  );
+});
