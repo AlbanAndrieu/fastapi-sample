@@ -51,7 +51,7 @@ def _move_root_mounts_last(app: FastAPI) -> None:
         app.routes.append(route)
 
 
-def _register_topology_dashboard(app: FastAPI, *, database: bool) -> None:
+def _register_topology_dashboard(app: FastAPI, *, database: bool = False) -> None:
     """Register the standalone declared-topology visualization screen."""
 
     @app.get("/api/topology", response_class=HTMLResponse, include_in_schema=False)
