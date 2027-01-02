@@ -167,6 +167,7 @@ function metricDefinitions(check, snapshot) {
         : null,
     ],
     ["auth-mode", "Auth mode", check?.public_probe_auth_mode],
+    ["vercel-bypass", "Vercel automation bypass", check?.vercel_bypass_state],
     [
       "reachable",
       "Reachable",

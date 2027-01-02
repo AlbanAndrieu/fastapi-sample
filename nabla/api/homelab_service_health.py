@@ -32,6 +32,11 @@ _ACCESS_EVIDENCE_KEYS = (
     "anonymous_http_status",
     "origin_reached",
     "cloudflare_service_token_rejected",
+    "external_provider",
+    "provider_status",
+    "authenticated_http_status",
+    "vercel_bypass_state",
+    "error_kind",
 )
 _NIGHT_WINDOW_ZONE = ZoneInfo("Europe/Paris")
 

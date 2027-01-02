@@ -178,7 +178,7 @@ async def test_access_secondary_latency_remains_distinct_from_http() -> None:
             "cloudflare_default_deny": True,
         }
 
-    async with httpx.AsyncClient() as client:
+    async with httpx.AsyncClient(transport=httpx.MockTransport(lambda _request: httpx.Response(500)), trust_env=False) as client:
         result = await homelab_probe_runner.probe_public_service(
             client,
             asyncio.Semaphore(1),

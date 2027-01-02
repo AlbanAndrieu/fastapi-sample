@@ -93,8 +93,35 @@ function replacementRow(identity) {
 }
 
 function metadataEntries(row) {
+  const wan = latestSnapshot?.cloudExternalRelay?.slots?.find(
+    (slot) => slot.id === catalogueRouteId(row),
+  );
+  const remoteTone = (value) => (wan?.stale ? "stale" : value || "not sampled");
   const entries = [
     ["Status", normalizedStatus(row)],
+    ...(row.dataset.externalProvider === "vercel"
+      ? [
+          [
+            "Vercel status",
+            row.dataset.providerStatus === "none"
+              ? "Operational (provider report)"
+              : row.dataset.providerStatus || "unknown",
+          ],
+          ["Vercel observed at", row.dataset.providerStatusObservedAt],
+        ]
+      : []),
+    ...(wan
+      ? [
+          ["Cloud WAN HTTP", remoteTone(wan.axes?.http)],
+          ["Cloud WAN machine access", remoteTone(wan.axes?.token)],
+          [
+            "Cloud WAN evidence age",
+            Number.isFinite(wan.ageSeconds)
+              ? `${wan.ageSeconds}s · ${wan.reason}`
+              : wan.reason,
+          ],
+        ]
+      : []),
     ["Key", row.dataset.serviceKey],
     ["Group", row.dataset.presentationGroup],
     ["Environment", row.dataset.environments],
@@ -263,6 +290,15 @@ function renderMetadata(drawer, row) {
     const content = document.createElement("strong");
     content.textContent = String(value);
     item.append(term, content);
+    if (label === "Status" && row.dataset.externalProvider === "vercel") {
+      const provider = document.createElement("a");
+      provider.href = "https://www.vercel-status.com/";
+      provider.target = "_blank";
+      provider.rel = "noopener noreferrer";
+      provider.className = "service-detail-provider-status-link";
+      provider.textContent = "Vercel status ↗";
+      item.appendChild(provider);
+    }
     host.appendChild(item);
   }
 }
@@ -358,6 +394,32 @@ function renderExposurePolicy(drawer, row) {
     reason ||
     "Policy evidence unavailable. Check /sickz; no network status is inferred.";
   const description = document.createElement("p");
+  if (row.dataset.externalHosted === "true") {
+    description.textContent =
+      "Contractual evidence: SLA, RPO, RTO, GDPR/RGPD, DPA, data regions/transfers and incident notification are not verified. Review the applicable plan and signed documents; provider availability is a separate observation.";
+    host.append(status, explanation, description);
+    if (row.dataset.externalProvider === "vercel") {
+      for (const [label, href] of [
+        [
+          "Vercel Enterprise SLA (check applicability)",
+          "https://vercel.com/legal/sla",
+        ],
+        ["Vercel Data Processing Addendum", "https://vercel.com/legal/dpa"],
+        [
+          "Security and compliance",
+          "https://vercel.com/docs/security/compliance",
+        ],
+      ]) {
+        const link = document.createElement("a");
+        link.href = href;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        link.textContent = label;
+        host.appendChild(link);
+      }
+    }
+    return;
+  }
   description.textContent =
     "Policy failed means observed ingress conflicts with the catalog " +
     "(for example external=false but a public Tunnel/Access route or " +

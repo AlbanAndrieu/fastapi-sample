@@ -116,6 +116,12 @@ export function httpObservationTone(check, serviceId) {
   if (expectedAnonymousAuth(serviceId, check)) return "info";
   const status = Number(check.http_status);
   if (Number.isFinite(status) && status > 0) {
+    if (
+      [401, 403, 429].includes(status) &&
+      (check.external_provider === "vercel" ||
+        ["site-alban", "site-bababou"].includes(normalizedId(serviceId)))
+    )
+      return "fail";
     if (status >= 200 && status < 400) return "ok";
     if (status >= 500) return "fail";
     return "warn";

@@ -788,6 +788,23 @@ function decorateRow(row, snapshot) {
     findCheck(snapshot?.homelab?.public_probe_results, row),
     mainEvidence,
   );
+  const vercel =
+    declared?.external_hosted === true &&
+    ["site-alban", "site-bababou"].includes(rowId);
+  row.dataset.externalProvider = vercel ? "vercel" : "";
+  const sample = httpEvidence?.provider_status;
+  const observed = Date.parse(sample?.observed_at || "");
+  const fresh =
+    Number.isFinite(observed) &&
+    Date.now() >= observed &&
+    Date.now() - observed <= 600000;
+  const indicators = ["none", "minor", "major", "critical", "maintenance"];
+  row.dataset.providerStatus =
+    vercel && fresh && indicators.includes(sample?.indicator)
+      ? sample.indicator
+      : "unknown";
+  row.dataset.providerStatusObservedAt =
+    vercel && Number.isFinite(observed) ? new Date(observed).toISOString() : "";
   addHttpEvidence(strip, httpEvidence, kinds, {
     serviceId: rowId,
     privateS3: rowId === "garage" && effectiveExposure?.external === false,

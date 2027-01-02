@@ -2,6 +2,17 @@
 // /sickz remains the sole origin for outside-in exposure policy evidence.
 const STATES = new Set(["ok", "warn", "fail", "unknown"]);
 
+function externalContractReview() {
+  return {
+    state: "unknown",
+    tone: "unknown",
+    label: "Provider risk",
+    summary: "External hosting · contractual evidence not verified",
+    detail:
+      "Homelab Tunnel/Access is not applicable. Review plan-specific SLA, RPO/RTO, GDPR (RGPD), DPA, regions/transfers, incident notification and security responsibilities. Provider status and HTTPS do not prove compliance.",
+  };
+}
+
 export function exposurePolicyPresentation(
   exposure,
   { cloudflareConfirmed = false } = {},
@@ -45,6 +56,8 @@ export function exposurePolicyPresentation(
     }
   }
   if (!exposure || exposure.skipped === true || exposure.stale === true) {
+    if (exposure?.external === true && exposure?.external_hosted === true)
+      return externalContractReview();
     return unknown;
   }
 
@@ -149,14 +162,7 @@ export function exposurePolicyPresentation(
         detail:
           "Review observed mismatch; Vercel hosting does not require the homelab Tunnel.",
       };
-    return {
-      state: policy === "ok" ? "ok" : "expected",
-      tone: policy === "ok" ? "ok" : "expected",
-      label: "External hosting",
-      summary: "Homelab Tunnel/Access not applicable",
-      detail:
-        "DNS, HTTPS and TLS are independent external-provider observations. A hosting declaration does not certify external security.",
-    };
+    return externalContractReview();
   }
 
   if (external === true && mode === false) {
